@@ -1,29 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DollarSign,
-  Search,
   Save,
   Loader2,
   AlertCircle,
   CheckCircle2,
   RefreshCw,
+  Info,
+  Users,
+  Globe,
 } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
+import InternalTradeRatesSection, { type InternalTradeRateRow } from '../components/InternalTradeRatesSection';
+import PriceModelSaveConfirmModal, { type SaveConfirmPayload } from '../components/PriceModelSaveConfirmModal';
+import PriceModelSuccessModal from '../components/PriceModelSuccessModal';
 import api from '../config/api';
-
-interface ProjectTradeRateItem {
-  tradeGroupId: string;
-  tradeGroupCode: string;
-  tradeGroupName: string;
-  internalSkilledRate: number;
-  internalUnskilledRate: number;
-  foreignSkilledRate: number;
-  foreignUnskilledRate: number;
-  supplySkilledRate: number;
-  supplyUnskilledRate: number;
-  subcontractorSkilledRate: number;
-  subcontractorUnskilledRate: number;
-}
+import type { ProjectPriceModel } from '../utils/employeeTypes';
 
 interface ProjectInfo {
   id: string;
@@ -32,25 +24,37 @@ interface ProjectInfo {
   currency?: string;
 }
 
-const RATE_FIELDS: { key: keyof ProjectTradeRateItem; label: string }[] = [
-  { key: 'internalSkilledRate', label: 'Skilled' },
-  { key: 'internalUnskilledRate', label: 'Unskilled' },
-  { key: 'foreignSkilledRate', label: 'Skilled' },
-  { key: 'foreignUnskilledRate', label: 'Unskilled' },
-  { key: 'supplySkilledRate', label: 'Skilled' },
-  { key: 'supplyUnskilledRate', label: 'Unskilled' },
-  { key: 'subcontractorSkilledRate', label: 'Skilled' },
-  { key: 'subcontractorUnskilledRate', label: 'Unskilled' },
-];
+const DEFAULT_RATES: ProjectPriceModel = {
+  supplySkilledRate: 0,
+  supplyUnskilledRate: 0,
+  foreignSkilledRate: 0,
+  foreignUnskilledRate: 0,
+};
 
 export default function PriceModelPage() {
   const [project, setProject] = useState<ProjectInfo | null>(null);
-  const [items, setItems] = useState<ProjectTradeRateItem[]>([]);
+  const [rates, setRates] = useState<ProjectPriceModel>(DEFAULT_RATES);
+  const [internalRates, setInternalRates] = useState<InternalTradeRateRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
+  const [successPopup, setSuccessPopup] = useState<{
+    isOpen: boolean;
+    updatedEmployeesCount: number;
+    updatedTimeEntriesCount: number;
+    appliedToTimeEntries: boolean;
+    fromDate: string;
+    toDate: string;
+  }>({
+    isOpen: false,
+    updatedEmployeesCount: 0,
+    updatedTimeEntriesCount: 0,
+    appliedToTimeEntries: false,
+    fromDate: '',
+    toDate: '',
+  });
 
   const loadRates = async () => {
     setLoading(true);
@@ -59,9 +63,17 @@ export default function PriceModelPage() {
     try {
       const res = await api.get('/employees/trade-rates');
       setProject(res.data?.project || null);
-      setItems(res.data?.items || []);
+      const r = res.data?.rate;
+      setRates({
+        supplySkilledRate: Number(r?.supplySkilledRate ?? 0),
+        supplyUnskilledRate: Number(r?.supplyUnskilledRate ?? 0),
+        foreignSkilledRate: Number(r?.foreignSkilledRate ?? 0),
+        foreignUnskilledRate: Number(r?.foreignUnskilledRate ?? 0),
+        updatedAt: r?.updatedAt || null,
+      });
+      setInternalRates(Array.isArray(res.data?.internalRates) ? res.data.internalRates : []);
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to load project trade rates');
+      setError(err.response?.data?.error || err.message || 'Failed to load project price model');
     } finally {
       setLoading(false);
     }
@@ -71,62 +83,91 @@ export default function PriceModelPage() {
     loadRates();
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (it) =>
-        it.tradeGroupCode.toLowerCase().includes(q) ||
-        it.tradeGroupName.toLowerCase().includes(q)
-    );
-  }, [items, search]);
-
-  const handleRateChange = (
-    tradeGroupId: string,
-    field: keyof ProjectTradeRateItem,
-    raw: string
-  ) => {
+  const handleChange = (field: keyof ProjectPriceModel, raw: string) => {
     const val = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
-    setItems((prev) =>
-      prev.map((it) => (it.tradeGroupId === tradeGroupId ? { ...it, [field]: val } : it))
+    setRates((prev) => ({ ...prev, [field]: val }));
+    setSavedMsg('');
+  };
+
+  const handleInternalRateChange = (tradeGroupId: string, nextRate: number) => {
+    setInternalRates((prev) =>
+      prev.map((item) =>
+        item.tradeGroupId === tradeGroupId ? { ...item, dailyRate: nextRate } : item
+      )
     );
     setSavedMsg('');
   };
 
-  const handleSave = async () => {
+  const handleSave = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setError('');
+    setSavedMsg('');
+    setIsSaveConfirmOpen(true);
+  };
+
+  const handleConfirmSave = async ({ applyToTimeEntries, fromDate, toDate }: SaveConfirmPayload) => {
     setSaving(true);
     setError('');
     setSavedMsg('');
     try {
-      await api.put('/employees/trade-rates', { rates: items });
-      setSavedMsg('Price model rates saved successfully.');
-      setTimeout(() => setSavedMsg(''), 4000);
+      const res = await api.put('/employees/trade-rates', {
+        supplySkilledRate: rates.supplySkilledRate,
+        supplyUnskilledRate: rates.supplyUnskilledRate,
+        foreignSkilledRate: rates.foreignSkilledRate,
+        foreignUnskilledRate: rates.foreignUnskilledRate,
+        internalRates: internalRates.map(({ tradeGroupId, dailyRate }) => ({
+          tradeGroupId,
+          dailyRate,
+        })),
+        ...(applyToTimeEntries
+          ? { applyToTimeEntries: true, fromDate, toDate }
+          : { applyToTimeEntries: false }),
+      });
+      const updatedCount = res.data?.updatedEmployeesCount ?? 0;
+      const teCount = res.data?.updatedTimeEntriesCount ?? 0;
+      const parts = ['Price model saved successfully.'];
+      if (updatedCount > 0) {
+        parts.push(`Synced ${updatedCount} site worker rate${updatedCount === 1 ? '' : 's'}.`);
+      }
+      if (applyToTimeEntries) {
+        parts.push(`Updated ${teCount} time entr${teCount === 1 ? 'y' : 'ies'} (${fromDate} to ${toDate}).`);
+      }
+      setIsSaveConfirmOpen(false);
+      setSavedMsg(parts.join(' '));
+      setSuccessPopup({
+        isOpen: true,
+        updatedEmployeesCount: updatedCount,
+        updatedTimeEntriesCount: teCount,
+        appliedToTimeEntries: applyToTimeEntries,
+        fromDate,
+        toDate,
+      });
+      setTimeout(() => setSavedMsg(''), 6000);
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to save trade rates');
+      setIsSaveConfirmOpen(false);
+      setError(err.response?.data?.error || err.message || 'Failed to save price model');
     } finally {
       setSaving(false);
     }
   };
 
+  const currency = project?.currency || 'LKR';
+
   return (
-    <div className="px-4 md:px-6 py-5 flex flex-col gap-5 max-w-[1600px] mx-auto">
+    <div className="px-4 md:px-6 py-5 flex flex-col gap-5 max-w-4xl mx-auto">
       <Breadcrumb items={[{ label: 'Price Model' }]} />
 
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-              <DollarSign size={18} />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-slate-900">
-                Price Model {project ? `— ${project.projectCode}` : ''}
-              </h1>
-              <p className="text-xs text-slate-500">
-                Configure project-level daily rates ({project?.currency || 'LKR'}) per Trade Group, Worker Origin, and Skill Level
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5">
+         
+          <div>
+            <h1 className="text-lg font-semibold text-slate-900">
+              Price Model {project ? `— ${project.projectCode}` : ''}
+            </h1>
+            <p className="text-xs text-slate-500">
+              Configure project-level daily rates ({currency}) for Supply &amp; Foreign trade groups
+            </p>
           </div>
         </div>
 
@@ -144,7 +185,7 @@ export default function PriceModelPage() {
           <button
             type="button"
             disabled={saving || loading}
-            onClick={handleSave}
+            onClick={() => handleSave()}
             className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
@@ -153,6 +194,7 @@ export default function PriceModelPage() {
         </div>
       </div>
 
+      
       {/* Alerts */}
       {error && (
         <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 px-4 py-2.5 rounded-lg">
@@ -167,129 +209,123 @@ export default function PriceModelPage() {
         </div>
       )}
 
-      {/* Search & Table Card */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap bg-slate-50/50">
-          <div className="relative w-full sm:w-80">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search trade code or name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <span className="text-xs text-slate-500">
-            Showing {filtered.length} of {items.length} trade groups
-          </span>
+      {loading ? (
+        <div className="bg-white border border-slate-200 rounded-xl py-16 flex items-center justify-center gap-2 text-sm text-slate-500">
+          <Loader2 size={18} className="animate-spin text-blue-600" />
+          Loading project price model...
         </div>
-
-        <div className="overflow-x-auto max-h-[calc(100vh-300px)]">
-          {loading ? (
-            <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-500">
-              <Loader2 size={18} className="animate-spin text-blue-600" />
-              Loading project trade rates...
+      ) : (
+        <form onSubmit={handleSave} className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* Supply Labor Card */}
+          <div className="bg-white border border-amber-200 rounded-2xl overflow-hidden shadow-2xs">
+            <div className="px-5 py-3.5 bg-amber-50/80 border-b border-amber-200 flex items-center gap-2">
+              <Users size={16} className="text-amber-700" />
+              <div>
+                <h2 className="text-sm font-bold text-amber-950">Supply Labor Rates</h2>
+                <p className="text-[11px] text-amber-800/80">
+                  Applies to all Supply trade groups (e.g. SMS, SBB, SUH, SUS)
+                </p>
+              </div>
             </div>
-          ) : (
-            <table className="w-full text-xs border-collapse">
-              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
-                <tr>
-                  <th
-                    rowSpan={2}
-                    className="px-4 py-2.5 text-left font-semibold text-slate-600 border-r border-slate-200 min-w-[200px]"
-                  >
-                    Trade Group
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="px-2 py-1.5 text-center font-semibold text-emerald-800 bg-emerald-50/80 border-r border-slate-200"
-                  >
-                    Internal
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="px-2 py-1.5 text-center font-semibold text-blue-800 bg-blue-50/80 border-r border-slate-200"
-                  >
-                    Foreign
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="px-2 py-1.5 text-center font-semibold text-amber-800 bg-amber-50/80 border-r border-slate-200"
-                  >
-                    Supply Labor
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="px-2 py-1.5 text-center font-semibold text-purple-800 bg-purple-50/80"
-                  >
-                    Subcontractor
-                  </th>
-                </tr>
-                <tr className="border-t border-slate-200">
-                  {RATE_FIELDS.map((f, idx) => (
-                    <th
-                      key={f.key}
-                      className={`px-2 py-1.5 text-center font-medium text-slate-600 min-w-[100px] ${
-                        idx % 2 === 1 && idx < RATE_FIELDS.length - 1
-                          ? 'border-r border-slate-200'
-                          : ''
-                      }`}
-                    >
-                      {f.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                      No trade groups found.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((item) => (
-                    <tr key={item.tradeGroupId} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2 border-r border-slate-200">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                            {item.tradeGroupCode}
-                          </span>
-                          <span className="font-medium text-slate-800 truncate">
-                            {item.tradeGroupName}
-                          </span>
-                        </div>
-                      </td>
-                      {RATE_FIELDS.map((f, idx) => (
-                        <td
-                          key={f.key}
-                          className={`px-2 py-1.5 ${
-                            idx % 2 === 1 && idx < RATE_FIELDS.length - 1
-                              ? 'border-r border-slate-200'
-                              : ''
-                          }`}
-                        >
-                          <input
-                            type="number"
-                            min="0"
-                            step="100"
-                            value={Number(item[f.key] ?? 0)}
-                            onChange={(e) =>
-                              handleRateChange(item.tradeGroupId, f.key, e.target.value)
-                            }
-                            className="w-full px-2 py-1.5 text-right text-xs border border-slate-200 rounded-md bg-white text-slate-900 tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Supply — Skilled Daily Rate ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={rates.supplySkilledRate}
+                  onChange={(e) => handleChange('supplySkilledRate', e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Supply — Unskilled Daily Rate ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={rates.supplyUnskilledRate}
+                  onChange={(e) => handleChange('supplyUnskilledRate', e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Foreign Labor Card */}
+          <div className="bg-white border border-indigo-200 rounded-2xl overflow-hidden shadow-2xs">
+            <div className="px-5 py-3.5 bg-indigo-50/80 border-b border-indigo-200 flex items-center gap-2">
+              <Globe size={16} className="text-indigo-700" />
+              <div>
+                <h2 className="text-sm font-bold text-indigo-950">Foreign Worker Rates</h2>
+                <p className="text-[11px] text-indigo-800/80">
+                  Applies to all Foreign trade groups (e.g. TCO, Foreign Trades)
+                </p>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Foreign — Skilled Daily Rate ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={rates.foreignSkilledRate}
+                  onChange={(e) => handleChange('foreignSkilledRate', e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Foreign — Unskilled Daily Rate ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={rates.foreignUnskilledRate}
+                  onChange={(e) => handleChange('foreignUnskilledRate', e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <InternalTradeRatesSection
+            items={internalRates}
+            currency={currency}
+            onChangeRate={handleInternalRateChange}
+          />
+        </form>
+      )}
+
+      <PriceModelSaveConfirmModal
+        isOpen={isSaveConfirmOpen}
+        onClose={() => setIsSaveConfirmOpen(false)}
+        onConfirm={handleConfirmSave}
+        projectLabel={project ? `${project.projectCode} — ${project.projectName}` : ''}
+        isSaving={saving}
+      />
+
+      <PriceModelSuccessModal
+        isOpen={successPopup.isOpen}
+        onClose={() => setSuccessPopup((prev) => ({ ...prev, isOpen: false }))}
+        projectLabel={project ? `${project.projectCode} — ${project.projectName}` : ''}
+        updatedEmployeesCount={successPopup.updatedEmployeesCount}
+        updatedTimeEntriesCount={successPopup.updatedTimeEntriesCount}
+        appliedToTimeEntries={successPopup.appliedToTimeEntries}
+        fromDate={successPopup.fromDate}
+        toDate={successPopup.toDate}
+      />
     </div>
   );
 }

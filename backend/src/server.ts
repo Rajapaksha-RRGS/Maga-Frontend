@@ -21,6 +21,36 @@ import practiceRouter from './routes/practiceRouter';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+app.disable('x-powered-by');
+
+// Security headers middleware
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '0');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  next();
+});
+
+// Simple in-memory rate limiter for auth endpoints (30 requests per 5 mins per IP)
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+app.use('/api/auth/login', (req, res, next) => {
+  if (req.method !== 'POST') return next();
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const entry = loginAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(ip, { count: 1, resetAt: now + 5 * 60 * 1000 });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > 30) {
+    return res.status(429).json({ error: 'Too many login attempts. Please try again later.' });
+  }
+  next();
+});
+
 // 1. Crash-proof CORS Middleware
 app.use(cors({
   origin: true, // Automatically reflects request origin (Vercel, localhost, etc.)

@@ -20,11 +20,13 @@ import EmptyState from '../components/EmptyState';
 import EmployeeImportView from '../features/employees/components/EmployeeImportView';
 import DirectSiteRegisterModal from '../features/employees/components/DirectSiteRegisterModal';
 import Breadcrumb from '../components/Breadcrumb';
+import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 import type { CorporateEmployee } from '../features/master-import/services/corporateMasterService';
 import type { Employee } from '../features/employees/services/employeeService';
 import * as employeeService from '../features/employees/services/employeeService';
 import type { BusinessPartner } from '../features/business-partners/services/businessPartnerService';
 import * as businessPartnerService from '../features/business-partners/services/businessPartnerService';
+import { isExternalEmployeeTypeClient } from '../utils/employeeTypes';
 
 interface PendingTransferItem {
   id: string;
@@ -162,7 +164,7 @@ export default function EmployeesPage() {
   const handleBatchImport = async (items: CorporateEmployee[]) => {
     try {
       const payload = items.map((item) => {
-        const isInternal = item.employeeType === 'internal';
+        const isInternal = !isExternalEmployeeTypeClient(item.employeeType);
         const partnerCodeOrName = isInternal
           ? ''
           : (item.businessPartnerCode || item.businessPartnerName || item.businessPartner || '');
@@ -185,7 +187,6 @@ export default function EmployeesPage() {
           epfNo: item.epfNo,
           isOperator: item.isOperator,
           licenseNo: item.licenseNo,
-          employeeType: item.employeeType || (matchedPartner ? 'external' : 'internal'),
         };
       });
 
@@ -544,7 +545,14 @@ export default function EmployeesPage() {
 
           {/* Loading */}
           {isLoading && (
-            <p className="text-sm text-slate-400 py-8 text-center">Loading employees from backend…</p>
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+              <ConstructionLottieLoader
+                text="Loading employees"
+                subtext="Fetching site workforce and rate details..."
+                minHeight="300px"
+                maxWidth="360px"
+              />
+            </div>
           )}
 
           {/* Data */}

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 import {
   getDayTypes,
   getCalendarMonth,
@@ -11,12 +12,12 @@ import {
 
 const router = Router();
 
-router.get('/day-types', getDayTypes);
-router.get('/', getCalendarMonth);
-router.post('/set-day', setCalendarDay);
-router.post('/batch-set', batchSetCalendarDays);
-router.get('/events', getCalendarEvents);
-router.post('/events', setCalendarEvents);
-router.get('/supervisor-reminders', getSupervisorReminders);
+router.get('/day-types', requireAuth, getDayTypes);
+router.get('/', requireAuth, getCalendarMonth);
+router.post('/set-day', requireAdmin, setCalendarDay);
+router.post('/batch-set', requireAdmin, batchSetCalendarDays);
+router.get('/events', requireAuth, getCalendarEvents);
+router.post('/events', requireAdmin, setCalendarEvents);
+router.get('/supervisor-reminders', requireAuth, getSupervisorReminders);
 
 export default router;

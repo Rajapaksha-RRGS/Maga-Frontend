@@ -21,6 +21,7 @@ import {
   type LaborerEntry,
 } from '../services/supervisorStorageService';
 import { useAuth } from '../../../context/AuthContext';
+import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
 interface SiteLaborPoolModalProps {
   isOpen: boolean;
@@ -86,10 +87,11 @@ export function SiteLaborPoolModal({
     return Array.from(trades).sort();
   }, [poolWorkers]);
 
-  // Helper to determine if worker is Subcontractor vs Direct
+    // Helper to determine if worker is Subcontractor vs Direct
   const isWorkerSubcon = (worker: any) => {
-    if (worker.employeeType === 'internal') return false;
-    if (worker.employeeType === 'external') return true;
+    if (worker.employeeType) {
+      return isExternalEmployeeTypeClient(worker.employeeType);
+    }
     const bp = (worker.businessPartner || '').trim().toLowerCase();
     return Boolean(bp && bp !== 'direct' && bp !== 'internal' && bp !== 'none' && bp !== '-');
   };

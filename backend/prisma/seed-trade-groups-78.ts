@@ -101,13 +101,20 @@ async function main() {
 
   // 3. Batch create all 78 Trade Groups
   const created = await prisma.mF_G_TradeGroup.createMany({
-    data: rawTradeGroups.map((tg) => ({
-      code: tg.code,
-      name: tg.name,
-      standardDailyRate: tg.standardDailyRate,
-      standardOtRate: tg.standardOtRate,
-      status: 'active',
-    })),
+    data: rawTradeGroups.map((tg) => {
+      const code = tg.code.toUpperCase();
+      const employeeType = code.startsWith('S') && code !== 'SG' ? 'SUPPLY' : 'INTERNAL';
+      const skillLevel = /(helper|trainee|un.?skilled|semi.?skilled|flagman|cook|backlog|historical|adjustment)/i.test(tg.name)
+        ? 'UNSKILLED'
+        : 'SKILLED';
+      return {
+        code: tg.code,
+        name: tg.name,
+        employeeType,
+        skillLevel,
+        status: 'active',
+      };
+    }),
   });
   console.log(`✅ Successfully inserted ${created.count} Trade Groups!`);
 

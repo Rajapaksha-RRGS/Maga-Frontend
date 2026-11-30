@@ -29,13 +29,14 @@ import SACsvImportModal from '../../components/SACsvImportModal';
 import { TopUpErrorView } from '../../components/TopUpErrorView';
 import SearchableTradeGroupSelect from '../../components/SearchableTradeGroupSelect';
 import {
-  EMPLOYEE_TYPE_OPTIONS,
-  SKILL_LEVEL_OPTIONS,
+  TRADE_GROUP_TYPE_OPTIONS,
   type EmployeeTypeValue,
   type SkillLevelValue,
   normalizeEmployeeTypeClient,
   normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
+  isPriceModelEmployeeTypeClient,
+  formatEmployeeTypeLabel,
 } from '../../utils/employeeTypes';
 
 
@@ -158,6 +159,8 @@ interface TradeGroupOption {
   id: string;
   code: string;
   name: string;
+  employeeType?: EmployeeTypeValue | string;
+  skillLevel?: SkillLevelValue | string;
   standardDailyRate?: number;
 }
 
@@ -206,8 +209,6 @@ export default function SAEmployeesPage() {
   const [formTradeGroupId, setFormTradeGroupId] = useState('');
   const [formDailyRate, setFormDailyRate] = useState('0');
   const [formIsOperator, setFormIsOperator] = useState(false);
-  const [formEmployeeType, setFormEmployeeType] = useState<EmployeeTypeValue>('INTERNAL');
-  const [formSkillLevel, setFormSkillLevel] = useState<SkillLevelValue>('SKILLED');
   const [formPartnerId, setFormPartnerId] = useState('');
   const [formInitialProject, setFormInitialProject] = useState('');
 
@@ -231,10 +232,20 @@ export default function SAEmployeesPage() {
   const [editTradeGroupId, setEditTradeGroupId] = useState('');
   const [editDailyRate, setEditDailyRate] = useState('1400');
   const [editIsOperator, setEditIsOperator] = useState(false);
-  const [editEmployeeType, setEditEmployeeType] = useState<EmployeeTypeValue>('INTERNAL');
-  const [editSkillLevel, setEditSkillLevel] = useState<SkillLevelValue>('SKILLED');
   const [editPartnerId, setEditPartnerId] = useState('');
   const [editStatus, setEditStatus] = useState('active');
+
+  const selectedAddTradeGroup = tradeGroups.find((tg) => tg.id === formTradeGroupId);
+  const addDerivedType = normalizeEmployeeTypeClient(selectedAddTradeGroup?.employeeType);
+  const addDerivedSkill = normalizeSkillLevelClient(selectedAddTradeGroup?.skillLevel);
+  const isAddExternal = isExternalEmployeeTypeClient(addDerivedType);
+  const isAddPriceModel = isPriceModelEmployeeTypeClient(addDerivedType);
+
+  const selectedEditTradeGroup = tradeGroups.find((tg) => tg.id === editTradeGroupId);
+  const editDerivedType = normalizeEmployeeTypeClient(selectedEditTradeGroup?.employeeType ?? editingEmployee?.employeeType);
+  const editDerivedSkill = normalizeSkillLevelClient(selectedEditTradeGroup?.skillLevel ?? editingEmployee?.skillLevel);
+  const isEditExternal = isExternalEmployeeTypeClient(editDerivedType);
+  const isEditPriceModel = isPriceModelEmployeeTypeClient(editDerivedType);
 
   const openEditModal = (emp: CorporateEmployeeItem) => {
     setEditingEmployee(emp);
@@ -244,8 +255,6 @@ export default function SAEmployeesPage() {
     setEditTradeGroupId(emp.tradeGroupId || (tradeGroups.find(t => t.name === emp.tradeGroup)?.id || ''));
     setEditDailyRate(String(emp.dailyRate ?? 1400));
     setEditIsOperator(Boolean(emp.isOperator));
-    setEditEmployeeType(normalizeEmployeeTypeClient(emp.employeeType));
-    setEditSkillLevel(normalizeSkillLevelClient(emp.skillLevel));
     setEditPartnerId(emp.businessPartnerId || (emp.businessPartnerCode ? (partners.find(p => p.code === emp.businessPartnerCode)?.id || '') : ''));
     setEditStatus(emp.status || 'active');
     setEditError('');
@@ -263,9 +272,8 @@ export default function SAEmployeesPage() {
       setEditError('Trade Group is strictly required.');
       return;
     }
-    const isExtEdit = isExternalEmployeeTypeClient(editEmployeeType);
-    if (isExtEdit && !editPartnerId) {
-      setEditError('Business Partner is required for external supply/subcontractor employees.');
+    if (isEditExternal && !editPartnerId) {
+      setEditError('Business Partner is required for Supply trade group employees.');
       return;
     }
 
@@ -277,11 +285,9 @@ export default function SAEmployeesPage() {
         nicNo: editNic.trim().toUpperCase(),
         epfNo: editEpf.trim() ? editEpf.trim().toUpperCase() : null,
         tradeGroupId: editTradeGroupId,
-        dailyRate: editDailyRate ? parseFloat(editDailyRate) : 1400,
+        dailyRate: !isEditPriceModel && editDailyRate ? parseFloat(editDailyRate) : undefined,
         isOperator: editIsOperator,
-        employeeType: editEmployeeType,
-        skillLevel: editSkillLevel,
-        corporateBusinessPartnerId: isExtEdit ? editPartnerId : null,
+        corporateBusinessPartnerId: isEditExternal ? editPartnerId : null,
         status: editStatus,
       });
 
@@ -341,7 +347,7 @@ export default function SAEmployeesPage() {
     setApprovalTarget(target);
     setApprovalError('');
     if (target.employeeCode.includes('TMP')) {
-      const prefix = target.employeeType === 'internal' ? 'HI' : 'HK';
+      const prefix = isExternalEmployeeTypeClient(target.employeeType) ? 'HK' : 'HI';
       const matching = employees
         .filter((e) => e.employeeCode.startsWith(prefix))
         .map((e) => parseInt(e.employeeCode.replace(/[^0-9]/g, ''), 10))
@@ -391,9 +397,8 @@ export default function SAEmployeesPage() {
       setAddError('Trade Group is strictly required. Please select a valid Trade Group.');
       return;
     }
-    const isExtAdd = isExternalEmployeeTypeClient(formEmployeeType);
-    if (isExtAdd && !formPartnerId) {
-      setAddError('Please select a Business Partner for external supply/subcontractor employee');
+    if (isAddExternal && !formPartnerId) {
+      setAddError('Please select a Business Partner for Supply trade group employee');
       return;
     }
     setIsSubmitting(true);
@@ -406,10 +411,9 @@ export default function SAEmployeesPage() {
         nicNo: formNic.trim().toUpperCase(),
         epfNo: formEpf.trim() || undefined,
         tradeGroupId: formTradeGroupId,
+        dailyRate: !isAddPriceModel && formDailyRate ? parseFloat(formDailyRate) : undefined,
         isOperator: formIsOperator,
-        employeeType: formEmployeeType,
-        skillLevel: formSkillLevel,
-        corporateBusinessPartnerId: isExtAdd ? formPartnerId : null,
+        corporateBusinessPartnerId: isAddExternal ? formPartnerId : null,
         currentProjectId: selectedProj ? selectedProj.id : (formInitialProject || undefined),
       });
       setIsAddModalOpen(false);
@@ -421,8 +425,6 @@ export default function SAEmployeesPage() {
       setFormTradeGroupId('');
       setFormDailyRate('1400');
       setFormIsOperator(false);
-      setFormEmployeeType('INTERNAL');
-      setFormSkillLevel('SKILLED');
       setFormPartnerId('');
       setFormInitialProject('');
       await loadData();
@@ -469,7 +471,9 @@ export default function SAEmployeesPage() {
       (emp.businessPartner && emp.businessPartner.toLowerCase().includes(q)) ||
       (emp.businessPartnerCode && emp.businessPartnerCode.toLowerCase().includes(q));
     const matchTG = tradeGroupFilter === 'all' || emp.tradeGroupId === tradeGroupFilter;
-    const matchType = typeFilter === 'all' || emp.employeeType === typeFilter;
+    const matchType =
+      typeFilter === 'all' ||
+      normalizeEmployeeTypeClient(emp.employeeType) === normalizeEmployeeTypeClient(typeFilter);
     return matchSearch && matchTG && matchType;
   });
   if (isLoading && employees.length === 0) {
@@ -659,10 +663,10 @@ export default function SAEmployeesPage() {
                             </div>
                           </td>
                           <td className="px-4 py-3 text-xs">
-                            {emp.employeeType === 'internal' ? (
+                            {!isExternalEmployeeTypeClient(emp.employeeType) ? (
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
                                 <Building2 size={11} className="text-blue-500" />
-                                Mäga Direct
+                                {formatEmployeeTypeLabel(emp.employeeType)}
                               </span>
                             ) : (
                               <div>
@@ -754,8 +758,9 @@ export default function SAEmployeesPage() {
               className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-violet-400/50 text-slate-700"
             >
               <option value="all">All Employment Types</option>
-              <option value="internal">Direct Employees (Internal)</option>
-              <option value="external">Subcontractors (External)</option>
+              {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
             <select
               value={tradeGroupFilter}
@@ -822,10 +827,14 @@ export default function SAEmployeesPage() {
                       {emp.epfNo && <div className="text-[10px] text-slate-400">EPF: {emp.epfNo}</div>}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      {emp.employeeType === 'internal' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                          <Building2 size={11} className="text-blue-500" />
-                          Mäga Direct
+                      {!isExternalEmployeeTypeClient(emp.employeeType) ? (
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                          normalizeEmployeeTypeClient(emp.employeeType) === 'FOREIGN'
+                            ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                            : 'text-blue-700 bg-blue-50 border-blue-200'
+                        }`}>
+                          <Building2 size={11} />
+                          {normalizeEmployeeTypeClient(emp.employeeType) === 'FOREIGN' ? 'Foreign Worker' : 'Mäga Direct'}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full" title={emp.businessPartner}>
@@ -963,7 +972,7 @@ export default function SAEmployeesPage() {
             </div>
           </div>
 
-          {approvalTarget.employeeType === 'external' && (
+          {isExternalEmployeeTypeClient(approvalTarget.employeeType) && (
             <div className="mt-2 pt-2 border-t border-slate-200">
               <div className="flex items-center justify-between">
                 <div>
@@ -1031,7 +1040,7 @@ export default function SAEmployeesPage() {
             type="text"
             value={suggestedCode}
             onChange={(e) => setSuggestedCode(e.target.value.toUpperCase())}
-            placeholder={approvalTarget.employeeType === 'internal' ? 'e.g. HI501' : 'e.g. HK501'}
+            placeholder={!isExternalEmployeeTypeClient(approvalTarget.employeeType) ? 'e.g. HI501' : 'e.g. HK501'}
             className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
             required
           />
@@ -1138,58 +1147,47 @@ export default function SAEmployeesPage() {
                     value={formTradeGroupId}
                     options={tradeGroups}
                     required
-                    onChange={(selectedId) => {
+                    onChange={(selectedId, matchedTg) => {
                       setFormTradeGroupId(selectedId);
+                      if (matchedTg && !isExternalEmployeeTypeClient(matchedTg.employeeType)) {
+                        setFormPartnerId('');
+                      }
                     }}
                   />
                 </div>
               </div>
 
-              {/* Employment Type & Skill Level Selector */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Employment Type *</label>
-                  <select
-                    value={formEmployeeType}
-                    onChange={(e) => {
-                      const next = e.target.value as EmployeeTypeValue;
-                      setFormEmployeeType(next);
-                      if (!isExternalEmployeeTypeClient(next)) setFormPartnerId('');
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    {EMPLOYEE_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+              {/* Derived Classification from Master Trade Group */}
+              {selectedAddTradeGroup && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 border border-violet-200 text-xs">
+                  <span className="text-slate-600 font-medium">Trade Group Classification</span>
+                  <span className="font-semibold text-violet-900">
+                    {formatEmployeeTypeLabel(addDerivedType)} · {addDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Skill Level *</label>
-                  <select
-                    value={formSkillLevel}
-                    onChange={(e) => setFormSkillLevel(e.target.value as SkillLevelValue)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    {SKILL_LEVEL_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Default Daily Rate (LKR)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={formDailyRate}
-                    onChange={(e) => setFormDailyRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {isAddPriceModel ? 'Daily Rate (From Project Price Model)' : 'Corporate Daily Rate (LKR)'}
+                  </label>
+                  {isAddPriceModel ? (
+                    <div className="w-full px-3 py-2 text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
+                      Auto-resolved per project ({formatEmployeeTypeLabel(addDerivedType)} · {addDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formDailyRate}
+                      onChange={(e) => setFormDailyRate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    />
+                  )}
                 </div>
                 <div>
-                  {isExternalEmployeeTypeClient(formEmployeeType) ? (
+                  {isAddExternal ? (
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         Business Partner / Contractor <span className="text-red-500">*</span>
@@ -1213,7 +1211,7 @@ export default function SAEmployeesPage() {
                       <label className="block text-xs font-medium text-slate-700 mb-1">Employer / Entity</label>
                       <div className="w-full px-3 py-2 text-xs font-medium border border-blue-200 rounded-lg bg-blue-50/70 text-blue-800 flex items-center gap-1.5">
                         <Building2 size={13} className="text-blue-600" />
-                        <span>Mäga Engineering (Direct Payroll)</span>
+                        <span>{addDerivedType === 'FOREIGN' ? 'Foreign Worker Pool' : 'Mäga Engineering (Direct Payroll)'}</span>
                       </div>
                     </div>
                   )}
@@ -1351,54 +1349,35 @@ export default function SAEmployeesPage() {
                     value={editTradeGroupId}
                     options={tradeGroups}
                     required
-                    onChange={(selectedId) => {
+                    onChange={(selectedId, matchedTg) => {
                       setEditTradeGroupId(selectedId);
+                      if (matchedTg && !isExternalEmployeeTypeClient(matchedTg.employeeType)) {
+                        setEditPartnerId('');
+                      }
                     }}
                   />
                 </div>
               </div>
 
-              {/* Employment Type & Skill Level Selector */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Employment Type *</label>
-                  <select
-                    value={editEmployeeType}
-                    onChange={(e) => {
-                      const next = e.target.value as EmployeeTypeValue;
-                      setEditEmployeeType(next);
-                      if (!isExternalEmployeeTypeClient(next)) setEditPartnerId('');
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    {EMPLOYEE_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+              {/* Derived Classification from Master Trade Group */}
+              {selectedEditTradeGroup && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 border border-violet-200 text-xs">
+                  <span className="text-slate-600 font-medium">Trade Group Classification</span>
+                  <span className="font-semibold text-violet-900">
+                    {formatEmployeeTypeLabel(editDerivedType)} · {editDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Skill Level *</label>
-                  <select
-                    value={editSkillLevel}
-                    onChange={(e) => setEditSkillLevel(e.target.value as SkillLevelValue)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    {SKILL_LEVEL_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              )}
 
-              {/* Business Partner (conditional if external) */}
-              {isExternalEmployeeTypeClient(editEmployeeType) && (
+              {/* Business Partner (conditional if Supply) */}
+              {isEditExternal && (
                 <div className="bg-purple-50/50 p-3 rounded-lg border border-purple-100">
                   <label className="block text-xs font-medium text-purple-900 mb-1">
                     Select Subcontractor / Partner <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={editPartnerId}
-                    required={isExternalEmployeeTypeClient(editEmployeeType)}
+                    required={isEditExternal}
                     onChange={(e) => setEditPartnerId(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-purple-200 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-purple-400 focus:outline-none"
                   >
@@ -1414,14 +1393,22 @@ export default function SAEmployeesPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Daily Wage Rate (LKR)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editDailyRate}
-                    onChange={(e) => setEditDailyRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {isEditPriceModel ? 'Daily Rate (From Project Price Model)' : 'Daily Wage Rate (LKR)'}
+                  </label>
+                  {isEditPriceModel ? (
+                    <div className="w-full px-3 py-2 text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
+                      Controlled by Project Price Model
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={editDailyRate}
+                      onChange={(e) => setEditDailyRate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>

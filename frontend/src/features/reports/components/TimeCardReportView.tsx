@@ -270,10 +270,8 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               >
                 <option value="">All Employee Types</option>
                 <option value="INTERNAL">Internal (Direct)</option>
+                <option value="SUPPLY">Supply Labor</option>
                 <option value="FOREIGN">Foreign Worker</option>
-                <option value="EXTERNAL_SUPPLY">External — Supply Labor</option>
-                <option value="EXTERNAL_SUBCONTRACTOR">External — Subcontractor</option>
-                <option value="external">All External (Supply &amp; Subcontractor)</option>
               </select>
             </div>
 

@@ -1,21 +1,22 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import { getDefaultProjectId, getDefaultTenantId } from '../utils/tenantHelper';
-import { isExternalEmployeeType } from '../utils/tradeRateHelper';
+import { isExternalEmployeeType, isEmployeeExternal } from '../utils/tradeRateHelper';
 
 function buildEmployeeTypeWhere(employeeType?: string) {
   if (!employeeType) return undefined;
   const val = employeeType.trim().toUpperCase();
-  if (val === 'INTERNAL') return { employeeType: 'INTERNAL' as const };
-  if (val === 'FOREIGN') return { employeeType: 'FOREIGN' as const };
-  if (val === 'EXTERNAL_SUPPLY' || val === 'SUPPLY') return { employeeType: 'EXTERNAL_SUPPLY' as const };
-  if (val === 'EXTERNAL_SUBCONTRACTOR' || val === 'SUBCONTRACTOR') {
-    return { employeeType: 'EXTERNAL_SUBCONTRACTOR' as const };
-  }
-  if (val === 'EXTERNAL') {
-    return { employeeType: { in: ['EXTERNAL_SUPPLY' as const, 'EXTERNAL_SUBCONTRACTOR' as const] } };
-  }
-  return undefined;
+  let tgFilter: any;
+  if (val === 'INTERNAL') tgFilter = { employeeType: 'INTERNAL' as const };
+  else if (val === 'FOREIGN') tgFilter = { employeeType: 'FOREIGN' as const };
+  else if (val === 'SUPPLY') tgFilter = { employeeType: 'SUPPLY' as const };
+  if (!tgFilter) return undefined;
+  return {
+    OR: [
+      { tradeGroup: tgFilter },
+      { corporateEmployee: { tradeGroup: tgFilter } },
+    ],
+  };
 }
 
 // ─── Helper: parse query param safely ─────────────────────────────────────────
@@ -57,10 +58,10 @@ async function resolveProjectId(req: Request): Promise<string> {
   return await getDefaultProjectId();
 }
 
-// ─── Helper: resolve status filter (defaults to approved only) ─────────────────
+// ─── Helper: resolve status filter (defaults to approved + submitted) ───────────
 function resolveStatusFilter(statusParam?: string) {
   if (!statusParam || statusParam === 'all') {
-    return 'approved';
+    return { in: ['approved', 'submitted'] };
   }
   return statusParam;
 }
@@ -165,7 +166,10 @@ async function getProjectCalendarDayMap(
         projectId,
         ...(dateFilter ? { date: dateFilter } : {}),
       },
-      include: { dayType: true },
+      select: {
+        date: true,
+        dayType: { select: { code: true, name: true, rateMultiplier: true } },
+      },
     });
     return buildCalendarMapFromDays(calendarDays);
   } catch (err) {
@@ -348,9 +352,7 @@ function buildEmployeeFilter(
 
   const empTypeCond = buildEmployeeTypeWhere(employeeType);
   if (empTypeCond) {
-    conditions.push({
-      corporateEmployee: empTypeCond,
-    });
+    conditions.push(empTypeCond);
   }
 
   if (businessPartner) {
@@ -412,21 +414,34 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         ...(dateFilter ? { date: dateFilter } : {}),
         ...(empFilter ? { employee: empFilter } : {}),
       },
-      include: {
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
         employee: {
-          include: {
+          select: {
+            callingName: true,
+            status: true,
+            isOperator: true,
             corporateEmployee: {
-              include: {
-                tradeGroup: true,
-                corporateBusinessPartner: true,
+              select: {
+                employeeCode: true,
+                fullName: true,
+                status: true,
+                tradeGroup: { select: { name: true, employeeType: true } },
+                corporateBusinessPartner: { select: { name: true, status: true } },
               },
             },
-            businessPartner: true,
-            tradeGroup: true,
+            businessPartner: { select: { name: true, status: true } },
+            tradeGroup: { select: { name: true, employeeType: true } },
           },
         },
-        appliedBusinessPartner: true,
-        effectiveDayType: true,
+        appliedBusinessPartner: { select: { name: true, status: true } },
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
       },
       orderBy: { date: 'asc' },
     });
@@ -471,7 +486,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
           employeeName: corp.fullName || emp.callingName || '',
           tradeGroup: emp.tradeGroup?.name || corp.tradeGroup?.name || (emp.isOperator ? 'Operator' : 'Labor'),
           businessPartner: effectiveBp?.name || corp.corporateBusinessPartner?.name || 'Direct / Maga',
-          employeeType: corp.employeeType || '',
+          employeeType: emp.tradeGroup?.employeeType || corp.tradeGroup?.employeeType || '',
           isEmployeeApproved: isEmployeeActive,
           isPartnerApproved: isPartnerActive,
           isPayable,
@@ -508,16 +523,25 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
           },
           ...(opEmployeeFilter ? { operator: opEmployeeFilter } : {}),
         },
-        include: {
+        select: {
           dailySheet: { select: { date: true } },
           operator: {
-            include: {
-              corporateEmployee: true,
-              businessPartner: true,
-              tradeGroup: true,
+            select: {
+              id: true,
+              callingName: true,
+              status: true,
+              corporateEmployee: {
+                select: {
+                  employeeCode: true,
+                  fullName: true,
+                  status: true,
+                },
+              },
+              businessPartner: { select: { name: true, status: true } },
+              tradeGroup: { select: { name: true } },
             },
           },
-          dailyLog: true,
+          dailyLog: { select: { workingHours: true, netRunningHours: true } },
         },
       });
 
@@ -677,21 +701,34 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
         ...(dateFilter ? { date: dateFilter } : {}),
         ...(empFilter ? { employee: empFilter } : {}),
       },
-      include: {
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
         employee: {
-          include: {
+          select: {
+            callingName: true,
+            status: true,
+            isOperator: true,
             corporateEmployee: {
-              include: {
-                tradeGroup: true,
-                corporateBusinessPartner: true,
+              select: {
+                employeeCode: true,
+                fullName: true,
+                status: true,
+                tradeGroup: { select: { name: true, employeeType: true } },
+                corporateBusinessPartner: { select: { name: true, status: true } },
               },
             },
-            businessPartner: true,
-            tradeGroup: true,
+            businessPartner: { select: { name: true, status: true } },
+            tradeGroup: { select: { name: true, employeeType: true } },
           },
         },
-        appliedBusinessPartner: true,
-        effectiveDayType: true,
+        appliedBusinessPartner: { select: { name: true, status: true } },
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
       },
       orderBy: { date: 'asc' },
     });
@@ -723,7 +760,7 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
           employeeName: corp?.fullName || emp.callingName || '',
           tradeGroup: emp.tradeGroup?.name || corp?.tradeGroup?.name || '',
           businessPartner: effectiveBp?.name || corp?.corporateBusinessPartner?.name || '',
-          employeeType: corp?.employeeType || '',
+          employeeType: emp.tradeGroup?.employeeType || corp?.tradeGroup?.employeeType || '',
         });
       }
 
@@ -840,12 +877,12 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
     const dateTo = qStr(req.query.dateTo);
     const employeeQuery = qStr(req.query.employeeQuery);
     const businessPartner = qStr(req.query.businessPartner);
-    const workerType = qStr(req.query.workerType) || 'labor';
     const employeeType = qStr(req.query.employeeType);
     const statusFilter = resolveStatusFilter(qStr(req.query.status));
 
     const dateFilter = buildDateFilter(dateFrom, dateTo);
-    const empFilter = buildEmployeeFilter(workerType, businessPartner, employeeQuery, employeeType);
+    // BP Bill is only for external/subcontractor labors (exclude operators and internal labors)
+    const empFilter = buildEmployeeFilter('labor', businessPartner, employeeQuery, employeeType);
 
     const entries = await prisma.mF_OP_TimeEntry.findMany({
       where: {
@@ -853,22 +890,46 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
         status: statusFilter, 
         ...(dateFilter ? { date: dateFilter } : {}),
         ...(empFilter ? { employee: empFilter } : {}),
+        OR: [
+          { appliedBusinessPartnerId: { not: null } },
+          { employee: { businessPartnerId: { not: null } } },
+          { employee: { corporateEmployee: { corporateBusinessPartnerId: { not: null } } } },
+          { employee: { tradeGroup: { employeeType: 'SUPPLY' } } },
+          { employee: { corporateEmployee: { tradeGroup: { employeeType: 'SUPPLY' } } } },
+        ],
       },
-      include: {   
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
+        appliedDailyRate: true,
         employee: {
-          include: {
+          select: {
+            callingName: true,
+            status: true,
+            isOperator: true,
+            dailyRate: true,
+            businessPartnerId: true,
             corporateEmployee: {
-              include: {
-                tradeGroup: true,
-                corporateBusinessPartner: true,
+              select: {
+                employeeCode: true,
+                fullName: true,
+                status: true,
+                corporateBusinessPartnerId: true,
+                tradeGroup: { select: { name: true, employeeType: true } },
+                corporateBusinessPartner: { select: { name: true, status: true } },
               },
             },
-            businessPartner: true,
-            tradeGroup: true,
+            businessPartner: { select: { name: true, status: true } },
+            tradeGroup: { select: { name: true, employeeType: true } },
           },
         },
-        appliedBusinessPartner: true,
-        effectiveDayType: true,
+        appliedBusinessPartner: { select: { name: true, status: true } },
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
       },
       orderBy: { date: 'asc' },
     });
@@ -892,6 +953,9 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
     const bpMap = new Map<string, Map<string, EmpData>>();
 
     for (const entry of entries) {
+      if (entry.employee.isOperator) continue;
+      if (!entry.appliedBusinessPartner && !isEmployeeExternal(entry.employee)) continue;
+
       const dateKey = entry.date.toISOString().split('T')[0];
       const effectiveBp = entry.appliedBusinessPartner || entry.employee.businessPartner;
       const bpName = effectiveBp?.name || 'Direct / Maga';
@@ -917,9 +981,10 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
       const effectiveDailyRate = (entry.appliedDailyRate !== null && Number(entry.appliedDailyRate) > 0)
         ? Number(entry.appliedDailyRate)
         : Number(entry.employee.dailyRate || 0);
+      const empRateKey = `${empId}__${effectiveDailyRate}`;
 
-      if (!empMap.has(empId)) {
-        empMap.set(empId, {
+      if (!empMap.has(empRateKey)) {
+        empMap.set(empRateKey, {
           employeeId: empId,
           employeeCode: entry.employee.corporateEmployee.employeeCode || '',
           employeeName: entry.employee.corporateEmployee.fullName || entry.employee.callingName || '',
@@ -933,76 +998,8 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
           lockReason,
         });
       }
-      const empData = empMap.get(empId)!;
+      const empData = empMap.get(empRateKey)!;
       empData.dailyHours[dateKey] = (empData.dailyHours[dateKey] || 0) + hours;
-    }
-
-    // Also include operators if applicable
-    if (workerType === 'operator') {
-      const opEmployeeFilter = buildEmployeeFilter('operator', businessPartner, employeeQuery, employeeType);
-      const opAssignments = await prisma.mF_OP_DailyEquipmentAssignment.findMany({
-        where: {
-          dailySheet: {
-            projectId,
-            ...(dateFilter ? { date: dateFilter } : {}),
-          },
-          ...(opEmployeeFilter ? { operator: opEmployeeFilter } : {}),
-        },
-        include: {
-          dailySheet: { select: { date: true } },
-          operator: {
-            include: {
-              corporateEmployee: true,
-              businessPartner: true,
-              tradeGroup: true,
-            },
-          },
-          dailyLog: true,
-        },
-      });
-
-      for (const op of opAssignments) {
-        if (!op.operator) continue;
-        const dateKey = op.dailySheet.date.toISOString().split('T')[0];
-        const bpName = op.operator.businessPartner?.name || 'Direct / Maga';
-        const empId = op.operator.id;
-        const hours = Number(op.dailyLog?.workingHours || op.dailyLog?.netRunningHours || 8);
-
-        const isEmployeeActive = op.operator.status === 'active' && op.operator.corporateEmployee.status === 'active';
-        const isPartnerActive = !op.operator.businessPartner || op.operator.businessPartner.status === 'active';
-        const isPayable = isEmployeeActive && isPartnerActive;
-        const payrollStatus = isPayable ? 'PAYABLE' : 'HOLD_PENDING_HO_APPROVAL';
-        const lockReason = !isPayable
-          ? (!isEmployeeActive && !isPartnerActive
-              ? 'Both Operator and Business Partner pending Super Admin approval'
-              : !isEmployeeActive
-              ? 'Operator dossier pending Super Admin approval'
-              : 'Business Partner pending Super Admin approval')
-          : null;
-
-        if (!bpMap.has(bpName)) bpMap.set(bpName, new Map());
-        const empMap = bpMap.get(bpName)!;
-
-        if (!empMap.has(empId)) {
-          empMap.set(empId, {
-            employeeId: empId,
-            employeeCode: op.operator.corporateEmployee.employeeCode || '',
-            employeeName: op.operator.corporateEmployee.fullName || op.operator.callingName || '',
-            tradeGroup: op.operator.tradeGroup?.name || 'Operator',
-            dailyHours: {},
-            dailyRate: Number(op.operator.dailyRate) > 0 ? Number(op.operator.dailyRate) : 1600,
-            isEmployeeApproved: isEmployeeActive,
-            isPartnerApproved: isPartnerActive,
-            isPayable,
-            payrollStatus,
-            lockReason,
-          });
-        }
-        const empData = empMap.get(empId)!;
-        if (!empData.dailyHours[dateKey]) {
-          empData.dailyHours[dateKey] = hours;
-        }
-      }
     }
 
     // Collect all dates from all BPs and employees
@@ -1174,10 +1171,7 @@ function computeErpDayMetrics(groupEntries: any[], calendarMap?: Map<string, Day
       : 0;
 
   const effectiveForOt = shiftEffectiveHours > 0 ? shiftEffectiveHours : totalDayHours;
-  const isExternal = Boolean(
-    first.employee?.businessPartnerId ||
-    isExternalEmployeeType(first.employee?.corporateEmployee?.employeeType)
-  );
+  const isExternal = isEmployeeExternal(first.employee);
 
   let otHours = 0;
 
@@ -1236,24 +1230,44 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
     const matchesActivityFilter = (code: string): boolean =>
       !normalizedActivityFilter || code.trim().toUpperCase() === normalizedActivityFilter;
 
+    const statusFilter = resolveStatusFilter(qStr(req.query.status));
+
     const entries = await prisma.mF_OP_TimeEntry.findMany({
       where: {
         projectId,
-        status: 'approved',
+        status: statusFilter,
         ...(dateFilter ? { date: dateFilter } : {}),
         ...(activityFilter ?? {}),
         ...(empFilter ? { employee: empFilter } : {}),
       },
-      include: {
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        breakHours: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
+        remarks: true,
         employee: {
-          include: {
-            corporateEmployee: true,
+          select: {
+            callingName: true,
+            tradeGroup: { select: { employeeType: true } },
+            corporateEmployee: {
+              select: {
+                employeeCode: true,
+                fullName: true,
+                tradeGroup: { select: { employeeType: true } },
+              },
+            },
           },
         },
-        effectiveDayType: true,
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
         activitySplits: {
-          include: {
-            activityCode: true,
+          select: {
+            hours: true,
+            activityCode: { select: { code: true, description: true } },
           },
         },
       },
@@ -1281,7 +1295,10 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
 
     for (const [, groupEntries] of groups) {
       const first = groupEntries[0];
-      const empType = first.employee.corporateEmployee.employeeType || 'undefine';
+      const empType =
+        first.employee.tradeGroup?.employeeType ||
+        first.employee.corporateEmployee?.tradeGroup?.employeeType ||
+        'INTERNAL';
       const { dateKey, dayRule, idleHours, otHours } = computeErpDayMetrics(groupEntries, calendarMap);
       const { standardCap, isAllOvertime, label } = dayRule;
 
@@ -1391,9 +1408,18 @@ export const getReportFilterOptions = async (req: Request, res: Response): Promi
           ...(dateFilter ? { date: dateFilter } : {}),
           ...(empFilter ? { employee: empFilter } : {}),
         },
-        include: {
+        select: {
+          employeeId: true,
+          date: true,
+          inTime: true,
+          outTime: true,
+          breakHours: true,
+          shiftHours: true,
+          overtimeHours: true,
+          hours: true,
           activitySplits: {
-            include: {
+            select: {
+              hours: true,
               activityCode: {
                 select: { code: true, description: true },
               },
@@ -1493,23 +1519,33 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         ...(empFilter ? { employee: empFilter } : {}),
         ...(activityFilter ?? {}),
       },
-      include: {
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        breakHours: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
         employee: {
-          include: {
-            corporateEmployee: true,
-            businessPartner: true,
+          select: {
+            callingName: true,
+            corporateEmployee: { select: { employeeCode: true, fullName: true } },
+            businessPartner: { select: { name: true } },
           },
         },
-        appliedBusinessPartner: true,
-        effectiveDayType: true,
+        appliedBusinessPartner: { select: { name: true } },
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
         recordedBy: { select: { id: true, fullName: true, username: true } },
         dailySheet: {
-          include: {
+          select: {
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
         },
         activitySplits: {
-          include: {
+          select: {
+            hours: true,
             activityCode: { select: { id: true, code: true, description: true } },
           },
         },
@@ -1669,24 +1705,30 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
           },
           ...(opEmpFilter ? { operator: opEmpFilter } : {}),
         },
-        include: {
+        select: {
+          id: true,
+          operatorId: true,
           dailySheet: {
-            include: {
+            select: {
+              date: true,
               supervisor: { select: { id: true, fullName: true, username: true } },
             },
           },
           operator: {
-            include: {
-              corporateEmployee: true,
-              businessPartner: true,
+            select: {
+              callingName: true,
+              corporateEmployee: { select: { employeeCode: true, fullName: true } },
+              businessPartner: { select: { name: true } },
             },
           },
           equipment: {
-            include: {
-              corporateEquipment: true,
+            select: {
+              corporateEquipment: {
+                select: { standardEquipmentNumber: true, equipmentName: true, vehicleNo: true },
+              },
             },
           },
-          dailyLog: true,
+          dailyLog: { select: { workingHours: true, netRunningHours: true } },
         },
         orderBy: { dailySheet: { date: 'desc' } },
       });
@@ -1774,7 +1816,10 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         projectId,
         date: { gte: startDate, lte: endDate },
       },
-      include: { dayType: true },
+      select: {
+        date: true,
+        dayType: { select: { code: true, name: true, rateMultiplier: true } },
+      },
     });
     const calendarMap = buildCalendarMapFromDays(calendarDays);
     const holidayDateMap = new Map<string, string>();
@@ -1803,15 +1848,28 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
     }
     const empTypeCond = buildEmployeeTypeWhere(employeeType);
     if (empTypeCond) {
-      empWhere.corporateEmployee = empTypeCond;
+      empWhere.AND = [...(empWhere.AND || []), empTypeCond];
     }
 
     const employees = await prisma.mF_P_Employee.findMany({
       where: empWhere,
-      include: {
-        corporateEmployee: true,
-        businessPartner: true,
-        tradeGroup: true,
+      select: {
+        id: true,
+        callingName: true,
+        isOperator: true,
+        dailyRate: true,
+        businessPartnerId: true,
+        corporateEmployee: {
+          select: {
+            employeeCode: true,
+            fullName: true,
+            corporateBusinessPartnerId: true,
+            nicNo: true,
+            epfNo: true,
+          },
+        },
+        businessPartner: { select: { name: true } },
+        tradeGroup: { select: { name: true, employeeType: true } },
       },
       orderBy: [
         { isOperator: 'asc' },
@@ -1827,14 +1885,25 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         date: { gte: startDate, lte: endDate },
         ...(employeeId ? { employeeId } : {}),
       },
-      include: {
+      select: {
+        employeeId: true,
+        date: true,
+        inTime: true,
+        outTime: true,
+        shiftHours: true,
+        overtimeHours: true,
+        hours: true,
+        appliedDailyRate: true,
+        appliedBusinessPartnerId: true,
         equipment: {
-          include: {
-            corporateEquipment: true,
+          select: {
+            corporateEquipment: {
+              select: { standardEquipmentNumber: true, vehicleNo: true },
+            },
           },
         },
-        appliedBusinessPartner: true,
-        effectiveDayType: true,
+        appliedBusinessPartner: { select: { name: true } },
+        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
       },
     });
 
@@ -1847,14 +1916,17 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         },
         ...(employeeId ? { operatorId: employeeId } : {}),
       },
-      include: {
+      select: {
+        operatorId: true,
         dailySheet: { select: { date: true } },
         equipment: {
-          include: {
-            corporateEquipment: true,
+          select: {
+            corporateEquipment: {
+              select: { standardEquipmentNumber: true, vehicleNo: true },
+            },
           },
         },
-        dailyLog: true,
+        dailyLog: { select: { workingHours: true, netRunningHours: true } },
       },
     });
 
@@ -1911,6 +1983,7 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
 
       const days = [];
       let totalDays = 0;
+      let totalBasicPay = 0;
       let totalOtHours = 0;
       let totalOtPay = 0;
 
@@ -1983,8 +2056,13 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
           }
 
           dayOt = Math.round(sumOtHours * 100) / 100;
-          const dayOtRate = Math.round((dailyRateVal / 8 * dayRule.rateMultiplier) * 100) / 100;
+          const daySnapEntry = dayEntries.find(
+            (e) => e.appliedDailyRate !== null && Number(e.appliedDailyRate) > 0
+          );
+          const dayDailyRate = daySnapEntry ? Number(daySnapEntry.appliedDailyRate) : dailyRateVal;
+          const dayOtRate = Math.round((dayDailyRate / 8 * dayRule.rateMultiplier) * 100) / 100;
           totalDays += dayWorked;
+          totalBasicPay += dayWorked * dayDailyRate;
           totalOtHours += dayOt;
           totalOtPay += Math.round(dayOt * dayOtRate * 100) / 100;
         }
@@ -2008,7 +2086,7 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         continue;
       }
 
-      const basicPay = Math.round(totalDays * dailyRateVal * 100) / 100;
+      const basicPay = Math.round(totalBasicPay * 100) / 100;
       const otPay = Math.round(totalOtPay * 100) / 100;
       const allowances = 0;
       const otherEarnings = 0;
@@ -2194,22 +2272,42 @@ export const getEquipmentRunningChartReport = async (req: Request, res: Response
           ? { equipment: { condition: { equals: condition, mode: 'insensitive' } } }
           : {}),
       },
-      include: {
+      select: {
+        id: true,
+        equipmentId: true,
         dailySheet: {
-          include: {
+          select: {
+            date: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
         },
         equipment: {
-          include: {
-            corporateEquipment: true,
-            ownerPartner: true,
-            meterUnit: true,
+          select: {
+            condition: true,
+            meterUnitCode: true,
+            corporateEquipment: {
+              select: {
+                standardEquipmentNumber: true,
+                vehicleNo: true,
+                equipmentName: true,
+                unit: true,
+              },
+            },
           },
         },
         dailyLog: {
-          include: {
-            activities: true,
+          select: {
+            initialMeter: true,
+            finalMeter: true,
+            netRunningHours: true,
+            workingHours: true,
+            idleHours: true,
+            breakdownHours: true,
+            totalUtilization: true,
+            fuelLiters: true,
+            remarks: true,
+            status: true,
+            activities: { select: { utilization: true } },
           },
         },
       },
@@ -2315,7 +2413,10 @@ export const getEquipmentSummaryReport = async (req: Request, res: Response): Pr
           projectId,
           ...(dateFilter ? { date: dateFilter } : {}),
         },
-        include: { supervisor: { select: { fullName: true } } },
+        select: {
+          siteCode: true,
+          supervisor: { select: { fullName: true } },
+        },
         orderBy: { date: 'desc' },
       });
 
@@ -2345,15 +2446,32 @@ export const getEquipmentSummaryReport = async (req: Request, res: Response): Pr
           ? { condition: { equals: condition, mode: 'insensitive' } }
           : {}),
       },
-      include: {
-        corporateEquipment: true,
-        ownerPartner: true,
-        meterUnit: true,
+      select: {
+        id: true,
+        condition: true,
+        meterUnitCode: true,
+        corporateEquipment: {
+          select: {
+            standardEquipmentNumber: true,
+            vehicleNo: true,
+            equipmentName: true,
+            unit: true,
+            dailyRate: true,
+          },
+        },
+        ownerPartner: { select: { name: true } },
         dailyAssignments: {
           where: dateFilter ? { dailySheet: { date: dateFilter } } : undefined,
-          include: {
+          select: {
             dailyLog: {
-              include: { activities: true },
+              select: {
+                netRunningHours: true,
+                workingHours: true,
+                idleHours: true,
+                totalUtilization: true,
+                totalMileage: true,
+                activities: { select: { utilization: true } },
+              },
             },
           },
         },
@@ -2548,21 +2666,35 @@ export const getEquipmentErpUploadReport = async (req: Request, res: Response): 
             : {}),
         },
       },
-      include: {
+      select: {
         dailySheet: {
           select: { date: true, status: true },
         },
         equipment: {
-          include: {
-            corporateEquipment: true,
-            meterUnit: true,
+          select: {
+            condition: true,
+            meterUnitCode: true,
+            corporateEquipment: {
+              select: {
+                standardEquipmentNumber: true,
+                vehicleNo: true,
+                unit: true,
+              },
+            },
           },
         },
         dailyLog: {
-          include: {
+          select: {
+            unitCode: true,
+            totalMileage: true,
+            totalUtilization: true,
+            workingHours: true,
+            netRunningHours: true,
             activities: {
-              include: {
-                activityCode: true,
+              select: {
+                utilization: true,
+                hours: true,
+                activityCode: { select: { code: true } },
               },
             },
           },
@@ -2714,23 +2846,40 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
         employee: opEmpFilter,
         ...(dateFilter ? { date: dateFilter } : {}),
       },
-      include: {
+      select: {
+        date: true,
+        equipmentId: true,
+        overtimeHours: true,
+        shiftHours: true,
+        hours: true,
+        remarks: true,
         employee: {
-          include: {
-            corporateEmployee: true,
-            businessPartner: true,
+          select: {
+            id: true,
+            callingName: true,
+            corporateEmployee: { select: { employeeCode: true, fullName: true } },
           },
         },
         equipment: {
-          include: {
-            corporateEquipment: true,
+          select: {
+            condition: true,
+            meterUnitCode: true,
+            corporateEquipment: {
+              select: { standardEquipmentNumber: true, vehicleNo: true, unit: true },
+            },
           },
         },
         equipmentSplits: {
-          include: {
+          select: {
+            equipmentId: true,
+            hours: true,
             equipment: {
-              include: {
-                corporateEquipment: true,
+              select: {
+                condition: true,
+                meterUnitCode: true,
+                corporateEquipment: {
+                  select: { standardEquipmentNumber: true, vehicleNo: true, unit: true },
+                },
               },
             },
           },
@@ -2749,20 +2898,26 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
         },
         operator: opEmpFilter,
       },
-      include: {
+      select: {
+        equipmentId: true,
         dailySheet: { select: { date: true } },
         operator: {
-          include: {
-            corporateEmployee: true,
-            businessPartner: true,
+          select: {
+            id: true,
+            callingName: true,
+            corporateEmployee: { select: { employeeCode: true, fullName: true } },
           },
         },
         equipment: {
-          include: {
-            corporateEquipment: true,
+          select: {
+            condition: true,
+            meterUnitCode: true,
+            corporateEquipment: {
+              select: { standardEquipmentNumber: true, vehicleNo: true, unit: true },
+            },
           },
         },
-        dailyLog: true,
+        dailyLog: { select: { workingHours: true, netRunningHours: true, remarks: true } },
       },
       orderBy: { dailySheet: { date: 'asc' } },
     });
@@ -2810,7 +2965,14 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
     // Pre-fetch equipment in project to resolve split equipment IDs and codes
     const allProjectEquipment = await prisma.mF_P_Equipment.findMany({
       where: { projectId },
-      include: { corporateEquipment: true },
+      select: {
+        id: true,
+        condition: true,
+        meterUnitCode: true,
+        corporateEquipment: {
+          select: { standardEquipmentNumber: true, vehicleNo: true, unit: true },
+        },
+      },
     });
     const eqMap = new Map<string, typeof allProjectEquipment[0]>();
     for (const eq of allProjectEquipment) {
@@ -3101,7 +3263,9 @@ export const getSubcontractorDeductionReport = async (req: Request, res: Respons
 
     const splits = await prisma.mF_OP_LaborActivitySplit.findMany({
       where: splitWhere,
-      include: {
+      select: {
+        id: true,
+        hours: true,
         chargedBusinessPartner: {
           select: { id: true, code: true, name: true },
         },
@@ -3109,15 +3273,29 @@ export const getSubcontractorDeductionReport = async (req: Request, res: Respons
           select: { id: true, code: true, description: true },
         },
         timeEntry: {
-          include: {
-            effectiveDayType: true,
+          select: {
+            date: true,
+            inTime: true,
+            outTime: true,
+            shiftHours: true,
+            hours: true,
+            overtimeHours: true,
+            appliedDailyRate: true,
+            effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
             activitySplits: { select: { hours: true } },
             employee: {
-              include: {
+              select: {
+                id: true,
+                callingName: true,
+                dailyRate: true,
                 corporateEmployee: {
-                  select: { employeeCode: true, fullName: true, employeeType: true },
+                  select: {
+                    employeeCode: true,
+                    fullName: true,
+                    tradeGroup: { select: { employeeType: true } },
+                  },
                 },
-                tradeGroup: { select: { name: true } },
+                tradeGroup: { select: { name: true, employeeType: true } },
                 businessPartner: { select: { id: true, name: true, code: true } },
               },
             },
@@ -3232,7 +3410,7 @@ export const getSubcontractorDeductionReport = async (req: Request, res: Respons
         employeeId: emp.id,
         employeeCode: emp.corporateEmployee?.employeeCode || '',
         employeeName: emp.corporateEmployee?.fullName || emp.callingName || '',
-        employeeType: emp.employeeType || emp.corporateEmployee?.employeeType || 'INTERNAL',
+        employeeType: emp.tradeGroup?.employeeType || emp.corporateEmployee?.tradeGroup?.employeeType || 'INTERNAL',
         sourcePartnerCode: emp.businessPartner?.code || '',
         sourcePartner: emp.businessPartner?.name || 'Maga (Direct)',
         tradeGroup: emp.tradeGroup?.name || '',

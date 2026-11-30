@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { requireAuth } from '../middleware/authMiddleware';
 
 const router = Router();
 
@@ -67,6 +68,7 @@ const upload = multer({
 // POST /api/uploads/document — Upload single combined dossier document
 router.post(
   '/document',
+  requireAuth,
   upload.single('document'),
   (req: Request, res: Response): void => {
     try {

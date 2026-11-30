@@ -14,6 +14,7 @@
  *   - Clean Light Footer Bar with totals, pagination, and return link
  */
 import { useState, useMemo, useEffect } from 'react';
+import { getCrossTenantEmployeeStatus } from '../services/employeeService';
 import {
   RotateCw,
   X,
@@ -35,6 +36,7 @@ import {
 } from 'lucide-react';
 import { fetchCorporateEmployees, type CorporateEmployee } from '../../master-import/services/corporateMasterService';
 import type { CrossTenantStatus } from '../services/employeeService';
+import { formatEmployeeTypeLabel, isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeImportViewProps {
   onBack: () => void;
@@ -43,10 +45,12 @@ interface EmployeeImportViewProps {
   onTransfer: (item: CorporateEmployee, targetSiteName?: string, startDate?: string, remarks?: string) => Promise<void> | void;
 }
 
-// Helper to get registered BP Code or mark as Internal / none
+// Helper to get registered BP Code or mark as Internal / Foreign / none
 function getBPCode(item: CorporateEmployee): string {
   if (item.businessPartnerCode) return item.businessPartnerCode;
-  if (item.employeeType === 'internal') return 'Internal';
+  if (!isExternalEmployeeTypeClient(item.employeeType)) {
+    return formatEmployeeTypeLabel(item.employeeType);
+  }
   return '—';
 }
 
@@ -71,7 +75,6 @@ export default function EmployeeImportView({
       setCatalog(data);
       
       // Fetch cross-tenant status
-      const { getCrossTenantEmployeeStatus } = await import('../services/employeeService');
       const map = await getCrossTenantEmployeeStatus(
         data.map((c) => ({ code: c.employeeCode, nicNo: c.nicNo }))
       );

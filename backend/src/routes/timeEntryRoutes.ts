@@ -18,9 +18,10 @@ import {
   saveBulkEquipmentLogs,
   saveBulkLaborTimeEntries,
 } from '../controllers/timeEntryController';
-import { requireAdmin } from '../middleware/authMiddleware';
+import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 
 const router = Router();
+router.use(requireAuth);
 
 // Routes
 router.get('/assigned', getAssignedEmployees);

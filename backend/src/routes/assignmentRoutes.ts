@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAuth } from '../middleware/authMiddleware';
 import {
   getDailySheetStatusesForDate,
   getAssignmentsForDate,
@@ -19,6 +20,7 @@ import {
 } from '../controllers/assignmentController';
 
 const router = Router();
+router.use(requireAuth);
 
 // ── Daily Sheet Lock Statuses ─────────────────────────────────────────
 router.get('/sheet-statuses', getDailySheetStatusesForDate);

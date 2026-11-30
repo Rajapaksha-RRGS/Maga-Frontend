@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, Check, X, HardHat } from 'lucide-react';
+import { formatEmployeeTypeLabel, normalizeSkillLevelClient } from '../utils/employeeTypes';
 
 export interface TradeGroupOption {
   id: string;
   code: string;
   name: string;
+  employeeType?: string;
+  skillLevel?: string;
   standardDailyRate?: number;
   currency?: string;
 }
@@ -203,12 +206,17 @@ export default function SearchableTradeGroupSelect({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs text-violet-700 bg-violet-50 border border-violet-200/80 px-1.5 py-0.5 rounded">
+                        <span className="font-mono font-bold text-xs text-violet-700 bg-violet-50 border border-violet-200/80 px-1.5 py-0.5 rounded shrink-0">
                           {tg.code}
                         </span>
                         <span className="text-slate-800 font-medium truncate">
                           {tg.name}
                         </span>
+                        {tg.employeeType && (
+                          <span className="ml-auto shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                            {formatEmployeeTypeLabel(tg.employeeType)} · {normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
+                          </span>
+                        )}
                       </div>
                     </div>
 

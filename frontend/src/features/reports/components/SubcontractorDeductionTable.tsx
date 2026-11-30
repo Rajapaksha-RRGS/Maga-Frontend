@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Users, Clock, DollarSign, AlertCircle, Printer } from 'lucide-react';
+import { ChevronDown, ChevronRight, Users, Clock, AlertCircle, Printer } from 'lucide-react';
 import type { SubcontractorDeductionResponse } from '../services/reportService';
 import { useAuth } from '../../../context/AuthContext';
 import { printSubcontractorDeductionBill } from '../utils/printBpBill';
@@ -28,7 +28,7 @@ export default function SubcontractorDeductionTable({ data }: Props) {
   return (
     <div className="space-y-4">
       {/* Grand Summary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <Users size={14} className="text-red-600" />
@@ -38,29 +38,20 @@ export default function SubcontractorDeductionTable({ data }: Props) {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <Clock size={14} className="text-blue-600" />
-            <span>Normal Hours</span>
+            <Users size={14} className="text-blue-600" />
+            <span>Total Entries</span>
           </div>
           <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
-            {data.grandTotalNormalHours.toFixed(2)}h
+            {data.groups.reduce((sum, g) => sum + g.items.length, 0)}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <Clock size={14} className="text-amber-600" />
-            <span>OT Hours</span>
+            <span>Total Hours Worked</span>
           </div>
           <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
-            {data.grandTotalOtHours.toFixed(2)}h
-          </div>
-        </div>
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-bold text-red-700">
-            <DollarSign size={14} className="text-red-600" />
-            <span>Total Bill Deduction</span>
-          </div>
-          <div className="text-xl font-bold text-red-700 mt-1 font-mono">
-            LKR {fmtLkr(data.grandTotalDeduction)}
+            {data.grandTotalHours.toFixed(2)}h
           </div>
         </div>
       </div>
@@ -106,15 +97,9 @@ export default function SubcontractorDeductionTable({ data }: Props) {
 
                 <div className="flex items-center gap-4 text-xs">
                   <div className="text-right">
-                    <div className="text-slate-500">Total Hrs (N / OT)</div>
+                    <div className="text-slate-500">Total Hours Worked</div>
                     <div className="font-bold text-slate-900 font-mono">
-                      {grp.totalSplitHours.toFixed(2)}h ({grp.totalNormalHours.toFixed(2)} / {grp.totalOtHours.toFixed(2)})
-                    </div>
-                  </div>
-                  <div className="text-right pl-3 border-l border-red-200">
-                    <div className="text-red-700 font-semibold">Deduct from Bill</div>
-                    <div className="text-sm font-bold text-red-700 font-mono">
-                      LKR {fmtLkr(grp.totalDeductionAmount)}
+                      {grp.totalSplitHours.toFixed(2)}h
                     </div>
                   </div>
                   <span
@@ -163,12 +148,8 @@ export default function SubcontractorDeductionTable({ data }: Props) {
                         <th className="py-2.5 px-3">Employee</th>
                         <th className="py-2.5 px-3">Source</th>
                         <th className="py-2.5 px-3">Activity</th>
-                        <th className="py-2.5 px-3">In / Out</th>
-                        <th className="py-2.5 px-3 text-right">Split Hrs</th>
-                        <th className="py-2.5 px-3 text-right">Normal</th>
-                        <th className="py-2.5 px-3 text-right">OT</th>
-                        <th className="py-2.5 px-3 text-right">Daily Rate</th>
-                        <th className="py-2.5 px-3 text-right text-red-700">Deduction (LKR)</th>
+                        <th className="py-2.5 px-3 text-right">Hours Worked</th>
+                        <th className="py-2.5 px-3 text-right">Daily Rate (LKR)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -195,24 +176,17 @@ export default function SubcontractorDeductionTable({ data }: Props) {
                             <span className="font-mono font-semibold text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
                               {item.activityCode}
                             </span>
-                          </td>
-                          <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
-                            {item.inTime} – {item.outTime}
+                            {item.activityDescription && (
+                              <div className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[200px]">
+                                {item.activityDescription}
+                              </div>
+                            )}
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-semibold text-slate-900">
                             {item.splitHours.toFixed(2)}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-700">
-                            {item.normalHours.toFixed(2)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono text-amber-700">
-                            {item.otHours.toFixed(2)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-600">
+                          <td className="py-2 px-3 text-right font-mono font-semibold text-slate-700">
                             {fmtLkr(item.dailyRate)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-red-700">
-                            {fmtLkr(item.deductionAmount)}
                           </td>
                         </tr>
                       ))}

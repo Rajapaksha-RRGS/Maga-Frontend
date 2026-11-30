@@ -31,6 +31,7 @@ export interface Employee {
   tradeGroupId?: string;
   nicNo: string;
   dailyRate?: number;
+  hasSpecialRate?: boolean;
   epfNo?: string;
   isOperator?: boolean;
   licenseNo?: string;
@@ -57,6 +58,7 @@ export interface EmployeeFormData {
   tradeGroup: string;
   nicNo: string;
   dailyRate: number;
+  resetToTradeGroupRate?: boolean;
   epfNo?: string;
   isOperator?: boolean;
   licenseNo?: string;
@@ -93,10 +95,11 @@ function mapEmployee(raw: any): Employee {
     tradeGroupId: raw.tradeGroupId || raw.trade_group_id || undefined,
     nicNo: raw.nicNo || raw.nic_no || '',
     dailyRate: raw.dailyRate !== undefined && raw.dailyRate !== null ? Number(raw.dailyRate) : 0,
+    hasSpecialRate: Boolean(raw.hasSpecialRate),
     epfNo: raw.epfNo || raw.epf_no || '',
     isOperator: Boolean(raw.isOperator ?? raw.is_operator ?? (raw.tradeGroup?.toLowerCase() === 'operator')),
     licenseNo: raw.licenseNo || raw.license_no || undefined,
-    employeeType: raw.employeeType || (raw.businessPartnerId || raw.businessPartner ? 'EXTERNAL_SUPPLY' : 'INTERNAL'),
+    employeeType: raw.employeeType || (raw.businessPartnerId || raw.businessPartner ? 'SUPPLY' : 'INTERNAL'),
     skillLevel: raw.skillLevel || raw.skill_level || 'SKILLED',
     documentUrl: raw.documentUrl || raw.document_url || null,
     status: raw.status || 'active',

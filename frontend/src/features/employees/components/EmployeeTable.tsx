@@ -81,11 +81,21 @@ export default function EmployeeTable({ data, onRowClick, onToggleStatus }: Empl
         header: 'Daily Rate',
         accessor: 'dailyRate',
         render: (e) => (
-          <span className="font-semibold text-slate-800 tabular-nums font-mono text-xs"> 
-            {e.dailyRate != null
-              ? Number(e.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-              : '—'}
-          </span>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-semibold text-slate-800 tabular-nums font-mono text-xs">
+              {e.dailyRate != null
+                ? Number(e.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '—'}
+            </span>
+            {e.hasSpecialRate && (
+              <span
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
+                title="Custom special daily rate"
+              >
+                Special
+              </span>
+            )}
+          </div>
         ),
       },
       {

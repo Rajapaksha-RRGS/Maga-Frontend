@@ -86,6 +86,7 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
     if (path.includes('/super-admin/business-partners')) return 'Business Partners';
     if (path.includes('/super-admin/equipment')) return 'Global Equipment Master';
     if (path.includes('/super-admin/trade-groups')) return 'Trade Groups';
+    if (path.includes('/super-admin/price-model')) return 'Project Price Model';
     if (path.includes('/super-admin/activity-codes')) return 'Activity Codes';
     if (path.includes('/super-admin/transfers')) return 'Inter-Project Transfers';
     if (path.includes('/super-admin/settings')) return 'System Settings';

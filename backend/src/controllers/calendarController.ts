@@ -1,4 +1,4 @@
-import { isExternalEmployeeType } from '../utils/tradeRateHelper';
+import { isEmployeeExternal } from '../utils/tradeRateHelper';
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
@@ -24,19 +24,51 @@ function deriveCode(codeOrName: string): string {
   return 'NORMAL';
 }
 
+let dayTypesSeeded = false;
+let seedDayTypesPromise: Promise<void> | null = null;
+
 async function ensureSeedDayTypes(): Promise<void> {
-  for (const dt of DEFAULT_DAY_TYPES) {
-    await prisma.mF_G_DayType.upsert({
-      where: { code: dt.code },
-      // Do not overwrite DB-configured rateMultiplier on existing rows
-      update: {},
-      create: {
+  if (dayTypesSeeded) return;
+  if (seedDayTypesPromise) {
+    await seedDayTypesPromise;
+    return;
+  }
+
+  seedDayTypesPromise = (async () => {
+    await prisma.mF_G_DayType.createMany({
+      data: DEFAULT_DAY_TYPES.map((dt) => ({
         code: dt.code,
         name: dt.name,
         rateMultiplier: dt.rateMultiplier,
-      },
+      })),
+      skipDuplicates: true,
     });
+    dayTypesSeeded = true;
+  })();
+
+  try {
+    await seedDayTypesPromise;
+  } finally {
+    seedDayTypesPromise = null;
   }
+}
+
+const DAY_TYPES_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedDayTypes: Awaited<ReturnType<typeof prisma.mF_G_DayType.findMany>> | null = null;
+let cachedDayTypesAt = 0;
+
+async function getCachedDayTypes() {
+  await ensureSeedDayTypes();
+  const now = Date.now();
+  if (cachedDayTypes && now - cachedDayTypesAt < DAY_TYPES_CACHE_TTL_MS) {
+    return cachedDayTypes;
+  }
+  const rows = await prisma.mF_G_DayType.findMany({
+    orderBy: { rateMultiplier: 'asc' },
+  });
+  cachedDayTypes = rows;
+  cachedDayTypesAt = now;
+  return rows;
 }
 
 function parseCalendarDate(dateStr: string): Date {
@@ -108,7 +140,13 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
       employee: {
         select: {
           businessPartnerId: true,
-          corporateEmployee: { select: { employeeType: true } },
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
         },
       },
     },
@@ -117,10 +155,7 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
   if (entriesToUpdate.length > 0) {
     for (const entry of entriesToUpdate) {
       const netHours = Number(entry.shiftHours ?? entry.hours) || 0;
-      const isExternal = Boolean(
-        entry.employee?.businessPartnerId ||
-        isExternalEmployeeType(entry.employee?.corporateEmployee?.employeeType)
-      );
+      const isExternal = isEmployeeExternal(entry.employee);
       let otHours = 0;
 
       if (netHours <= 0) {
@@ -157,10 +192,7 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
 // 1. GET /api/calendar/day-types — List all day types
 export const getDayTypes = async (_req: Request, res: Response): Promise<void> => {
   try {
-    await ensureSeedDayTypes();
-    const dayTypes = await prisma.mF_G_DayType.findMany({
-      orderBy: { rateMultiplier: 'asc' },
-    });
+    const dayTypes = await getCachedDayTypes();
 
     const formatted = dayTypes.map((dt) => ({
       id: dt.id,
@@ -188,8 +220,6 @@ export const getCalendarMonth = async (req: Request, res: Response): Promise<voi
       (req.query.tenantId as string) ||
       (await getDefaultTenantId());
 
-    await ensureSeedDayTypes();
-
     const year = parseInt(req.query.year as string, 10) || new Date().getFullYear();
     const month = parseInt(req.query.month as string, 10) ?? new Date().getMonth();
 
@@ -197,21 +227,27 @@ export const getCalendarMonth = async (req: Request, res: Response): Promise<voi
     const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     const endDate = new Date(Date.UTC(year, month, daysInMonth, 23, 59, 59));
 
-    const allTypes = await prisma.mF_G_DayType.findMany();
+    const [allTypes, savedDays] = await Promise.all([
+      getCachedDayTypes(),
+      prisma.mF_P_CalendarDay.findMany({
+        where: {
+          projectId,
+          date: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+        select: {
+          date: true,
+          dayTypeId: true,
+          remarks: true,
+        },
+      }),
+    ]);
+
     const normalType = allTypes.find((t) => deriveCode(t.code) === 'NORMAL') || allTypes[0];
     const satType = allTypes.find((t) => deriveCode(t.code) === 'SATURDAY') || normalType;
     const sunType = allTypes.find((t) => deriveCode(t.code) === 'SUNDAY') || normalType;
-
-    const savedDays = await prisma.mF_P_CalendarDay.findMany({
-      where: {
-        projectId,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      include: { dayType: true },
-    });
 
     const savedMap = new Map<string, { dayTypeId: string; remarks: string | null }>();
     savedDays.forEach((sd) => {

@@ -50,16 +50,19 @@ model MF_G_BusinessPartner {
 }
 
 model MF_G_TradeGroup {
-  id        String   @id @default(uuid()) @map("trade_group_id")
-  code      String   @unique
-  name      String
-  status    String   @default("active")
-  createdAt DateTime @default(now()) @map("created_at")
+  id           String       @id @default(uuid()) @map("trade_group_id")
+  code         String       @unique
+  name         String
+  employeeType EmployeeType @default(INTERNAL) @map("employee_type")
+  skillLevel   SkillLevel   @default(SKILLED) @map("skill_level")
+  status       String       @default("active")
+  createdAt    DateTime     @default(now()) @map("created_at")
 
   corporateEmployees MF_G_Employee[]
   employees          MF_P_Employee[]
-  projectTradeRates  MF_P_TradeRate[]
+  internalTradeRates MF_P_InternalTradeRate[]
 
+  @@index([employeeType])
   @@map("MF_G_TRADE_GROUP")
 }
 
@@ -98,24 +101,21 @@ model MF_G_Employee {
   tradeGroupId               String   @map("trade_group_id")
   dailyRate                  Decimal? @map("daily_rate") @db.Decimal(12, 2)
   isOperator                 Boolean  @default(false) @map("is_operator")
-  epfNo                      String?      @map("epf_no")
-  employeeType               EmployeeType @default(INTERNAL) @map("employee_type")
-  skillLevel                 SkillLevel   @default(SKILLED) @map("skill_level")
-  corporateBusinessPartnerId String?      @map("business_partner_id")
+  epfNo                      String?  @map("epf_no")
+  corporateBusinessPartnerId String?  @map("business_partner_id")
   currentProjectId           String?  @map("current_project_id")
   documentUrl                String?  @map("document_url")
   status                     String   @default("active")
   createdAt                  DateTime @default(now()) @map("created_at")
 
-  tradeGroup               MF_G_TradeGroup        @relation(fields: [tradeGroupId], references: [id])
-  corporateBusinessPartner MF_G_BusinessPartner? @relation(fields: [corporateBusinessPartnerId], references: [id])
-  currentProject           MF_P_Project?          @relation("EmployeeCurrentProject", fields: [currentProjectId], references: [id], onDelete: SetNull)
+  tradeGroup               MF_G_TradeGroup         @relation(fields: [tradeGroupId], references: [id])
+  corporateBusinessPartner MF_G_BusinessPartner?   @relation(fields: [corporateBusinessPartnerId], references: [id])
+  currentProject           MF_P_Project?           @relation("EmployeeCurrentProject", fields: [currentProjectId], references: [id], onDelete: SetNull)
   projectEmployees         MF_P_Employee[]
   transfers                MF_G_EmployeeTransfer[]
 
   @@index([tradeGroupId])
   @@index([corporateBusinessPartnerId])
-  @@index([employeeType])
   @@index([currentProjectId])
   @@map("MF_G_EMPLOYEE")
 }
@@ -244,8 +244,9 @@ model MF_P_Project {
 
   // Site Operations & Resources
   users          MF_P_User[]
-  employees      MF_P_Employee[]
-  tradeRates     MF_P_TradeRate[]
+  employees          MF_P_Employee[]
+  tradeRate          MF_P_TradeRate?
+  internalTradeRates MF_P_InternalTradeRate[]
   equipment      MF_P_Equipment[]
   activityCodes  MF_P_ActivityCode[]
   calendarDays   MF_P_CalendarDay[]
@@ -288,11 +289,10 @@ model MF_P_Employee {
   projectId           String   @map("project_id")
   corporateEmployeeId String   @map("corporate_employee_id")
   callingName         String?  @map("calling_name")
-  tradeGroupId        String?      @map("trade_group_id")
-  businessPartnerId   String?      @map("business_partner_id")
-  employeeType        EmployeeType @default(INTERNAL) @map("employee_type")
-  skillLevel          SkillLevel   @default(SKILLED) @map("skill_level")
-  dailyRate           Decimal      @default(1400.00) @map("daily_rate") @db.Decimal(10, 2)
+  tradeGroupId        String?  @map("trade_group_id")
+  businessPartnerId   String?  @map("business_partner_id")
+  dailyRate           Decimal  @default(1400.00) @map("daily_rate") @db.Decimal(10, 2)
+  hasSpecialRate      Boolean  @default(false) @map("has_special_rate")
   isOperator          Boolean  @default(false) @map("is_operator")
   status              String   @default("active")
   createdAt           DateTime @default(now()) @map("created_at")
@@ -589,9 +589,8 @@ model MF_OP_OperatorEquipmentSplit {
 
 enum EmployeeType {
   INTERNAL
+  SUPPLY
   FOREIGN
-  EXTERNAL_SUPPLY
-  EXTERNAL_SUBCONTRACTOR
 }
 
 enum SkillLevel {
@@ -600,19 +599,27 @@ enum SkillLevel {
 }
 
 model MF_P_TradeRate {
-  id                       String   @id @default(uuid()) @map("project_trade_rate_id")
-  projectId                String   @map("project_id")
-  tradeGroupId             String   @map("trade_group_id")
-  internalSkilledRate      Decimal  @default(0.00) @map("internal_skilled_rate") @db.Decimal(10, 2)
-  internalUnskilledRate    Decimal  @default(0.00) @map("internal_unskilled_rate") @db.Decimal(10, 2)
-  foreignSkilledRate       Decimal  @default(0.00) @map("foreign_skilled_rate") @db.Decimal(10, 2)
-  foreignUnskilledRate     Decimal  @default(0.00) @map("foreign_unskilled_rate") @db.Decimal(10, 2)
-  supplySkilledRate        Decimal  @default(0.00) @map("supply_skilled_rate") @db.Decimal(10, 2)
-  supplyUnskilledRate      Decimal  @default(0.00) @map("supply_unskilled_rate") @db.Decimal(10, 2)
-  subcontractorSkilledRate   Decimal @default(0.00) @map("subcontractor_skilled_rate") @db.Decimal(10, 2)
-  subcontractorUnskilledRate Decimal @default(0.00) @map("subcontractor_unskilled_rate") @db.Decimal(10, 2)
-  createdAt                DateTime @default(now()) @map("created_at")
-  updatedAt                DateTime @updatedAt @map("updated_at")
+  id                   String   @id @default(uuid()) @map("project_trade_rate_id")
+  projectId            String   @unique @map("project_id")
+  supplySkilledRate    Decimal  @default(0.00) @map("supply_skilled_rate") @db.Decimal(10, 2)
+  supplyUnskilledRate  Decimal  @default(0.00) @map("supply_unskilled_rate") @db.Decimal(10, 2)
+  foreignSkilledRate   Decimal  @default(0.00) @map("foreign_skilled_rate") @db.Decimal(10, 2)
+  foreignUnskilledRate Decimal  @default(0.00) @map("foreign_unskilled_rate") @db.Decimal(10, 2)
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  project MF_P_Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("MF_L_TRADE_RATE")
+}
+
+model MF_P_InternalTradeRate {
+  id           String   @id @default(uuid()) @map("internal_trade_rate_id")
+  projectId    String   @map("project_id")
+  tradeGroupId String   @map("trade_group_id")
+  dailyRate    Decimal  @default(0.00) @map("daily_rate") @db.Decimal(10, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   project    MF_P_Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tradeGroup MF_G_TradeGroup @relation(fields: [tradeGroupId], references: [id], onDelete: Cascade)
@@ -620,5 +627,5 @@ model MF_P_TradeRate {
   @@unique([projectId, tradeGroupId])
   @@index([projectId])
   @@index([tradeGroupId])
-  @@map("MF_L_TRADE_RATE")
+  @@map("MF_L_INTERNAL_TRADE_RATE")
 }

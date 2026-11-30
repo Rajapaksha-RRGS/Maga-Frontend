@@ -1,17 +1,14 @@
-export type EmployeeTypeValue =
-  | 'INTERNAL'
-  | 'FOREIGN'
-  | 'EXTERNAL_SUPPLY'
-  | 'EXTERNAL_SUBCONTRACTOR';
+export type EmployeeTypeValue = 'INTERNAL' | 'SUPPLY' | 'FOREIGN';
 
 export type SkillLevelValue = 'SKILLED' | 'UNSKILLED';
 
-export const EMPLOYEE_TYPE_OPTIONS: { value: EmployeeTypeValue; label: string; shortLabel: string }[] = [
+export const TRADE_GROUP_TYPE_OPTIONS: { value: EmployeeTypeValue; label: string; shortLabel: string }[] = [
   { value: 'INTERNAL', label: 'Internal (Direct)', shortLabel: 'Internal' },
+  { value: 'SUPPLY', label: 'Supply Labor', shortLabel: 'Supply' },
   { value: 'FOREIGN', label: 'Foreign Worker', shortLabel: 'Foreign' },
-  { value: 'EXTERNAL_SUPPLY', label: 'External — Supply Labor', shortLabel: 'Supply' },
-  { value: 'EXTERNAL_SUBCONTRACTOR', label: 'External — Subcontractor', shortLabel: 'Subcontractor' },
 ];
+
+export const EMPLOYEE_TYPE_OPTIONS = TRADE_GROUP_TYPE_OPTIONS;
 
 export const SKILL_LEVEL_OPTIONS: { value: SkillLevelValue; label: string }[] = [
   { value: 'SKILLED', label: 'Skilled' },
@@ -21,8 +18,7 @@ export const SKILL_LEVEL_OPTIONS: { value: SkillLevelValue; label: string }[] = 
 export function normalizeEmployeeTypeClient(raw?: string | null): EmployeeTypeValue {
   const val = String(raw ?? '').trim().toUpperCase();
   if (val === 'FOREIGN') return 'FOREIGN';
-  if (val === 'EXTERNAL_SUPPLY' || val === 'SUPPLY' || val === 'EXTERNAL') return 'EXTERNAL_SUPPLY';
-  if (val === 'EXTERNAL_SUBCONTRACTOR' || val === 'SUBCONTRACTOR') return 'EXTERNAL_SUBCONTRACTOR';
+  if (val === 'SUPPLY') return 'SUPPLY';
   return 'INTERNAL';
 }
 
@@ -31,46 +27,44 @@ export function normalizeSkillLevelClient(raw?: string | null): SkillLevelValue 
 }
 
 export function isExternalEmployeeTypeClient(type?: string | null): boolean {
+  return normalizeEmployeeTypeClient(type) === 'SUPPLY';
+}
+
+export function isPriceModelEmployeeTypeClient(type?: string | null): boolean {
   const normalized = normalizeEmployeeTypeClient(type);
-  return normalized === 'EXTERNAL_SUPPLY' || normalized === 'EXTERNAL_SUBCONTRACTOR';
+  return normalized === 'SUPPLY' || normalized === 'FOREIGN';
 }
 
 export function formatEmployeeTypeLabel(type?: string | null): string {
   const normalized = normalizeEmployeeTypeClient(type);
-  return EMPLOYEE_TYPE_OPTIONS.find((o) => o.value === normalized)?.shortLabel || 'Internal';
+  return TRADE_GROUP_TYPE_OPTIONS.find((o) => o.value === normalized)?.shortLabel || 'Internal';
 }
 
-export interface ProjectTradeRateRow {
-  tradeGroupId: string;
-  tradeGroupCode: string;
-  tradeGroupName: string;
-  internalSkilledRate: number;
-  internalUnskilledRate: number;
-  foreignSkilledRate: number;
-  foreignUnskilledRate: number;
+export interface ProjectPriceModel {
+  id?: string | null;
+  projectId?: string;
   supplySkilledRate: number;
   supplyUnskilledRate: number;
-  subcontractorSkilledRate: number;
-  subcontractorUnskilledRate: number;
+  foreignSkilledRate: number;
+  foreignUnskilledRate: number;
+  updatedAt?: string | null;
 }
 
 export function pickProjectTradeRateClient(
-  row: ProjectTradeRateRow | undefined,
-  employeeType: EmployeeTypeValue,
-  skillLevel: SkillLevelValue
-): number {
-  if (!row) return 0;
-  const skilled = skillLevel !== 'UNSKILLED';
-  switch (employeeType) {
-    case 'INTERNAL':
-      return Number(skilled ? row.internalSkilledRate : row.internalUnskilledRate) || 0;
+  priceModel: ProjectPriceModel | null | undefined,
+  employeeType?: EmployeeTypeValue | string | null,
+  skillLevel?: SkillLevelValue | string | null
+): number | null {
+  if (!priceModel) return null;
+  const normalized = normalizeEmployeeTypeClient(employeeType);
+  const skilled = normalizeSkillLevelClient(skillLevel) !== 'UNSKILLED';
+  switch (normalized) {
+    case 'SUPPLY':
+      return Number(skilled ? priceModel.supplySkilledRate : priceModel.supplyUnskilledRate) || 0;
     case 'FOREIGN':
-      return Number(skilled ? row.foreignSkilledRate : row.foreignUnskilledRate) || 0;
-    case 'EXTERNAL_SUPPLY':
-      return Number(skilled ? row.supplySkilledRate : row.supplyUnskilledRate) || 0;
-    case 'EXTERNAL_SUBCONTRACTOR':
-      return Number(skilled ? row.subcontractorSkilledRate : row.subcontractorUnskilledRate) || 0;
+      return Number(skilled ? priceModel.foreignSkilledRate : priceModel.foreignUnskilledRate) || 0;
+    case 'INTERNAL':
     default:
-      return 0;
+      return null;
   }
 }

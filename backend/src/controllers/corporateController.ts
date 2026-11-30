@@ -7,9 +7,13 @@ import {
   normalizeEmployeeType,
   normalizeSkillLevel,
   isExternalEmployeeType,
+  isPriceModelEmployeeType,
   resolveProjectTradeRate,
+  resolveSiteEmployeeDailyRate,
   validateProjectTradeRatesPayload,
   saveProjectTradeRatesAndSyncEmployees,
+  validateTimeEntrySyncOptions,
+  getProjectInternalTradeRatesList,
 } from '../utils/tradeRateHelper';
 import {
   sendTransferRequestedEmail,
@@ -450,6 +454,7 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
       }
 
       // 4. Upsert into target site
+      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corpEmp);
       await tx.mF_P_Employee.upsert({
         where: {
           projectId_corporateEmployeeId: {
@@ -460,7 +465,7 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
         update: {
           callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
           status: 'active',
-          dailyRate: corpEmp.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corpEmp.tradeGroupId,
         },
         create: {
@@ -468,7 +473,7 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
           corporateEmployeeId,
           callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
           status: 'active',
-          dailyRate: corpEmp.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corpEmp.tradeGroupId,
         },
       });
@@ -838,6 +843,7 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
       }
 
       // 4. Activate / Upsert into target site
+      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
       await tx.mF_P_Employee.upsert({
         where: {
           projectId_corporateEmployeeId: {
@@ -848,7 +854,7 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
         update: {
           callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
-          dailyRate: corporateEmployee.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
           businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
           isOperator: corporateEmployee.isOperator,
@@ -858,7 +864,7 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
           corporateEmployeeId,
           callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
-          dailyRate: corporateEmployee.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
           businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
           isOperator: corporateEmployee.isOperator,
@@ -1149,6 +1155,7 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
       }
 
       // 4. Activate / Upsert into target site
+      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
       await tx.mF_P_Employee.upsert({
         where: {
           projectId_corporateEmployeeId: {
@@ -1159,7 +1166,7 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
         update: {
           callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
-          dailyRate: corporateEmployee.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
           businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
           isOperator: corporateEmployee.isOperator,
@@ -1169,7 +1176,7 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
           corporateEmployeeId,
           callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
-          dailyRate: corporateEmployee.dailyRate ?? 1400.0,
+          dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
           businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
           isOperator: corporateEmployee.isOperator,
@@ -1298,7 +1305,7 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
 // ── 4. GET /api/corporate/employees ───────────────────────────────────────────
 export const getCorporateEmployees = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { search, tradeGroupId, status, employeeType } = req.query;
+    const { search, tradeGroupId, status, employeeType, page, limit } = req.query;
 
     const where: any = {};
     if (status && status !== 'all') {
@@ -1308,7 +1315,7 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
       where.tradeGroupId = tradeGroupId;
     }
     if (employeeType && employeeType !== 'all') {
-      where.employeeType = employeeType;
+      where.tradeGroup = { employeeType: normalizeEmployeeType(String(employeeType)) };
     }
     if (search && typeof search === 'string' && search.trim()) {
       const q = search.trim();
@@ -1319,22 +1326,39 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
       ];
     }
 
+    const usePagination = page !== undefined || limit !== undefined;
+    const pageNum = Math.max(1, parseInt(String(page || '1'), 10) || 1);
+    const limitNum = Math.min(500, Math.max(1, parseInt(String(limit || '50'), 10) || 50));
+
     const [items, total] = await Promise.all([
       prisma.mF_G_Employee.findMany({
         where,
-        include: {
-          tradeGroup: { select: { id: true, code: true, name: true } },
-          corporateBusinessPartner: { select: { id: true, code: true, name: true } },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          nicNo: true,
+          epfNo: true,
+          dailyRate: true,
+          isOperator: true,
+          status: true,
+          tradeGroupId: true,
+          corporateBusinessPartnerId: true,
+          currentProjectId: true,
+          documentUrl: true,
+          tradeGroup: { select: { code: true, name: true, employeeType: true, skillLevel: true } },
+          corporateBusinessPartner: { select: { code: true, name: true } },
           currentProject: { select: { id: true, projectCode: true, projectName: true } },
           projectEmployees: {
             where: { status: 'active' },
+            take: 1,
             select: {
-              projectId: true,
               project: { select: { id: true, projectCode: true, projectName: true } },
             },
           },
         },
         orderBy: { employeeCode: 'asc' },
+        ...(usePagination ? { skip: (pageNum - 1) * limitNum, take: limitNum } : {}),
       }),
       prisma.mF_G_Employee.count({ where }),
     ]);
@@ -1351,19 +1375,22 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
       tradeGroupId: emp.tradeGroupId,
       tradeGroup: emp.tradeGroup?.name || 'General Labour',
       tradeGroupCode: emp.tradeGroup?.code || '',
-      employeeType: emp.employeeType,
-      skillLevel: emp.skillLevel,
+      employeeType: emp.tradeGroup?.employeeType || EmployeeType.INTERNAL,
+      skillLevel: emp.tradeGroup?.skillLevel || SkillLevel.SKILLED,
       businessPartnerId: emp.corporateBusinessPartnerId,
       businessPartner: emp.corporateBusinessPartner?.name || 'Mäga Engineering (Direct)',
       businessPartnerCode: emp.corporateBusinessPartner?.code || '',
       currentProjectId: emp.currentProjectId || null,
       currentProject: emp.currentProject || null,
-      currentWorkingProject: emp.currentProject?.projectCode || null,
       activeProject: emp.projectEmployees[0]?.project || null,
       documentUrl: emp.documentUrl || null,
     }));
 
-    res.json({ items: formatted, total });
+    res.json(
+      usePagination
+        ? { items: formatted, total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) }
+        : { items: formatted, total }
+    );
   } catch (error) {
     console.error('Error fetching corporate employees:', error);
     res.status(500).json({ error: 'Failed to fetch corporate employees' });
@@ -1381,8 +1408,6 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
       tradeGroupId,
       dailyRate,
       isOperator,
-      employeeType,
-      skillLevel,
       corporateBusinessPartnerId,
       currentProjectId,
       currentWorkingProject,
@@ -1393,11 +1418,25 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
       return;
     }
 
-    const resolvedType = normalizeEmployeeType(employeeType, Boolean(corporateBusinessPartnerId));
-    const resolvedSkill = normalizeSkillLevel(skillLevel);
+    if (!tradeGroupId || !String(tradeGroupId).trim()) {
+      res.status(400).json({ error: 'Trade Group is strictly required. An employee must belong to a Trade Group.' });
+      return;
+    }
+    const targetTradeGroupId = String(tradeGroupId).trim();
+
+    const tradeGroup = await prisma.mF_G_TradeGroup.findUnique({
+      where: { id: targetTradeGroupId },
+      select: { id: true, employeeType: true, skillLevel: true },
+    });
+    if (!tradeGroup) {
+      res.status(400).json({ error: 'Selected Trade Group was not found.' });
+      return;
+    }
+
+    const resolvedType = tradeGroup.employeeType;
     const isExt = isExternalEmployeeType(resolvedType);
     if (isExt && !corporateBusinessPartnerId) {
-      res.status(400).json({ error: 'Business Partner is required for external supply/subcontractor employees' });
+      res.status(400).json({ error: 'Business Partner is required for Supply trade group employees' });
       return;
     }
     const finalBpId = isExt ? corporateBusinessPartnerId : null;
@@ -1421,12 +1460,6 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
       return;
     }
 
-    if (!tradeGroupId || !String(tradeGroupId).trim()) {
-      res.status(400).json({ error: 'Trade Group is strictly required. An employee must belong to a Trade Group.' });
-      return;
-    }
-    const targetTradeGroupId = String(tradeGroupId).trim();
-
     // Resolve project relation
     const targetProjectInput = currentProjectId || currentWorkingProject;
     let resolvedProjectId: string | null = null;
@@ -1443,6 +1476,11 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
       }
     }
 
+    const manualRateNum =
+      dailyRate !== undefined && dailyRate !== null && dailyRate !== '' && !isNaN(Number(dailyRate))
+        ? Number(dailyRate)
+        : null;
+
     const created = await prisma.mF_G_Employee.create({
       data: {
         employeeCode: employeeCode.trim().toUpperCase(),
@@ -1450,10 +1488,8 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
         nicNo: nicNo.trim().toUpperCase(),
         epfNo: epfNo ? epfNo.trim() : null,
         tradeGroupId: targetTradeGroupId,
-        dailyRate: null,
+        dailyRate: !isPriceModelEmployeeType(resolvedType) ? manualRateNum : null,
         isOperator: Boolean(isOperator),
-        employeeType: resolvedType,
-        skillLevel: resolvedSkill,
         corporateBusinessPartnerId: finalBpId,
         currentProjectId: resolvedProjectId,
         documentUrl: req.body.documentUrl || null,
@@ -1467,13 +1503,12 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
 
     // If project was resolved, auto-provision to site
     if (resolvedProjObj) {
-      const projectRate = await resolveProjectTradeRate(
-        resolvedProjObj.id,
-        created.tradeGroupId,
-        resolvedType,
-        resolvedSkill
-      );
-      const resolvedSiteRate = projectRate ?? 0;
+      const projectRate = isPriceModelEmployeeType(resolvedType)
+        ? await resolveProjectTradeRate(resolvedProjObj.id, created.tradeGroupId)
+        : null;
+      const resolvedSiteRate = isPriceModelEmployeeType(resolvedType)
+        ? (projectRate ?? manualRateNum ?? 0)
+        : (manualRateNum ?? 0);
 
       await prisma.mF_P_Employee.upsert({
         where: {
@@ -1482,41 +1517,37 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
             corporateEmployeeId: created.id,
           },
         },
-          update: {
-            status: 'active',
-            callingName: fullName.trim().split(' ')[0],
-            dailyRate: resolvedSiteRate,
-            tradeGroupId: created.tradeGroupId,
-            employeeType: resolvedType,
-            skillLevel: resolvedSkill,
-            businessPartnerId: finalBpId,
-            isOperator: Boolean(isOperator),
-          },
-          create: {
-            projectId: resolvedProjObj.id,
-            corporateEmployeeId: created.id,
-            callingName: fullName.trim().split(' ')[0],
-            status: 'active',
-            dailyRate: resolvedSiteRate,
-            tradeGroupId: created.tradeGroupId,
-            employeeType: resolvedType,
-            skillLevel: resolvedSkill,
-            businessPartnerId: finalBpId,
-            isOperator: Boolean(isOperator),
-          },
-        });
+        update: {
+          status: 'active',
+          callingName: fullName.trim().split(' ')[0],
+          dailyRate: resolvedSiteRate,
+          tradeGroupId: created.tradeGroupId,
+          businessPartnerId: finalBpId,
+          isOperator: Boolean(isOperator),
+        },
+        create: {
+          projectId: resolvedProjObj.id,
+          corporateEmployeeId: created.id,
+          callingName: fullName.trim().split(' ')[0],
+          status: 'active',
+          dailyRate: resolvedSiteRate,
+          tradeGroupId: created.tradeGroupId,
+          businessPartnerId: finalBpId,
+          isOperator: Boolean(isOperator),
+        },
+      });
 
-        await prisma.mF_G_EmployeeTransfer.create({
-          data: {
-            corporateEmployeeId: created.id,
-            fromProjectId: null,
-            toProjectId: resolvedProjObj.id,
-            startDate: new Date(),
-            status: 'active',
-            remarks: 'Initial assignment upon employee registration',
-          },
-        });
-      }
+      await prisma.mF_G_EmployeeTransfer.create({
+        data: {
+          corporateEmployeeId: created.id,
+          fromProjectId: null,
+          toProjectId: resolvedProjObj.id,
+          startDate: new Date(),
+          status: 'active',
+          remarks: 'Initial assignment upon employee registration',
+        },
+      });
+    }
 
     res.status(201).json({
       success: true,
@@ -1540,8 +1571,6 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
       tradeGroupId,
       dailyRate,
       isOperator,
-      employeeType,
-      skillLevel,
       corporateBusinessPartnerId,
       status,
       documentUrl,
@@ -1549,6 +1578,7 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
 
     const existing = await prisma.mF_G_Employee.findUnique({
       where: { id },
+      include: { tradeGroup: true },
     });
 
     if (!existing) {
@@ -1569,14 +1599,28 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
       }
     }
 
-    const resolvedType = employeeType
-      ? normalizeEmployeeType(employeeType, Boolean(corporateBusinessPartnerId))
-      : existing.employeeType;
-    const resolvedSkill = skillLevel ? normalizeSkillLevel(skillLevel) : existing.skillLevel;
-    const isExt = isExternalEmployeeType(resolvedType);
+    const targetTgId = tradeGroupId ? String(tradeGroupId).trim() : existing.tradeGroupId;
+    const targetTg = await prisma.mF_G_TradeGroup.findUnique({
+      where: { id: targetTgId },
+      select: { id: true, employeeType: true, skillLevel: true },
+    });
+    if (!targetTg) {
+      res.status(400).json({ error: 'Selected Trade Group was not found.' });
+      return;
+    }
+
+    const isExt = isExternalEmployeeType(targetTg.employeeType);
     const finalBpId = isExt
       ? (corporateBusinessPartnerId !== undefined ? corporateBusinessPartnerId : existing.corporateBusinessPartnerId)
       : null;
+
+    if (isExt && !finalBpId) {
+      res.status(400).json({ error: 'Business Partner is required for Supply trade group employees' });
+      return;
+    }
+
+    const usesPriceModel = isPriceModelEmployeeType(targetTg.employeeType);
+    const hasManualRate = dailyRate !== undefined && dailyRate !== '' && !isNaN(Number(dailyRate));
 
     const updated = await prisma.mF_G_Employee.update({
       where: { id },
@@ -1584,12 +1628,10 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
         ...(fullName ? { fullName: fullName.trim() } : {}),
         ...(nicNo ? { nicNo: nicNo.trim().toUpperCase() } : {}),
         ...(epfNo !== undefined ? { epfNo: epfNo ? epfNo.trim() : null } : {}),
-        ...(tradeGroupId ? { tradeGroupId: String(tradeGroupId).trim() } : {}),
-        ...(dailyRate !== undefined && dailyRate !== '' && !isNaN(Number(dailyRate)) ? { dailyRate: Number(dailyRate) } : {}),
+        ...(tradeGroupId ? { tradeGroupId: targetTgId } : {}),
+        ...(hasManualRate && !usesPriceModel ? { dailyRate: Number(dailyRate) } : {}),
         ...(isOperator !== undefined ? { isOperator: Boolean(isOperator) } : {}),
-        ...(employeeType ? { employeeType: resolvedType } : {}),
-        ...(skillLevel ? { skillLevel: resolvedSkill } : {}),
-        ...(corporateBusinessPartnerId !== undefined || employeeType ? { corporateBusinessPartnerId: finalBpId } : {}),
+        corporateBusinessPartnerId: finalBpId,
         ...(status ? { status } : {}),
         ...(documentUrl !== undefined ? { documentUrl: documentUrl || null } : {}),
       },
@@ -1605,15 +1647,30 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
       where: { corporateEmployeeId: id },
       data: {
         ...(fullName ? { callingName: fullName.trim().split(' ')[0] } : {}),
-        ...(dailyRate !== undefined && dailyRate !== '' && !isNaN(Number(dailyRate)) ? { dailyRate: Number(dailyRate) } : {}),
-        ...(tradeGroupId ? { tradeGroupId: String(tradeGroupId).trim() } : {}),
-        ...(employeeType ? { employeeType: resolvedType } : {}),
-        ...(skillLevel ? { skillLevel: resolvedSkill } : {}),
-        ...(corporateBusinessPartnerId !== undefined || employeeType ? { businessPartnerId: finalBpId } : {}),
+        ...(hasManualRate && !usesPriceModel ? { dailyRate: Number(dailyRate) } : {}),
+        ...(tradeGroupId ? { tradeGroupId: targetTgId } : {}),
+        businessPartnerId: finalBpId,
         ...(isOperator !== undefined ? { isOperator: Boolean(isOperator) } : {}),
         ...(status ? { status } : {}),
       },
     });
+
+    // If tradeGroup changed to Supply/Foreign, sync each site employee's dailyRate from that site's Price Model
+    if (tradeGroupId && usesPriceModel) {
+      const siteEmps = await prisma.mF_P_Employee.findMany({
+        where: { corporateEmployeeId: id },
+        select: { id: true, projectId: true },
+      });
+      for (const se of siteEmps) {
+        const pmRate = await resolveProjectTradeRate(se.projectId, targetTgId);
+        if (pmRate !== null) {
+          await prisma.mF_P_Employee.update({
+            where: { id: se.id },
+            data: { dailyRate: pmRate },
+          });
+        }
+      }
+    }
 
     res.json({
       success: true,
@@ -1623,92 +1680,6 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
   } catch (error: any) {
     console.error('Error updating corporate employee:', error);
     res.status(500).json({ error: error.message || 'Failed to update corporate employee' });
-  }
-};
-
-// ── 6. POST /api/corporate/employees/batch ────────────────────────────────────
-export const batchCreateCorporateEmployees = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { items } = req.body || {};
-    if (!Array.isArray(items) || items.length === 0) {
-      res.status(400).json({ error: 'items array is required' });
-      return;
-    }
-
-    let inserted = 0;
-    let updated = 0;
-
-    for (const item of items) {
-      const code = (item.employeeCode || item.code || '').trim().toUpperCase();
-      const nic = (item.nicNo || item.nic || '').trim().toUpperCase();
-      const name = (item.fullName || item.name || item.callingName || '').trim();
-
-      if (!code || !name) continue;
-
-      let tradeGroupId = item.tradeGroupId || null;
-      if (!tradeGroupId && item.tradeGroup) {
-        const tg = await prisma.mF_G_TradeGroup.findFirst({
-          where: {
-            OR: [
-              { name: { equals: item.tradeGroup, mode: 'insensitive' } },
-              { code: { equals: item.tradeGroup, mode: 'insensitive' } },
-            ],
-          },
-        });
-        if (tg) tradeGroupId = tg.id;
-      }
-
-      if (!tradeGroupId) {
-        const defaultCode = (item.employeeType === 'external' || item.corporateBusinessPartnerId) ? 'SUS' : 'MUS';
-        const tg = await prisma.mF_G_TradeGroup.findFirst({ where: { code: defaultCode } });
-        tradeGroupId = tg?.id || null;
-      }
-
-      if (!tradeGroupId) continue;
-
-      const existing = await prisma.mF_G_Employee.findUnique({
-        where: { employeeCode: code },
-      });
-
-      if (existing) {
-        await prisma.mF_G_Employee.update({
-          where: { id: existing.id },
-          data: {
-            fullName: name,
-            dailyRate: item.dailyRate !== undefined ? Number(item.dailyRate) : existing.dailyRate,
-            tradeGroupId: tradeGroupId || existing.tradeGroupId,
-            epfNo: item.epfNo || existing.epfNo,
-            isOperator: Boolean(item.isOperator ?? existing.isOperator),
-          },
-        });
-        updated++;
-      } else {
-        const batchEmpType = normalizeEmployeeType(item.employeeType, Boolean(item.corporateBusinessPartnerId));
-        const batchSkill = normalizeSkillLevel(item.skillLevel);
-        const batchBpId = isExternalEmployeeType(batchEmpType) ? (item.corporateBusinessPartnerId || null) : null;
-        await prisma.mF_G_Employee.create({
-          data: {
-            employeeCode: code,
-            fullName: name,
-            nicNo: nic || `TEMP-${Date.now().toString().slice(-6)}`,
-            dailyRate: item.dailyRate !== undefined ? Number(item.dailyRate) : 1400.0,
-            tradeGroupId,
-            epfNo: item.epfNo || null,
-            isOperator: Boolean(item.isOperator),
-            employeeType: batchEmpType,
-            skillLevel: batchSkill,
-            corporateBusinessPartnerId: batchBpId,
-            status: 'active',
-          },
-        });
-        inserted++;
-      }
-    }
-
-    res.json({ success: true, count: inserted + updated, inserted, updated });
-  } catch (error) {
-    console.error('Error batch importing corporate employees:', error);
-    res.status(500).json({ error: 'Failed to batch import corporate employees' });
   }
 };
 
@@ -2185,8 +2156,15 @@ export const getCorporateTradeGroups = async (_req: Request, res: Response): Pro
   try {
     const list = await prisma.mF_G_TradeGroup.findMany({
       orderBy: { name: 'asc' },
-      include: {
-        _count: {
+      select:{
+
+      id:true,
+      code: true,
+      name: true,
+      skillLevel:true,
+      employeeType:true,
+
+      _count: {
           select: { corporateEmployees: true },
         },
       },
@@ -2201,16 +2179,24 @@ export const getCorporateTradeGroups = async (_req: Request, res: Response): Pro
 // ── 10. POST /api/corporate/trade-groups ──────────────────────────────────────
 export const createCorporateTradeGroup = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { code, name } = req.body || {};
+    const { code, name, employeeType, skillLevel } = req.body || {};
     if (!code || !name) {
       res.status(400).json({ error: 'code and name are required' });
       return;
     }
 
+    const cleanCode = code.trim().toUpperCase();
+    const resolvedType = employeeType
+      ? normalizeEmployeeType(employeeType)
+      : (cleanCode.startsWith('S') && cleanCode !== 'SG' ? EmployeeType.SUPPLY : EmployeeType.INTERNAL);
+    const resolvedSkill = normalizeSkillLevel(skillLevel);
+
     const created = await prisma.mF_G_TradeGroup.create({
       data: {
-        code: code.trim().toUpperCase(),
+        code: cleanCode,
         name: name.trim(),
+        employeeType: resolvedType,
+        skillLevel: resolvedSkill,
         status: 'active',
       },
     });
@@ -2222,11 +2208,16 @@ export const createCorporateTradeGroup = async (req: Request, res: Response): Pr
   }
 };
 
-// ── 10.1. PUT /api/corporate/trade-groups/:id ─────────────────────────────────
+// ── 10.0. PUT /api/corporate/trade-groups/:id ─────────────────────────────────
 export const updateCorporateTradeGroup = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = String(req.params.id);
-    const { code, name, status } = req.body || {};
+    const { name } = req.body || {};
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    if (!cleanName) {
+      res.status(400).json({ error: 'name is required' });
+      return;
+    }
 
     const existing = await prisma.mF_G_TradeGroup.findUnique({ where: { id } });
     if (!existing) {
@@ -2236,10 +2227,11 @@ export const updateCorporateTradeGroup = async (req: Request, res: Response): Pr
 
     const updated = await prisma.mF_G_TradeGroup.update({
       where: { id },
-      data: {
-        ...(code ? { code: code.trim().toUpperCase() } : {}),
-        ...(name ? { name: name.trim() } : {}),
-        ...(status ? { status } : {}),
+      data: { name: cleanName },
+      include: {
+        _count: {
+          select: { corporateEmployees: true },
+        },
       },
     });
 
@@ -2250,49 +2242,70 @@ export const updateCorporateTradeGroup = async (req: Request, res: Response): Pr
   }
 };
 
+// ── 10.1. DELETE /api/corporate/trade-groups/:id ──────────────────────────────
+export const deleteCorporateTradeGroup = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+
+    const existing = await prisma.mF_G_TradeGroup.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ error: 'Trade group not found' });
+      return;
+    }
+
+    const [corpEmpCount, siteEmpCount] = await Promise.all([
+      prisma.mF_G_Employee.count({ where: { tradeGroupId: id } }),
+      prisma.mF_P_Employee.count({ where: { tradeGroupId: id } }),
+    ]);
+
+    if (corpEmpCount > 0 || siteEmpCount > 0) {
+      res.status(400).json({
+        error: `Cannot delete: ${corpEmpCount} corporate employee(s) and ${siteEmpCount} site employee(s) are assigned to this trade group.`,
+      });
+      return;
+    }
+
+    await prisma.mF_G_TradeGroup.delete({ where: { id } });
+
+    res.json({ success: true, message: 'Trade group deleted successfully' });
+  } catch (error: any) {
+    console.error('Error deleting trade group:', error);
+    res.status(500).json({ error: error.message || 'Failed to delete trade group' });
+  }
+};
+
 // ── 10.2. GET /api/corporate/projects/:projectId/trade-rates ──────────────────
 export const getProjectTradeRates = async (req: Request, res: Response): Promise<void> => {
   try {
     const projectId = String(req.params.projectId);
-    const project = await prisma.mF_P_Project.findUnique({
-      where: { id: projectId },
-      select: { id: true, projectCode: true, projectName: true, currency: true },
-    });
+    const [project, priceModel, internalRates] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true, projectName: true, currency: true },
+      }),
+      prisma.mF_P_TradeRate.findUnique({
+        where: { projectId },
+      }),
+      getProjectInternalTradeRatesList(projectId),
+    ]);
     if (!project) {
       res.status(404).json({ error: 'Project not found' });
       return;
     }
 
-    const [tradeGroups, rates] = await Promise.all([
-      prisma.mF_G_TradeGroup.findMany({
-        where: { status: 'active' },
-        orderBy: { name: 'asc' },
-      }),
-      prisma.mF_P_TradeRate.findMany({
-        where: { projectId },
-      }),
-    ]);
-
-    const rateMap = new Map(rates.map((r) => [r.tradeGroupId, r]));
-    const items = tradeGroups.map((tg) => {
-      const r = rateMap.get(tg.id);
-      return {
-        tradeGroupId: tg.id,
-        tradeGroupCode: tg.code,
-        tradeGroupName: tg.name,
-        id: r?.id || null,
-        internalSkilledRate: r ? Number(r.internalSkilledRate) : 0,
-        internalUnskilledRate: r ? Number(r.internalUnskilledRate) : 0,
-        foreignSkilledRate: r ? Number(r.foreignSkilledRate) : 0,
-        foreignUnskilledRate: r ? Number(r.foreignUnskilledRate) : 0,
-        supplySkilledRate: r ? Number(r.supplySkilledRate) : 0,
-        supplyUnskilledRate: r ? Number(r.supplyUnskilledRate) : 0,
-        subcontractorSkilledRate: r ? Number(r.subcontractorSkilledRate) : 0,
-        subcontractorUnskilledRate: r ? Number(r.subcontractorUnskilledRate) : 0,
-      };
+    res.json({
+      project,
+      rate: {
+        id: priceModel?.id || null,
+        projectId,
+        supplySkilledRate: priceModel ? Number(priceModel.supplySkilledRate) : 0,
+        supplyUnskilledRate: priceModel ? Number(priceModel.supplyUnskilledRate) : 0,
+        foreignSkilledRate: priceModel ? Number(priceModel.foreignSkilledRate) : 0,
+        foreignUnskilledRate: priceModel ? Number(priceModel.foreignUnskilledRate) : 0,
+        updatedAt: priceModel?.updatedAt || null,
+      },
+      internalRates,
     });
-
-    res.json({ project, items });
   } catch (error: any) {
     console.error('Error fetching project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to fetch project trade rates' });
@@ -2303,23 +2316,35 @@ export const getProjectTradeRates = async (req: Request, res: Response): Promise
 export const upsertProjectTradeRates = async (req: Request, res: Response): Promise<void> => {
   try {
     const projectId = String(req.params.projectId);
-    const { rates } = req.body || {};
-    const validation = await validateProjectTradeRatesPayload(projectId, rates);
+    const validation = await validateProjectTradeRatesPayload(projectId, req.body);
     if (!validation.valid) {
       res.status(validation.status).json({ error: validation.error });
       return;
     }
 
-    const { savedCount, updatedEmployeesCount } = await saveProjectTradeRatesAndSyncEmployees(
+    const syncValidation = validateTimeEntrySyncOptions(req.body);
+    if (!syncValidation.valid) {
+      res.status(syncValidation.status).json({ error: syncValidation.error });
+      return;
+    }
+
+    if (syncValidation.options?.applyToTimeEntries && req.user?.role !== 'super_admin') {
+      res.status(403).json({ error: 'Only Super Admin can retroactively update time entry rates' });
+      return;
+    }
+
+    const { savedCount, updatedEmployeesCount, updatedTimeEntriesCount } = await saveProjectTradeRatesAndSyncEmployees(
       projectId,
-      validation.items
+      validation.data,
+      syncValidation.options
     );
 
     res.json({
       success: true,
       count: savedCount,
       updatedEmployeesCount,
-      message: 'Project trade rates updated successfully',
+      updatedTimeEntriesCount,
+      message: 'Project price model updated successfully',
     });
   } catch (error: any) {
     console.error('Error updating project trade rates:', error);
@@ -2898,7 +2923,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
 
     // Pre-cache Trade Groups, Business Partners, Projects, and Existing Corporate Employees in parallel
     const [allTradeGroups, allBusinessPartners, allProjects, existingEmployees] = await Promise.all([
-      prisma.mF_G_TradeGroup.findMany({ select: { id: true, code: true, name: true } }),
+      prisma.mF_G_TradeGroup.findMany({ select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } }),
       prisma.mF_G_BusinessPartner.findMany({ select: { id: true, code: true, name: true } }),
       prisma.mF_P_Project.findMany({ select: { id: true, projectCode: true, projectName: true, subdomain: true } }),
       codes.length > 0
@@ -2947,7 +2972,6 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       epfNo: string | null;
       resolvedTradeGroupId: string;
       resolvedEmpType: EmployeeType;
-      resolvedSkillLevel: SkillLevel;
       isExternal: boolean;
       finalBpId: string | null;
       resolvedProj: (typeof allProjects)[0] | null;
@@ -3016,9 +3040,8 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       }
       seenCodesInBatch.add(code);
 
-      // Resolve Business Partner & Employee Type (Strict Enterprise Validation)
-      const explicitType = getFieldVal(item, ['employeeType', 'type', 'employmentType']);
-      const explicitSkill = getFieldVal(item, ['skillLevel', 'skill', 'skillType']);
+      // Resolve Business Partner & Trade Group (Origin comes from Trade Group)
+      const explicitTypeHint = getFieldVal(item, ['employeeType', 'type', 'employmentType']);
       const bpCodeInput = getFieldVal(item, [
         'businessPartnerCode',
         'bpCode',
@@ -3046,21 +3069,9 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         }
       }
 
-      const resolvedEmpType = normalizeEmployeeType(explicitType, Boolean(bpCodeInput || resolvedBpId));
-      const resolvedSkillLevel = normalizeSkillLevel(explicitSkill);
-      const isExternal = isExternalEmployeeType(resolvedEmpType);
-
-      if (isExternal && !resolvedBpId) {
-        errors.push({
-          row: rowNum,
-          code,
-          name,
-          field: 'Business Partner Code',
-          reason: 'Business Partner Code is required for external / supply employees and must be registered in the system.',
-          suggestion: 'Provide a valid Business Partner Code that is registered in the Business Partner Master table.',
-        });
-        continue;
-      }
+      const hasExternalHint =
+        Boolean(bpCodeInput || resolvedBpId) ||
+        isExternalEmployeeType(explicitTypeHint);
 
       // Resolve Trade Group intelligently using smart normalization & ERP aliases
       const tradeGroupInput = getFieldVal(item, [
@@ -3084,7 +3095,9 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         continue;
       }
 
-      const matchedTradeGroup = resolveTradeGroupSmart(tradeGroupInput, isExternal, allTradeGroups);
+      const matchedTradeGroup = resolveTradeGroupSmart(tradeGroupInput, hasExternalHint, allTradeGroups) as
+        | (typeof allTradeGroups)[number]
+        | null;
 
       if (!matchedTradeGroup) {
         errors.push({
@@ -3094,6 +3107,21 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
           field: 'Trade Group',
           reason: `Trade Group '${tradeGroupInput}' is not found in the Trade Group Master table.`,
           suggestion: 'Please specify a valid Trade Group Name or Code that is registered in your Trade Group table.',
+        });
+        continue;
+      }
+
+      const resolvedEmpType = matchedTradeGroup.employeeType;
+      const isExternal = isExternalEmployeeType(resolvedEmpType);
+
+      if (isExternal && !resolvedBpId) {
+        errors.push({
+          row: rowNum,
+          code,
+          name,
+          field: 'Business Partner Code',
+          reason: `Business Partner Code is required for Supply trade group '${matchedTradeGroup.name}' and must be registered in the system.`,
+          suggestion: 'Provide a valid Business Partner Code that is registered in the Business Partner Master table.',
         });
         continue;
       }
@@ -3133,7 +3161,6 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         epfNo,
         resolvedTradeGroupId: matchedTradeGroup.id,
         resolvedEmpType,
-        resolvedSkillLevel,
         isExternal,
         finalBpId: isExternal ? resolvedBpId : null,
         resolvedProj: resolvedProj || null,
@@ -3146,6 +3173,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       ops.map(async (op) => {
         try {
           let savedEmployeeId: string;
+          const usesPriceModel = isPriceModelEmployeeType(op.resolvedEmpType);
 
           if (op.existing) {
             const updated = await prisma.mF_G_Employee.update({
@@ -3154,8 +3182,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
                 fullName: op.name,
                 nicNo: op.nic || op.existing.nicNo,
                 tradeGroupId: op.resolvedTradeGroupId || op.existing.tradeGroupId,
-                employeeType: op.resolvedEmpType,
-                skillLevel: op.resolvedSkillLevel,
+                ...(!usesPriceModel && op.dailyRate !== undefined ? { dailyRate: op.dailyRate } : {}),
                 corporateBusinessPartnerId: op.finalBpId !== null ? op.finalBpId : op.existing.corporateBusinessPartnerId,
                 epfNo: op.epfNo || op.existing.epfNo,
                 isOperator: op.rawOp !== '' ? op.isOperator : op.existing.isOperator,
@@ -3171,10 +3198,8 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
                 employeeCode: op.code,
                 fullName: op.name,
                 nicNo: op.nic || `NIC-${op.code}`,
-                dailyRate: null,
+                dailyRate: !usesPriceModel && op.dailyRate !== undefined ? op.dailyRate : null,
                 tradeGroupId: op.resolvedTradeGroupId,
-                employeeType: op.resolvedEmpType,
-                skillLevel: op.resolvedSkillLevel,
                 corporateBusinessPartnerId: op.finalBpId,
                 epfNo: op.epfNo,
                 isOperator: op.isOperator,
@@ -3188,13 +3213,10 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
 
           // Auto-provision to site if a valid project was specified
           if (op.resolvedProj) {
-            const projRate = await resolveProjectTradeRate(
-              op.resolvedProj.id,
-              op.resolvedTradeGroupId,
-              op.resolvedEmpType,
-              op.resolvedSkillLevel
-            );
-            const siteRate = projRate ?? 0;
+            const projRate = usesPriceModel
+              ? await resolveProjectTradeRate(op.resolvedProj.id, op.resolvedTradeGroupId)
+              : null;
+            const siteRate = usesPriceModel ? (projRate ?? op.dailyRate ?? 0) : (op.dailyRate ?? 0);
 
             await prisma.mF_P_Employee.upsert({
               where: {
@@ -3208,8 +3230,6 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
                 status: 'active',
                 dailyRate: siteRate,
                 tradeGroupId: op.resolvedTradeGroupId,
-                employeeType: op.resolvedEmpType,
-                skillLevel: op.resolvedSkillLevel,
                 businessPartnerId: op.finalBpId,
                 isOperator: op.isOperator,
               },
@@ -3220,8 +3240,6 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
                 status: 'active',
                 dailyRate: siteRate,
                 tradeGroupId: op.resolvedTradeGroupId,
-                employeeType: op.resolvedEmpType,
-                skillLevel: op.resolvedSkillLevel,
                 businessPartnerId: op.finalBpId,
                 isOperator: op.isOperator,
               },
@@ -3906,6 +3924,8 @@ export const bulkImportCorporateTradeGroups = async (req: Request, res: Response
       rowNum: number;
       code: string;
       name: string;
+      employeeType: EmployeeType;
+      skillLevel: SkillLevel;
       existing?: (typeof existingTg)[0];
     }
 
@@ -3920,6 +3940,17 @@ export const bulkImportCorporateTradeGroups = async (req: Request, res: Response
 
       const code = getFieldVal(item, ['code', 'tradeGroup', 'tradeCode', 'tradeGroupId']).toUpperCase().trim();
       const name = getFieldVal(item, ['name', 'tradeName', 'tradeGroupName', 'title']);
+      const rawType = getFieldVal(item, ['employeeType', 'tradeType', 'type', 'origin', 'category']);
+      const rawSkill = getFieldVal(item, ['skillLevel', 'skill', 'skillType']);
+
+      const resolvedEmpType = rawType
+        ? normalizeEmployeeType(rawType)
+        : (code.startsWith('S') && code !== 'SG' ? EmployeeType.SUPPLY : EmployeeType.INTERNAL);
+      const resolvedSkill = rawSkill
+        ? normalizeSkillLevel(rawSkill)
+        : (/(helper|trainee|un.?skilled|semi.?skilled|flagman|care.?taker|security|cook|backlog)/i.test(name)
+            ? SkillLevel.UNSKILLED
+            : SkillLevel.SKILLED);
 
       if (!code || !name) {
         errors.push({
@@ -3950,6 +3981,8 @@ export const bulkImportCorporateTradeGroups = async (req: Request, res: Response
         rowNum,
         code,
         name,
+        employeeType: resolvedEmpType,
+        skillLevel: resolvedSkill,
         existing: existingMap.get(code),
       });
     }
@@ -3963,6 +3996,8 @@ export const bulkImportCorporateTradeGroups = async (req: Request, res: Response
               where: { id: op.existing.id },
               data: {
                 name: op.name,
+                employeeType: op.employeeType,
+                skillLevel: op.skillLevel,
                 status: 'active',
               },
             });
@@ -3972,6 +4007,8 @@ export const bulkImportCorporateTradeGroups = async (req: Request, res: Response
               data: {
                 code: op.code,
                 name: op.name,
+                employeeType: op.employeeType,
+                skillLevel: op.skillLevel,
                 status: 'active',
               },
             });
@@ -4407,7 +4444,7 @@ export const getPendingCorporateEmployees = async (_req: Request, res: Response)
     const list = await prisma.mF_G_Employee.findMany({
       where: { status: 'pending_approval' },
       include: {
-        tradeGroup: { select: { id: true, code: true, name: true } },
+        tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
         corporateBusinessPartner: {
           select: {
             id: true,
@@ -4444,7 +4481,8 @@ export const getPendingCorporateEmployees = async (_req: Request, res: Response)
         epfNo: emp.epfNo,
         dailyRate: emp.dailyRate !== null && emp.dailyRate !== undefined ? Number(emp.dailyRate) : 0,
         isOperator: emp.isOperator,
-        employeeType: emp.employeeType,
+        employeeType: emp.tradeGroup?.employeeType || EmployeeType.INTERNAL,
+        skillLevel: emp.tradeGroup?.skillLevel || SkillLevel.SKILLED,
         documentUrl: emp.documentUrl,
         status: emp.status,
         createdAt: emp.createdAt,
@@ -4480,7 +4518,7 @@ export const approveCorporateEmployee = async (req: Request, res: Response): Pro
 
     const existing = await prisma.mF_G_Employee.findUnique({
       where: { id },
-      include: { corporateBusinessPartner: true },
+      include: { corporateBusinessPartner: true, tradeGroup: true },
     });
     if (!existing) {
       res.status(404).json({ error: 'Corporate employee not found' });
@@ -4489,7 +4527,10 @@ export const approveCorporateEmployee = async (req: Request, res: Response): Pro
 
     let finalCode = officialCode ? String(officialCode).trim().toUpperCase() : '';
     if (!finalCode || finalCode.includes('TMP')) {
-      const prefix = isExternalEmployeeType(existing.employeeType) ? 'HK' : 'HI';
+      const prefix =
+        isExternalEmployeeType(existing.tradeGroup?.employeeType) || Boolean(existing.corporateBusinessPartnerId)
+          ? 'HK'
+          : 'HI';
       const latest = await prisma.mF_G_Employee.findFirst({
         where: { employeeCode: { startsWith: prefix } },
         orderBy: { employeeCode: 'desc' },

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAuth } from '../middleware/authMiddleware';
 import {
   getSummaryReport,
   getDayOtSummaryReport,
@@ -16,6 +17,7 @@ import {
 } from '../controllers/reportController';
 
 const router = Router();
+router.use(requireAuth);
 
 /**
  * Report Routes — all scoped to a tenant via ?tenantId= query param

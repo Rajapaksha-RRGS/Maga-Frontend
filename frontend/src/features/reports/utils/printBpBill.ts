@@ -361,24 +361,21 @@ export function printSubcontractorDeductionBill({
         </td>
         <td class="mono">${escapeHtml(item.activityCode)}</td>
         <td class="num mono">${Number(item.splitHours || 0).toFixed(2)}</td>
-        <td class="num mono">${Number(item.normalHours || 0).toFixed(2)}</td>
-        <td class="num mono">${Number(item.otHours || 0).toFixed(2)}</td>
         <td class="num mono">${fmtLkr(Number(item.dailyRate || 0))}</td>
-        <td class="num mono bold">${fmtLkr(Number(item.deductionAmount || 0))}</td>
       </tr>`
     )
     .join('');
 
   openPrintDocument({
-    docTitle: `Subcontractor Deduction - ${group.subcontractorCode} ${group.subcontractorName} (${periodText})`,
-    billHeading: 'Subcontractor Manpower Deduction Bill',
+    docTitle: `Subcontractor Report - ${group.subcontractorCode} ${group.subcontractorName} (${periodText})`,
+    billHeading: 'Subcontractor Manpower Activity Report',
     accentColor: '#b91c1c',
     summaryBg: '#fef2f2',
     summaryColor: '#b91c1c',
     projectName,
     projectCode,
     periodText,
-    partnerLabel: 'Charged Subcontractor (Back-Charge)',
+    partnerLabel: 'Charged Subcontractor',
     partnerName: `${group.subcontractorCode} — ${group.subcontractorName}`,
     summaryLine: `${group.workerCount} Worker(s) · ${group.items.length} Entry Split(s) · ${group.totalSplitHours.toFixed(2)} Hrs`,
     preparedBy,
@@ -391,11 +388,8 @@ export function printSubcontractorDeductionBill({
             <th>Employee</th>
             <th>Source BP</th>
             <th>Activity</th>
-            <th class="num">Split Hrs</th>
-            <th class="num">Normal</th>
-            <th class="num">OT</th>
-            <th class="num">Daily Rate</th>
-            <th class="num">Deduction (LKR)</th>
+            <th class="num">Hours Worked</th>
+            <th class="num">Daily Rate (LKR)</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -403,17 +397,11 @@ export function printSubcontractorDeductionBill({
           <tr>
             <td colspan="5">TOTAL (${group.items.length} Splits)</td>
             <td class="num mono">${group.totalSplitHours.toFixed(2)}</td>
-            <td class="num mono">${group.totalNormalHours.toFixed(2)}</td>
-            <td class="num mono">${group.totalOtHours.toFixed(2)}</td>
             <td></td>
-            <td class="num mono">${fmtLkr(group.totalDeductionAmount)}</td>
           </tr>
         </tfoot>
       </table>`,
     summaryRowsHtml: `
-      <div class="summary-row"><span>Total Normal Hours</span><span class="mono bold">${group.totalNormalHours.toFixed(2)} hrs</span></div>
-      <div class="summary-row"><span>Total OT Hours</span><span class="mono bold">${group.totalOtHours.toFixed(2)} hrs</span></div>
-      <div class="summary-row"><span>Total Charged Hours</span><span class="mono bold">${group.totalSplitHours.toFixed(2)} hrs</span></div>
-      <div class="summary-row total"><span>Total Bill Deduction</span><span class="mono">LKR ${fmtLkr(group.totalDeductionAmount)}</span></div>`,
+      <div class="summary-row total"><span>Total Charged Hours</span><span class="mono">${group.totalSplitHours.toFixed(2)} hrs</span></div>`,
   });
 }

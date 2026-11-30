@@ -29,14 +29,14 @@ router.post('/:id/approve', requireAdmin, approveCorporateEmployee);
 router.post('/:id/reject', requireAdmin, rejectCorporateEmployee);
 
 // Cross-tenant & Transfer routes (catalog is open for read; mutations require admin)
-router.get('/corporate-master', getCorporateEmployeesCatalog);
-router.post('/cross-tenant-status', getCrossTenantEmployeeStatus);
+router.get('/corporate-master', requireAuth, getCorporateEmployeesCatalog);
+router.post('/cross-tenant-status', requireAuth, getCrossTenantEmployeeStatus);
 router.post('/transfer', requireAdmin, transferEmployee);
 
 // Standard routes matching frontend expectations
 router.get('/trade-rates', requireAuth, getCurrentProjectTradeRates);
 router.put('/trade-rates', requireAdmin, upsertCurrentProjectTradeRates);
-router.get('/site-pool', getSiteEmployeePool);
+router.get('/site-pool', requireAuth, getSiteEmployeePool);
 router.get('/', requireAuth, getAllEmployees);
 router.get('/:id', requireAuth, getEmployeeById);
 router.post('/batch-enroll', requireAdmin, batchEnrollEmployees);

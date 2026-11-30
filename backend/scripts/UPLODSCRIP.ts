@@ -781,10 +781,16 @@ async function main() {
     where: { projectId: project.id },
     include: {
       corporateEmployee: {
-        select: { id: true, employeeCode: true, fullName: true, epfNo: true, employeeType: true },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          epfNo: true,
+          tradeGroup: { select: { employeeType: true } },
+        },
       },
       tradeGroup: {
-        select: { standardDailyRate: true },
+        select: { employeeType: true },
       },
     },
   });
@@ -1179,16 +1185,22 @@ async function main() {
                 projectId: project.id,
                 corporateEmployeeId: corpEmp.id,
                 callingName: corpEmp.fullName.split(' ')[0],
-                dailyRate: corpEmp.dailyRate || corpEmp.tradeGroup?.standardDailyRate || 1400.0,
+                dailyRate: corpEmp.dailyRate || 1400.0,
                 tradeGroupId: corpEmp.tradeGroupId || null,
                 status: 'active',
               },
               include: {
                 corporateEmployee: {
-                  select: { id: true, employeeCode: true, fullName: true, epfNo: true, employeeType: true },
+                  select: {
+                    id: true,
+                    employeeCode: true,
+                    fullName: true,
+                    epfNo: true,
+                    tradeGroup: { select: { employeeType: true } },
+                  },
                 },
                 tradeGroup: {
-                  select: { standardDailyRate: true },
+                  select: { employeeType: true },
                 },
               },
             });
@@ -1427,7 +1439,8 @@ async function main() {
       });
 
       const dayRule = getDayTypeRuleForDate(group.date);
-      const isExternalWorker = localEmp.corporateEmployee?.employeeType === 'external' || Boolean(localEmp.businessPartnerId);
+      const tgType = localEmp.tradeGroup?.employeeType || localEmp.corporateEmployee?.tradeGroup?.employeeType;
+      const isExternalWorker = tgType === 'EXTERNAL_SUPPLY' || tgType === 'EXTERNAL_SUBCONTRACTOR' || Boolean(localEmp.businessPartnerId);
       const finalOt = computeOtHours(finalShiftHours, dayRule, isExternalWorker);
 
       // Check existing entries for this employee shift
@@ -1441,9 +1454,7 @@ async function main() {
       });
 
       // Snapshot rate & business partner
-      const snapRate = Number(localEmp.dailyRate) > 0
-        ? Number(localEmp.dailyRate)
-        : Number(localEmp.tradeGroup?.standardDailyRate || 1400.0);
+      const snapRate = Number(localEmp.dailyRate) > 0 ? Number(localEmp.dailyRate) : 1400.0;
       const snapBpId = localEmp.businessPartnerId || null;
 
       const primaryEntry = existingEntries[0];

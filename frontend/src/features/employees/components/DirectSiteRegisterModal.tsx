@@ -26,12 +26,12 @@ import {
 import api, { getFileUrl } from '../../../config/api';
 import type { BusinessPartner } from '../../business-partners/services/businessPartnerService';
 import {
-  EMPLOYEE_TYPE_OPTIONS,
-  SKILL_LEVEL_OPTIONS,
-  type EmployeeTypeValue,
-  type SkillLevelValue,
-  type ProjectTradeRateRow,
+  type ProjectPriceModel,
+  normalizeEmployeeTypeClient,
+  normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
+  isPriceModelEmployeeTypeClient,
+  formatEmployeeTypeLabel,
   pickProjectTradeRateClient,
 } from '../../../utils/employeeTypes';
 
@@ -39,6 +39,8 @@ interface TradeGroupOption {
   id: string;
   code: string;
   name: string;
+  employeeType?: string;
+  skillLevel?: string;
 }
 
 interface DirectSiteRegisterModalProps {
@@ -54,10 +56,6 @@ export default function DirectSiteRegisterModal({
   onSuccess,
   existingPartners,
 }: DirectSiteRegisterModalProps) {
-  // Tabs: Worker classification
-  const [workerType, setWorkerType] = useState<EmployeeTypeValue>('INTERNAL');
-  const [skillLevel, setSkillLevel] = useState<SkillLevelValue>('SKILLED');
-
   // Employee Form State
   const [fullName, setFullName] = useState('');
   const [callingName, setCallingName] = useState('');
@@ -77,12 +75,18 @@ export default function DirectSiteRegisterModal({
 
   // Data Loading & State
   const [tradeGroups, setTradeGroups] = useState<TradeGroupOption[]>([]);
-  const [projectTradeRates, setProjectTradeRates] = useState<ProjectTradeRateRow[]>([]);
+  const [projectPriceModel, setProjectPriceModel] = useState<ProjectPriceModel | null>(null);
   const [isLoadingTradeGroups, setIsLoadingTradeGroups] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Load Table-Driven Trade Groups from Central Master + Project Trade Rates
+  const selectedTg = tradeGroups.find((tg) => tg.id === tradeGroupId);
+  const derivedType = normalizeEmployeeTypeClient(selectedTg?.employeeType);
+  const derivedSkill = normalizeSkillLevelClient(selectedTg?.skillLevel);
+  const isExtTrade = isExternalEmployeeTypeClient(derivedType);
+  const usesPriceModel = isPriceModelEmployeeTypeClient(derivedType);
+
+  // Load Table-Driven Trade Groups from Central Master + Project Price Model
   useEffect(() => {
     if (!isOpen) return;
     const fetchTradeGroups = async () => {
@@ -90,21 +94,17 @@ export default function DirectSiteRegisterModal({
       try {
         const [tgRes, rateRes] = await Promise.all([
           api.get('/corporate/trade-groups'),
-          api.get('/employees/trade-rates').catch(() => ({ data: { items: [] } })),
+          api.get('/employees/trade-rates').catch(() => ({ data: { rate: null } })),
         ]);
         const groups = (tgRes.data?.items || tgRes.data || []) as TradeGroupOption[];
-        const rates = (rateRes.data?.items || []) as ProjectTradeRateRow[];
+        const priceModel = (rateRes.data?.rate || null) as ProjectPriceModel | null;
         setTradeGroups(groups);
-        setProjectTradeRates(rates);
+        setProjectPriceModel(priceModel);
         if (groups.length > 0 && !tradeGroupId) {
-          const firstTgId = groups[0].id;
-          setTradeGroupId(firstTgId);
-          const rate = pickProjectTradeRateClient(
-            rates.find((r) => r.tradeGroupId === firstTgId),
-            workerType,
-            skillLevel
-          );
-          setDailyRate(String(rate));
+          const firstTg = groups[0];
+          setTradeGroupId(firstTg.id);
+          const rate = pickProjectTradeRateClient(priceModel, firstTg.employeeType, firstTg.skillLevel);
+          setDailyRate(String(rate ?? 1400));
         }
       } catch (err) {
         console.error('Failed to load trade groups:', err);
@@ -115,22 +115,22 @@ export default function DirectSiteRegisterModal({
     fetchTradeGroups();
   }, [isOpen]);
 
-  // Handle Trade Group / Worker Type / Skill Level change to auto-suggest daily rate
-  const updateSuggestedRate = (tgId: string, empType: EmployeeTypeValue, skill: SkillLevelValue) => {
-    const rate = pickProjectTradeRateClient(
-      projectTradeRates.find((r) => r.tradeGroupId === tgId),
-      empType,
-      skill
-    );
-    setDailyRate(String(rate));
-  };
-
   const handleTradeGroupChange = (tgId: string) => {
     setTradeGroupId(tgId);
-    updateSuggestedRate(tgId, workerType, skillLevel);
     const selected = tradeGroups.find((tg) => tg.id === tgId);
-    if (selected && (selected.name.toLowerCase().includes('operator') || selected.name.toLowerCase().includes('driver'))) {
-      setIsOperator(true);
+    if (selected) {
+      if (!isExternalEmployeeTypeClient(selected.employeeType)) {
+        setSelectedPartnerId('');
+      }
+      const rate = pickProjectTradeRateClient(projectPriceModel, selected.employeeType, selected.skillLevel);
+      if (rate !== null) {
+        setDailyRate(String(rate));
+      } else if (dailyRate === '0') {
+        setDailyRate('1400');
+      }
+      if (selected.name.toLowerCase().includes('operator') || selected.name.toLowerCase().includes('driver')) {
+        setIsOperator(true);
+      }
     }
   };
 
@@ -193,15 +193,11 @@ export default function DirectSiteRegisterModal({
       return;
     }
 
-    const selectedTg = tradeGroups.find((tg) => tg.id === tradeGroupId);
     const tradeGroupName = selectedTg?.name || 'General Labour';
 
-    const isExt = isExternalEmployeeTypeClient(workerType);
-    if (isExt) {
-      if (!selectedPartnerId) {
-        setErrorMessage('Please select a registered Business Partner.');
-        return;
-      }
+    if (isExtTrade && !selectedPartnerId) {
+      setErrorMessage('Please select a registered Business Partner for Supply trade groups.');
+      return;
     }
 
     setIsSubmitting(true);
@@ -213,16 +209,15 @@ export default function DirectSiteRegisterModal({
         nicNo: nicNo.trim().toUpperCase(),
         epfNo: epfNo.trim() || undefined,
         tradeGroup: tradeGroupName,
-        dailyRate: parseFloat(dailyRate) || 1400,
+        tradeGroupId,
+        dailyRate: parseFloat(dailyRate) || 0,
         isOperator,
-        employeeType: workerType,
-        skillLevel,
         documentUrl: empDocumentUrl || undefined,
         status: 'pending_approval',
         isSiteWalkIn: true,
       };
 
-      if (isExt) {
+      if (isExtTrade) {
         payload.businessPartnerId = selectedPartnerId;
         const matched = existingPartners.find((p) => p.id === selectedPartnerId);
         if (matched) {
@@ -289,51 +284,25 @@ export default function DirectSiteRegisterModal({
             </div>
           )}
 
-          {/* Worker Classification & Skill Level Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* 1. Trade Group Classification Banner */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between flex-wrap gap-2">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                1. Worker Classification
-              </label>
-              <select
-                value={workerType}
-                onChange={(e) => {
-                  const nextType = e.target.value as EmployeeTypeValue;
-                  setWorkerType(nextType);
-                  updateSuggestedRate(tradeGroupId, nextType, skillLevel);
-                }}
-                className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-hidden font-medium"
-                style={{ colorScheme: 'light' }}
-              >
-                {EMPLOYEE_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                1. Classification (Auto-derived from Trade Group)
+              </span>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Select the worker&apos;s Master Trade Group below to determine origin and rate policy.
+              </p>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                Skill Level
-              </label>
-              <select
-                value={skillLevel}
-                onChange={(e) => {
-                  const nextSkill = e.target.value as SkillLevelValue;
-                  setSkillLevel(nextSkill);
-                  updateSuggestedRate(tradeGroupId, workerType, nextSkill);
-                }}
-                className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-hidden font-medium"
-                style={{ colorScheme: 'light' }}
-              >
-                {SKILL_LEVEL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
+            {selectedTg && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-200">
+                {formatEmployeeTypeLabel(derivedType)} · {derivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
+              </span>
+            )}
           </div>
 
-          {/* Subcontractor / Business Partner Section (If External) */}
-          {isExternalEmployeeTypeClient(workerType) && (
+          {/* Subcontractor / Business Partner Section (If Supply) */}
+          {isExtTrade && (
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
@@ -454,7 +423,7 @@ export default function DirectSiteRegisterModal({
                   ) : (
                     tradeGroups.map((tg) => (
                       <option key={tg.id} value={tg.id} className="text-slate-900 bg-white font-medium">
-                        {tg.code} — {tg.name}
+                        {tg.code} — {tg.name} ({formatEmployeeTypeLabel(tg.employeeType)} · {normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})
                       </option>
                     ))
                   )}
@@ -463,16 +432,23 @@ export default function DirectSiteRegisterModal({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Daily Rate (LKR — From Price Model)
+                  {usesPriceModel ? 'Daily Rate (LKR — From Price Model)' : 'Daily Rate (LKR — Internal Direct)'}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs text-slate-500 font-mono font-semibold">LKR</span>
                   <input
                     type="number"
                     step="0.01"
-                    readOnly
+                    readOnly={usesPriceModel}
                     value={dailyRate}
-                    className="w-full pl-12 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-mono font-semibold text-slate-600 cursor-not-allowed"
+                    onChange={(e) => {
+                      if (!usesPriceModel) setDailyRate(e.target.value);
+                    }}
+                    className={`w-full pl-12 pr-3 py-2 text-xs border rounded-lg font-mono font-semibold ${
+                      usesPriceModel
+                        ? 'bg-slate-50 border-slate-200 text-slate-600 cursor-not-allowed'
+                        : 'bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-blue-500'
+                    }`}
                   />
                 </div>
               </div>

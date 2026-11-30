@@ -13,13 +13,14 @@ import StatusBadge from '../../../components/StatusBadge';
 import { UserCheck, UserX } from 'lucide-react';
 import api from '../../../config/api';
 import {
-  EMPLOYEE_TYPE_OPTIONS,
-  SKILL_LEVEL_OPTIONS,
   type EmployeeTypeValue,
   type SkillLevelValue,
-  type ProjectTradeRateRow,
+  type ProjectPriceModel,
   normalizeEmployeeTypeClient,
   normalizeSkillLevelClient,
+  isExternalEmployeeTypeClient,
+  isPriceModelEmployeeTypeClient,
+  formatEmployeeTypeLabel,
   pickProjectTradeRateClient,
 } from '../../../utils/employeeTypes';
 
@@ -49,10 +50,9 @@ export default function EmployeeForm({
   const [fullName, setFullName] = useState('');
   const [businessPartnerId, setBusinessPartnerId] = useState('');
   const [tradeGroup, setTradeGroup] = useState('');
-  const [employeeType, setEmployeeType] = useState<EmployeeTypeValue>('INTERNAL');
-  const [skillLevel, setSkillLevel] = useState<SkillLevelValue>('SKILLED');
   const [nicNo, setNicNo] = useState('');
   const [dailyRate, setDailyRate] = useState('0');
+  const [resetToTradeGroupRate, setResetToTradeGroupRate] = useState(false);
   const [epfNo, setEpfNo] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'pending_approval' | 'rejected'>('active');
   const [isSaving, setIsSaving] = useState(false);
@@ -60,41 +60,61 @@ export default function EmployeeForm({
 
   const [partners, setPartners] = useState<BusinessPartner[]>(businessPartners || []);
   const [loadingPartners, setLoadingPartners] = useState(!businessPartners || businessPartners.length === 0);
-  const [availableTradeGroups, setAvailableTradeGroups] = useState<Array<{ id: string; name: string; code: string }>>([]);
-  const [projectTradeRates, setProjectTradeRates] = useState<ProjectTradeRateRow[]>([]);
+  const [availableTradeGroups, setAvailableTradeGroups] = useState<
+    Array<{ id: string; name: string; code: string; employeeType?: string; skillLevel?: string }>
+  >([]);
+  const [projectPriceModel, setProjectPriceModel] = useState<ProjectPriceModel | null>(null);
 
-  // Fetch trade groups and project-level trade rates
+  // Fetch trade groups and project-level price model
   useEffect(() => {
     let isMounted = true;
     Promise.all([
       api.get('/corporate/trade-groups'),
-      api.get('/employees/trade-rates').catch(() => ({ data: { items: [] } })),
+      api.get('/employees/trade-rates').catch(() => ({ data: { rate: null } })),
     ])
       .then(([tgRes, rateRes]) => {
         if (!isMounted) return;
         setAvailableTradeGroups(tgRes.data?.items ?? tgRes.data ?? []);
-        setProjectTradeRates(rateRes.data?.items ?? []);
+        setProjectPriceModel(rateRes.data?.rate ?? null);
       })
       .catch((err) => console.error('Failed to load trade groups for EmployeeForm:', err));
     return () => { isMounted = false; };
   }, []);
 
-  const applyProjectRate = (tgValue: string, empType: EmployeeTypeValue, skill: SkillLevelValue) => {
-    const matched = availableTradeGroups.find(
+  const findTradeGroupMatch = (tgValue: string) =>
+    availableTradeGroups.find(
       (tg) =>
         tg.name.toLowerCase() === tgValue.trim().toLowerCase() ||
         tg.code.toLowerCase() === tgValue.trim().toLowerCase()
     );
-    if (matched) {
-      const rateRow = projectTradeRates.find((r) => r.tradeGroupId === matched.id);
-      const rate = pickProjectTradeRateClient(rateRow, empType, skill);
+
+  const matchedTradeGroup = findTradeGroupMatch(tradeGroup);
+  const derivedEmployeeType: EmployeeTypeValue = matchedTradeGroup
+    ? normalizeEmployeeTypeClient(matchedTradeGroup.employeeType)
+    : normalizeEmployeeTypeClient((employee as any)?.employeeType);
+  const derivedSkillLevel: SkillLevelValue = matchedTradeGroup
+    ? normalizeSkillLevelClient(matchedTradeGroup.skillLevel)
+    : normalizeSkillLevelClient((employee as any)?.skillLevel);
+  const isExternalTrade = isExternalEmployeeTypeClient(derivedEmployeeType);
+  const usesPriceModel = isPriceModelEmployeeTypeClient(derivedEmployeeType);
+
+  const applyProjectRate = (tgValue: string) => {
+    const matched = findTradeGroupMatch(tgValue);
+    if (!matched) return;
+    const empType = normalizeEmployeeTypeClient(matched.employeeType);
+    const skill = normalizeSkillLevelClient(matched.skillLevel);
+    if (!isExternalEmployeeTypeClient(empType)) {
+      setBusinessPartnerId('');
+    }
+    const rate = pickProjectTradeRateClient(projectPriceModel, empType, skill);
+    if (rate !== null) {
       setDailyRate(String(rate));
     }
   };
 
   const handleTradeGroupChange = (value: string) => {
     setTradeGroup(value);
-    applyProjectRate(value, employeeType, skillLevel);
+    applyProjectRate(value);
   };
 
   // Fetch partners if not supplied via props
@@ -138,10 +158,9 @@ export default function EmployeeForm({
       }
 
       setTradeGroup(employee.tradeGroup || '');
-      setEmployeeType(normalizeEmployeeTypeClient((employee as any).employeeType));
-      setSkillLevel(normalizeSkillLevelClient((employee as any).skillLevel));
       setNicNo(employee.nicNo || '');
       setDailyRate(employee.dailyRate != null ? String(employee.dailyRate) : '0');
+      setResetToTradeGroupRate(false);
       setEpfNo(employee.epfNo || '');
     } else {
       setEmployeeCode('');
@@ -160,7 +179,8 @@ export default function EmployeeForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!tradeGroup.trim()) return;
-    const selectedPartner = partners.find((p) => p.id === businessPartnerId);
+    if (isExternalTrade && !businessPartnerId) return;
+    const selectedPartner = isExternalTrade ? partners.find((p) => p.id === businessPartnerId) : undefined;
 
     setIsSaving(true);
     try {
@@ -168,13 +188,12 @@ export default function EmployeeForm({
         employeeCode: employeeCode.trim() || undefined,
         callingName: callingName.trim() || employeeCode.trim() || 'Worker',
         fullName: fullName.trim() || callingName.trim() || employeeCode.trim() || 'Worker',
-        businessPartnerId: businessPartnerId || undefined,
+        businessPartnerId: isExternalTrade ? (businessPartnerId || undefined) : undefined,
         businessPartner: selectedPartner?.name || 'Mäga Engineering (Direct)',
-        employeeType,
-        skillLevel,
         tradeGroup: tradeGroup.trim(),
         nicNo: nicNo.trim(),
-        dailyRate: parseFloat(dailyRate) || 1400,
+        dailyRate: parseFloat(dailyRate) || 0,
+        ...(resetToTradeGroupRate ? { resetToTradeGroupRate: true } : {}),
         epfNo: epfNo.trim() || undefined,
         status: status,
       });
@@ -211,32 +230,6 @@ export default function EmployeeForm({
         </div>
       )}
 
-      {/* Business Partner selection */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="emp-bp" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-          Business partner / Employment
-        </label>
-        <select
-          id="emp-bp"
-          value={businessPartnerId}
-          onChange={(e) => setBusinessPartnerId(e.target.value)}
-          className={INPUT_CLASS}
-          disabled={loadingPartners}
-        >
-          <option value="">🏢 Mäga Engineering (Direct / Internal)</option>
-          {partners.map((bp) => (
-            <option key={bp.id} value={bp.id}>
-              {bp.name} ({bp.code}) {bp.status === 'pending_approval' ? '⚠️ [Pending HO]' : ''}
-            </option>
-          ))}
-        </select>
-        {partners.find((p) => p.id === businessPartnerId)?.status === 'pending_approval' && (
-          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-1 font-medium leading-tight">
-            ⚠️ <strong>Subcontractor Pending HO:</strong> This subcontractor is awaiting Head Office approval. Daily site attendance can be recorded, but wage disbursement will be held until approved.
-          </p>
-        )}
-      </div>
-
       {/* Trade Group */}
       <div className="flex flex-col gap-1">
         <label htmlFor="emp-tg" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
@@ -249,60 +242,54 @@ export default function EmployeeForm({
           value={tradeGroup}
           onChange={(e) => handleTradeGroupChange(e.target.value)}
           className={INPUT_CLASS}
-          placeholder="e.g. Mason, Driver, Supply - Helper, Carpenter"
+          placeholder="e.g. Mason, Supply - Mason, Driver, Carpenter"
           required
         />
         <datalist id="emp-tg-datalist">
           {availableTradeGroups.map((tg) => (
             <option key={tg.id} value={tg.name}>
-              {tg.code} — {tg.name}
+              {tg.code} — {tg.name} ({formatEmployeeTypeLabel(tg.employeeType)} · {normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})
             </option>
           ))}
         </datalist>
+        {tradeGroup.trim() && (
+          <div className="flex items-center justify-between px-3 py-1.5 mt-1 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+            <span className="text-slate-500">Derived Classification</span>
+            <span className="font-semibold text-slate-800">
+              {formatEmployeeTypeLabel(derivedEmployeeType)} · {derivedSkillLevel === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Employee Type & Skill Level */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Business Partner selection (only required for Supply trade groups) */}
+      {isExternalTrade && (
         <div className="flex flex-col gap-1">
-          <label htmlFor="emp-type" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-            Employee Type *
+          <label htmlFor="emp-bp" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+            Business partner / Supplier *
           </label>
           <select
-            id="emp-type"
-            value={employeeType}
-            onChange={(e) => {
-              const nextType = e.target.value as EmployeeTypeValue;
-              setEmployeeType(nextType);
-              applyProjectRate(tradeGroup, nextType, skillLevel);
-            }}
+            id="emp-bp"
+            value={businessPartnerId}
+            onChange={(e) => setBusinessPartnerId(e.target.value)}
             className={INPUT_CLASS}
+            disabled={loadingPartners}
+            required
           >
-            {EMPLOYEE_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            <option value="">-- Select Business Partner --</option>
+            {partners.map((bp) => (
+              <option key={bp.id} value={bp.id}>
+                {bp.name} ({bp.code}) {bp.status === 'pending_approval' ? '⚠️ [Pending HO]' : ''}
+              </option>
             ))}
           </select>
+          {partners.find((p) => p.id === businessPartnerId)?.status === 'pending_approval' && (
+            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-1 font-medium leading-tight">
+              ⚠️ <strong>Subcontractor Pending HO:</strong> This subcontractor is awaiting Head Office approval. Daily site attendance can be recorded, but wage disbursement will be held until approved.
+            </p>
+          )}
         </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor="emp-skill" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-            Skill Level *
-          </label>
-          <select
-            id="emp-skill"
-            value={skillLevel}
-            onChange={(e) => {
-              const nextSkill = e.target.value as SkillLevelValue;
-              setSkillLevel(nextSkill);
-              applyProjectRate(tradeGroup, employeeType, nextSkill);
-            }}
-            className={INPUT_CLASS}
-          >
-            {SKILL_LEVEL_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+      )}
 
       {/* NIC No. */}
       <div className="flex flex-col gap-1">
@@ -319,20 +306,47 @@ export default function EmployeeForm({
         />
       </div>
 
-      {/* Daily Rate (Read-only from Project Price Model) */}
+      {/* Daily Rate */}
       <div className="flex flex-col gap-1">
-        <label htmlFor="emp-rate" className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-          Daily Rate (LKR — From Project Price Model)
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="emp-rate" className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+            <span>{usesPriceModel ? 'Daily Rate (LKR — From Project Price Model)' : 'Daily Rate (LKR — Direct / Internal)'}</span>
+            {!usesPriceModel && employee?.hasSpecialRate && !resetToTradeGroupRate && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 normal-case">
+                Special Rate
+              </span>
+            )}
+          </label>
+          {!usesPriceModel && employee?.hasSpecialRate && (
+            <button
+              type="button"
+              onClick={() => setResetToTradeGroupRate((prev) => !prev)}
+              className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+            >
+              {resetToTradeGroupRate ? 'Cancel Reset' : 'Reset to Trade Group Rate'}
+            </button>
+          )}
+        </div>
         <input
           id="emp-rate"
           type="number"
           step="0.01"
           value={dailyRate}
-          readOnly
-          className={`${INPUT_CLASS} bg-slate-50 text-slate-600 cursor-not-allowed`}
+          onChange={(e) => {
+            if (!usesPriceModel) {
+              setDailyRate(e.target.value);
+              setResetToTradeGroupRate(false);
+            }
+          }}
+          readOnly={usesPriceModel || resetToTradeGroupRate}
+          className={usesPriceModel || resetToTradeGroupRate ? `${INPUT_CLASS} bg-slate-50 text-slate-600 cursor-not-allowed` : INPUT_CLASS}
           placeholder="0.00"
         />
+        {resetToTradeGroupRate && (
+          <p className="text-[11px] text-blue-600">
+            Saving will clear the Special Rate flag and apply the project&apos;s Internal Trade Group rate.
+          </p>
+        )}
       </div>
 
       {/* Employee Code */}
@@ -399,7 +413,7 @@ export default function EmployeeForm({
       <div className="flex flex-col gap-2 pt-2">
         <button
           type="submit"
-          disabled={isSaving || isStatusChanging || !tradeGroup.trim() || !businessPartnerId || partners.length === 0}
+          disabled={isSaving || isStatusChanging || !tradeGroup.trim() || (isExternalTrade && !businessPartnerId)}
           className="w-full bg-blue-700 text-white font-medium rounded-lg min-h-[52px] px-4 transition-colors hover:bg-blue-800 active:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed shadow-2xs"
         >
           {isSaving ? 'Saving…' : employee ? 'Save changes' : 'Add employee'}

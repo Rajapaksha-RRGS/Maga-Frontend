@@ -16,60 +16,68 @@ declare global {
   }
 }
 
-export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('FATAL: JWT_SECRET environment variable must be set in production');
+  }
+  return secret || 'supersecret';
+}
+
+function authenticateAndEnforceTenant(req: Request, res: Response): AuthPayload | null {
   try {
     const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecret') as AuthPayload;
-      req.user = decoded;
-      return next();
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Authentication required' });
+      return null;
     }
 
-    res.status(401).json({ error: 'Authentication required' });
-  } catch (err) {
+    const token = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, getJwtSecret()) as AuthPayload;
+    req.user = decoded;
+
+    // Enforce tenant isolation: non-super_admin users cannot access another project's data
+    if (decoded.role !== 'super_admin') {
+      if (req.resolvedTenantId && req.resolvedTenantId !== decoded.tenantId) {
+        res.status(403).json({ error: 'Access denied: Cross-tenant access forbidden' });
+        return null;
+      }
+      if (!req.resolvedTenantId && decoded.tenantId && decoded.tenantId !== 'GLOBAL') {
+        req.resolvedTenantId = decoded.tenantId;
+        req.resolvedProjectId = decoded.tenantId;
+      }
+    }
+
+    return decoded;
+  } catch {
     res.status(401).json({ error: 'Invalid or expired token' });
+    return null;
   }
+}
+
+export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+  const decoded = authenticateAndEnforceTenant(req, res);
+  if (decoded) next();
 };
 
 export const requireAdmin = (req: Request, res: Response, next: NextFunction): void => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecret') as AuthPayload;
-      req.user = decoded;
+  const decoded = authenticateAndEnforceTenant(req, res);
+  if (!decoded) return;
 
-      if (decoded.role !== 'admin' && decoded.role !== 'super_admin') {
-        res.status(403).json({ error: 'Access denied: Admin privilege required' });
-        return;
-      }
-      return next();
-    }
-
-    res.status(401).json({ error: 'Authentication required' });
-  } catch (err) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+  if (decoded.role !== 'admin' && decoded.role !== 'super_admin') {
+    res.status(403).json({ error: 'Access denied: Admin privilege required' });
+    return;
   }
+  next();
 };
 
 export const requireSuperAdmin = (req: Request, res: Response, next: NextFunction): void => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecret') as AuthPayload;
-      req.user = decoded;
+  const decoded = authenticateAndEnforceTenant(req, res);
+  if (!decoded) return;
 
-      if (decoded.role !== 'super_admin') {
-        res.status(403).json({ error: 'Access denied: Super Admin privilege required' });
-        return;
-      }
-      return next();
-    }
-
-    res.status(401).json({ error: 'Authentication required' });
-  } catch (err) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+  if (decoded.role !== 'super_admin') {
+    res.status(403).json({ error: 'Access denied: Super Admin privilege required' });
+    return;
   }
+  next();
 };

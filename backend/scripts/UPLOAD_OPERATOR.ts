@@ -966,7 +966,9 @@ async function main() {
   const projectEmployees = await prisma.mF_P_Employee.findMany({
     where: { projectId: project.id },
     include: {
-      corporateEmployee: true,
+      corporateEmployee: {
+        include: { tradeGroup: true },
+      },
       tradeGroup: true,
     },
   });
@@ -1518,7 +1520,8 @@ async function main() {
         let isLunchDeducted = false;
         let isDinnerDeducted = false;
 
-        const isExt = Boolean(localEmp.businessPartnerId || localEmp.corporateEmployee?.employeeType === 'external');
+        const tgType = localEmp.tradeGroup?.employeeType || localEmp.corporateEmployee?.tradeGroup?.employeeType;
+        const isExt = Boolean(localEmp.businessPartnerId || tgType === 'EXTERNAL_SUPPLY' || tgType === 'EXTERNAL_SUBCONTRACTOR');
         const dayRule = getDayTypeRuleForDate(targetUtcDate);
 
         if (group.inTime && group.outTime) {

@@ -2019,14 +2019,9 @@ export async function exportSubcontractorDeductionToExcel(
     { header: 'Emp Code', key: 'empCode', width: 14 },
     { header: 'Employee Name', key: 'empName', width: 24 },
     { header: 'Source', key: 'source', width: 18 },
-    { header: 'Activity', key: 'activity', width: 14 },
-    { header: 'In', key: 'inTime', width: 10 },
-    { header: 'Out', key: 'outTime', width: 10 },
-    { header: 'Split Hrs', key: 'splitHrs', width: 12 },
-    { header: 'Normal Hrs', key: 'normalHrs', width: 12 },
-    { header: 'OT Hrs', key: 'otHrs', width: 10 },
-    { header: 'Daily Rate', key: 'dailyRate', width: 14 },
-    { header: 'Deduction (LKR)', key: 'deduction', width: 18 },
+    { header: 'Activity', key: 'activity', width: 16 },
+    { header: 'Hours Worked', key: 'splitHrs', width: 14 },
+    { header: 'Daily Rate (LKR)', key: 'dailyRate', width: 16 },
   ];
 
   const headerRow = ws.getRow(1);
@@ -2043,33 +2038,22 @@ export async function exportSubcontractorDeductionToExcel(
         empName: item.employeeName,
         source: item.sourcePartner,
         activity: item.activityCode,
-        inTime: item.inTime,
-        outTime: item.outTime,
         splitHrs: item.splitHours,
-        normalHrs: item.normalHours,
-        otHrs: item.otHours,
         dailyRate: item.dailyRate,
-        deduction: item.deductionAmount,
       });
     }
     const subRow = ws.addRow({
       subCode: '',
       subName: `SUBTOTAL — ${grp.subcontractorName}`,
       splitHrs: grp.totalSplitHours,
-      normalHrs: grp.totalNormalHours,
-      otHrs: grp.totalOtHours,
-      deduction: grp.totalDeductionAmount,
     });
     subRow.font = { bold: true, color: { argb: 'FF991B1B' } };
     subRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
   }
 
   const grandRow = ws.addRow({
-    subName: 'GRAND TOTAL DEDUCTION',
+    subName: 'GRAND TOTAL HOURS',
     splitHrs: data.grandTotalHours,
-    normalHrs: data.grandTotalNormalHours,
-    otHrs: data.grandTotalOtHours,
-    deduction: data.grandTotalDeduction,
   });
   grandRow.font = { bold: true, color: { argb: 'FF7F1D1D' } };
 

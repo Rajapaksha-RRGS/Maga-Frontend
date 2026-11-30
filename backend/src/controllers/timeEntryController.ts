@@ -4,7 +4,7 @@ import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
 import { getDayTypeRulesAndId } from './calendarController';
-import { isExternalEmployeeType } from '../utils/tradeRateHelper';
+import { isEmployeeExternal } from '../utils/tradeRateHelper';
 
 // Re-export getDayTypeRulesAndId for backwards compatibility
 export { getDayTypeRulesAndId };
@@ -913,13 +913,16 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
         where: { id: employeeId },
         select: {
           businessPartnerId: true,
-          corporateEmployee: { select: { employeeType: true } },
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
         },
       });
-      const isExternal = Boolean(
-        emp?.businessPartnerId ||
-        isExternalEmployeeType(emp?.corporateEmployee?.employeeType)
-      );
+      const isExternal = isEmployeeExternal(emp);
       const calc = calculateShiftAndOvertime(inTime, outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy);
       grossHours = calc.grossHours;
       shiftHours = calc.shiftHours;
@@ -1011,8 +1014,13 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
         id: true,
         dailyRate: true,
         businessPartnerId: true,
-        employeeType: true,
-        corporateEmployee: { select: { employeeType: true } },
+        tradeGroup: { select: { employeeType: true } },
+        corporateEmployee: {
+          select: {
+            corporateBusinessPartnerId: true,
+            tradeGroup: { select: { employeeType: true } },
+          },
+        },
       },
     });
     const empRateMap = new Map(
@@ -1021,7 +1029,7 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
         {
           rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
           bpId: e.businessPartnerId || null,
-          isExternal: Boolean(e.businessPartnerId || isExternalEmployeeType(e.employeeType || e.corporateEmployee?.employeeType)),
+          isExternal: isEmployeeExternal(e),
         },
       ])
     );
@@ -1283,17 +1291,6 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
 
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
 
-    // Lock daily sheet
-    await prisma.mF_OP_DailySheet.update({
-      where: { id: dailySheet.id },
-      data: {
-        status: 'submitted',
-        isLocked: true,
-        submittedAt,
-        remarks: null,
-      },
-    });
-
     // Auto-balance Idle (ZIDLE) on supervisor submission:
     // When the supervisor submits the daily sheet, any remaining shift shortage is officially recorded as ZIDLE
     const sheetEntries = await prisma.mF_OP_TimeEntry.findMany({
@@ -1333,30 +1330,45 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
       await Promise.all(splitOps);
     }
 
-    // Update time entries
-    const updated = await prisma.mF_OP_TimeEntry.updateMany({
-      where: {
-        dailySheetId: dailySheet.id,
-        status: 'draft',
-      },
-      data: {
-        status: 'submitted',
-        submittedAt,
-      },
-    });
-
-    // Update equipment logs
     const eqAssignments = await prisma.mF_OP_DailyEquipmentAssignment.findMany({
       where: { dailySheetId: dailySheet.id },
       select: { id: true, operatorId: true },
     });
 
+    // Atomically lock daily sheet and mark time entries / equipment logs submitted
+    const txOps: any[] = [
+      prisma.mF_OP_DailySheet.update({
+        where: { id: dailySheet.id },
+        data: {
+          status: 'submitted',
+          isLocked: true,
+          submittedAt,
+          remarks: null,
+        },
+      }),
+      prisma.mF_OP_TimeEntry.updateMany({
+        where: {
+          dailySheetId: dailySheet.id,
+          status: 'draft',
+        },
+        data: {
+          status: 'submitted',
+          submittedAt,
+        },
+      }),
+    ];
+
     if (eqAssignments.length > 0) {
-      await prisma.mF_OP_EquipmentDailyLog.updateMany({
-        where: { assignmentId: { in: eqAssignments.map((a) => a.id) } },
-        data: { status: 'submitted' },
-      });
+      txOps.push(
+        prisma.mF_OP_EquipmentDailyLog.updateMany({
+          where: { assignmentId: { in: eqAssignments.map((a) => a.id) } },
+          data: { status: 'submitted' },
+        })
+      );
     }
+
+    const txResults = await prisma.$transaction(txOps);
+    const updated = txResults[1] as { count: number };
 
     // Auto-unassign unworked employees on submission:
     // If an assigned employee has no time entry recorded for this sheet,
@@ -1507,8 +1519,17 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                 callingName: true,
                 isOperator: true,
                 dailyRate: true,
-                corporateEmployee: { select: { employeeCode: true, fullName: true, isOperator: true } },
-                tradeGroup: { select: { name: true } },
+                businessPartnerId: true,
+                corporateEmployee: {
+                  select: {
+                    employeeCode: true,
+                    fullName: true,
+                    isOperator: true,
+                    corporateBusinessPartnerId: true,
+                    tradeGroup: { select: { name: true, employeeType: true } },
+                  },
+                },
+                tradeGroup: { select: { name: true, employeeType: true } },
                 businessPartner: { select: { name: true } },
               },
             },
@@ -1522,8 +1543,16 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                 callingName: true,
                 isOperator: true,
                 dailyRate: true,
-                corporateEmployee: { select: { employeeCode: true, fullName: true } },
-                tradeGroup: { select: { name: true } },
+                businessPartnerId: true,
+                corporateEmployee: {
+                  select: {
+                    employeeCode: true,
+                    fullName: true,
+                    corporateBusinessPartnerId: true,
+                    tradeGroup: { select: { name: true, employeeType: true } },
+                  },
+                },
+                tradeGroup: { select: { name: true, employeeType: true } },
                 businessPartner: { select: { name: true } },
               },
             },
@@ -1565,8 +1594,17 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                 id: true,
                 callingName: true,
                 dailyRate: true,
-                corporateEmployee: { select: { employeeCode: true, fullName: true } },
-                tradeGroup: { select: { name: true } },
+                businessPartnerId: true,
+                corporateEmployee: {
+                  select: {
+                    employeeCode: true,
+                    fullName: true,
+                    corporateBusinessPartnerId: true,
+                    tradeGroup: { select: { name: true, employeeType: true } },
+                  },
+                },
+                tradeGroup: { select: { name: true, employeeType: true } },
+                businessPartner: { select: { name: true } },
               },
             },
             dailyLog: {
@@ -1648,12 +1686,7 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         let isLunchDeducted = Boolean(firstWithTimes?.isLunchDeducted);
         let isDinnerDeducted = Boolean(firstWithTimes?.isDinnerDeducted);
 
-        const isExternal = Boolean(
-          emp.businessPartnerId ||
-          emp.corporateEmployee?.corporateBusinessPartnerId ||
-          emp.employeeType === 'external' ||
-          (emp.businessPartner?.name && !emp.businessPartner?.name?.toLowerCase().includes('direct'))
-        );
+        const isExternal = isEmployeeExternal(emp);
 
         let grossHours = 0;
         if (inTime && outTime) {
@@ -1854,12 +1887,7 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         let otHours = 0;
         let daysWorked = 0;
 
-        const isExternal = Boolean(
-          op.businessPartnerId ||
-          op.corporateEmployee?.corporateBusinessPartnerId ||
-          op.employeeType === 'external' ||
-          (op.businessPartner?.name && !op.businessPartner?.name?.toLowerCase().includes('direct'))
-        );
+        const isExternal = isEmployeeExternal(op);
 
         const additionalHours = firstOpTe ? Number(firstOpTe.additionalHours || 0) : 0;
         let breakHours = firstOpTe ? Number(firstOpTe.breakHours || 0) : 0;
@@ -3014,13 +3042,18 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
         select: {
           dailyRate: true,
           businessPartnerId: true,
-          employeeType: true,
-          corporateEmployee: { select: { employeeType: true } },
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
         },
       });
       const snapRate = opEmp && Number(opEmp.dailyRate) > 0 ? Number(opEmp.dailyRate) : null;
       const snapBpId = opEmp?.businessPartnerId || null;
-      const isExternal = Boolean(snapBpId || isExternalEmployeeType(opEmp?.employeeType || opEmp?.corporateEmployee?.employeeType));
+      const isExternal = isEmployeeExternal(opEmp);
 
       if (inTime && outTime) {
         const calc = calculateShiftAndOvertime(inTime, outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy, addHoursVal);
@@ -3198,8 +3231,13 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
           id: true,
           dailyRate: true,
           businessPartnerId: true,
-          employeeType: true,
-          corporateEmployee: { select: { employeeType: true } },
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
         },
       }),
       prisma.mF_P_Equipment.findMany({
@@ -3242,7 +3280,7 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         {
           rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
           bpId: e.businessPartnerId || null,
-          isExternal: Boolean(e.businessPartnerId || isExternalEmployeeType(e.employeeType || e.corporateEmployee?.employeeType)),
+          isExternal: isEmployeeExternal(e),
         },
       ])
     );
@@ -3926,8 +3964,13 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
           id: true,
           dailyRate: true,
           businessPartnerId: true,
-          employeeType: true,
-          corporateEmployee: { select: { employeeType: true } },
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
         },
       }),
       prisma.mF_P_ActivityCode.findMany({
@@ -3961,7 +4004,7 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         {
           rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
           bpId: e.businessPartnerId || null,
-          isExternal: Boolean(e.businessPartnerId || isExternalEmployeeType(e.employeeType || e.corporateEmployee?.employeeType)),
+          isExternal: isEmployeeExternal(e),
         },
       ])
     );

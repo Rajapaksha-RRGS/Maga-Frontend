@@ -1562,7 +1562,8 @@ export const fetchCorporateEmployees = async (forceRefresh = false): Promise<Cor
             businessPartnerCode: bpCode,
             dailyRate: item.dailyRate !== undefined && item.dailyRate !== null ? Number(item.dailyRate) : 1400,
             isOperator: isOp,
-            employeeType: item.employeeType || (bpCode ? 'external' : 'internal'),
+            employeeType: item.employeeType || item.tradeGroup?.employeeType || (bpCode ? 'SUPPLY' : 'INTERNAL'),
+            skillLevel: item.skillLevel || item.tradeGroup?.skillLevel || 'SKILLED',
             currentWorkingProject: item.currentWorkingProject || '',
           };
         });

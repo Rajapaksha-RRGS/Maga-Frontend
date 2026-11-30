@@ -28,6 +28,7 @@
  *     index                 → SupervisorFlowPage (4-step daily flow)
  *   *                       → redirect to /login
  */
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Analytics } from "@vercel/analytics/react";
 
@@ -41,46 +42,47 @@ import AdminLayout from './layout/AdminLayout';
 import SupervisorLayout from './layout/SupervisorLayout';
 import SuperAdminLayout from './layout/SuperAdminLayout';
 
-// Super Admin pages
-import SADashboardPage from './pages/superadmin/SADashboardPage';
-import SAProjectsPage from './pages/superadmin/SAProjectsPage';
-import SAEmployeesPage from './pages/superadmin/SAEmployeesPage';
-import SABusinessPartnersPage from './pages/superadmin/SABusinessPartnersPage';
-import SAEquipmentPage from './pages/superadmin/SAEquipmentPage';
-import SATradeGroupsPage from './pages/superadmin/SATradeGroupsPage';
-import SAActivityCodesPage from './pages/superadmin/SAActivityCodesPage';
-import SATransfersPage from './pages/superadmin/SATransfersPage';
+// Super Admin pages (lazy-loaded)
+const SADashboardPage = lazy(() => import('./pages/superadmin/SADashboardPage'));
+const SAProjectsPage = lazy(() => import('./pages/superadmin/SAProjectsPage'));
+const SAEmployeesPage = lazy(() => import('./pages/superadmin/SAEmployeesPage'));
+const SABusinessPartnersPage = lazy(() => import('./pages/superadmin/SABusinessPartnersPage'));
+const SAEquipmentPage = lazy(() => import('./pages/superadmin/SAEquipmentPage'));
+const SATradeGroupsPage = lazy(() => import('./pages/superadmin/SATradeGroupsPage'));
+const SAPriceModelPage = lazy(() => import('./pages/superadmin/SAPriceModelPage'));
+const SAActivityCodesPage = lazy(() => import('./pages/superadmin/SAActivityCodesPage'));
+const SATransfersPage = lazy(() => import('./pages/superadmin/SATransfersPage'));
 
 //usertable 
-import UseTable from './components/user';
+const UseTable = lazy(() => import('./components/user'));
 
-// Admin pages
-import AdminDashboardPage from './pages/AdminDashboardPage';
-import EmployeesPage from './pages/EmployeesPage';
-import BusinessPartnersPage from './pages/BusinessPartnersPage';
-import EquipmentPage from './pages/EquipmentPage';
-import ActivityCodesPage from './pages/ActivityCodesPage';
-import SupervisorsPage from './pages/SupervisorsPage';
-import CalendarPage from './pages/CalendarPage';
-import AssignmentsHubPage from './pages/AssignmentsHubPage';
-import ApprovalsPage from './pages/ApprovalsPage';
-import ReportsPage from './pages/ReportsPage';
-import PriceModelPage from './pages/PriceModelPage';
-import AdminSettingsPage from './pages/AdminSettingsPage';
+// Admin pages (lazy-loaded)
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
+const BusinessPartnersPage = lazy(() => import('./pages/BusinessPartnersPage'));
+const EquipmentPage = lazy(() => import('./pages/EquipmentPage'));
+const ActivityCodesPage = lazy(() => import('./pages/ActivityCodesPage'));
+const SupervisorsPage = lazy(() => import('./pages/SupervisorsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const AssignmentsHubPage = lazy(() => import('./pages/AssignmentsHubPage'));
+const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const PriceModelPage = lazy(() => import('./pages/PriceModelPage'));
+const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
 
 //practice 
-import PracticePage from './pages/practicePage';
+const PracticePage = lazy(() => import('./pages/practicePage'));
 
 // Theme
 import { ThemeProvider } from './context/ThemeContext';
 
-// Supervisor mobile app
-import SupervisorMobileApp from './features/supervisor/SupervisorMobileApp';
+// Supervisor mobile app (lazy-loaded)
+const SupervisorMobileApp = lazy(() => import('./features/supervisor/SupervisorMobileApp'));
 
 // Splash Screen & Showcase
 import SplashScreen from './components/SplashScreen';
-import SplashShowcasePage from './pages/SplashShowcasePage';
-import TransferReviewPage from './pages/TransferReviewPage';
+const SplashShowcasePage = lazy(() => import('./pages/SplashShowcasePage'));
+const TransferReviewPage = lazy(() => import('./pages/TransferReviewPage'));
 import ErrorBoundary from './components/ErrorBoundary';
 
 export default function App() {
@@ -101,6 +103,7 @@ export default function App() {
       <BrowserRouter>
         <Analytics />
         <ErrorBoundary>
+          <Suspense fallback={<SplashScreen theme="light" indicatorType="dots" showSubtitle={false} />}>
           <Routes>
             {/* ── Public ─────────────────────────────────────────────────────── */}
             <Route path="/" element={<Navigate to="/login" replace />} />
@@ -155,6 +158,7 @@ export default function App() {
               <Route path="business-partners" element={<SABusinessPartnersPage />} />
               <Route path="equipment"       element={<SAEquipmentPage />} />
               <Route path="trade-groups"    element={<SATradeGroupsPage />} />
+              <Route path="price-model"     element={<SAPriceModelPage />} />
               <Route path="activity-codes"  element={<SAActivityCodesPage />} />
               <Route path="transfers"       element={<SATransfersPage />} />
               <Route path="settings"        element={<Navigate to="/super-admin" replace />} />
@@ -177,6 +181,7 @@ export default function App() {
           {/* ── Fallback: everything else → /login ─────────────────────────── */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </ErrorBoundary>
     </BrowserRouter>
   </ThemeProvider>

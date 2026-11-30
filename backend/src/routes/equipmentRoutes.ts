@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 import {
   getAllEquipment,
   getEquipmentById,
@@ -14,16 +15,16 @@ import {
 
 const router = Router();
 
-router.get('/corporate-master', getCorporateEquipmentCatalog);
-router.post('/corporate-master/batch', batchSyncCorporateEquipment);
-router.get('/site-pool', getSiteEquipmentPool);
-router.get('/', getAllEquipment);
-router.get('/:id', getEquipmentById);
-router.post('/', createEquipment);
-router.post('/batch-erp-import', batchImportErpEquipment);
-router.put('/:id', updateEquipment);
-router.patch('/:id/status', toggleEquipmentStatus);
-router.delete('/:id', deleteEquipment);
+router.get('/corporate-master', requireAuth, getCorporateEquipmentCatalog);
+router.post('/corporate-master/batch', requireAdmin, batchSyncCorporateEquipment);
+router.get('/site-pool', requireAuth, getSiteEquipmentPool);
+router.get('/', requireAuth, getAllEquipment);
+router.get('/:id', requireAuth, getEquipmentById);
+router.post('/', requireAdmin, createEquipment);
+router.post('/batch-erp-import', requireAdmin, batchImportErpEquipment);
+router.put('/:id', requireAdmin, updateEquipment);
+router.patch('/:id/status', requireAdmin, toggleEquipmentStatus);
+router.delete('/:id', requireAdmin, deleteEquipment);
 
 export default router;
 

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { apiFetch, API_URL } from '../../../config/api';
 import { useAuth } from '../../../context/AuthContext';
 import * as assignmentService from '../../assignments/services/assignmentService';
 import { 
@@ -97,17 +98,15 @@ export function LaborEntryView({
       .then(setIsPoolMode)
       .catch(() => setIsPoolMode(false));
 
-    import('../../../config/api').then(({ apiFetch, API_URL }) => {
-      apiFetch(`${API_URL}/business-partners?status=active&type=subcontractor`)
-        .then((res) => (res.ok ? res.json() : []))
-        .then((data) => {
-          const list = Array.isArray(data) ? data : (data?.data || []);
-          setSubcontractors(
-            list.filter((bp: any) => String(bp.type || '').trim().toLowerCase() === 'subcontractor')
-          );
-        })
-        .catch(() => setSubcontractors([]));
-    });
+    apiFetch(`${API_URL}/business-partners?status=active&type=subcontractor`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : (data?.data || []);
+        setSubcontractors(
+          list.filter((bp: any) => String(bp.type || '').trim().toLowerCase() === 'subcontractor')
+        );
+      })
+      .catch(() => setSubcontractors([]));
   }, [projectId]);
 
   const handleAddLaborersFromPool = async (newLaborers: LaborerEntry[]) => {
