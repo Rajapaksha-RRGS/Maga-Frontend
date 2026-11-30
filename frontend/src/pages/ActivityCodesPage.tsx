@@ -11,7 +11,9 @@ import SearchInput from '../components/SearchInput';
 import SlidePanel from '../components/SlidePanel';
 import EmptyState from '../components/EmptyState';
 import MasterImportModal from '../features/master-import/components/MasterImportModal';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
+import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 import { fetchCorporateActivityCodes, type CorporateActivityCode } from '../features/master-import/services/corporateMasterService';
 import type { ActivityCode } from '../features/activity-codes/services/activityCodeService';
 import DeriveSubActivityModal from '../features/activity-codes/components/DeriveSubActivityModal';
@@ -106,29 +108,35 @@ export default function ActivityCodesPage() {
 
   return (
     <div className="px-4 md:px-6 py-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <h1 className="text-base font-semibold text-slate-800">Activity Codes Master</h1>
-          <Breadcrumb items={[{ label: 'Master Data' }, { label: 'Activity Codes' }]} className="mt-1" />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
+      <PageHeader
+        title="Activity Codes Master"
+        breadcrumbs={[{ label: 'Master Data' }, { label: 'Activity Codes' }]}
+        actions={
+          <Button
             id="ac-import-btn"
+            variant="primary"
+            icon={<Database size={16} />}
             onClick={() => setImportModalOpen(true)}
-            className="flex items-center gap-2 bg-blue-700 text-white font-medium text-sm rounded-lg px-4 min-h-[44px] transition-colors hover:bg-blue-800 active:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 cursor-pointer shadow-xs"
           >
-            <Database size={16} />
-            <span>Add from ERP Master</span>
-          </button>
-        </div>
-      </div>
+            Add from ERP Master
+          </Button>
+        }
+      />
 
       <div className="mb-4">
         <SearchInput value={search} onChange={setSearch} placeholder="Search codes…" />
       </div>
 
-      {isLoading && <p className="text-sm text-slate-400 py-8 text-center">Loading…</p>}
+      {isLoading && (
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+          <ConstructionLottieLoader
+            text="Loading activity codes"
+            subtext="Fetching project BOQ & activity master..."
+            minHeight="260px"
+            maxWidth="320px"
+          />
+        </div>
+      )}
       {!isLoading && filtered.length === 0 && <EmptyState message="No activity codes found in this project." />}
       {!isLoading && filtered.length > 0 && (
         <>
@@ -143,7 +151,9 @@ export default function ActivityCodesPage() {
             onCardClick={openEdit}
             onDerive={(parent) => setDeriveParent(parent)}
           />
-          <p className="text-xs text-slate-400 mt-3">{filtered.length} code{filtered.length !== 1 ? 's' : ''}</p>
+          <p className="text-xs text-slate-600 mt-3 font-medium">
+            {filtered.length} code{filtered.length !== 1 ? 's' : ''}
+          </p>
         </>
       )}
 

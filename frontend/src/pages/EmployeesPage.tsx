@@ -7,7 +7,18 @@
  * Responsive: DataTable on md+, CardList below md.
  */
 import { useState, useEffect, useMemo } from 'react';
-import { ArrowRightLeft, Check, Clock, UserPlus, Building2, X, Loader2 } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Check,
+  Clock,
+  UserPlus,
+  Building2,
+  X,
+  Loader2,
+  AlertCircle,
+  Users,
+  RotateCcw,
+} from 'lucide-react';
 import api from '../config/api';
 import { useEmployees } from '../features/employees/hooks/useEmployees';
 import EmployeeTable from '../features/employees/components/EmployeeTable';
@@ -19,7 +30,9 @@ import SlidePanel from '../components/SlidePanel';
 import EmptyState from '../components/EmptyState';
 import EmployeeImportView from '../features/employees/components/EmployeeImportView';
 import DirectSiteRegisterModal from '../features/employees/components/DirectSiteRegisterModal';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
+import ConfirmDialog from '../components/ConfirmDialog';
 import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 import type { CorporateEmployee } from '../features/master-import/services/corporateMasterService';
 import type { Employee } from '../features/employees/services/employeeService';
@@ -81,7 +94,32 @@ export default function EmployeesPage() {
   const [releasingTransfer, setReleasingTransfer] = useState<PendingTransferItem | null>(null);
   const [effectiveReleaseDate, setEffectiveReleaseDate] = useState<string>('');
   const [releaseRemarks, setReleaseRemarks] = useState<string>('');
-  const [successAlert, setSuccessAlert] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'workforce' | 'transfers'>('workforce');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [rejectingTransfer, setRejectingTransfer] = useState<{
+    item: PendingTransferItem;
+    isOutbound: boolean;
+  } | null>(null);
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setFeedback({ type, message });
+  };
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 8000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && releasingTransfer && !isProcessingTransfer) {
+        setReleasingTransfer(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [releasingTransfer, isProcessingTransfer]);
 
   const fetchPendingTransfers = async () => {
     try {
@@ -108,6 +146,7 @@ export default function EmployeesPage() {
     if (action === 'review-transfer' && transferId && pendingTransfers.length > 0) {
       const match = pendingTransfers.find((t) => t.id === transferId);
       if (match) {
+        setActiveTab('transfers');
         openReleaseModal(match);
       }
     }
@@ -129,29 +168,39 @@ export default function EmployeesPage() {
         effectiveReleaseDate: effectiveReleaseDate || undefined,
         releaseRemarks: releaseRemarks.trim() || undefined,
       });
-      setSuccessAlert(
+      showFeedback(
+        'success',
         `Personnel ${releasingTransfer.corporateEmployee?.fullName || ''} (${releasingTransfer.corporateEmployee?.employeeCode || ''}) successfully released effective ${effectiveReleaseDate}. Auto-transfer complete.`
       );
       setReleasingTransfer(null);
       await refresh();
       await fetchPendingTransfers();
-      setTimeout(() => setSuccessAlert(null), 8000);
     } catch (err: any) {
-      alert(err.response?.data?.error || err.message || 'Failed to approve transfer');
+      showFeedback('error', err.response?.data?.error || err.message || 'Failed to approve transfer');
     } finally {
       setIsProcessingTransfer(false);
     }
   };
 
-  const handleRejectRelease = async (transferId: string) => {
-    const reason = prompt('Please enter reason:');
-    if (reason === null) return;
+  const openRejectModal = (item: PendingTransferItem, isOutbound = false) => {
+    setRejectingTransfer({ item, isOutbound });
+  };
+
+  const handleConfirmReject = async (reason?: string) => {
+    if (!rejectingTransfer || !reason) return;
     setIsProcessingTransfer(true);
     try {
-      await api.post(`/corporate/transfers/${transferId}/reject`, { reason });
+      await api.post(`/corporate/transfers/${rejectingTransfer.item.id}/reject`, { reason });
+      showFeedback(
+        'success',
+        rejectingTransfer.isOutbound
+          ? 'Outbound transfer request cancelled.'
+          : 'Transfer release request rejected.'
+      );
+      setRejectingTransfer(null);
       await fetchPendingTransfers();
     } catch (err: any) {
-      alert(err.response?.data?.error || err.message || 'Failed to update transfer');
+      showFeedback('error', err.response?.data?.error || err.message || 'Failed to update transfer');
     } finally {
       setIsProcessingTransfer(false);
     }
@@ -192,9 +241,10 @@ export default function EmployeesPage() {
 
       await batchEnrollEmployees(payload);
       await fetchPartners();
+      showFeedback('success', `Successfully enrolled ${payload.length} employee${payload.length !== 1 ? 's' : ''}.`);
     } catch (err: any) {
       console.error('Batch import failed:', err);
-      alert(err.message || 'Failed to import employees');
+      showFeedback('error', err.message || 'Failed to import employees');
     }
   };
 
@@ -301,189 +351,66 @@ export default function EmployeesPage() {
       ) : (
         <>
           {/* Header */}
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-medium text-slate-800">Employees</h1>
-                {!isLoading && (
-                  <span className="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                    {filteredEmployees.length} of {employees.length}
-                  </span>
-                )}
-              </div>
-              <Breadcrumb items={[{ label: 'Master Data' }, { label: 'Employee Master' }]} className="mt-1" />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                id="site-direct-register-btn"
-                onClick={() => setIsDirectRegisterModalOpen(true)}
-                title="Enroll walk-in personnel and subcontractors directly at site gate"
-                className="flex items-center gap-2 bg-emerald-700 text-white font-medium text-sm rounded-lg px-3.5 min-h-[44px] transition-colors hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 cursor-pointer shadow-xs"
-              >
-                <UserPlus size={16} />
-                <span>+ Direct Site Register</span>
-              </button>
-              <button
-                id="emp-import-btn"
-                onClick={() => setImportModalOpen(true)}
-                title="Mobilize new personnel from Central Depot or request transfers from other sites"
-                className="flex items-center gap-2 bg-blue-700 text-white font-medium text-sm rounded-lg px-4 min-h-[44px] transition-colors hover:bg-blue-800 active:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 cursor-pointer shadow-xs"
-              >
-                <UserPlus size={16} />
-                <span>Mobilize from Corporate</span>
-              </button>
-            </div>
-          </div>
+          <PageHeader
+            title="Employees"
+            badge={!isLoading ? `${filteredEmployees.length} of ${employees.length}` : undefined}
+            breadcrumbs={[{ label: 'Master Data' }, { label: 'Employee Master' }]}
+            actions={
+              <>
+                <Button
+                  id="site-direct-register-btn"
+                  variant="emerald-outline"
+                  icon={<UserPlus size={16} />}
+                  title="Enroll walk-in personnel and subcontractors directly at site gate"
+                  onClick={() => setIsDirectRegisterModalOpen(true)}
+                >
+                  Direct Site Register
+                </Button>
+                <Button
+                  id="emp-import-btn"
+                  variant="primary"
+                  icon={<UserPlus size={16} />}
+                  title="Mobilize new personnel from Central Depot or request transfers from other sites"
+                  onClick={() => setImportModalOpen(true)}
+                >
+                  Mobilize from Corporate
+                </Button>
+              </>
+            }
+          />
 
-          {/* Success Notification Banner */}
-          {successAlert && (
-            <div className="mb-4 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl p-3.5 flex items-center justify-between text-xs animate-in fade-in shadow-xs">
+          {/* Feedback Notification Banner (replaces blocking alert() calls) */}
+          {feedback && (
+            <div
+              role={feedback.type === 'error' ? 'alert' : 'status'}
+              className={[
+                'mb-4 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs border',
+                feedback.type === 'error'
+                  ? 'bg-red-50 border-red-300 text-red-900'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-900',
+              ].join(' ')}
+            >
               <div className="flex items-center gap-2">
-                <Check size={16} className="text-emerald-600 flex-shrink-0" />
-                <span className="font-semibold">{successAlert}</span>
+                {feedback.type === 'error' ? (
+                  <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+                ) : (
+                  <Check size={16} className="text-emerald-600 flex-shrink-0" />
+                )}
+                <span className="font-semibold">{feedback.message}</span>
               </div>
               <button
                 type="button"
-                onClick={() => setSuccessAlert(null)}
-                className="text-emerald-700 hover:text-emerald-900 cursor-pointer p-1"
+                aria-label="Dismiss notification"
+                onClick={() => setFeedback(null)}
+                className={[
+                  'cursor-pointer p-2 rounded-lg transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center',
+                  feedback.type === 'error'
+                    ? 'text-red-700 hover:bg-red-100'
+                    : 'text-emerald-700 hover:bg-emerald-100',
+                ].join(' ')}
               >
                 <X size={14} />
               </button>
-            </div>
-          )}
-
-          {/* 2-Way Handshake: Inbound Release Requests Banner (Action Required) */}
-          {pendingTransfers.length > 0 && (
-            <div className="mb-5 bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-xs animate-in fade-in">
-              <div className="flex items-center justify-between mb-2.5">
-                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs sm:text-sm">
-                  <ArrowRightLeft size={16} className="text-amber-600" />
-                  <span>Pending Inter-Site Release Requests ({pendingTransfers.length})</span>
-                </div>
-                <span className="text-[11px] font-medium text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-300">
-                  2-Way Handshake Release Required
-                </span>
-              </div>
-              <div className="space-y-2">
-                {pendingTransfers.map((req) => (
-                  <div
-                    key={req.id}
-                    className="bg-white p-3 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-800">{req.corporateEmployee?.fullName}</span>
-                        <span className="font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
-                          {req.corporateEmployee?.employeeCode}
-                        </span>
-                        <span className="text-slate-500 font-medium">
-                          ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
-                        </span>
-                      </div>
-                      <div className="text-slate-600 text-[11px] mt-1 flex items-center gap-1.5 flex-wrap">
-                        <span>Requested by Project:</span>
-                        <span className="font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-                          {req.toProject?.projectName || req.toProject?.projectCode}
-                        </span>
-                        {req.startDate && (
-                          <span className="text-slate-500 flex items-center gap-1 ml-1">
-                            <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
-                          </span>
-                        )}
-                        {req.remarks && (
-                          <span className="italic text-slate-600 ml-1">
-                            — "{req.remarks}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 self-end sm:self-auto flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleRejectRelease(req.id)}
-                        disabled={isProcessingTransfer}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium cursor-pointer transition-colors"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openReleaseModal(req)}
-                        disabled={isProcessingTransfer}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer flex items-center gap-1.5 transition-colors"
-                      >
-                        <Check size={13} />
-                        <span>Approve & Release</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 2-Way Handshake: Outbound Transfer Requests Banner (Awaiting Source Site Release) */}
-          {outboundTransfers.length > 0 && (
-            <div className="mb-5 bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-xs animate-in fade-in">
-              <div className="flex items-center justify-between mb-2.5">
-                <div className="flex items-center gap-2 text-sky-900 font-bold text-xs sm:text-sm">
-                  <Clock size={16} className="text-sky-600" />
-                  <span>Transfers Requested by This Site ({outboundTransfers.length})</span>
-                </div>
-                <span className="text-[11px] font-medium text-sky-800 bg-sky-100/90 px-2 py-0.5 rounded-full border border-sky-300">
-                  Awaiting Source Site Release
-                </span>
-              </div>
-              <div className="space-y-2">
-                {outboundTransfers.map((req) => (
-                  <div
-                    key={req.id}
-                    className="bg-white p-3 rounded-lg border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-800">{req.corporateEmployee?.fullName}</span>
-                        <span className="font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
-                          {req.corporateEmployee?.employeeCode}
-                        </span>
-                        <span className="text-slate-500 font-medium">
-                          ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
-                        </span>
-                      </div>
-                      <div className="text-slate-600 text-[11px] mt-1 flex items-center gap-1.5 flex-wrap">
-                        <span>Current Station:</span>
-                        <span className="font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                          {req.fromProject?.projectName || req.fromProject?.projectCode || 'Central Depot'}
-                        </span>
-                        {req.startDate && (
-                          <span className="text-slate-500 flex items-center gap-1 ml-1">
-                            <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
-                          </span>
-                        )}
-                        {req.remarks && (
-                          <span className="italic text-slate-600 ml-1">
-                            — "{req.remarks}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 self-end sm:self-auto flex-shrink-0">
-                      <span className="text-[11px] text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-md font-medium">
-                        ⏳ Pending Release by Station
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRejectRelease(req.id)}
-                        disabled={isProcessingTransfer}
-                        title="Cancel this request"
-                        className="px-2.5 py-1 rounded-md border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 text-xs font-medium cursor-pointer transition-colors"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           )}
 
@@ -491,95 +418,405 @@ export default function EmployeesPage() {
           {!loadingPartners && registeredPartners.length === 0 && (
             <div className="p-4 mb-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
               <div>
-                <h3 className="text-sm font-semibold text-amber-900">No Business Partners Registered</h3>
-                <p className="text-xs text-amber-700 mt-0.5">
+                <h2 className="text-sm font-semibold text-amber-900">No Business Partners Registered</h2>
+                <p className="text-xs text-amber-800 mt-0.5">
                   Employees must be linked to a registered business partner. Please register at least one business partner before adding employees.
                 </p>
               </div>
               <a
                 href="/admin/business-partners"
-                className="whitespace-nowrap px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg transition-colors shadow-sm"
+                className="whitespace-nowrap px-3.5 min-h-[44px] inline-flex items-center bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold rounded-lg transition-colors shadow-sm"
               >
                 Register Business Partner
               </a>
             </div>
           )}
 
-          {/* Error notification */}
-          {error && !isLoading && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg mb-4 flex items-center justify-between">
-              <span>{error}</span>
-              <button
-                onClick={() => {
-                  refresh();
-                  fetchPartners();
-                }}
-                className="text-xs font-semibold underline hover:text-red-900 ml-2"
+          {/* Segmented Navigation Tabs: Keeps Workforce above the fold while isolating Transfer Handshakes */}
+          <div
+            role="tablist"
+            aria-label="Employee management views"
+            className="flex items-center gap-1 border-b border-slate-200 mb-4"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'workforce'}
+              onClick={() => setActiveTab('workforce')}
+              className={[
+                'inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px',
+                activeTab === 'workforce'
+                  ? 'border-blue-700 text-blue-700'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+              ].join(' ')}
+            >
+              <Users size={16} />
+              <span>Workforce</span>
+              <span
+                className={[
+                  'text-[11px] font-semibold px-2 py-0.5 rounded-full',
+                  activeTab === 'workforce' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600',
+                ].join(' ')}
               >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {/* Search + Filters */}
-          <div className="flex flex-col md:flex-row gap-3 mb-4">
-            <div className="flex-1">
-              <SearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder="Search by Trade Group, NIC, Code, BP code or Name…"
-              />
-            </div>
-            <EmployeeFilters
-              businessPartners={filterPartnerNames}
-              tradeGroups={tradeGroups}
-              businessPartnerFilter={businessPartnerFilter}
-              tradeGroupFilter={tradeGroupFilter}
-              statusFilter={statusFilter}
-              onBusinessPartnerChange={setBusinessPartnerFilter}
-              onTradeGroupChange={setTradeGroupFilter}
-              onStatusChange={setStatusFilter}
-              onClearFilters={clearFilters}
-            />
+                {employees.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'transfers'}
+              onClick={() => setActiveTab('transfers')}
+              className={[
+                'inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px',
+                activeTab === 'transfers'
+                  ? 'border-blue-700 text-blue-700'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+              ].join(' ')}
+            >
+              <ArrowRightLeft size={16} />
+              <span>Transfer Requests</span>
+              {(pendingTransfers.length > 0 || outboundTransfers.length > 0) && (
+                <span
+                  className={[
+                    'text-[11px] font-semibold px-2 py-0.5 rounded-full',
+                    pendingTransfers.length > 0
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : 'bg-sky-100 text-sky-800',
+                  ].join(' ')}
+                >
+                  {pendingTransfers.length + outboundTransfers.length}
+                </span>
+              )}
+            </button>
           </div>
 
-          {/* Loading */}
-          {isLoading && (
-            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
-              <ConstructionLottieLoader
-                text="Loading employees"
-                subtext="Fetching site workforce and rate details..."
-                minHeight="300px"
-                maxWidth="360px"
-              />
-            </div>
-          )}
-
-          {/* Data */}
-          {!isLoading && filteredEmployees.length === 0 && (
-            <EmptyState message="No employees match your search." />
-          )}
-
-          {!isLoading && filteredEmployees.length > 0 && (
+          {activeTab === 'workforce' ? (
             <>
-              <EmployeeTable
-                data={filteredEmployees}
-                onRowClick={openEdit}
-                onToggleStatus={toggleStatus}
-              />
-              <EmployeeCardList
-                data={filteredEmployees}
-                onCardClick={openEdit}
-                onToggleStatus={toggleStatus}
-              />
-            </>
-          )}
+              {/* Compact Action-Required Strip when inbound releases are pending */}
+              {pendingTransfers.length > 0 && (
+                <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-amber-900 font-medium">
+                    <ArrowRightLeft size={15} className="text-amber-700 flex-shrink-0" />
+                    <span>
+                      <strong>{pendingTransfers.length}</strong> inter-site release request
+                      {pendingTransfers.length !== 1 ? 's' : ''} awaiting your approval.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('transfers')}
+                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Review Transfers
+                  </button>
+                </div>
+              )}
 
-          {/* Result count */}
-          {!isLoading && filteredEmployees.length > 0 && (
-            <p className="text-xs text-slate-400 mt-3">
-              {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}
-            </p>
+              {/* Error notification */}
+              {error && !isLoading && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg mb-4 flex items-center justify-between"
+                >
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      refresh();
+                      fetchPartners();
+                    }}
+                    className="text-xs font-semibold underline hover:text-red-950 ml-2 min-h-[36px] px-2 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* Search + Filters */}
+              <div className="flex flex-col md:flex-row gap-3 mb-3">
+                <div className="flex-1">
+                  <SearchInput
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search by Name, Employee Code, NIC, or Trade Group…"
+                  />
+                </div>
+                <EmployeeFilters
+                  businessPartners={filterPartnerNames}
+                  tradeGroups={tradeGroups}
+                  businessPartnerFilter={businessPartnerFilter}
+                  tradeGroupFilter={tradeGroupFilter}
+                  statusFilter={statusFilter}
+                  onBusinessPartnerChange={setBusinessPartnerFilter}
+                  onTradeGroupChange={setTradeGroupFilter}
+                  onStatusChange={setStatusFilter}
+                  onClearFilters={clearFilters}
+                />
+              </div>
+
+              {/* Active Filter Chips (Recognition rather than recall) */}
+              {(search || tradeGroupFilter || statusFilter) && (
+                <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
+                  <span className="text-slate-600 font-medium">Active filters:</span>
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer"
+                    >
+                      <span>Search: "{search}"</span>
+                      <X size={12} />
+                    </button>
+                  )}
+                  {tradeGroupFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setTradeGroupFilter('')}
+                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer"
+                    >
+                      <span>Trade: {tradeGroupFilter}</span>
+                      <X size={12} />
+                    </button>
+                  )}
+                  {statusFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('')}
+                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer capitalize"
+                    >
+                      <span>Status: {statusFilter}</span>
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Loading */}
+              {isLoading && (
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+                  <ConstructionLottieLoader
+                    text="Loading employees"
+                    subtext="Fetching site workforce and rate details..."
+                    minHeight="300px"
+                    maxWidth="360px"
+                  />
+                </div>
+              )}
+
+              {/* Empty States (Differentiated: No data vs No filter match) */}
+              {!isLoading && employees.length === 0 && (
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                  <EmptyState message="No employees enrolled on this site yet." />
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsDirectRegisterModalOpen(true)}
+                      className="inline-flex items-center gap-2 bg-white border border-emerald-600 text-emerald-800 font-medium text-xs rounded-lg px-3.5 min-h-[44px] hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <UserPlus size={14} />
+                      <span>Direct Site Register</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImportModalOpen(true)}
+                      className="inline-flex items-center gap-2 bg-blue-700 text-white font-medium text-xs rounded-lg px-4 min-h-[44px] hover:bg-blue-800 cursor-pointer"
+                    >
+                      <UserPlus size={14} />
+                      <span>Mobilize from Corporate</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!isLoading && employees.length > 0 && filteredEmployees.length === 0 && (
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                  <EmptyState message="No employees match your current search or filters." />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('');
+                      clearFilters();
+                    }}
+                    className="inline-flex items-center gap-1.5 mt-1 px-4 min-h-[44px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <RotateCcw size={14} />
+                    <span>Reset Search &amp; Filters</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Data */}
+              {!isLoading && filteredEmployees.length > 0 && (
+                <>
+                  <EmployeeTable
+                    data={filteredEmployees}
+                    onRowClick={openEdit}
+                    onToggleStatus={toggleStatus}
+                  />
+                  <EmployeeCardList
+                    data={filteredEmployees}
+                    onCardClick={openEdit}
+                    onToggleStatus={toggleStatus}
+                  />
+                </>
+              )}
+
+              {/* Result count (WCAG AA compliant contrast) */}
+              {!isLoading && filteredEmployees.length > 0 && (
+                <p className="text-xs text-slate-600 mt-3 font-medium">
+                  Showing {filteredEmployees.length} of {employees.length} employee
+                  {employees.length !== 1 ? 's' : ''}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="space-y-5">
+              {/* Empty state when no transfers exist */}
+              {pendingTransfers.length === 0 && outboundTransfers.length === 0 && (
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                  <EmptyState
+                    icon={<ArrowRightLeft size={32} />}
+                    message="No pending inbound or outbound transfer requests."
+                  />
+                </div>
+              )}
+
+              {/* 2-Way Handshake: Inbound Release Requests Banner (Action Required) */}
+              {pendingTransfers.length > 0 && (
+                <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-xs animate-in fade-in">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2 text-amber-900 font-bold text-xs sm:text-sm">
+                      <ArrowRightLeft size={16} className="text-amber-700" />
+                      <span>Pending Inter-Site Release Requests ({pendingTransfers.length})</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                      2-Way Handshake Release Required
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {pendingTransfers.map((req) => (
+                      <div
+                        key={req.id}
+                        className="bg-white p-3.5 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900">{req.corporateEmployee?.fullName}</span>
+                            <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
+                              {req.corporateEmployee?.employeeCode}
+                            </span>
+                            <span className="text-slate-600 font-medium">
+                              ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
+                            </span>
+                          </div>
+                          <div className="text-slate-600 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                            <span>Requested by Project:</span>
+                            <span className="font-semibold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                              {req.toProject?.projectName || req.toProject?.projectCode}
+                            </span>
+                            {req.startDate && (
+                              <span className="text-slate-600 flex items-center gap-1 ml-1">
+                                <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
+                              </span>
+                            )}
+                            {req.remarks && (
+                              <span className="italic text-slate-600 ml-1">
+                                — "{req.remarks}"
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 self-stretch sm:self-auto flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openRejectModal(req, false)}
+                            disabled={isProcessingTransfer}
+                            className="flex-1 sm:flex-initial px-3.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium cursor-pointer transition-colors"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openReleaseModal(req)}
+                            disabled={isProcessingTransfer}
+                            className="flex-1 sm:flex-initial px-4 min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Check size={14} />
+                            <span>Approve &amp; Release</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 2-Way Handshake: Outbound Transfer Requests Banner (Awaiting Source Site Release) */}
+              {outboundTransfers.length > 0 && (
+                <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-xs animate-in fade-in">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2 text-sky-900 font-bold text-xs sm:text-sm">
+                      <Clock size={16} className="text-sky-700" />
+                      <span>Transfers Requested by This Site ({outboundTransfers.length})</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-sky-900 bg-sky-100 px-2.5 py-0.5 rounded-full border border-sky-300">
+                      Awaiting Source Site Release
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {outboundTransfers.map((req) => (
+                      <div
+                        key={req.id}
+                        className="bg-white p-3.5 rounded-lg border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900">{req.corporateEmployee?.fullName}</span>
+                            <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
+                              {req.corporateEmployee?.employeeCode}
+                            </span>
+                            <span className="text-slate-600 font-medium">
+                              ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
+                            </span>
+                          </div>
+                          <div className="text-slate-600 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                            <span>Current Station:</span>
+                            <span className="font-semibold text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                              {req.fromProject?.projectName || req.fromProject?.projectCode || 'Central Depot'}
+                            </span>
+                            {req.startDate && (
+                              <span className="text-slate-600 flex items-center gap-1 ml-1">
+                                <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
+                              </span>
+                            )}
+                            {req.remarks && (
+                              <span className="italic text-slate-600 ml-1">
+                                — "{req.remarks}"
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 self-stretch sm:self-auto flex-shrink-0 justify-between sm:justify-end">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1.5 rounded-md font-medium">
+                            <Clock size={12} />
+                            <span>Pending Release by Station</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openRejectModal(req, true)}
+                            disabled={isProcessingTransfer}
+                            title="Cancel this request"
+                            className="px-3.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 hover:text-red-700 hover:bg-red-50 hover:border-red-300 text-xs font-medium cursor-pointer transition-colors"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </>
       )}
@@ -606,7 +843,12 @@ export default function EmployeesPage() {
 
       {/* ── Releasing PM Handshake Release Modal ──────────────────────── */}
       {releasingTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="release-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+        >
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2 text-slate-900">
@@ -614,14 +856,18 @@ export default function EmployeesPage() {
                   <ArrowRightLeft size={16} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Confirm Personnel Release</h3>
+                  <h3 id="release-modal-title" className="text-sm font-bold text-slate-900">
+                    Confirm Personnel Release
+                  </h3>
                   <p className="text-[11px] text-slate-500">MAGA Inter-Site Handshake Approval &amp; Auto-Transfer</p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Close modal"
+                disabled={isProcessingTransfer}
                 onClick={() => setReleasingTransfer(null)}
-                className="text-slate-400 hover:text-slate-600 rounded-lg p-1 transition-colors cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg p-2 transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
               >
                 <X size={16} />
               </button>
@@ -714,7 +960,7 @@ export default function EmployeesPage() {
                 type="button"
                 disabled={isProcessingTransfer}
                 onClick={() => setReleasingTransfer(null)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="px-4 min-h-[44px] rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -722,7 +968,7 @@ export default function EmployeesPage() {
                 type="button"
                 disabled={isProcessingTransfer || !effectiveReleaseDate}
                 onClick={handleConfirmRelease}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {isProcessingTransfer ? (
                   <>
@@ -740,6 +986,29 @@ export default function EmployeesPage() {
           </div>
         </div>
       )}
+
+      {/* ── Reject / Cancel Transfer Modal (shared ConfirmDialog) ───── */}
+      <ConfirmDialog
+        open={Boolean(rejectingTransfer)}
+        title={rejectingTransfer?.isOutbound ? 'Cancel Transfer Request' : 'Reject Release Request'}
+        subtitle={
+          rejectingTransfer
+            ? `${rejectingTransfer.item.corporateEmployee?.fullName || ''} (${rejectingTransfer.item.corporateEmployee?.employeeCode || ''})`
+            : undefined
+        }
+        confirmLabel={rejectingTransfer?.isOutbound ? 'Confirm Cancel' : 'Confirm Reject'}
+        cancelLabel="Keep Request"
+        confirmVariant="danger"
+        requireReason
+        reasonPlaceholder={
+          rejectingTransfer?.isOutbound
+            ? 'e.g. Requirement fulfilled locally; cancelling request.'
+            : 'e.g. Ongoing slab casting requires worker until next week.'
+        }
+        isProcessing={isProcessingTransfer}
+        onConfirm={handleConfirmReject}
+        onClose={() => setRejectingTransfer(null)}
+      />
     </div>
   );
 }

@@ -9,28 +9,19 @@
  *   - Business partner spend leaderboard
  *   - Equipment efficiency table with utilization bars
  */
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
 } from 'recharts';
 import {
-  TrendingUp, TrendingDown, Minus,
+  TrendingUp, Minus,
   DollarSign, Users, Truck, Clock, Fuel, AlertTriangle,
   ArrowUpRight, ArrowDownRight,
-  Calendar, Filter, RotateCw, ChevronDown,
+  Calendar, RotateCw,
   Layers, Wrench, Briefcase,
 } from 'lucide-react';
-import type {
-  CostDashboardData,
-  CostDashboardKpis,
-  DailyTrendItem,
-  ResourceMixItem,
-  ActivityCostItem,
-  TradeGroupCostItem,
-  BusinessPartnerSpendItem,
-  EquipmentEfficiencyItem,
-} from '../services/costDashboardService';
+import type { CostDashboardData } from '../services/costDashboardService';
 
 /* ── Formatting Helpers ───────────────────────────────────────────────────── */
 
@@ -453,7 +444,7 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
                     <DonutCenterLabel total={totalMixCost} currency={currency} />
                   </Pie>
                   <RechartsTooltip
-                    formatter={(value: number) => fmtCurrency(value, currency)}
+                    formatter={(value: unknown) => fmtCurrency(Number(value ?? 0), currency)}
                     contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                   />
                 </PieChart>
@@ -506,7 +497,7 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
                       width={80}
                     />
                     <RechartsTooltip
-                      formatter={(value: number, name: string) => [fmtCurrency(value, currency), name === 'laborCost' ? 'Labor' : 'Equipment']}
+                      formatter={(value: unknown, name: unknown) => [fmtCurrency(Number(value ?? 0), currency), name === 'laborCost' ? 'Labor' : 'Equipment']}
                       contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                     />
                     <Bar dataKey="laborCost" stackId="a" fill={ACTIVITY_COLORS.laborCost} radius={[0, 0, 0, 0]} name="Labor" barSize={18} />
@@ -549,7 +540,7 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
                       width={110}
                     />
                     <RechartsTooltip
-                      formatter={(value: number, name: string) => [fmtCurrency(value, currency), name === 'skilledCost' ? 'Skilled' : 'Unskilled']}
+                      formatter={(value: unknown, name: unknown) => [fmtCurrency(Number(value ?? 0), currency), name === 'skilledCost' ? 'Skilled' : 'Unskilled']}
                       contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                     />
                     <Bar dataKey="skilledCost" stackId="a" fill="#3b82f6" radius={[0, 0, 0, 0]} name="Skilled" barSize={18} />

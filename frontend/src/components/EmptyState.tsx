@@ -20,10 +20,10 @@ export default function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-8 gap-2">
-      <span className="text-slate-300">
+      <span className="text-slate-400">
         {icon ?? <Inbox size={32} />}
       </span>
-      <p className="text-sm text-slate-400">{message}</p>
+      <p className="text-sm text-slate-600">{message}</p>
     </div>
   );
 }

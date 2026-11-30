@@ -11,6 +11,7 @@ import {
   HardHat,
   Truck,
   X,
+  AlertCircle,
 } from 'lucide-react';
 import {
   getApprovalOverview,
@@ -23,6 +24,7 @@ import { ApprovalStatsBar } from '../features/approvals/components/ApprovalStats
 import { ConsolidatedApprovalView } from '../features/approvals/components/ConsolidatedApprovalView';
 import { NotSubmittedCard } from '../features/approvals/components/NotSubmittedCard';
 import Breadcrumb from '../components/Breadcrumb';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { 
   getTodayLocalDateString, 
   formatLocalDateString, 
@@ -139,44 +141,57 @@ export default function ApprovalsPage() {
     setSelectedDate(getTodayLocalDateString());
   };
 
+  // Modal & feedback states (replaces native alert/confirm/prompt)
+  const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [confirmApproveAllOpen, setConfirmApproveAllOpen] = useState(false);
+  const [rejectingSupervisorId, setRejectingSupervisorId] = useState<string | null>(null);
+
   // Approval actions
   const handleApproveSupervisor = async (supervisorId: string) => {
     setProcessingId(supervisorId);
     try {
       await approveSupervisor(supervisorId, selectedDate);
+      setActionFeedback({ type: 'success', message: 'Supervisor entries approved.' });
       await loadData(selectedDate);
     } catch (err: any) {
-      alert(err.message || 'Failed to approve supervisor entries');
+      setActionFeedback({ type: 'error', message: err.message || 'Failed to approve supervisor entries' });
     } finally {
       setProcessingId(null);
     }
   };
 
-  const handleApproveAll = async () => {
-    if (!window.confirm(`Are you sure you want to approve all ${data?.stats.submittedCount} pending supervisor submission(s) for ${selectedDate}?`)) {
-      return;
-    }
+  const handleApproveAll = () => {
+    setConfirmApproveAllOpen(true);
+  };
+
+  const handleConfirmApproveAll = async () => {
     setLoading(true);
     try {
       await approveAllSubmitted(selectedDate);
+      setConfirmApproveAllOpen(false);
+      setActionFeedback({ type: 'success', message: `All pending submissions for ${selectedDate} approved.` });
       await loadData(selectedDate);
     } catch (err: any) {
-      alert(err.message || 'Failed to batch approve entries');
+      setActionFeedback({ type: 'error', message: err.message || 'Failed to batch approve entries' });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRejectSupervisor = async (supervisorId: string) => {
-    const reason = window.prompt('Enter reason for returning back to draft (visible to supervisor):');
-    if (reason === null) return; // user cancelled
+  const handleRejectSupervisor = (supervisorId: string) => {
+    setRejectingSupervisorId(supervisorId);
+  };
 
-    setProcessingId(supervisorId);
+  const handleConfirmRejectSupervisor = async (reason?: string) => {
+    if (!rejectingSupervisorId || !reason) return;
+    setProcessingId(rejectingSupervisorId);
     try {
-      await rejectSupervisor(supervisorId, selectedDate, reason);
+      await rejectSupervisor(rejectingSupervisorId, selectedDate, reason);
+      setRejectingSupervisorId(null);
+      setActionFeedback({ type: 'success', message: 'Entries returned to supervisor draft.' });
       await loadData(selectedDate);
     } catch (err: any) {
-      alert(err.message || 'Failed to return entries to draft');
+      setActionFeedback({ type: 'error', message: err.message || 'Failed to return entries to draft' });
     } finally {
       setProcessingId(null);
     }
@@ -258,7 +273,7 @@ export default function ApprovalsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
               Daily Site Operations & Approvals
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
@@ -574,6 +589,61 @@ export default function ApprovalsPage() {
           </div>
         </div>
       )}
+
+      {/* Action feedback banner */}
+      {actionFeedback && (
+        <div
+          role={actionFeedback.type === 'error' ? 'alert' : 'status'}
+          className={[
+            'rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs border',
+            actionFeedback.type === 'error'
+              ? 'bg-red-50 border-red-300 text-red-900'
+              : 'bg-emerald-50 border-emerald-300 text-emerald-900',
+          ].join(' ')}
+        >
+          <div className="flex items-center gap-2">
+            {actionFeedback.type === 'error' ? (
+              <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+            ) : (
+              <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0" />
+            )}
+            <span className="font-semibold">{actionFeedback.message}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setActionFeedback(null)}
+            className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmApproveAllOpen}
+        title="Approve All Pending Submissions"
+        description={`Are you sure you want to approve all ${data?.stats.submittedCount ?? 0} pending supervisor submission(s) for ${selectedDate}?`}
+        confirmLabel="Approve All"
+        confirmVariant="emerald"
+        isProcessing={loading}
+        onConfirm={handleConfirmApproveAll}
+        onClose={() => setConfirmApproveAllOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectingSupervisorId)}
+        title="Return Entries to Draft"
+        subtitle={`Submission date: ${selectedDate}`}
+        confirmLabel="Return to Draft"
+        confirmVariant="danger"
+        requireReason
+        reasonLabel="Reason (visible to supervisor) *"
+        reasonPlaceholder="e.g. Please verify overtime hours for Gang B."
+        isProcessing={Boolean(processingId)}
+        onConfirm={handleConfirmRejectSupervisor}
+        onClose={() => setRejectingSupervisorId(null)}
+      />
     </div>
   );
 }

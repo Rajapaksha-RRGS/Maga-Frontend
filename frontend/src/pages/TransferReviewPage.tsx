@@ -55,6 +55,7 @@ export default function TransferReviewPage() {
   const [releaseRemarks, setReleaseRemarks] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Decline states
   const [showDeclineForm, setShowDeclineForm] = useState(false);
@@ -105,6 +106,7 @@ export default function TransferReviewPage() {
     e.preventDefault();
     if (!token || isSubmitting) return;
 
+    setActionError(null);
     setIsSubmitting(true);
     try {
       const res = await fetch(`${apiUrl}/corporate/transfers/approve-by-token`, {
@@ -126,7 +128,7 @@ export default function TransferReviewPage() {
         `Personnel ${transfer?.corporateEmployee?.fullName || ''} has been successfully released and mobilized effective ${effectiveReleaseDate}. Auto-transfer complete.`
       );
     } catch (err: any) {
-      alert(err.message || 'Error executing transfer.');
+      setActionError(err.message || 'Error executing transfer.');
     } finally {
       setIsSubmitting(false);
     }
@@ -135,6 +137,7 @@ export default function TransferReviewPage() {
   const handleDecline = async () => {
     if (!token || isSubmitting) return;
 
+    setActionError(null);
     setIsSubmitting(true);
     try {
       const res = await fetch(`${apiUrl}/corporate/transfers/reject-by-token`, {
@@ -154,7 +157,7 @@ export default function TransferReviewPage() {
       setProcessedMessage('Transfer request has been successfully declined.');
       setIsProcessed(true);
     } catch (err: any) {
-      alert(err.message || 'Error declining transfer.');
+      setActionError(err.message || 'Error declining transfer.');
     } finally {
       setIsSubmitting(false);
     }
@@ -338,6 +341,14 @@ export default function TransferReviewPage() {
 
             {/* Releasing PM Input Section */}
             <div className="space-y-3 pt-1">
+              {actionError && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-300 text-red-900 rounded-lg px-3 py-2 text-xs font-medium"
+                >
+                  {actionError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-800 mb-1">
                   Actual Effective Release Date (ඔබට සැබවින්ම මුදාහළ හැකි දිනය) *

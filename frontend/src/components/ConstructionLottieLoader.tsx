@@ -1,4 +1,4 @@
-import { Lottie } from 'lottie-react';
+  import { Lottie } from 'lottie-react';
 import constructionGreenAnimation from '../assets/construction-green.json';
 
 export interface ConstructionLottieLoaderProps {

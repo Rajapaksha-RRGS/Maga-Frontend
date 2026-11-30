@@ -3,19 +3,21 @@
  * Assembles feature components only — no business logic (per spec).
  */
 import { useState, useMemo } from 'react';
-import { Database } from 'lucide-react';
+import { Database, AlertCircle, X } from 'lucide-react';
 import { useEquipment } from '../features/equipment/hooks/useEquipment';
 import EquipmentTable from '../features/equipment/components/EquipmentTable';
 import EquipmentCardList from '../features/equipment/components/EquipmentCardList';
 import EquipmentImportView from '../features/equipment/components/EquipmentImportView';
 import SearchInput from '../components/SearchInput';
 import EmptyState from '../components/EmptyState';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
 import type { CorporateEquipment } from '../features/master-import/services/corporateMasterService';
 
 export default function EquipmentPage() {
   const { filtered, isLoading, search, setSearch, batchImport } = useEquipment();
   const [showImport, setShowImport] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const existingCodes = useMemo(() => {
     return new Set(filtered.map((e) => e.code.toUpperCase()));
@@ -35,10 +37,12 @@ export default function EquipmentPage() {
             : [item.unit || item.primaryUnit || 'Hrs'],
         }))
       );
+      setImportError(null);
       setShowImport(false);
     } catch (err: any) {
       console.error('Batch import failed:', err);
-      alert(err.message || 'Failed to import equipment');
+      setImportError(err.message || 'Failed to import equipment');
+      setShowImport(false);
     }
   };
 
@@ -58,23 +62,40 @@ export default function EquipmentPage() {
   // ── Normal page ──────────────────────────────────────────────────────────────
   return (
     <div className="px-4 md:px-6 py-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <h1 className="text-base font-semibold text-slate-800">Equipment Master</h1>
-          <Breadcrumb items={[{ label: 'Master Data' }, { label: 'Equipment Master' }]} className="mt-1" />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
+      <PageHeader
+        title="Equipment Master"
+        breadcrumbs={[{ label: 'Master Data' }, { label: 'Equipment Master' }]}
+        actions={
+          <Button
             id="equip-import-btn"
+            variant="primary"
+            icon={<Database size={16} />}
             onClick={() => setShowImport(true)}
-            className="flex items-center gap-2 bg-blue-700 text-white font-medium text-sm rounded-lg px-4 min-h-[44px] transition-colors hover:bg-blue-800 active:bg-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 cursor-pointer shadow-xs"
           >
-            <Database size={16} />
-            <span>Add from ERP Master</span>
+            Add from ERP Master
+          </Button>
+        }
+      />
+
+      {importError && (
+        <div
+          role="alert"
+          className="mb-4 bg-red-50 border border-red-300 text-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+            <span className="font-semibold">{importError}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setImportError(null)}
+            className="text-red-700 hover:bg-red-100 p-1.5 rounded-lg cursor-pointer"
+          >
+            <X size={14} />
           </button>
         </div>
-      </div>
+      )}
 
       <div className="mb-4">
         <SearchInput value={search} onChange={setSearch} placeholder="Search equipment…" />
