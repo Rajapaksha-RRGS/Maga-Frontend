@@ -23,6 +23,7 @@ import {
   Lock,
   ExternalLink,
   Pencil,
+  X,
 } from 'lucide-react';
 import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
@@ -192,8 +193,11 @@ export default function SAEmployeesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingPending, setIsLoadingPending] = useState(false);
   const [search, setSearch] = useState('');
+  const [nicFilter, setNicFilter] = useState('');
   const [tradeGroupFilter, setTradeGroupFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [siteFilter, setSiteFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [error, setError] = useState<string | null>(null);
 
   // Approval Modal State
@@ -478,6 +482,40 @@ export default function SAEmployeesPage() {
     }
   };
 
+  const siteOptions = (() => {
+    const map = new Map<string, string>();
+    projects.forEach((p) => {
+      if (p.projectCode) map.set(p.projectCode, p.projectName || p.projectCode);
+    });
+    employees.forEach((emp) => {
+      const site = emp.activeProject || emp.currentProject;
+      if (site?.projectCode && !map.has(site.projectCode)) {
+        map.set(site.projectCode, site.projectName || site.projectCode);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([code, name]) => ({ code, name }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+  })();
+
+  const activeFilterCount = [
+    search.trim() !== '',
+    nicFilter.trim() !== '',
+    typeFilter !== 'all',
+    tradeGroupFilter !== 'all',
+    siteFilter !== 'all',
+    statusFilter !== 'all',
+  ].filter(Boolean).length;
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setNicFilter('');
+    setTypeFilter('all');
+    setTradeGroupFilter('all');
+    setSiteFilter('all');
+    setStatusFilter('all');
+  };
+
   const filtered = employees.filter((emp) => {
     const q = search.toLowerCase().trim();
     const matchSearch =
@@ -488,11 +526,21 @@ export default function SAEmployeesPage() {
       (emp.tradeGroup && emp.tradeGroup.toLowerCase().includes(q)) ||
       (emp.businessPartner && emp.businessPartner.toLowerCase().includes(q)) ||
       (emp.businessPartnerCode && emp.businessPartnerCode.toLowerCase().includes(q));
+    const nicQ = nicFilter.toLowerCase().trim();
+    const matchNic =
+      !nicQ ||
+      emp.nicNo.toLowerCase().includes(nicQ) ||
+      (emp.epfNo ? emp.epfNo.toLowerCase().includes(nicQ) : false);
     const matchTG = tradeGroupFilter === 'all' || emp.tradeGroupId === tradeGroupFilter;
     const matchType =
       typeFilter === 'all' ||
       normalizeEmployeeTypeClient(emp.employeeType) === normalizeEmployeeTypeClient(typeFilter);
-    return matchSearch && matchTG && matchType;
+    const empSiteCode = emp.activeProject?.projectCode || emp.currentProject?.projectCode || '';
+    const matchSite =
+      siteFilter === 'all' ||
+      (siteFilter === 'central_pool' ? !empSiteCode : empSiteCode === siteFilter);
+    const matchStatus = statusFilter === 'all' || emp.status === statusFilter;
+    return matchSearch && matchNic && matchTG && matchType && matchSite && matchStatus;
   });
   if (isLoading && employees.length === 0) {
     return (
@@ -744,57 +792,141 @@ export default function SAEmployeesPage() {
       ) : (
         /* ── Active Workforce Master Tab ─────────────────────────────── */
         <>
-          {/* Filters */}
-          <div className="flex flex-wrap gap-3 items-center">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                aria-label="Search corporate employees"
-                placeholder="Search by Name, Code, NIC, Trade Group, or BP Code…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
-              />
-            </div>
-            <Select
-              aria-label="Filter by employment type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-            >
-              <option value="all">All Employment Types</option>
-              {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Filter by trade group"
-              value={tradeGroupFilter}
-              onChange={(e) => setTradeGroupFilter(e.target.value)}
-            >
-              <option value="all">All Trade Groups</option>
-              {tradeGroups.map((tg) => (
-                <option key={tg.id} value={tg.id}>
-                  {tg.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {/* Table */}
+          {/* Table with In-Header Column Filters */}
           <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-280px)] min-h-[380px]">
+            <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-230px)] min-h-[380px]">
               <table className="w-full text-sm">
             <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
               <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Code / Name</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">NIC / EPF</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type / Partner</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Trade Group</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Daily Rate</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Current Site</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Code / Name</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">NIC / EPF</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type / Partner</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Trade Group</th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Daily Rate</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Current Site</th>
+                <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+              </tr>
+              <tr className="border-b border-violet-200/80 bg-white/95">
+                <th className="px-3 py-2 text-left font-normal">
+                  <div className="relative min-w-[155px]">
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      aria-label="Filter by code or name"
+                      placeholder="Code or name…"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className={`w-full h-8 pl-7 pr-2 text-xs rounded-lg border transition-colors focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                        search.trim()
+                          ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-800 placeholder:text-slate-400'
+                      }`}
+                    />
+                  </div>
+                </th>
+                <th className="px-3 py-2 text-left font-normal">
+                  <input
+                    type="text"
+                    aria-label="Filter by NIC or EPF"
+                    placeholder="NIC / EPF…"
+                    value={nicFilter}
+                    onChange={(e) => setNicFilter(e.target.value)}
+                    className={`w-full min-w-[115px] h-8 px-2.5 text-xs rounded-lg border transition-colors focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                      nicFilter.trim()
+                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-800 placeholder:text-slate-400'
+                    }`}
+                  />
+                </th>
+                <th className="px-3 py-2 text-left font-normal">
+                  <select
+                    aria-label="Filter by employment type"
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value)}
+                    className={`w-full min-w-[130px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                      typeFilter !== 'all'
+                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                    }`}
+                  >
+                    <option value="all">All Types</option>
+                    {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-3 py-2 text-left font-normal">
+                  <select
+                    aria-label="Filter by trade group"
+                    value={tradeGroupFilter}
+                    onChange={(e) => setTradeGroupFilter(e.target.value)}
+                    className={`w-full min-w-[140px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                      tradeGroupFilter !== 'all'
+                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                    }`}
+                  >
+                    <option value="all">All Trade Groups</option>
+                    {tradeGroups.map((tg) => (
+                      <option key={tg.id} value={tg.id}>
+                        {tg.name}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-3 py-2 text-right font-normal text-[11px] text-slate-400 select-none">
+                  —
+                </th>
+                <th className="px-3 py-2 text-left font-normal">
+                  <select
+                    aria-label="Filter by current site"
+                    value={siteFilter}
+                    onChange={(e) => setSiteFilter(e.target.value)}
+                    className={`w-full min-w-[135px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                      siteFilter !== 'all'
+                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                    }`}
+                  >
+                    <option value="all">All Sites</option>
+                    <option value="central_pool">Central Pool</option>
+                    {siteOptions.map((site) => (
+                      <option key={site.code} value={site.code}>
+                        {site.code} — {site.name}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-3 py-2 text-center font-normal">
+                  <select
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className={`w-full min-w-[95px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
+                      statusFilter !== 'all'
+                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                    }`}
+                  >
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </th>
+                <th className="px-3 py-2 text-right font-normal">
+                  {activeFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAllFilters}
+                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                      title="Clear all column filters"
+                    >
+                      <X size={12} />
+                      Clear ({activeFilterCount})
+                    </button>
+                  )}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-violet-50">
@@ -812,8 +944,18 @@ export default function SAEmployeesPage() {
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400">
-                    No corporate employees found.
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">
+                    <p>No corporate employees match the current filters.</p>
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearAllFilters}
+                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors cursor-pointer"
+                      >
+                        <X size={12} />
+                        Clear all filters
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (

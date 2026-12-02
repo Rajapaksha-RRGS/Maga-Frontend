@@ -15,6 +15,7 @@ export interface Column<T> {
   header: string;
   accessor: keyof T | string;
   render?: (row: T) => ReactNode;
+  filterRender?: () => ReactNode;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ interface DataTableProps<T> {
   data: T[];
   keyField: keyof T;
   onRowClick?: (row: T) => void;
+  emptyState?: ReactNode;
 }
 
 export default function DataTable<T>({
@@ -30,17 +32,20 @@ export default function DataTable<T>({
   data,
   keyField,
   onRowClick,
+  emptyState,
 }: DataTableProps<T>) {
+  const hasColumnFilters = columns.some((col) => Boolean(col.filterRender));
+
   return (
     <div className="hidden md:block bg-white rounded-lg border border-slate-200 overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)]">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10">
-          <tr className="bg-slate-50/90 border-b  border-slate-200">
+          <tr className="bg-slate-50/90 border-b border-slate-200">
             {columns.map((col) => (
               <th
                 key={String(col.accessor)}
                 className={[
-                  'px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wide',
+                  'px-4 py-2.5 text-left text-xs font-medium text-slate-500 uppercase tracking-wide',
                   col.className ?? '',
                 ].join(' ')}
               >
@@ -48,9 +53,28 @@ export default function DataTable<T>({
               </th>
             ))}
           </tr>
+          {hasColumnFilters && (
+            <tr className="bg-slate-50/95 border-b border-slate-200">
+              {columns.map((col) => (
+                <th
+                  key={`filter-${String(col.accessor)}`}
+                  className={['px-3 py-2 text-left font-normal align-middle', col.className ?? ''].join(' ')}
+                >
+                  {col.filterRender ? col.filterRender() : null}
+                </th>
+              ))}
+            </tr>
+          )}
         </thead>
         <tbody>
-          {data.map((row) => (
+          {data.length === 0 && emptyState ? (
+            <tr>
+              <td colSpan={columns.length} className="px-4 py-10 text-center">
+                {emptyState}
+              </td>
+            </tr>
+          ) : (
+            data.map((row) => (
             <tr
               key={String(row[keyField])}
               onClick={() => onRowClick?.(row)}
@@ -70,7 +94,8 @@ export default function DataTable<T>({
                 </td>
               ))}
             </tr>
-          ))}
+          ))
+          )}
         </tbody>
       </table>
     </div>

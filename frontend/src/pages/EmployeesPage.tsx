@@ -532,8 +532,8 @@ export default function EmployeesPage() {
                 </div>
               )}
 
-              {/* Search + Filters */}
-              <div className="flex flex-col md:flex-row gap-3 mb-3">
+              {/* Mobile-only Search + Filters (Desktop filters live inside EmployeeTable header) */}
+              <div className="flex md:hidden flex-col gap-3 mb-3">
                 <div className="flex-1">
                   <SearchInput
                     value={search}
@@ -629,7 +629,7 @@ export default function EmployeesPage() {
               )}
 
               {!isLoading && employees.length > 0 && filteredEmployees.length === 0 && (
-                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                <div className="md:hidden bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
                   <EmptyState message="No employees match your current search or filters." />
                   <button
                     type="button"
@@ -646,18 +646,34 @@ export default function EmployeesPage() {
               )}
 
               {/* Data */}
-              {!isLoading && filteredEmployees.length > 0 && (
+              {!isLoading && employees.length > 0 && (
                 <>
                   <EmployeeTable
                     data={filteredEmployees}
                     onRowClick={openEdit}
                     onToggleStatus={toggleStatus}
+                    search={search}
+                    onSearchChange={setSearch}
+                    businessPartners={filterPartnerNames}
+                    businessPartnerFilter={businessPartnerFilter}
+                    onBusinessPartnerChange={setBusinessPartnerFilter}
+                    tradeGroups={tradeGroups}
+                    tradeGroupFilter={tradeGroupFilter}
+                    onTradeGroupChange={setTradeGroupFilter}
+                    statusFilter={statusFilter}
+                    onStatusChange={setStatusFilter}
+                    onClearFilters={() => {
+                      setSearch('');
+                      clearFilters();
+                    }}
                   />
-                  <EmployeeCardList
-                    data={filteredEmployees}
-                    onCardClick={openEdit}
-                    onToggleStatus={toggleStatus}
-                  />
+                  {filteredEmployees.length > 0 && (
+                    <EmployeeCardList
+                      data={filteredEmployees}
+                      onCardClick={openEdit}
+                      onToggleStatus={toggleStatus}
+                    />
+                  )}
                 </>
               )}
 
