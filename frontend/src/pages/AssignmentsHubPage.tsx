@@ -141,7 +141,7 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-semibold text-slate-800">
+              <h1 className="text-lg font-semibold text-slate-900 tracking-tight">
                 Resource Assignments
               </h1>
               <span className="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">

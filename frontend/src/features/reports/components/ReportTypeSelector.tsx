@@ -65,14 +65,14 @@ export default function ReportTypeSelector({ activeTab, onTabChange, category }:
             aria-controls={`report-panel-${tab.id}`}
             onClick={() => onTabChange(tab.id)}
             className={[
-              'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[38px]',
+              'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all min-h-[44px] cursor-pointer',
               'focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none select-none',
               isActive
                 ? 'bg-slate-100 text-slate-900 border border-slate-400 shadow-2xs'
                 : 'bg-white text-slate-600 border border-transparent hover:border-slate-300 hover:text-slate-900',
             ].join(' ')}
           >
-            <span className={isActive ? 'text-slate-900' : 'text-slate-400'}>
+            <span className={isActive ? 'text-blue-700' : 'text-slate-500'}>
               {tab.icon}
             </span>
             <span>{tab.label}</span>

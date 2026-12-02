@@ -11,7 +11,6 @@ import {
   Plus,
   Search,
   CheckCircle2,
-  XCircle,
   Building2,
   UploadCloud,
   GitMerge,
@@ -19,6 +18,12 @@ import {
 } from 'lucide-react';
 import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import Input from '../../components/Input';
+import SlidePanel from '../../components/SlidePanel';
+import FormErrorBanner from '../../components/FormErrorBanner';
 
 const EQ_SAMPLE_HEADERS = [
   'standardEquipmentNumber',
@@ -273,66 +278,54 @@ export default function SAEquipmentPage() {
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <Wrench size={20} className="text-[#C9A84C]" />
-            <h1 className="text-base font-semibold text-slate-800">Global Equipment Master</h1>
-          </div>
-          <p className="text-xs text-slate-500">
-            Head Office central machinery & plant register
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Secondary Action: Bulk Import CSV */}
-          <button
-            id="sa-eq-import-csv-btn"
-            type="button"
-            onClick={() => setIsCsvModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-800 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud size={14} className="text-[#C9A84C]" />
-            <span>Import CSV</span>
-          </button>
+      <PageHeader
+        title="Global Equipment Master"
+        subtitle="Head Office central machinery & plant register"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Equipment' }]}
+        actions={
+          <>
+            <Button
+              id="sa-eq-import-csv-btn"
+              variant="royal-outline"
+              icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsCsvModalOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={() => {
+                setIsModalOpen(true);
+                setFormError('');
+              }}
+            >
+              Add Global Equipment
+            </Button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsModalOpen(true);
-              setFormError('');
-            }}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>Add Global Equipment</span>
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          <XCircle size={16} /> {error}
-        </div>
-      )}
+      <FormErrorBanner message={error} />
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search equipment by code, name, or vehicle number"
             placeholder="Search by Code, Name, or Vehicle No…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 text-sm border border-violet-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-400/50"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
           />
         </div>
         {types.length > 0 && (
-          <select
+          <Select
+            aria-label="Filter by equipment type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-violet-400/50 text-slate-700"
           >
             <option value="all">All Equipment Types</option>
             {types.map((t) => (
@@ -340,7 +333,7 @@ export default function SAEquipmentPage() {
                 {t}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
 
@@ -472,330 +465,249 @@ export default function SAEquipmentPage() {
       </div>
 
       {/* ── Add Global Equipment Modal ─────────────────────────────────── */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-            style={{ colorScheme: 'light' }}
-          >
-            <h2 className="text-base font-bold text-slate-900 mb-1">Add Global Equipment (MF_G_EQUIPMENT)</h2>
-            <p className="text-xs text-slate-500 mb-4">
-              Register a machine or vehicle in the central Head Office fleet.
-            </p>
+      <SlidePanel
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Add Global Equipment (MF_G_EQUIPMENT)"
+        subtitle="Register a machine or vehicle in the central Head Office fleet."
+        icon={<Wrench size={18} />}
+      >
+        <form onSubmit={handleCreateEquipment} className="space-y-4">
+          <FormErrorBanner message={formError} />
 
-            {formError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateEquipment} className="space-y-3.5 bg-white text-slate-900">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Equipment Code *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. MEXC0015"
-                    value={formNumber}
-                    onChange={(e) => setFormNumber(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle / Reg No</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. WP-SP-4821"
-                    value={formVehicleNo}
-                    onChange={(e) => setFormVehicleNo(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Equipment Name / Model *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. CAT 320D Hydraulic Excavator"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Category Type</label>
-                  <select
-                    value={formType}
-                    onChange={(e) => setFormType(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="Heavy Machinery" className="bg-white text-slate-900">Heavy Machinery</option>
-                    <option value="Earthmoving" className="bg-white text-slate-900">Earthmoving</option>
-                    <option value="Compaction" className="bg-white text-slate-900">Compaction</option>
-                    <option value="Transport" className="bg-white text-slate-900">Transport</option>
-                    <option value="Concrete" className="bg-white text-slate-900">Concrete</option>
-                    <option value="Crane" className="bg-white text-slate-900">Crane</option>
-                    <option value="Power" className="bg-white text-slate-900">Power/Generator</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Condition</label>
-                  <select
-                    value={formCondition}
-                    onChange={(e) => setFormCondition(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="DRY" className="bg-white text-slate-900">DRY (No Fuel)</option>
-                    <option value="WET" className="bg-white text-slate-900">WET (With Fuel)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Meter Unit</label>
-                  <select
-                    value={formUnit}
-                    onChange={(e) => setFormUnit(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="Hrs" className="bg-white text-slate-900">Hrs</option>
-                    <option value="km" className="bg-white text-slate-900">km</option>
-                    <option value="Days" className="bg-white text-slate-900">Days</option>
-                    <option value="mth" className="bg-white text-slate-900">mth</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Cost Rate (LKR) — Optional</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 15000 (Optional)"
-                    value={formCostRate}
-                    onChange={(e) => setFormCostRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Daily / Base Rate (LKR) — Optional</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 20000 (Optional)"
-                    value={formDailyRate}
-                    onChange={(e) => setFormDailyRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Current Location / Deployment (Optional)
-                </label>
-                <select
-                  value={formProject}
-                  onChange={(e) => setFormProject(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                >
-                  <option value="" className="bg-white text-slate-900">Central Equipment Yard / Depot</option>
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id} className="bg-white text-slate-900">
-                      {proj.projectCode} - {proj.projectName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Registering…' : 'Register Equipment'}
-                </button>
-              </div>
-            </form>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Equipment Code"
+              required
+              type="text"
+              placeholder="e.g. MEXC0015"
+              value={formNumber}
+              onChange={(e) => setFormNumber(e.target.value.toUpperCase())}
+              className="font-mono uppercase"
+            />
+            <Input
+              label="Vehicle / Reg No"
+              type="text"
+              placeholder="e.g. WP-SP-4821"
+              value={formVehicleNo}
+              onChange={(e) => setFormVehicleNo(e.target.value.toUpperCase())}
+              className="font-mono uppercase"
+            />
           </div>
-        </div>
-      )}
+
+          <Input
+            label="Equipment Name / Model"
+            required
+            type="text"
+            placeholder="e.g. CAT 320D Hydraulic Excavator"
+            value={formName}
+            onChange={(e) => setFormName(e.target.value)}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              label="Category Type"
+              value={formType}
+              onChange={(e) => setFormType(e.target.value)}
+            >
+              <option value="Heavy Machinery">Heavy Machinery</option>
+              <option value="Earthmoving">Earthmoving</option>
+              <option value="Compaction">Compaction</option>
+              <option value="Transport">Transport</option>
+              <option value="Concrete">Concrete</option>
+              <option value="Crane">Crane</option>
+              <option value="Power">Power/Generator</option>
+            </Select>
+
+            <Select
+              label="Condition"
+              value={formCondition}
+              onChange={(e) => setFormCondition(e.target.value)}
+            >
+              <option value="DRY">DRY (No Fuel)</option>
+              <option value="WET">WET (With Fuel)</option>
+            </Select>
+
+            <Select
+              label="Meter Unit"
+              value={formUnit}
+              onChange={(e) => setFormUnit(e.target.value)}
+            >
+              <option value="Hrs">Hrs</option>
+              <option value="km">km</option>
+              <option value="Days">Days</option>
+              <option value="mth">mth</option>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Cost Rate (LKR) — Optional"
+              type="number"
+              step="0.01"
+              placeholder="e.g. 15000 (Optional)"
+              value={formCostRate}
+              onChange={(e) => setFormCostRate(e.target.value)}
+              className="font-mono"
+            />
+            <Input
+              label="Daily / Base Rate (LKR) — Optional"
+              type="number"
+              step="0.01"
+              placeholder="e.g. 20000 (Optional)"
+              value={formDailyRate}
+              onChange={(e) => setFormDailyRate(e.target.value)}
+              className="font-mono"
+            />
+          </div>
+
+          <Select
+            label="Current Location / Deployment (Optional)"
+            value={formProject}
+            onChange={(e) => setFormProject(e.target.value)}
+          >
+            <option value="">Central Equipment Yard / Depot</option>
+            {projects.map((proj) => (
+              <option key={proj.id} value={proj.id}>
+                {proj.projectCode} - {proj.projectName}
+              </option>
+            ))}
+          </Select>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+            <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="royal"
+              isLoading={isSubmitting}
+              loadingText="Registering…"
+            >
+              Register Equipment
+            </Button>
+          </div>
+        </form>
+      </SlidePanel>
 
       {/* ── Edit Global Equipment Modal ─────────────────────────────────── */}
-      {isEditModalOpen && editingEquipment && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-            style={{ colorScheme: 'light' }}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-bold text-slate-900">Edit Global Equipment</h2>
-              <span className="font-mono text-xs bg-violet-50 text-violet-700 px-2 py-0.5 rounded font-semibold border border-violet-200">
-                {editingEquipment.standardEquipmentNumber}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mb-4">
-              Update central fleet specifications, rates, and condition.
-            </p>
+      <SlidePanel
+        open={Boolean(isEditModalOpen && editingEquipment)}
+        onClose={() => setIsEditModalOpen(false)}
+        title={`Edit Global Equipment${editingEquipment ? ` — ${editingEquipment.standardEquipmentNumber}` : ''}`}
+        subtitle="Update central fleet specifications, rates, and condition."
+        icon={<Wrench size={18} />}
+      >
+        <form onSubmit={handleUpdateEquipment} className="space-y-4">
+          <FormErrorBanner message={editError} />
 
-            {editError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
-                {editError}
-              </div>
-            )}
-
-            <form onSubmit={handleUpdateEquipment} className="space-y-3.5 bg-white text-slate-900">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Equipment Code *</label>
-                  <input
-                    type="text"
-                    value={editNumber}
-                    onChange={(e) => setEditNumber(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle / Reg No</label>
-                  <input
-                    type="text"
-                    value={editVehicleNo}
-                    onChange={(e) => setEditVehicleNo(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Equipment Name / Model *</label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Category Type</label>
-                  <select
-                    value={editType}
-                    onChange={(e) => setEditType(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="Heavy Machinery" className="bg-white text-slate-900">Heavy Machinery</option>
-                    <option value="Earthmoving" className="bg-white text-slate-900">Earthmoving</option>
-                    <option value="Compaction" className="bg-white text-slate-900">Compaction</option>
-                    <option value="Transport" className="bg-white text-slate-900">Transport</option>
-                    <option value="Concrete" className="bg-white text-slate-900">Concrete</option>
-                    <option value="Crane" className="bg-white text-slate-900">Crane</option>
-                    <option value="Power" className="bg-white text-slate-900">Power/Generator</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Condition</label>
-                  <select
-                    value={editCondition}
-                    onChange={(e) => setEditCondition(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="DRY" className="bg-white text-slate-900">DRY (No Fuel)</option>
-                    <option value="WET" className="bg-white text-slate-900">WET (With Fuel)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Meter Unit</label>
-                  <select
-                    value={editUnit}
-                    onChange={(e) => setEditUnit(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="Hrs" className="bg-white text-slate-900">Hrs (Operating Hours)</option>
-                    <option value="Km" className="bg-white text-slate-900">Km (Kilometers)</option>
-                    <option value="Days" className="bg-white text-slate-900">Days (Calendar Days)</option>
-                    <option value="Month" className="bg-white text-slate-900">Month (Monthly Rate)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Internal Cost Rate (LKR)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={editCostRate}
-                    onChange={(e) => setEditCostRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Daily Billing Rate (LKR)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={editDailyRate}
-                    onChange={(e) => setEditDailyRate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                >
-                  <option value="active" className="bg-white text-slate-900">Active</option>
-                  <option value="inactive" className="bg-white text-slate-900">Inactive / Decommissioned</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  {isUpdating ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Equipment Code"
+              required
+              type="text"
+              value={editNumber}
+              onChange={(e) => setEditNumber(e.target.value.toUpperCase())}
+              className="font-mono uppercase"
+            />
+            <Input
+              label="Vehicle / Reg No"
+              type="text"
+              value={editVehicleNo}
+              onChange={(e) => setEditVehicleNo(e.target.value.toUpperCase())}
+              className="font-mono uppercase"
+            />
           </div>
-        </div>
-      )}
+
+          <Input
+            label="Equipment Name / Model"
+            required
+            type="text"
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              label="Category Type"
+              value={editType}
+              onChange={(e) => setEditType(e.target.value)}
+            >
+              <option value="Heavy Machinery">Heavy Machinery</option>
+              <option value="Earthmoving">Earthmoving</option>
+              <option value="Compaction">Compaction</option>
+              <option value="Transport">Transport</option>
+              <option value="Concrete">Concrete</option>
+              <option value="Crane">Crane</option>
+              <option value="Power">Power/Generator</option>
+            </Select>
+
+            <Select
+              label="Condition"
+              value={editCondition}
+              onChange={(e) => setEditCondition(e.target.value)}
+            >
+              <option value="DRY">DRY (No Fuel)</option>
+              <option value="WET">WET (With Fuel)</option>
+            </Select>
+
+            <Select
+              label="Meter Unit"
+              value={editUnit}
+              onChange={(e) => setEditUnit(e.target.value)}
+            >
+              <option value="Hrs">Hrs (Operating Hours)</option>
+              <option value="Km">Km (Kilometers)</option>
+              <option value="Days">Days (Calendar Days)</option>
+              <option value="Month">Month (Monthly Rate)</option>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Internal Cost Rate (LKR)"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              value={editCostRate}
+              onChange={(e) => setEditCostRate(e.target.value)}
+              className="font-mono"
+            />
+            <Input
+              label="Daily Billing Rate (LKR)"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              value={editDailyRate}
+              onChange={(e) => setEditDailyRate(e.target.value)}
+              className="font-mono"
+            />
+          </div>
+
+          <Select
+            label="Status"
+            value={editStatus}
+            onChange={(e) => setEditStatus(e.target.value)}
+          >
+            <option value="active">Active</option>
+            <option value="inactive">Inactive / Decommissioned</option>
+          </Select>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+            <Button variant="outline" onClick={() => setIsEditModalOpen(false)} disabled={isUpdating}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="royal"
+              isLoading={isUpdating}
+              loadingText="Saving…"
+            >
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </SlidePanel>
 
       {/* ── Universal CSV Import Modal ──────────────────────────────── */}
       <SACsvImportModal
@@ -825,124 +737,86 @@ export default function SAEquipmentPage() {
       />
 
       {/* ── Transfer Quick Modal ────────────────────────────────────── */}
-      {transferTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl border border-violet-100 shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start justify-between pb-4 border-b border-violet-50">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center text-violet-700">
-                    <GitMerge size={15} />
-                  </span>
-                  <h3 className="font-semibold text-slate-900 text-sm">Transfer Fleet Asset</h3>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Relocate <strong className="text-slate-800">{transferTarget.standardEquipmentNumber}</strong> ({transferTarget.equipmentName}) to a new site or central yard.
-                </p>
+      <SlidePanel
+        open={Boolean(transferTarget)}
+        onClose={() => setTransferTarget(null)}
+        title="Transfer Fleet Asset"
+        subtitle={
+          transferTarget
+            ? `Relocate ${transferTarget.standardEquipmentNumber} (${transferTarget.equipmentName}) to a new site or central yard.`
+            : undefined
+        }
+        icon={<GitMerge size={18} />}
+      >
+        {transferTarget && (
+          <form onSubmit={handleExecuteTransfer} className="space-y-4">
+            <FormErrorBanner message={transferError} />
+
+            {/* Current Location Info */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+              <span className="text-slate-600 font-medium">Current Deployment:</span>
+              <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                <Building2 size={13} className="text-violet-700" />
+                {transferTarget.currentProject
+                  ? `${transferTarget.currentProject.projectCode} - ${transferTarget.currentProject.projectName}`
+                  : 'Central Equipment Yard / Depot'}
               </div>
-              <button
-                type="button"
-                onClick={() => setTransferTarget(null)}
-                className="text-slate-400 hover:text-slate-600 rounded-lg p-1"
-              >
-                ✕
-              </button>
             </div>
 
-            <form onSubmit={handleExecuteTransfer} className="mt-4 space-y-4">
-              {transferError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-                  {transferError}
-                </div>
-              )}
+            <Select
+              label="Destination Project / Yard"
+              required
+              value={transferProject}
+              onChange={(e) => setTransferProject(e.target.value)}
+              hint="Selecting Central Yard will release the machine from its current active site."
+            >
+              <option value="">
+                Central Equipment Yard / Depot (Release from Site)
+              </option>
+              <optgroup label="Active Construction Projects">
+                {projects
+                  .filter((p) => p.id !== transferTarget.currentProjectId)
+                  .map((proj) => (
+                    <option key={proj.id} value={proj.id}>
+                      {proj.projectCode} - {proj.projectName}
+                    </option>
+                  ))}
+              </optgroup>
+            </Select>
 
-              {/* Current Location Info */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
-                <span className="text-slate-500 font-medium">Current Deployment:</span>
-                <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Building2 size={13} className="text-violet-600" />
-                  {transferTarget.currentProject
-                    ? `${transferTarget.currentProject.projectCode} - ${transferTarget.currentProject.projectName}`
-                    : 'Central Equipment Yard / Depot'}
-                </div>
-              </div>
+            <Input
+              label="Effective Movement Date"
+              required
+              type="date"
+              value={transferDate}
+              onChange={(e) => setTransferDate(e.target.value)}
+              className="font-mono"
+            />
 
-              {/* Destination Dropdown */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Destination Project / Yard <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={transferProject}
-                  onChange={(e) => setTransferProject(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                >
-                  <option value="" className="bg-white text-slate-900 font-medium">
-                    🏭 Central Equipment Yard / Depot (Release from Site)
-                  </option>
-                  <optgroup label="Active Construction Projects">
-                    {projects
-                      .filter((p) => p.id !== transferTarget.currentProjectId)
-                      .map((proj) => (
-                        <option key={proj.id} value={proj.id} className="bg-white text-slate-900">
-                          {proj.projectCode} - {proj.projectName}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Selecting Central Yard will release the machine from its current active site.
-                </p>
-              </div>
+            <Input
+              label="Remarks / Dispatch Gate Pass (Optional)"
+              type="text"
+              placeholder="e.g. Transferred on Low-bed Trailer #42, Gate Pass #GP-891"
+              value={transferRemarks}
+              onChange={(e) => setTransferRemarks(e.target.value)}
+            />
 
-              {/* Effective Start Date */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Effective Movement Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={transferDate}
-                  onChange={(e) => setTransferDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  required
-                />
-              </div>
-
-              {/* Dispatch Remarks */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Remarks / Dispatch Gate Pass (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Transferred on Low-bed Trailer #42, Gate Pass #GP-891"
-                  value={transferRemarks}
-                  onChange={(e) => setTransferRemarks(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setTransferTarget(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isTransferring}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  {isTransferring ? 'Processing Transfer…' : 'Execute Transfer'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+              <Button variant="outline" onClick={() => setTransferTarget(null)} disabled={isTransferring}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="royal"
+                isLoading={isTransferring}
+                loadingText="Processing Transfer…"
+              >
+                Execute Transfer
+              </Button>
+            </div>
+          </form>
+        )}
+      </SlidePanel>
     </div>
   );
 }

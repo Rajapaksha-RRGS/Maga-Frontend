@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { type CalendarEvent } from '../services/calendarEventService';
 import { type Supervisor } from '../../supervisors/services/supervisorService';
+import Select from '../../../components/Select';
 
 const EVENT_COLOR_MAP: Record<
   CalendarEvent['color'],
@@ -319,19 +320,20 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                     <Send size={11} className="text-indigo-600" />
                     <span>Send Reminder To</span>
                   </label>
-                  <select
+                  <Select
+                    size="sm"
+                    aria-label="Send reminder to"
                     value={targetSupervisorId}
                     onChange={(e) => setTargetSupervisorId(e.target.value)}
-                    className="w-full text-xs px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                   >
-                    <option value="ALL">📢 All Field Supervisors</option>
-                    <option value="ADMIN_ONLY">🔒 Admin Only (Private Note)</option>
+                    <option value="ALL">All Field Supervisors</option>
+                    <option value="ADMIN_ONLY">Admin Only (Private Note)</option>
                     {supervisors.map((s) => (
                       <option key={s.id} value={s.id}>
-                        👷 {s.fullName} ({s.username})
+                        {s.fullName} ({s.username})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 {/* Priority */}

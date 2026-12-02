@@ -18,6 +18,8 @@ import type {
   CorporateProjectOption,
 } from '../services/tenantService';
 import { generateTempPassword, fetchCorporateProjects } from '../services/tenantService';
+import Button from '../../../components/Button';
+import FormErrorBanner from '../../../components/FormErrorBanner';
 
 interface TenantFormProps {
   initialTenant?: TenantRecord | null;
@@ -195,12 +197,8 @@ export default function TenantForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6 py-2" noValidate>
-      {validationError && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 text-xs text-amber-700">
-          {validationError}
-        </div>
-      )}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+      <FormErrorBanner message={validationError} />
 
       {/* ── Section 0: Select from Corporate Master Data (Registration only) ── */}
       {!isEditing && (
@@ -490,27 +488,17 @@ export default function TenantForm({
 
       {/* Submit / Cancel Footer */}
       <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isSubmitting}
-          className="px-4 py-2.5 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 min-h-[44px] transition-colors"
-        >
+        <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
-          disabled={isSubmitting}
-          className="px-5 py-2.5 rounded-lg bg-blue-700 text-white text-sm font-medium hover:bg-blue-800 active:bg-blue-900 min-h-[44px] transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none flex items-center gap-2"
+          variant="primary"
+          isLoading={isSubmitting}
+          loadingText="Saving…"
         >
-          {isSubmitting ? (
-            <span>Saving…</span>
-          ) : isEditing ? (
-            <span>Update project</span>
-          ) : (
-            <span>Register project & site admin</span>
-          )}
-        </button>
+          {isEditing ? 'Update project' : 'Register project & site admin'}
+        </Button>
       </div>
     </form>
   );

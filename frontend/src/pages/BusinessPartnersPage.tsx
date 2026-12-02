@@ -8,7 +8,8 @@ import DirectSitePartnerRegisterModal from '../features/business-partners/compon
 import BusinessPartnerErpMasterView from '../features/business-partners/components/BusinessPartnerErpMasterView';
 import SearchInput from '../components/SearchInput';
 import SlidePanel from '../components/SlidePanel';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
 import type {
   BusinessPartner,
   BusinessPartnerFormData,
@@ -104,37 +105,30 @@ export default function BusinessPartnersPage() {
       ) : (
         <>
           {/* Header */}
-          <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-        <div>
-          <h1 className="text-base font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-            <Building2 size={20} className="text-blue-700" />
-            Business Partners & Subcontractors
-          </h1>
-          <Breadcrumb items={[{ label: 'Master Data' }, { label: 'Site Business Partners' }]} className="mt-1" />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            id="bp-corporate-select-btn"
-            type="button"
-            onClick={() => setCorporateModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-slate-300 text-slate-700 font-semibold text-xs rounded-lg px-3.5 py-2.5 hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs"
-          >
-            <Building2 size={15} className="text-blue-700" />
-            <span>+ Select from Corporate Master</span>
-          </button>
-
-          <button
-            id="bp-direct-register-btn"
-            type="button"
-            onClick={() => setIsDirectRegisterModalOpen(true)}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-blue-700 to-blue-800 text-white font-semibold text-xs rounded-lg px-3.5 py-2.5 hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-          >
-            <Plus size={15} />
-            <span>+ Direct Site Register (Gate)</span>
-          </button>
-        </div>
-      </div>
+          <PageHeader
+            title="Business Partners & Subcontractors"
+            breadcrumbs={[{ label: 'Master Data' }, { label: 'Site Business Partners' }]}
+            actions={
+              <>
+                <Button
+                  id="bp-corporate-select-btn"
+                  variant="outline"
+                  icon={<Building2 size={15} className="text-blue-700" />}
+                  onClick={() => setCorporateModalOpen(true)}
+                >
+                  Select from Corporate Master
+                </Button>
+                <Button
+                  id="bp-direct-register-btn"
+                  variant="primary"
+                  icon={<Plus size={15} />}
+                  onClick={() => setIsDirectRegisterModalOpen(true)}
+                >
+                  Direct Site Register (Gate)
+                </Button>
+              </>
+            }
+          />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">

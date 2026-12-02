@@ -4,6 +4,7 @@
  */
 import { UserX, CheckSquare, Square, Check } from 'lucide-react';
 import SearchInput from '../../../components/SearchInput';
+import Select from '../../../components/Select';
 import type { Employee } from '../../employees/services/employeeService';
 
 interface Props {
@@ -21,9 +22,6 @@ interface Props {
   businessPartners: string[];
   tradeGroups: string[];
 }
-
-const SELECT_CLASS =
-  'px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors';
 
 export default function UnassignedPanel({
   employees, selectedIds, onToggle, onSelectAll, onDeselectAll,
@@ -66,14 +64,26 @@ export default function UnassignedPanel({
       <div className="px-4 py-3 border-b border-slate-50 bg-slate-50/50 space-y-2">
         <SearchInput value={search} onChange={onSearchChange} placeholder="Search employees…" />
         <div className="flex flex-wrap gap-2">
-          <select value={bpFilter} onChange={(e) => onBPFilterChange(e.target.value)} className={`${SELECT_CLASS} text-xs flex-1 min-w-[120px]`} aria-label="Filter by business partner">
+          <Select
+            size="md"
+            wrapperClassName="flex-1 min-w-[120px]"
+            value={bpFilter}
+            onChange={(e) => onBPFilterChange(e.target.value)}
+            aria-label="Filter by business partner"
+          >
             <option value="">All partners</option>
             {businessPartners.map((bp) => <option key={bp} value={bp}>{bp}</option>)}
-          </select>
-          <select value={tgFilter} onChange={(e) => onTGFilterChange(e.target.value)} className={`${SELECT_CLASS} text-xs flex-1 min-w-[120px]`} aria-label="Filter by trade group">
+          </Select>
+          <Select
+            size="md"
+            wrapperClassName="flex-1 min-w-[120px]"
+            value={tgFilter}
+            onChange={(e) => onTGFilterChange(e.target.value)}
+            aria-label="Filter by trade group"
+          >
             <option value="">All trades</option>
             {tradeGroups.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 

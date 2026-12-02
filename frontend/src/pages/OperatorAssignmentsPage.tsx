@@ -24,6 +24,7 @@ import {
   Lock,
 } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
+import Select from '../components/Select';
 import { useOperatorAssignments } from '../features/assignments/hooks/useOperatorAssignments';
 
 function shiftDate(dateStr: string, days: number): string {
@@ -260,10 +261,10 @@ export default function OperatorAssignmentsPage({
 
         {/* Partner Filter */}
         {businessPartners.length > 0 && (
-          <select
+          <Select
+            aria-label="Filter operators by business partner"
             value={bpFilter}
             onChange={(e) => setBPFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 min-h-[44px] focus:ring-2 focus:ring-blue-600 outline-none"
           >
             <option value="">All Partners ({businessPartners.length})</option>
             {businessPartners.map((bp) => (
@@ -271,7 +272,7 @@ export default function OperatorAssignmentsPage({
                 {bp}
               </option>
             ))}
-          </select>
+          </Select>
         )}
 
         {hideHeader && (

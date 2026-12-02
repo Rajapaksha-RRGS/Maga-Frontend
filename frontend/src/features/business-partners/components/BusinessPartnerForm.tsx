@@ -1,15 +1,18 @@
 /**
  * BusinessPartnerForm.tsx
  *
- * SlidePanel form for creating and editing Business Partners.
- * Matches styling and UX patterns from EmployeeForm & ActivityCodeForm.
+ * Clean Light SlidePanel form for creating and editing Business Partners.
  */
 import { useState, useEffect, type FormEvent } from 'react';
 import type {
   BusinessPartner,
   BusinessPartnerFormData,
 } from '../services/businessPartnerService';
-import { Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Trash2, CheckCircle2 } from 'lucide-react';
+import Input from '../../../components/Input';
+import Textarea from '../../../components/Textarea';
+import Button from '../../../components/Button';
+import FormErrorBanner from '../../../components/FormErrorBanner';
 
 interface Props {
   partner: BusinessPartner | null;
@@ -38,6 +41,7 @@ export default function BusinessPartnerForm({
 
   const [codeError, setCodeError] = useState('');
   const [nameError, setNameError] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -62,6 +66,7 @@ export default function BusinessPartnerForm({
     }
     setCodeError('');
     setNameError('');
+    setSubmitError(null);
     setConfirmDelete(false);
   }, [partner, suggestNextCode]);
 
@@ -75,6 +80,7 @@ export default function BusinessPartnerForm({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
 
     let valid = true;
     if (!name.trim()) {
@@ -111,6 +117,8 @@ export default function BusinessPartnerForm({
         address: address.trim() || undefined,
         status,
       });
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to save partner');
     } finally {
       setIsSaving(false);
     }
@@ -119,166 +127,111 @@ export default function BusinessPartnerForm({
   const handleDelete = async () => {
     if (!partner || !onDelete) return;
     setIsSaving(true);
+    setSubmitError(null);
     try {
       await onDelete(partner.id);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to delete partner');
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-5">
-      {/* Code */}
-      <div>
-        <div className="flex items-center justify-between mb-1">
-          <label className="block text-xs font-medium text-slate-700">
-            Partner Code <span className="text-red-500">*</span>
-          </label>
-          <span className="text-[11px] text-slate-400 font-mono">
-            Format: BP1 + 6 digits (e.g. BP1004093)
-          </span>
-        </div>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <FormErrorBanner message={submitError} />
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <input
-              type="text"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
-                setCodeError('');
-              }}
-              placeholder="e.g. BP1004093"
-              className={[
-                'w-full px-3 py-2 text-sm font-mono uppercase rounded-lg border bg-white text-slate-900 focus:outline-none focus:ring-2 transition-colors tracking-wide placeholder:text-slate-400 font-semibold',
-                codeError
-                  ? 'border-red-300 focus:ring-red-400 bg-red-50/20'
-                  : 'border-slate-300 focus:ring-blue-600 focus:border-blue-600',
-              ].join(' ')}
-              maxLength={9}
-            />
-          </div>
-
-          {!partner && suggestNextCode && (
-            <button
-              type="button"
+      <Input
+        label="Partner Code"
+        required
+        type="text"
+        value={code}
+        onChange={(e) => {
+          setCode(e.target.value.toUpperCase());
+          setCodeError('');
+        }}
+        placeholder="e.g. BP1004093"
+        className="font-mono uppercase font-semibold tracking-wide"
+        maxLength={9}
+        hint="Format: BP1 + 6 digits (e.g. BP1004093)"
+        error={codeError}
+        rightAdornment={
+          !partner && suggestNextCode ? (
+            <Button
+              variant="outline"
+              size="md"
               onClick={handleAutoGenerateCode}
               title="Auto-generate next code"
-              className="px-2.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+              className="whitespace-nowrap text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100"
             >
               Auto Next
-            </button>
-          )}
-        </div>
+            </Button>
+          ) : undefined
+        }
+      />
 
-        {codeError && (
-          <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-            <AlertCircle size={12} /> {codeError}
-          </p>
-        )}
-      </div>
+      <Input
+        label="Company Name"
+        required
+        type="text"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          setNameError('');
+        }}
+        placeholder="e.g. Mäga Engineering (Pvt) Ltd"
+        error={nameError}
+      />
 
-      {/* Name */}
-      <div>
-        <label className="block text-xs font-medium text-slate-700 mb-1">
-          Company Name <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setNameError('');
-          }}
-          placeholder="e.g. Mäga Engineering (Pvt) Ltd"
-          className={[
-            'w-full px-3 py-2 text-sm rounded-lg border bg-white text-slate-900 focus:outline-none focus:ring-2 transition-colors placeholder:text-slate-400 font-medium',
-            nameError
-              ? 'border-red-300 focus:ring-red-400 bg-red-50/20'
-              : 'border-slate-300 focus:ring-blue-600 focus:border-blue-600',
-          ].join(' ')}
-        />
-        {nameError && (
-          <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-            <AlertCircle size={12} /> {nameError}
-          </p>
-        )}
-      </div>
+      <Input
+        label="Contact Person / Representative"
+        type="text"
+        value={contactPerson}
+        onChange={(e) => setContactPerson(e.target.value)}
+        placeholder="e.g. Mr. Kamal Perera"
+      />
 
-      {/* Contact Person */}
-      <div>
-        <label className="block text-xs font-medium text-slate-700 mb-1">
-          Contact Person / Representative
-        </label>
-        <input
-          type="text"
-          value={contactPerson}
-          onChange={(e) => setContactPerson(e.target.value)}
-          placeholder="e.g. Mr. Kamal Perera"
-          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 placeholder:text-slate-400 font-medium"
-        />
-      </div>
-
-      {/* Phone & Email */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Phone Number
-          </label>
-          <input
-            type="text"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+94 11 2808835"
-            className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 placeholder:text-slate-400"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Email Address
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="info@company.lk"
-            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 placeholder:text-slate-400 font-medium"
-          />
-        </div>
-      </div>
-
-      {/* Address */}
-      <div>
-        <label className="block text-xs font-medium text-slate-700 mb-1">
-          Office / Site Address
-        </label>
-        <textarea
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="e.g. 200, Nawala Road, Narahenpita, Colombo 05"
-          rows={2}
-          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 resize-none placeholder:text-slate-400 font-medium"
+        <Input
+          label="Phone Number"
+          type="text"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="font-mono"
+          placeholder="+94 11 2808835"
+        />
+        <Input
+          label="Email Address"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="info@company.lk"
         />
       </div>
+
+      <Textarea
+        label="Office / Site Address"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        placeholder="e.g. 200, Nawala Road, Narahenpita, Colombo 05"
+        rows={2}
+      />
 
       {/* Status Toggle */}
       <div>
-        <label className="block text-xs font-medium text-slate-700 mb-1.5">
-          Status
-        </label>
+        <span className="block text-xs font-medium text-slate-700 mb-1.5">Status</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setStatus('active')}
             className={[
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+              'flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer',
               status === 'active'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50',
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs font-semibold'
+                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50',
             ].join(' ')}
           >
-            <CheckCircle2 size={13} className={status === 'active' ? 'text-emerald-600' : 'text-slate-400'} />
+            <CheckCircle2 size={14} className={status === 'active' ? 'text-emerald-600' : 'text-slate-400'} />
             Active
           </button>
 
@@ -286,10 +239,10 @@ export default function BusinessPartnerForm({
             type="button"
             onClick={() => setStatus('inactive')}
             className={[
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+              'flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer',
               status === 'inactive'
-                ? 'bg-slate-100 text-slate-800 border-slate-300 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50',
+                ? 'bg-slate-100 text-slate-900 border-slate-400 shadow-2xs font-semibold'
+                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50',
             ].join(' ')}
           >
             Inactive
@@ -297,59 +250,46 @@ export default function BusinessPartnerForm({
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex items-center justify-between pt-4 border-t border-slate-200 mt-2">
-        {partner && onDelete ? (
-          <div>
-            {!confirmDelete ? (
-              <button
-                type="button"
+      {/* Action Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 mt-1">
+        <div>
+          {partner && onDelete && (
+            !confirmDelete ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Trash2 size={14} />}
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                disabled={isSaving}
+                className="text-red-700 hover:bg-red-50"
               >
-                <Trash2 size={14} />
                 Delete
-              </button>
+              </Button>
             ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={isSaving}
-                  className="bg-red-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-red-700 transition-colors"
-                >
+              <div className="flex items-center gap-1.5">
+                <Button variant="danger" size="sm" onClick={handleDelete} isLoading={isSaving}>
                   Confirm Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1.5"
-                >
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={isSaving}>
                   Cancel
-                </button>
+                </Button>
               </div>
-            )}
-          </div>
-        ) : (
-          <div />
-        )}
+            )
+          )}
+        </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
-          >
+        <div className="flex items-center gap-2 ml-auto">
+          <Button variant="outline" onClick={onCancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={isSaving}
-            className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 active:bg-blue-900 transition-colors shadow-2xs disabled:opacity-50"
+            variant="primary"
+            isLoading={isSaving}
+            loadingText="Saving…"
           >
-            {isSaving ? 'Saving…' : partner ? 'Save Changes' : 'Create Partner'}
-          </button>
+            {partner ? 'Save Changes' : 'Create Partner'}
+          </Button>
         </div>
       </div>
     </form>

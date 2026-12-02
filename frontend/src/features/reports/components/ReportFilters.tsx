@@ -11,6 +11,8 @@
 import type { ReportFilters as Filters, ReportType } from '../services/reportService';
 import { Search, RotateCcw, Play } from 'lucide-react';
 import SearchableBusinessPartnerSelect, { type BusinessPartnerFilterOption } from '../../../components/SearchableBusinessPartnerSelect';
+import Select from '../../../components/Select';
+import Button from '../../../components/Button';
 
 interface Props {
   activeTab: ReportType;
@@ -25,10 +27,10 @@ interface Props {
 }
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 min-h-[40px] focus:ring-2 focus:ring-blue-600 focus:border-slate-400 outline-none transition-colors placeholder:text-slate-400';
+  'w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400';
 
 const LABEL_CLASS =
-  'text-[11px] font-semibold text-slate-600 uppercase tracking-wide';
+  'text-xs font-medium text-slate-700';
 
 export default function ReportFiltersBar({
   activeTab,
@@ -118,17 +120,16 @@ export default function ReportFiltersBar({
             <label htmlFor="filter-employee-type" className={LABEL_CLASS}>
               Employee type
             </label>
-            <select
+            <Select
               id="filter-employee-type"
               value={filters.employeeType ?? ''}
               onChange={(e) => onFilterChange('employeeType', e.target.value)}
-              className={INPUT_CLASS}
             >
               <option value="">All Employee Types</option>
               <option value="INTERNAL">Internal (Direct)</option>
               <option value="SUPPLY">Supply Labor</option>
               <option value="FOREIGN">Foreign Worker</option>
-            </select>
+            </Select>
           </div>
         )}
 
@@ -154,12 +155,12 @@ export default function ReportFiltersBar({
             <label htmlFor="filter-activity" className={LABEL_CLASS}>
               Activity code
             </label>
-            <select
+            <Select
               id="filter-activity"
               value={filters.activityCode ?? ''}
               onChange={(e) => onFilterChange('activityCode', e.target.value)}
               disabled={isLoadingActivityCodes}
-              className={`${INPUT_CLASS} font-mono disabled:bg-slate-50 disabled:text-slate-400`}
+              className="font-mono"
             >
               <option value="">
                 {isLoadingActivityCodes
@@ -173,40 +174,33 @@ export default function ReportFiltersBar({
                   {act.code} — {act.description}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 sm:col-span-2 md:col-span-3 lg:col-span-1">
-          <button
+          <Button
             type="submit"
-            disabled={isLoading}
-            className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 font-semibold text-xs rounded-lg px-4 min-h-[40px] transition-colors shadow-2xs disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+            variant="primary"
+            className="flex-1"
+            icon={<Play size={14} className="fill-current" />}
+            isLoading={isLoading}
+            loadingText="Loading…"
           >
-            {isLoading ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
-                <span>Loading…</span>
-              </>
-            ) : (
-              <>
-                <Play size={13} className="text-slate-700 fill-current" />
-                <span>Run / Filter</span>
-              </>
-            )}
-          </button>
+            Run / Filter
+          </Button>
 
           {(filters.employeeQuery || filters.businessPartner || filters.activityCode || filters.employeeType || filters.dateFrom || filters.dateTo) && (
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onResetFilters}
               title="Reset filters"
               aria-label="Reset filters"
-              className="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:bg-slate-100 transition-colors shadow-2xs"
-            >
-              <RotateCcw size={14} />
-            </button>
+              className="px-0 w-[44px] min-w-[44px]"
+              icon={<RotateCcw size={15} />}
+            />
           )}
         </div>
       </div>

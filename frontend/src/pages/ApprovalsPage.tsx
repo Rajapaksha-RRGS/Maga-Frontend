@@ -178,7 +178,7 @@ export default function ApprovalsPage() {
     }
   };
 
-  const handleRejectSupervisor = (supervisorId: string) => {
+  const handleRejectSupervisor = async (supervisorId: string) => {
     setRejectingSupervisorId(supervisorId);
   };
 

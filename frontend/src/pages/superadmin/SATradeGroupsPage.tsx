@@ -13,12 +13,18 @@ import {
   Pencil,
   Trash2,
   Search,
-  CheckCircle2,
   XCircle,
   UploadCloud,
 } from 'lucide-react';
 import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import Input from '../../components/Input';
+import SlidePanel from '../../components/SlidePanel';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import FormErrorBanner from '../../components/FormErrorBanner';
 import {
   TRADE_GROUP_TYPE_OPTIONS,
   SKILL_LEVEL_OPTIONS,
@@ -83,6 +89,8 @@ export default function SATradeGroupsPage() {
   const [skillFilter, setSkillFilter] = useState<string>('all');
   const [error, setError] = useState<string | null>(null);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
+  const [deletingTradeGroup, setDeletingTradeGroup] = useState<TradeGroup | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,16 +195,22 @@ export default function SATradeGroupsPage() {
     }
   };
 
-  const handleDeleteTradeGroup = async (tg: TradeGroup) => {
-    if (!window.confirm(`Are you sure you want to delete Trade Group ${tg.code} (${tg.name})? This cannot be undone.`)) {
-      return;
-    }
+  const handleDeleteTradeGroup = (tg: TradeGroup) => {
+    setDeletingTradeGroup(tg);
+  };
+
+  const handleConfirmDeleteTradeGroup = async () => {
+    if (!deletingTradeGroup) return;
+    setIsDeleting(true);
     setError(null);
     try {
-      await api.delete(`/corporate/trade-groups/${tg.id}`);
-      setTradeGroups((prev) => prev.filter((item) => item.id !== tg.id));
+      await api.delete(`/corporate/trade-groups/${deletingTradeGroup.id}`);
+      setTradeGroups((prev) => prev.filter((item) => item.id !== deletingTradeGroup.id));
+      setDeletingTradeGroup(null);
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Failed to delete trade group');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -213,46 +227,38 @@ export default function SATradeGroupsPage() {
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2">
-            <HardHat size={20} className="text-[#C9A84C]" />
-            <h1 className="text-base font-semibold text-slate-800">Trade Groups</h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Master trade categories defining Origin (Internal / Supply / Foreign) and Skill Level (rates for Supply &amp; Foreign are set in each Project&apos;s Price Model)
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            id="sa-tg-import-csv-btn"
-            type="button"
-            onClick={() => setIsCsvModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud size={14} className="text-[#C9A84C]" />
-            <span>Import CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingTradeGroup(null);
-              setFormCode('');
-              setFormName('');
-              setFormEmployeeType('INTERNAL');
-              setFormSkillLevel('SKILLED');
-              setFormError('');
-              setIsModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>Add trade group</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Trade Groups"
+        subtitle="Master trade categories defining Origin (Internal / Supply / Foreign) and Skill Level (rates for Supply & Foreign are set in each Project's Price Model)"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Trade Groups' }]}
+        actions={
+          <>
+            <Button
+              id="sa-tg-import-csv-btn"
+              variant="royal-outline"
+              icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsCsvModalOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={() => {
+                setEditingTradeGroup(null);
+                setFormCode('');
+                setFormName('');
+                setFormEmployeeType('INTERNAL');
+                setFormSkillLevel('SKILLED');
+                setFormError('');
+                setIsModalOpen(true);
+              }}
+            >
+              Add trade group
+            </Button>
+          </>
+        }
+      />
 
       {/* Error */}
       {error && (
@@ -268,34 +274,35 @@ export default function SATradeGroupsPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search trade code or designation"
             placeholder="Search trade code or designation…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 text-sm border border-violet-200 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50 placeholder:text-slate-400"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
           />
         </div>
 
-        <select
+        <Select
+          aria-label="Filter by trade type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-400/50"
         >
           <option value="all">All Trade Types</option>
           {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          aria-label="Filter by skill level"
           value={skillFilter}
           onChange={(e) => setSkillFilter(e.target.value)}
-          className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-400/50"
         >
           <option value="all">All Skill Levels</option>
           {SKILL_LEVEL_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {/* Table */}
@@ -387,109 +394,103 @@ export default function SATradeGroupsPage() {
       </div>
 
       {/* Add / Edit Trade Group Modal */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-violet-100 text-slate-900"
-            style={{ colorScheme: 'light' }}
-          >
-            <h2 className="text-base font-bold text-slate-900 mb-1">
-              {editingTradeGroup ? 'Edit Trade Group' : 'Add Global Trade Group'}
-            </h2>
-            <p className="text-xs text-slate-500 mb-4">
-              {editingTradeGroup
-                ? 'Only the trade name / designation can be updated.'
-                : 'Define a master trade designation. Supply & Foreign trade groups automatically pull rates from each project’s Price Model.'}
-            </p>
+      <SlidePanel
+        open={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingTradeGroup(null);
+        }}
+        title={editingTradeGroup ? 'Edit Trade Group' : 'Add Global Trade Group'}
+        subtitle={
+          editingTradeGroup
+            ? 'Only the trade name / designation can be updated.'
+            : 'Define a master trade designation. Supply & Foreign trade groups automatically pull rates from each project’s Price Model.'
+        }
+        icon={<HardHat size={18} />}
+      >
+        <form onSubmit={handleSaveTradeGroup} className="space-y-4">
+          <FormErrorBanner message={formError} />
 
-            {formError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
-                {formError}
-              </div>
-            )}
+          <Input
+            label="Trade Code"
+            required
+            type="text"
+            placeholder="e.g. MMS, SMS, SUS, TCO"
+            value={formCode}
+            onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+            disabled={Boolean(editingTradeGroup)}
+            className="font-mono uppercase"
+          />
 
-            <form onSubmit={handleSaveTradeGroup} className="space-y-3.5 bg-white text-slate-900">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Trade Code *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. MMS, SMS, SUS, TCO"
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                  disabled={Boolean(editingTradeGroup)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                  required
-                />
-              </div>
+          <Input
+            label="Trade Name / Designation"
+            required
+            type="text"
+            placeholder="e.g. Mason, Supply - Mason, Tower Crane Operator"
+            value={formName}
+            onChange={(e) => setFormName(e.target.value)}
+          />
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Trade Name / Designation *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Mason, Supply - Mason, Tower Crane Operator"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  required
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Trade Type"
+              required
+              value={formEmployeeType}
+              onChange={(e) => setFormEmployeeType(e.target.value as EmployeeTypeValue)}
+              disabled={Boolean(editingTradeGroup)}
+            >
+              {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </Select>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Trade Type *</label>
-                  <select
-                    value={formEmployeeType}
-                    onChange={(e) => setFormEmployeeType(e.target.value as EmployeeTypeValue)}
-                    disabled={Boolean(editingTradeGroup)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                  >
-                    {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Skill Level *</label>
-                  <select
-                    value={formSkillLevel}
-                    onChange={(e) => setFormSkillLevel(e.target.value as SkillLevelValue)}
-                    disabled={Boolean(editingTradeGroup)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                  >
-                    {SKILL_LEVEL_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsModalOpen(false);
-                    setEditingTradeGroup(null);
-                  }}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Saving…' : editingTradeGroup ? 'Save Changes' : 'Create Trade Group'}
-                </button>
-              </div>
-            </form>
+            <Select
+              label="Skill Level"
+              required
+              value={formSkillLevel}
+              onChange={(e) => setFormSkillLevel(e.target.value as SkillLevelValue)}
+              disabled={Boolean(editingTradeGroup)}
+            >
+              {SKILL_LEVEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </Select>
           </div>
-        </div>
-      )}
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsModalOpen(false);
+                setEditingTradeGroup(null);
+              }}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="royal"
+              isLoading={isSubmitting}
+              loadingText="Saving…"
+            >
+              {editingTradeGroup ? 'Save Changes' : 'Create Trade Group'}
+            </Button>
+          </div>
+        </form>
+      </SlidePanel>
+
+      <ConfirmDialog
+        open={Boolean(deletingTradeGroup)}
+        title="Delete Trade Group"
+        subtitle={deletingTradeGroup ? `${deletingTradeGroup.code} (${deletingTradeGroup.name})` : undefined}
+        description="Are you sure you want to delete this Trade Group? This action cannot be undone."
+        confirmLabel="Delete Trade Group"
+        confirmVariant="danger"
+        isProcessing={isDeleting}
+        onConfirm={handleConfirmDeleteTradeGroup}
+        onClose={() => setDeletingTradeGroup(null)}
+      />
 
       {/* Universal CSV Import Modal */}
       <SACsvImportModal

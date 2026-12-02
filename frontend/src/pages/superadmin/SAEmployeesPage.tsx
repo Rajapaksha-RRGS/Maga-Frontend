@@ -28,6 +28,12 @@ import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import { TopUpErrorView } from '../../components/TopUpErrorView';
 import SearchableTradeGroupSelect from '../../components/SearchableTradeGroupSelect';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import ConstructionLottieLoader from '../../components/ConstructionLottieLoader';
+import FormErrorBanner from '../../components/FormErrorBanner';
 import {
   TRADE_GROUP_TYPE_OPTIONS,
   type EmployeeTypeValue,
@@ -195,6 +201,9 @@ export default function SAEmployeesPage() {
   const [suggestedCode, setSuggestedCode] = useState('');
   const [isApproving, setIsApproving] = useState(false);
   const [approvalError, setApprovalError] = useState('');
+  const [rejectingEmployee, setRejectingEmployee] = useState<PendingEmployeeItem | null>(null);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Add Employee Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -376,14 +385,23 @@ export default function SAEmployeesPage() {
     }
   };
 
-  const handleReject = async (target: PendingEmployeeItem) => {
-    const reason = prompt(`Enter rejection reason for ${target.fullName} (${target.employeeCode}):`);
-    if (reason === null) return;
+  const handleReject = (target: PendingEmployeeItem) => {
+    setRejectingEmployee(target);
+    setActionError(null);
+  };
+
+  const handleConfirmReject = async (reason?: string) => {
+    if (!rejectingEmployee || !reason) return;
+    setIsRejecting(true);
+    setActionError(null);
     try {
-      await api.post(`/corporate/employees/${target.id}/reject`, { reason });
+      await api.post(`/corporate/employees/${rejectingEmployee.id}/reject`, { reason });
+      setRejectingEmployee(null);
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to reject employee');
+      setActionError(err.response?.data?.error || 'Failed to reject employee');
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -478,70 +496,56 @@ export default function SAEmployeesPage() {
   });
   if (isLoading && employees.length === 0) {
     return (
-      <div className="min-h-screen w-full bg-white flex items-center justify-center">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-full border-2 border-transparent animate-spin"
-              style={{ borderColor: '#C9A84C' }}></div>
-             <span>loading...</span>  
-          </div>
-          <div className="flex flex-col items-start">
-            <h2 className="text-xl font-bold text-gray-800">Loading Workforce Data</h2>
-            <p className="text-gray-600 text-sm">Fetching employee records from all sites...</p>
-          </div>
-        </div>
+      <div className="min-h-[70vh] w-full flex items-center justify-center p-6">
+        <ConstructionLottieLoader
+          text="Loading Workforce Data"
+          subtext="Fetching employee records from all sites..."
+          minHeight="320px"
+          maxWidth="380px"
+        />
       </div>
-
-
     );
   }
 
-  if(error){
+  if (error) {
     return (
       <div className="min-h-[80vh] w-full flex items-center justify-center p-6">
-        <TopUpErrorView massage={error} onRetry={async () => {setError(null); await loadData(); }}/> 
+        <TopUpErrorView massage={error} onRetry={async () => { setError(null); await loadData(); }} />
       </div>
     );
   }
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <Users size={20} className="text-[#C9A84C]" />
-            <h1 className="text-base font-semibold text-slate-800">Global Employee Master</h1>
-          </div>
-          <p className="text-xs text-slate-500">
-            Head Office central workforce catalog across all sites
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Secondary Action: Bulk Import CSV */}
-          <button
-            id="sa-emp-import-csv-btn"
-            type="button"
-            onClick={() => setIsCsvModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-800 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud size={14} className="text-[#C9A84C]" />
-            <span>Import CSV</span>
-          </button>
+      <PageHeader
+        title="Global Employee Master"
+        subtitle="Head Office central workforce catalog across all sites"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Employees' }]}
+        actions={
+          <>
+            <Button
+              id="sa-emp-import-csv-btn"
+              variant="royal-outline"
+              icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsCsvModalOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={() => {
+                setIsAddModalOpen(true);
+                setAddError('');
+              }}
+            >
+              Add Global Employee
+            </Button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsAddModalOpen(true);
-              setAddError('');
-            }}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>Add Global Employee</span>
-          </button>
-        </div>
-      </div>
+      <FormErrorBanner message={actionError} />
 
       
 
@@ -741,31 +745,32 @@ export default function SAEmployeesPage() {
         /* ── Active Workforce Master Tab ─────────────────────────────── */
         <>
           {/* Filters */}
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 items-center">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Search corporate employees"
                 placeholder="Search by Name, Code, NIC, Trade Group, or BP Code…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-sm border border-violet-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-400/50"
+                className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
               />
             </div>
-            <select
+            <Select
+              aria-label="Filter by employment type"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-violet-400/50 text-slate-700"
             >
               <option value="all">All Employment Types</option>
               {TRADE_GROUP_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
+              aria-label="Filter by trade group"
               value={tradeGroupFilter}
               onChange={(e) => setTradeGroupFilter(e.target.value)}
-              className="text-sm border border-violet-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-violet-400/50 text-slate-700"
             >
               <option value="all">All Trade Groups</option>
               {tradeGroups.map((tg) => (
@@ -773,7 +778,7 @@ export default function SAEmployeesPage() {
                   {tg.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {/* Table */}
@@ -1188,28 +1193,23 @@ export default function SAEmployeesPage() {
                 </div>
                 <div>
                   {isAddExternal ? (
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Business Partner / Contractor <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        value={formPartnerId}
-                        onChange={(e) => setFormPartnerId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                        required
-                      >
-                        <option value="" className="bg-white text-slate-900">-- Choose Business Partner * --</option>
-                        {partners.map((p) => (
-                          <option key={p.id} value={p.id} className="bg-white text-slate-900">
-                            {p.code} - {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <Select
+                      label="Business Partner / Contractor"
+                      required
+                      value={formPartnerId}
+                      onChange={(e) => setFormPartnerId(e.target.value)}
+                    >
+                      <option value="">-- Choose Business Partner * --</option>
+                      {partners.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.code} - {p.name}
+                        </option>
+                      ))}
+                    </Select>
                   ) : (
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">Employer / Entity</label>
-                      <div className="w-full px-3 py-2 text-xs font-medium border border-blue-200 rounded-lg bg-blue-50/70 text-blue-800 flex items-center gap-1.5">
+                      <div className="w-full px-3 min-h-[44px] text-xs font-medium border border-blue-200 rounded-lg bg-blue-50/70 text-blue-800 flex items-center gap-1.5">
                         <Building2 size={13} className="text-blue-600" />
                         <span>{addDerivedType === 'FOREIGN' ? 'Foreign Worker Pool' : 'Mäga Engineering (Direct Payroll)'}</span>
                       </div>
@@ -1218,23 +1218,18 @@ export default function SAEmployeesPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Initial Project Site Assignment (Optional)
-                </label>
-                <select
-                  value={formInitialProject}
-                  onChange={(e) => setFormInitialProject(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                >
-                  <option value="" className="bg-white text-slate-900">Keep in Central Available Pool</option>
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id} className="bg-white text-slate-900">
-                      {proj.projectCode} - {proj.projectName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="Initial Project Site Assignment (Optional)"
+                value={formInitialProject}
+                onChange={(e) => setFormInitialProject(e.target.value)}
+              >
+                <option value="">Keep in Central Available Pool</option>
+                {projects.map((proj) => (
+                  <option key={proj.id} value={proj.id}>
+                    {proj.projectCode} - {proj.projectName}
+                  </option>
+                ))}
+              </Select>
 
               <div className="flex items-center gap-2 pt-1">
                 <input
@@ -1372,22 +1367,19 @@ export default function SAEmployeesPage() {
               {/* Business Partner (conditional if Supply) */}
               {isEditExternal && (
                 <div className="bg-purple-50/50 p-3 rounded-lg border border-purple-100">
-                  <label className="block text-xs font-medium text-purple-900 mb-1">
-                    Select Subcontractor / Partner <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={editPartnerId}
+                  <Select
+                    label="Select Subcontractor / Partner"
                     required={isEditExternal}
+                    value={editPartnerId}
                     onChange={(e) => setEditPartnerId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-purple-200 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-purple-400 focus:outline-none"
                   >
-                    <option value="" className="bg-white text-slate-900">-- Choose Business Partner * --</option>
+                    <option value="">-- Choose Business Partner * --</option>
                     {partners.map((bp) => (
-                      <option key={bp.id} value={bp.id} className="bg-white text-slate-900">
+                      <option key={bp.id} value={bp.id}>
                         {bp.code} - {bp.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
 
@@ -1397,7 +1389,7 @@ export default function SAEmployeesPage() {
                     {isEditPriceModel ? 'Daily Rate (From Project Price Model)' : 'Daily Wage Rate (LKR)'}
                   </label>
                   {isEditPriceModel ? (
-                    <div className="w-full px-3 py-2 text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
+                    <div className="w-full px-3 min-h-[44px] flex items-center text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
                       Controlled by Project Price Model
                     </div>
                   ) : (
@@ -1406,21 +1398,18 @@ export default function SAEmployeesPage() {
                       step="0.01"
                       value={editDailyRate}
                       onChange={(e) => setEditDailyRate(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                      className="w-full px-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600 focus:border-transparent focus:outline-hidden"
                     />
                   )}
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  >
-                    <option value="active" className="bg-white text-slate-900">Active</option>
-                    <option value="inactive" className="bg-white text-slate-900">Inactive</option>
-                  </select>
-                </div>
+                <Select
+                  label="Status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value)}
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </Select>
               </div>
 
               <div className="flex items-center gap-2 pt-1">
@@ -1479,22 +1468,19 @@ export default function SAEmployeesPage() {
             )}
 
             <form onSubmit={handleExecuteTransfer} className="space-y-3.5 bg-white text-slate-900">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Target Project Site *</label>
-                <select
-                  value={transferProject}
-                  onChange={(e) => setTransferProject(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                  required
-                >
-                  <option value="" className="bg-white text-slate-900">-- Choose Project --</option>
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id} className="bg-white text-slate-900">
-                      {proj.projectCode} - {proj.projectName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="Target Project Site"
+                required
+                value={transferProject}
+                onChange={(e) => setTransferProject(e.target.value)}
+              >
+                <option value="">-- Choose Project --</option>
+                {projects.map((proj) => (
+                  <option key={proj.id} value={proj.id}>
+                    {proj.projectCode} - {proj.projectName}
+                  </option>
+                ))}
+              </Select>
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Effective Transfer Date *</label>
@@ -1564,6 +1550,23 @@ export default function SAEmployeesPage() {
         onSuccess={() => {
           loadData(false);
         }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectingEmployee)}
+        title="Reject Pending Employee Registration"
+        subtitle={
+          rejectingEmployee
+            ? `${rejectingEmployee.fullName} (${rejectingEmployee.employeeCode})`
+            : undefined
+        }
+        confirmLabel="Confirm Reject"
+        confirmVariant="danger"
+        requireReason
+        reasonPlaceholder="e.g. Unclear NIC scan; please re-upload clear copy."
+        isProcessing={isRejecting}
+        onConfirm={handleConfirmReject}
+        onClose={() => setRejectingEmployee(null)}
       />
     </div>
   );

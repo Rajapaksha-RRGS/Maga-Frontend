@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { Copy, Users, History, Calendar, Check, X, ChevronRight, ChevronLeft, RefreshCw } from 'lucide-react';
 import type { Supervisor } from '../../supervisors/services/supervisorService';
 import type { RecentGangSummary } from '../services/assignmentService';
+import Select from '../../../components/Select';
+import Input from '../../../components/Input';
 
 interface Props {
   selectedDate: string;
@@ -20,9 +22,6 @@ interface Props {
   isLoading?: boolean;
   hideDateSelector?: boolean;
 }
-
-const SELECT_CLASS =
-  'px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors';
 
 function shiftDate(dateStr: string, days: number): string {
   if (!dateStr) return dateStr;
@@ -232,24 +231,24 @@ export default function AssignmentToolbar({
         <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">Supervisor</label>
-            <select value={bulkSupervisorId} onChange={(e) => setBulkSupervisorId(e.target.value)} className={SELECT_CLASS}>
+            <Select aria-label="Bulk assign supervisor" value={bulkSupervisorId} onChange={(e) => setBulkSupervisorId(e.target.value)}>
               <option value="">Select supervisor</option>
               {supervisors.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">Trade group</label>
-            <select value={bulkTG} onChange={(e) => setBulkTG(e.target.value)} className={SELECT_CLASS}>
+            <Select aria-label="Bulk assign trade group" value={bulkTG} onChange={(e) => setBulkTG(e.target.value)}>
               <option value="">Any</option>
               {tradeGroups.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">Business partner</label>
-            <select value={bulkBP} onChange={(e) => setBulkBP(e.target.value)} className={SELECT_CLASS}>
+            <Select aria-label="Bulk assign business partner" value={bulkBP} onChange={(e) => setBulkBP(e.target.value)}>
               <option value="">Any</option>
               {businessPartners.map((bp) => <option key={bp} value={bp}>{bp}</option>)}
-            </select>
+            </Select>
           </div>
           <button
             onClick={handleBulkAssign}
@@ -358,12 +357,13 @@ export default function AssignmentToolbar({
                   Or Pick Any Other Past Date:
                 </label>
                 <div className="flex items-center gap-2">
-                  <input
+                  <Input
+                    wrapperClassName="flex-1"
                     type="date"
                     value={customPastDate}
                     max={selectedDate}
                     onChange={(e) => setCustomPastDate(e.target.value)}
-                    className={`${SELECT_CLASS} font-mono flex-1`}
+                    className="font-mono"
                   />
                   <button
                     type="button"

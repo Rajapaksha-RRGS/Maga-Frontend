@@ -2,6 +2,7 @@
  * EmployeeFilters.tsx — Filter dropdowns for business partner, trade group, and status.
  */
 import { X } from 'lucide-react';
+import Select from '../../../components/Select';
 
 interface EmployeeFiltersProps {
   businessPartners: string[];
@@ -14,9 +15,6 @@ interface EmployeeFiltersProps {
   onStatusChange?: (v: string) => void;
   onClearFilters?: () => void;
 }
-
-const SELECT_CLASS =
-  'px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 font-medium min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors';
 
 export default function EmployeeFilters({
   businessPartners: _businessPartners,
@@ -35,44 +33,29 @@ export default function EmployeeFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/*<select
-        id="filter-bp"
-        value={businessPartnerFilter}
-        onChange={(e) => onBusinessPartnerChange(e.target.value)}
-        className={SELECT_CLASS}
-        aria-label="Filter by business partner"
-      >
-        <option value="">All business partners</option>
-        {businessPartners.map((bp) => (
-          <option key={bp} value={bp}>{bp}</option>
-        ))}
-      </select>*/}
-
-      <select
+      <Select
         id="filter-tg"
         value={tradeGroupFilter}
         onChange={(e) => onTradeGroupChange(e.target.value)}
-        className={SELECT_CLASS}
         aria-label="Filter by trade group"
       >
         <option value="">All trade groups</option>
         {tradeGroups.map((tg) => (
           <option key={tg} value={tg}>{tg}</option>
         ))}
-      </select>
+      </Select>
 
       {onStatusChange && (
-        <select
+        <Select
           id="filter-status"
           value={statusFilter}
           onChange={(e) => onStatusChange(e.target.value)}
-          className={SELECT_CLASS}
           aria-label="Filter by status"
         >
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-        </select>
+        </Select>
       )}
 
       {hasActiveFilters && onClearFilters && (

@@ -3,6 +3,10 @@
  */
 import { useState, useEffect, type FormEvent } from 'react';
 import type { Equipment, EquipmentFormData } from '../services/equipmentService';
+import Input from '../../../components/Input';
+import Select from '../../../components/Select';
+import Button from '../../../components/Button';
+import FormErrorBanner from '../../../components/FormErrorBanner';
 
 interface Props {
   equipment?: Equipment | null;
@@ -10,9 +14,6 @@ interface Props {
   onDeactivate?: (id: string) => Promise<void>;
   onCancel: () => void;
 }
-
-const INPUT_CLASS =
-  'w-full px-4 py-3 rounded-lg border border-slate-200 bg-white text-slate-800 text-sm min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400';
 
 const ALL_RATING_UNITS = [
   { code: 'mth',    label: 'mth – Service Meter Hours',   icon: '⚙️' },
@@ -34,6 +35,7 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
   const [primaryUnit, setPrimaryUnit] = useState<string>('mth');
   const [availableUnits, setAvailableUnits] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (equipment) {
@@ -79,6 +81,7 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
     e.preventDefault();
     if (!code.trim() || !name.trim()) return;
     setIsSaving(true);
+    setError(null);
     try {
       await onSave({
         code: code.trim().toUpperCase(),
@@ -92,6 +95,8 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
         // Save the additional units (excluding primary which is always available)
         availableUnits: availableUnits.filter((u) => u !== primaryUnit),
       });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save equipment');
     } finally {
       setIsSaving(false);
     }
@@ -102,55 +107,83 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {/* Code */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="equip-code" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Code / ID *</label>
-        <input id="equip-code" type="text" value={code} onChange={(e) => setCode(e.target.value)} className={`${INPUT_CLASS} font-mono`} placeholder="e.g. MACM0075" required />
-      </div>
+      <FormErrorBanner message={error} />
+
+      <Input
+        id="equip-code"
+        label="Code / ID"
+        required
+        type="text"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        className="font-mono uppercase"
+        placeholder="e.g. MACM0075"
+      />
 
       {/* Vehicle No & Maga No (Dual ERP Identification) */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="equip-vehicle-no" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Vehicle No (වාහන අංකය)</label>
-          <input id="equip-vehicle-no" type="text" value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} className={`${INPUT_CLASS} font-mono`} placeholder="e.g. PC-3450" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="equip-maga-no" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Maga No (ERP Master)</label>
-          <input id="equip-maga-no" type="text" value={magaNo} onChange={(e) => setMagaNo(e.target.value)} className={`${INPUT_CLASS} font-mono`} placeholder="e.g. XQ0002932" />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Input
+          id="equip-vehicle-no"
+          label="Vehicle No (වාහන අංකය)"
+          type="text"
+          value={vehicleNo}
+          onChange={(e) => setVehicleNo(e.target.value)}
+          className="font-mono"
+          placeholder="e.g. PC-3450"
+        />
+        <Input
+          id="equip-maga-no"
+          label="Maga No (ERP Master)"
+          type="text"
+          value={magaNo}
+          onChange={(e) => setMagaNo(e.target.value)}
+          className="font-mono"
+          placeholder="e.g. XQ0002932"
+        />
       </div>
 
-      {/* Name */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="equip-name" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Description / Name *</label>
-        <input id="equip-name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLASS} placeholder="e.g. CAT 320D Excavator" required />
-      </div>
+      <Input
+        id="equip-name"
+        label="Description / Name"
+        required
+        type="text"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="e.g. CAT 320D Excavator"
+      />
 
       {/* Type & Condition */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="equip-type" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Type</label>
-          <input id="equip-type" type="text" value={type} onChange={(e) => setType(e.target.value)} className={INPUT_CLASS} placeholder="e.g. Heavy machinery" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="equip-condition" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Condition (DRY / WET)</label>
-          <select 
-            id="equip-condition" 
-            value={condition} 
-            onChange={(e) => setCondition(e.target.value as 'DRY' | 'WET')} 
-            className={INPUT_CLASS}
-          >
-            <option value="DRY">DRY (Without Fuel / Machine Only)</option>
-            <option value="WET">WET (With Fuel & Operator)</option>
-          </select>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Input
+          id="equip-type"
+          label="Type"
+          type="text"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          placeholder="e.g. Heavy machinery"
+        />
+        <Select
+          id="equip-condition"
+          label="Condition (DRY / WET)"
+          value={condition}
+          onChange={(e) => setCondition(e.target.value as 'DRY' | 'WET')}
+        >
+          <option value="DRY">DRY (Without Fuel / Machine Only)</option>
+          <option value="WET">WET (With Fuel & Operator)</option>
+        </Select>
       </div>
 
-      {/* Cost Rate */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="equip-cost-rate" className="text-xs font-medium text-slate-500 uppercase tracking-wide">Cost Rate (LKR)</label>
-        <input id="equip-cost-rate" type="number" step="0.01" min="0" value={costRate} onChange={(e) => setCostRate(e.target.value)} className={`${INPUT_CLASS} font-mono`} placeholder="e.g. 1500.00" />
-      </div>
+      <Input
+        id="equip-cost-rate"
+        label="Cost Rate (LKR)"
+        type="number"
+        step="0.01"
+        min="0"
+        value={costRate}
+        onChange={(e) => setCostRate(e.target.value)}
+        className="font-mono"
+        placeholder="e.g. 1500.00"
+      />
 
       {/* ── Primary Unit Selector ── */}
       <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -246,16 +279,33 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col gap-2 pt-2">
-        <button type="submit" disabled={isSaving || !name.trim()} className="w-full bg-blue-700 text-white font-medium rounded-lg min-h-[52px] px-4 transition-colors active:bg-blue-800 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
-          {isSaving ? 'Saving…' : equipment ? 'Save changes' : 'Add equipment'}
-        </button>
-        {equipment && equipment.status === 'active' && onDeactivate && (
-          <button type="button" onClick={() => onDeactivate(equipment.id)} className="w-full border border-slate-200 text-slate-700 font-medium rounded-lg min-h-[48px] px-4 transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-600">
-            Deactivate
-          </button>
-        )}
-        <button type="button" onClick={onCancel} className="w-full text-sm text-slate-500 py-2 transition-colors hover:text-slate-700">Cancel</button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+        <div>
+          {equipment && equipment.status === 'active' && onDeactivate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onDeactivate(equipment.id)}
+              disabled={isSaving}
+            >
+              Deactivate
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2 ml-auto">
+          <Button variant="outline" onClick={onCancel} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!code.trim() || !name.trim()}
+            isLoading={isSaving}
+            loadingText="Saving…"
+          >
+            {equipment ? 'Save changes' : 'Add equipment'}
+          </Button>
+        </div>
       </div>
     </form>
   );

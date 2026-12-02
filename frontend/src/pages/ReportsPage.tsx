@@ -16,7 +16,9 @@ import {
   Download, 
   Users, 
   HardHat, 
-  Truck
+  Truck,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 import { useReports } from '../features/reports/hooks/useReports';
 import type { ReportCategory } from '../features/reports/services/reportService';
@@ -34,6 +36,9 @@ import { EquipmentErpUploadTable } from '../features/reports/components/Equipmen
 import { OperatorErpUploadTable } from '../features/reports/components/OperatorErpUploadTable';
 import { TimeCardReportView } from '../features/reports/components/TimeCardReportView';
 import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
+import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 
 export default function ReportsPage() {
   const {
@@ -47,6 +52,8 @@ export default function ReportsPage() {
     isLoading,
     isLoadingActivityCodes,
     isExporting,
+    error,
+    clearError,
     hasQueried,
     hasResults,
     businessPartners,
@@ -90,101 +97,116 @@ export default function ReportsPage() {
     }
   }, [setActiveTab, updateFilter]);
 
+  const categoryTitle =
+    selectedCategory === 'labor'
+      ? 'Labor & Workforce Reports'
+      : selectedCategory === 'operator'
+      ? 'Operator & Machinery Reports'
+      : 'Equipment & Fleet Reports';
+
+  const hasDedicatedExportControl =
+    activeTab === 'time-card' || activeTab === 'equipment-summary';
+
   return (
     <div className="px-4 md:px-6 py-5 max-w-7xl mx-auto flex flex-col gap-5 print:p-0 print:gap-0 print:max-w-none">
-      {/* ── Top Bar: Title, Category Switcher & Export ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-300 shadow-2xs print:hidden">
-        <div className="flex flex-col gap-1">
-          {/* Category Heading & Badge */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              {selectedCategory === 'labor' && (
-                <>
-                  <Users size={18} className="text-slate-700" />
-                  <span>Labor & Workforce Reports</span>
-                </>
-              )}
-              {selectedCategory === 'operator' && (
-                <>
-                  <HardHat size={18} className="text-slate-700" />
-                  <span>Operator & Machinery Reports</span>
-                </>
-              )}
-              {selectedCategory === 'equipment' && (
-                <>
-                  <Truck size={18} className="text-slate-700" />
-                  <span>Equipment & Fleet Reports</span>
-                </>
-              )}
-            </h1>
+      {/* ── Top Bar: PageHeader, Category Switcher & Export ── */}
+      <div className="print:hidden">
+        <PageHeader
+          title={categoryTitle}
+          breadcrumbs={[{ label: 'Operations' }, { label: 'Reports Studio' }]}
+          actions={
+            <>
+              {/* Segmented Category Quick Switcher */}
+              <div
+                role="group"
+                aria-label="Report category"
+                className="flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs"
+              >
+                <button
+                  type="button"
+                  aria-pressed={selectedCategory === 'labor'}
+                  onClick={() => handleSelectCategory('labor')}
+                  className={[
+                    'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
+                    selectedCategory === 'labor'
+                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                  ].join(' ')}
+                >
+                  <Users size={14} className={selectedCategory === 'labor' ? 'text-blue-700' : 'text-slate-500'} />
+                  <span>Labor</span>
+                </button>
 
+                <button
+                  type="button"
+                  aria-pressed={selectedCategory === 'operator'}
+                  onClick={() => handleSelectCategory('operator')}
+                  className={[
+                    'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
+                    selectedCategory === 'operator'
+                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                  ].join(' ')}
+                >
+                  <HardHat size={14} className={selectedCategory === 'operator' ? 'text-blue-700' : 'text-slate-500'} />
+                  <span>Operator</span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={selectedCategory === 'equipment'}
+                  onClick={() => handleSelectCategory('equipment')}
+                  className={[
+                    'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
+                    selectedCategory === 'equipment'
+                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                  ].join(' ')}
+                >
+                  <Truck size={14} className={selectedCategory === 'equipment' ? 'text-blue-700' : 'text-slate-500'} />
+                  <span>Equipment</span>
+                </button>
+              </div>
+
+              {/* Export to Excel (hidden on views that render their own dedicated Export + Print toolbar) */}
+              {!hasDedicatedExportControl && (
+                <Button
+                  variant="outline"
+                  icon={<Download size={15} className="text-emerald-700" />}
+                  disabled={!hasResults || isLoading}
+                  isLoading={isExporting}
+                  loadingText="Exporting…"
+                  onClick={exportExcel}
+                  title={!hasResults ? 'Run a report with results before exporting' : 'Export current report to Excel'}
+                >
+                  Export Excel
+                </Button>
+              )}
+            </>
+          }
+        />
+      </div>
+
+      {/* Visible Error Banner */}
+      {error && (
+        <div
+          role="alert"
+          className="bg-red-50 border border-red-300 text-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs print:hidden"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+            <span className="font-semibold">{error}</span>
           </div>
-        </div>
-
-        {/* Right Action: Category Quick-Switcher & Export Button */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Segmented Category Quick Switcher */}
-          <div className="flex items-center p-1 bg-slate-50 rounded-xl border border-slate-300 text-xs">
-            <button
-              onClick={() => handleSelectCategory('labor')}
-              className={[
-                'px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5',
-                selectedCategory === 'labor'
-                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-400'
-                  : 'text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-300',
-              ].join(' ')}
-            >
-              <Users size={13} className={selectedCategory === 'labor' ? 'text-slate-900' : 'text-slate-400'} />
-              <span>Labor</span>
-            </button>
-
-            <button
-              onClick={() => handleSelectCategory('operator')}
-              className={[
-                'px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5',
-                selectedCategory === 'operator'
-                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-400'
-                  : 'text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-300',
-              ].join(' ')}
-            >
-              <HardHat size={13} className={selectedCategory === 'operator' ? 'text-slate-900' : 'text-slate-400'} />
-              <span>Operator</span>
-            </button>
-
-            <button
-              onClick={() => handleSelectCategory('equipment')}
-              className={[
-                'px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5',
-                selectedCategory === 'equipment'
-                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-400'
-                  : 'text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-300',
-              ].join(' ')}
-            >
-              <Truck size={13} className={selectedCategory === 'equipment' ? 'text-slate-900' : 'text-slate-400'} />
-              <span>Equipment</span>
-            </button>
-          </div>
-
-          {/* Export to Excel */}
           <button
-            onClick={exportExcel}
-            disabled={isExporting}
-            className="flex items-center gap-2 border border-slate-300 text-slate-800 font-semibold text-xs rounded-xl px-3.5 min-h-[38px] transition-colors bg-white hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed shadow-2xs"
+            type="button"
+            aria-label="Dismiss error"
+            onClick={clearError}
+            className="text-red-700 hover:bg-red-100 p-1.5 rounded-lg cursor-pointer"
           >
-            {isExporting ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
-                <span>Exporting…</span>
-              </>
-            ) : (
-              <>
-                <Download size={14} className="text-emerald-700" />
-                <span>Export Excel</span>
-              </>
-            )}
+            <X size={14} />
           </button>
         </div>
-      </div>
+      )}
 
       {/* ── Category Sub-Reports Tabs ── */}
       <div className="print:hidden">
@@ -218,19 +240,26 @@ export default function ReportsPage() {
 
           {/* Results State Area */}
           {!hasQueried && !isLoading && (
-            <EmptyState message="Set your filters and click 'Run report' to generate verified records." />
+            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs">
+              <EmptyState message="Set your filters and click 'Run / Filter' to generate verified records." />
+            </div>
           )}
 
           {isLoading && (
-            <div className="py-16 text-center bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <div className="inline-block w-7 h-7 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mb-3" />
-              <p className="text-sm font-medium text-slate-700">Compiling report data…</p>
-              <p className="text-xs text-slate-400 mt-1">Aggregating records and telemetry calculations</p>
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+              <ConstructionLottieLoader
+                text="Compiling report data"
+                subtext="Aggregating records and telemetry calculations..."
+                minHeight="260px"
+                maxWidth="320px"
+              />
             </div>
           )}
 
           {hasQueried && !isLoading && !hasResults && (
-            <EmptyState message="No records found matching your specified filter criteria." />
+            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs">
+              <EmptyState message="No records found matching your specified filter criteria." />
+            </div>
           )}
 
           {/* Render Table Corresponding to Active Tab */}

@@ -17,6 +17,7 @@ import {
   Cpu,
   Layers,
 } from 'lucide-react';
+import PageHeader from '../../components/PageHeader';
 
 function ComingSoonCard({
   title,
@@ -49,16 +50,11 @@ function ComingSoonCard({
 export default function SASettingsPage() {
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-6 min-h-0 pb-16">
-      {/* ── Page Header ── */}
-      <div>
-        <div className="flex items-center gap-2 mb-0.5">
-          <Settings2 size={20} className="text-[#C9A84C]" />
-          <h1 className="text-base font-semibold text-slate-800">System Master Settings</h1>
-        </div>
-        <p className="text-xs text-slate-500">
-          Global ERP standards, unit masters, and cross-project parameters for Mäga Engineering
-        </p>
-      </div>
+      <PageHeader
+        title="System Master Settings"
+        subtitle="Global ERP standards, unit masters, and cross-project parameters for Mäga Engineering"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'System Settings' }]}
+      />
 
       {/* ── Enterprise Master Parameters ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

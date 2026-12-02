@@ -34,6 +34,11 @@ import {
 } from 'lucide-react';
 import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import FormErrorBanner from '../../components/FormErrorBanner';
 
 const BP_SAMPLE_HEADERS = [
   'code',
@@ -150,6 +155,9 @@ export default function SABusinessPartnersPage() {
   const [editingPartner, setEditingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [rejectingPartner, setRejectingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
+  const [deletingPartner, setDeletingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
   // Form Fields
   const [formCode, setFormCode] = useState('');
@@ -305,14 +313,23 @@ export default function SABusinessPartnersPage() {
     }
   };
 
-  const handleRejectPartner = async (bp: CorporateBusinessPartnerItem) => {
-    const reason = prompt(`Enter rejection reason for ${bp.name} (${bp.code}):`);
-    if (reason === null) return;
+  const handleRejectPartner = (bp: CorporateBusinessPartnerItem) => {
+    setRejectingPartner(bp);
+    setError(null);
+  };
+
+  const handleConfirmRejectPartner = async (reason?: string) => {
+    if (!rejectingPartner || !reason) return;
+    setIsActionLoading(true);
+    setError(null);
     try {
-      await api.post(`/corporate/business-partners/${bp.id}/reject`, { reason });
+      await api.post(`/corporate/business-partners/${rejectingPartner.id}/reject`, { reason });
+      setRejectingPartner(null);
       await fetchPartners();
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to reject business partner');
+      setError(err.response?.data?.error || 'Failed to reject business partner');
+    } finally {
+      setIsActionLoading(false);
     }
   };
 
@@ -401,80 +418,67 @@ export default function SABusinessPartnersPage() {
 
   const handleToggleStatus = async (bp: CorporateBusinessPartnerItem) => {
     const newStatus = bp.status === 'active' ? 'inactive' : 'active';
+    setError(null);
     try {
       await api.put(`/corporate/business-partners/${bp.id}`, { status: newStatus });
       setPartners((prev) =>
         prev.map((p) => (p.id === bp.id ? { ...p, status: newStatus } : p)),
       );
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to update partner status');
+      setError(err.response?.data?.error || 'Failed to update partner status');
     }
   };
 
-  const handleDeletePartner = async (bp: CorporateBusinessPartnerItem) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete ${bp.name} (${bp.code})? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
+  const handleDeletePartner = (bp: CorporateBusinessPartnerItem) => {
+    setDeletingPartner(bp);
+    setError(null);
+  };
+
+  const handleConfirmDeletePartner = async () => {
+    if (!deletingPartner) return;
+    setIsActionLoading(true);
+    setError(null);
     try {
-      await api.delete(`/corporate/business-partners/${bp.id}`);
-      setPartners((prev) => prev.filter((p) => p.id !== bp.id));
+      await api.delete(`/corporate/business-partners/${deletingPartner.id}`);
+      setPartners((prev) => prev.filter((p) => p.id !== deletingPartner.id));
+      setDeletingPartner(null);
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to delete partner');
+      setError(err.response?.data?.error || 'Failed to delete partner');
+    } finally {
+      setIsActionLoading(false);
     }
   };
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0">
-      {/* ── Top Header Bar ────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2">
-            <Building2 size={22} className="text-[#C9A84C]" />
-            <h1 className="text-base font-semibold text-slate-800">
-              Corporate Business Partners
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Head Office Global Directory — Manage corporate subcontractors & suppliers
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Secondary Action: Bulk Import CSV */}
-          <button
-            id="sa-bp-import-csv-btn"
-            type="button"
-            onClick={() => setIsCsvModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud size={15} className="text-[#C9A84C]" />
-            <span>Import CSV</span>
-          </button>
-
-          {/* Primary Action Button: Add BP (No ERP import) */}
-          <button
-            id="sa-add-bp-btn"
-            type="button"
-            onClick={openAddModal}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-4 py-2.5 rounded-lg hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
-          >
-            <Plus size={15} />
-            <span>Add BP</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Corporate Business Partners"
+        subtitle="Head Office Global Directory — Manage corporate subcontractors & suppliers"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Business Partners' }]}
+        actions={
+          <>
+            <Button
+              id="sa-bp-import-csv-btn"
+              variant="royal-outline"
+              icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsCsvModalOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              id="sa-add-bp-btn"
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={openAddModal}
+            >
+              Add BP
+            </Button>
+          </>
+        }
+      />
 
       {/* ── Error Banner ──────────────────────────────────────────────── */}
-      {error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          <AlertCircle size={16} />
-          {error}
-        </div>
-      )}
+      <FormErrorBanner message={error} />
 
       {/* ── Metric KPI Cards ──────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -701,23 +705,24 @@ export default function SABusinessPartnersPage() {
               />
               <input
                 type="text"
+                aria-label="Search corporate business partners"
                 placeholder="Search by code, company, contact person, phone…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-xs border border-violet-200 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50 placeholder:text-slate-400"
+                className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
               />
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
               {/* Status Filter */}
-              <div className="flex items-center bg-violet-50/60 p-0.5 rounded-lg border border-violet-100 text-xs">
+              <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'all'
-                      ? 'bg-white text-slate-800 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   All
@@ -725,10 +730,10 @@ export default function SABusinessPartnersPage() {
                 <button
                   type="button"
                   onClick={() => setStatusFilter('active')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'active'
                       ? 'bg-white text-emerald-700 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Active
@@ -736,10 +741,10 @@ export default function SABusinessPartnersPage() {
                 <button
                   type="button"
                   onClick={() => setStatusFilter('inactive')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'inactive'
-                      ? 'bg-white text-slate-700 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-white text-slate-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Inactive
@@ -747,18 +752,18 @@ export default function SABusinessPartnersPage() {
               </div>
 
               {/* Type Filter */}
-              <select
+              <Select
+                aria-label="Filter by partner type"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="text-xs border border-violet-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50"
               >
-                <option value="all" className="bg-white text-slate-900">All Types</option>
-                <option value="subcontractor" className="bg-white text-slate-900">Subcontractor</option>
-                <option value="labour_supplier" className="bg-white text-slate-900">Labour Supplier</option>
-                <option value="equipment_supplier" className="bg-white text-slate-900">Equipment Supplier</option>
-                <option value="specialist" className="bg-white text-slate-900">Specialist Contractor</option>
-                <option value="unspecified" className="bg-white text-slate-900">Unspecified / Blank</option>
-              </select>
+                <option value="all">All Types</option>
+                <option value="subcontractor">Subcontractor</option>
+                <option value="labour_supplier">Labour Supplier</option>
+                <option value="equipment_supplier">Equipment Supplier</option>
+                <option value="specialist">Specialist Contractor</option>
+                <option value="unspecified">Unspecified / Blank</option>
+              </Select>
             </div>
           </div>
 
@@ -1182,24 +1187,18 @@ export default function SABusinessPartnersPage() {
 
                 {/* Type (Optional) */}
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                      Partner Type
-                    </label>
-                    <span className="text-[10px] text-violet-600 font-medium">Optional</span>
-                  </div>
-                  <select
+                  <Select
+                    label="Partner Type (Optional)"
                     value={formType}
                     onChange={(e) => setFormType(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   >
-                    <option value="" className="bg-white text-slate-900">— Select Type (Optional) —</option>
-                    <option value="subcontractor" className="bg-white text-slate-900">Subcontractor</option>
-                    <option value="labour_supplier" className="bg-white text-slate-900">Labour Supplier</option>
-                    <option value="equipment_supplier" className="bg-white text-slate-900">Equipment Supplier</option>
-                    <option value="specialist" className="bg-white text-slate-900">Specialist Contractor</option>
-                    <option value="consultant" className="bg-white text-slate-900">Consultant / Service Provider</option>
-                  </select>
+                    <option value="">— Select Type (Optional) —</option>
+                    <option value="subcontractor">Subcontractor</option>
+                    <option value="labour_supplier">Labour Supplier</option>
+                    <option value="equipment_supplier">Equipment Supplier</option>
+                    <option value="specialist">Specialist Contractor</option>
+                    <option value="consultant">Consultant / Service Provider</option>
+                  </Select>
                 </div>
               </div>
 
@@ -1471,6 +1470,39 @@ export default function SABusinessPartnersPage() {
         onSuccess={() => {
           fetchPartners();
         }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectingPartner)}
+        title="Reject Pending Business Partner"
+        subtitle={
+          rejectingPartner
+            ? `${rejectingPartner.name} (${rejectingPartner.code})`
+            : undefined
+        }
+        confirmLabel="Confirm Reject"
+        confirmVariant="danger"
+        requireReason
+        reasonPlaceholder="e.g. Missing BR registration certificate in uploaded PDF."
+        isProcessing={isActionLoading}
+        onConfirm={handleConfirmRejectPartner}
+        onClose={() => setRejectingPartner(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingPartner)}
+        title="Delete Business Partner"
+        subtitle={
+          deletingPartner
+            ? `${deletingPartner.name} (${deletingPartner.code})`
+            : undefined
+        }
+        description="Are you sure you want to permanently delete this business partner? This cannot be undone."
+        confirmLabel="Delete Partner"
+        confirmVariant="danger"
+        isProcessing={isActionLoading}
+        onConfirm={handleConfirmDeletePartner}
+        onClose={() => setDeletingPartner(null)}
       />
     </div>
   );

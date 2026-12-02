@@ -9,7 +9,6 @@
  */
 import { useState, useEffect } from 'react';
 import {
-  Settings,
   HardHat,
   Cog,
   Tractor,
@@ -21,7 +20,8 @@ import {
   Moon,
   Save,
 } from 'lucide-react';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Select from '../components/Select';
 import { useAuth } from '../context/AuthContext';
 import { TimeInput24 } from '../components/TimeInput24';
 import {
@@ -193,44 +193,32 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-6 min-h-0 pb-16">
-      {/* ── Breadcrumb & Page Header ── */}
-      <div className="space-y-2">
-        <Breadcrumb items={[{ label: 'Settings' }]} />
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <div>
+      <PageHeader
+        title="Site Settings"
+        subtitle="Configure operational dispatch rules and assignment modes (Pool Mode vs Admin Pre-Assignment) for site resources."
+        breadcrumbs={[{ label: 'Settings' }]}
+        actions={
+          corporateProjects.length > 1 ? (
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
-                <Settings size={18} />
-              </div>
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">Site Settings</h1>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Configure operational dispatch rules and assignment modes (Pool Mode vs Admin Pre-Assignment) for site resources.
-            </p>
-          </div>
-
-          {/* Site Selector if user has multiple sites or super admin preview */}
-          {corporateProjects.length > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-medium">Select Site:</span>
-              <select
+              <span className="text-xs text-slate-600 font-medium">Select Site:</span>
+              <Select
+                aria-label="Select site"
                 value={selectedProjectId}
                 onChange={(e) => {
                   setSelectedProjectId(e.target.value);
                   loadProjectConfig(e.target.value);
                 }}
-                className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xs focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
               >
                 {corporateProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.projectCode} — {p.projectName || p.description}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* ── Toasts ── */}
       {successToast && (

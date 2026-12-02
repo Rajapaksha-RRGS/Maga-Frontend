@@ -2,10 +2,9 @@
  * CalendarPage.tsx — Admin working calendar & daily site planner.
  * Features desktop-first split calendar with Day Type engine and daily event/task organizer.
  */
-import { Calendar as CalendarIcon } from 'lucide-react';
 import { useCalendar } from '../features/calendar/hooks/useCalendar';
 import { ModernCalendarPlanner } from '../features/calendar/components/ModernCalendarPlanner';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
 
 function CalendarSkeleton() {
   return (
@@ -42,25 +41,18 @@ export default function CalendarPage() {
   return (
     <div className="px-4 md:px-6 py-5 w-full flex flex-col gap-5 h-screen overflow-hidden">
       {/* Header & Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <CalendarIcon size={22} className="text-indigo-600" />
-            Calendar & Daily Site Planner
-          </h1>
-          <Breadcrumb items={[{ label: 'Working Calendar' }]} className="mt-1" />
-        </div>
-
-        {/* Live Sync Status */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {calendar.isUpdating && (
+      <PageHeader
+        title="Calendar & Daily Site Planner"
+        breadcrumbs={[{ label: 'Working Calendar' }]}
+        actions={
+          calendar.isUpdating ? (
             <div className="inline-flex items-center gap-1.5 text-xs text-indigo-700 font-semibold px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 shadow-2xs">
               <div className="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
               <span>Syncing…</span>
             </div>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Initial Loading State only when empty */}
       {calendar.isLoading && calendar.entries.length === 0 ? (

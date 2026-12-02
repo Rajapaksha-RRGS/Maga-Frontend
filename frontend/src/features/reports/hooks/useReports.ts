@@ -72,6 +72,7 @@ export function useReports() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isLoadingActivityCodes, setIsLoadingActivityCodes] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   // Always false on mount — user must click "Run Report" each time they visit the page
   const [hasQueried, setHasQueried] = useState<boolean>(false);
 
@@ -180,6 +181,7 @@ export function useReports() {
   const runQuery = useCallback(async () => {
     setIsLoading(true);
     setHasQueried(true);
+    setError(null);
     // Invalidate report query caches to ensure fresh data from backend
     cacheManager.invalidate('reports');
 
@@ -226,6 +228,7 @@ export function useReports() {
       }
     } catch (err) {
       console.error('Failed to run report query:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load report data. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -241,6 +244,7 @@ export function useReports() {
   // Export current report as Excel (.xlsx) file download with tenant letterhead
   const exportExcel = useCallback(async () => {
     setIsExporting(true);
+    setError(null);
     try {
       const tenantId = user?.tenantId || 'tenant-001';
       const tenant = (await getTenantById(tenantId)) || {
@@ -258,6 +262,7 @@ export function useReports() {
       await svc.exportReport(activeTab, filters, tenant, preparedBy);
     } catch (err) {
       console.error('Failed to export report:', err);
+      setError(err instanceof Error ? err.message : 'Failed to export Excel report. Please try again.');
     } finally {
       setIsExporting(false);
     }
@@ -289,6 +294,8 @@ export function useReports() {
     isLoading,
     isLoadingActivityCodes,
     isExporting,
+    error,
+    clearError: () => setError(null),
     hasQueried,
     hasResults,
     businessPartners,

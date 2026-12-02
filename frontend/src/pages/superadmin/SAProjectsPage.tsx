@@ -40,6 +40,10 @@ import {
   Layers,
 } from 'lucide-react';
 import { api } from '../../config/api';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -105,6 +109,8 @@ export default function SAProjectsPage() {
   const [editingProject, setEditingProject] = useState<CorporateProjectItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [resettingAdminProject, setResettingAdminProject] = useState<CorporateProjectItem | null>(null);
+  const [isResettingAdmin, setIsResettingAdmin] = useState(false);
 
   // Form Fields
   const [formCode, setFormCode] = useState('');
@@ -347,6 +353,7 @@ export default function SAProjectsPage() {
     project: CorporateProjectItem,
     newStatus: 'active' | 'on_hold' | 'completed' | 'suspended',
   ) => {
+    setError(null);
     try {
       const res = await api.patch(`/corporate/projects/${project.id}/status`, { status: newStatus });
       if (res.data?.project) {
@@ -355,30 +362,32 @@ export default function SAProjectsPage() {
         );
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to update project status');
+      setError(err.message || 'Failed to update project status');
     }
   };
 
-  const handleResetAdminPassword = async (project: CorporateProjectItem) => {
-    if (
-      !confirm(
-        `Are you sure you want to reset the admin password for "${project.projectName}" (${project.projectCode})?`,
-      )
-    ) {
-      return;
-    }
+  const handleResetAdminPassword = (project: CorporateProjectItem) => {
+    setResettingAdminProject(project);
+  };
 
+  const handleConfirmResetAdminPassword = async () => {
+    if (!resettingAdminProject) return;
+    setIsResettingAdmin(true);
+    setError(null);
     try {
-      const res = await api.post(`/corporate/projects/${project.id}/reset-admin-password`);
+      const res = await api.post(`/corporate/projects/${resettingAdminProject.id}/reset-admin-password`);
       if (res.data?.tempPassword) {
         setTempPasswordResult({
-          name: `${project.projectName} (${res.data.adminName || 'Admin'})`,
+          name: `${resettingAdminProject.projectName} (${res.data.adminName || 'Admin'})`,
           username: res.data.adminUsername,
           password: res.data.tempPassword,
         });
       }
+      setResettingAdminProject(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to reset admin password');
+      setError(err.message || 'Failed to reset admin password');
+    } finally {
+      setIsResettingAdmin(false);
     }
   };
 
@@ -391,49 +400,33 @@ export default function SAProjectsPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 bg-slate-50 min-h-screen text-slate-800">
-      {/* ── Page Header ────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-violet-900 to-indigo-800 text-white shadow-md">
-              <Building2 size={24} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900">Project Master Directory</h1>
-                <span className="text-xs bg-violet-100 text-violet-800 font-semibold px-2.5 py-0.5 rounded-full border border-violet-200">
-                  {totalProjectsCount} Sites
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Central operational management of construction sites, enterprise units, project managers, and site admins.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Action Buttons (NO CSV Upload button) */}
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={fetchProjects}
-            disabled={isLoading}
-            title="Refresh list"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            onClick={openAddModal}
-            className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-violet-900 to-indigo-800 rounded-lg shadow-md hover:from-violet-800 hover:to-indigo-700 transition-all cursor-pointer active:scale-98"
-          >
-            <Plus size={15} />
-            <span>Register Project</span>
-          </button>
-        </div>
-      </div>
+    <div className="px-4 md:px-6 py-5 max-w-7xl mx-auto space-y-6 bg-slate-50 min-h-screen text-slate-800">
+      <PageHeader
+        title="Project Master Directory"
+        badge={`${totalProjectsCount} Sites`}
+        subtitle="Central operational management of construction sites, enterprise units, project managers, and site admins."
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Projects & Admins' }]}
+        actions={
+          <>
+            <Button
+              variant="royal-outline"
+              icon={<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />}
+              disabled={isLoading}
+              onClick={fetchProjects}
+              title="Refresh list"
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={openAddModal}
+            >
+              Register Project
+            </Button>
+          </>
+        }
+      />
 
       {/* ── Temporary Password Notification Banner ──────────────────── */}
       {tempPasswordResult && (
@@ -537,19 +530,20 @@ export default function SAProjectsPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
+            aria-label="Search projects"
             placeholder="Search by code (e.g. 530), name, project manager, or division…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Enterprise Unit Filter */}
-          <select
+          <Select
+            aria-label="Filter by division or enterprise unit"
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-400"
           >
             <option value="all">All Divisions / Units</option>
             {ENTERPRISE_UNITS.map((u) => (
@@ -558,7 +552,7 @@ export default function SAProjectsPage() {
               </option>
             ))}
             <option value="none">Unassigned Unit</option>
-          </select>
+          </Select>
 
           {/* Status Tabs */}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs">
@@ -922,23 +916,18 @@ export default function SAProjectsPage() {
                   </div>
 
                   {/* Enterprise Unit */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
-                      Enterprise Unit / Division
-                    </label>
-                    <select
-                      value={formEnterpriseUnit}
-                      onChange={(e) => setFormEnterpriseUnit(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    >
-                      <option value="">— Select Enterprise Unit —</option>
-                      {ENTERPRISE_UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <Select
+                    label="Enterprise Unit / Division"
+                    value={formEnterpriseUnit}
+                    onChange={(e) => setFormEnterpriseUnit(e.target.value)}
+                  >
+                    <option value="">— Select Enterprise Unit —</option>
+                    {ENTERPRISE_UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
               </div>
 
@@ -1039,21 +1028,17 @@ export default function SAProjectsPage() {
                   </div>
 
                   {/* Status */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
-                      Project Status
-                    </label>
-                    <select
-                      value={formStatus}
-                      onChange={(e) => setFormStatus(e.target.value as any)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 capitalize"
-                    >
-                      <option value="active">Active</option>
-                      <option value="on_hold">On Hold</option>
-                      <option value="completed">Completed</option>
-                      <option value="suspended">Suspended</option>
-                    </select>
-                  </div>
+                  <Select
+                    label="Project Status"
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value as any)}
+                    className="capitalize"
+                  >
+                    <option value="active">Active</option>
+                    <option value="on_hold">On Hold</option>
+                    <option value="completed">Completed</option>
+                    <option value="suspended">Suspended</option>
+                  </Select>
                 </div>
 
                 {/* Description */}
@@ -1170,29 +1155,38 @@ export default function SAProjectsPage() {
 
               {/* Modal Actions */}
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 transition-colors cursor-pointer"
-                >
+                <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-violet-900 to-indigo-800 hover:from-violet-800 hover:to-indigo-700 rounded-lg shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                  variant="royal"
+                  isLoading={isSubmitting}
+                  loadingText="Saving…"
                 >
-                  {isSubmitting
-                    ? 'Saving…'
-                    : editingProject
-                    ? 'Update Project'
-                    : 'Save & Register Project'}
-                </button>
+                  {editingProject ? 'Update Project' : 'Save & Register Project'}
+                </Button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(resettingAdminProject)}
+        title="Reset Site Admin Password"
+        subtitle={
+          resettingAdminProject
+            ? `${resettingAdminProject.projectName} (${resettingAdminProject.projectCode})`
+            : undefined
+        }
+        description="Are you sure you want to reset the admin password for this project? A new temporary password will be generated immediately."
+        confirmLabel="Reset Password"
+        confirmVariant="danger"
+        isProcessing={isResettingAdmin}
+        onConfirm={handleConfirmResetAdminPassword}
+        onClose={() => setResettingAdminProject(null)}
+      />
     </div>
   );
 }

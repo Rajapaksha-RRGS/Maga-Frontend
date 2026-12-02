@@ -13,8 +13,6 @@ import {
   Pencil,
   Trash2,
   Layers,
-  AlertCircle,
-  X,
   UploadCloud,
   Split,
   Tag,
@@ -23,6 +21,13 @@ import {
 } from 'lucide-react';
 import api from '../../config/api';
 import SACsvImportModal from '../../components/SACsvImportModal';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Select from '../../components/Select';
+import Input from '../../components/Input';
+import SlidePanel from '../../components/SlidePanel';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import FormErrorBanner from '../../components/FormErrorBanner';
 
 export const ACTIVITY_REGEX = /^(\d{2}-\d{2}-\d{2}-\d{2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
 
@@ -61,6 +66,8 @@ export default function SAActivityCodesPage() {
   const [unitFilter, setUnitFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'master' | 'derived' | 'standalone'>('all');
   const [error, setError] = useState<string | null>(null);
+  const [deletingCode, setDeletingCode] = useState<CorporateActivityCodeItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -193,70 +200,55 @@ export default function SAActivityCodesPage() {
     }
   };
 
-  const handleDeleteActivityCode = async (ac: CorporateActivityCodeItem) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete Activity Code ${ac.code} (${ac.description})?`,
-      )
-    ) {
-      return;
-    }
+  const handleDeleteActivityCode = (ac: CorporateActivityCodeItem) => {
+    setDeletingCode(ac);
+  };
+
+  const handleConfirmDeleteActivityCode = async () => {
+    if (!deletingCode) return;
+    setIsDeleting(true);
+    setError(null);
     try {
-      await api.delete(`/corporate/activity-codes/${ac.id}`);
-      setActivityCodes((prev) => prev.filter((c) => c.id !== ac.id));
+      await api.delete(`/corporate/activity-codes/${deletingCode.id}`);
+      setActivityCodes((prev) => prev.filter((c) => c.id !== deletingCode.id));
+      setDeletingCode(null);
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to delete activity code');
+      setError(err.response?.data?.error || 'Failed to delete activity code');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0">
-      {/* ── Top Header Bar ────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2">
-            <Layers size={22} className="text-[#C9A84C]" />
-            <h1 className="text-base font-semibold text-slate-800">
-              Corporate Activity Codes Master
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Head Office IFS / SAP Work Breakdown Catalog (MF_G_ACTIVITY_CODE) — Standard construction activities & BOQ items
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Secondary Action: Bulk Import CSV */}
-          <button
-            id="sa-act-import-csv-btn"
-            type="button"
-            onClick={() => setIsCsvModalOpen(true)}
-            className="flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud size={15} className="text-[#C9A84C]" />
-            <span>Import CSV</span>
-          </button>
-
-          {/* Primary Action Button: Add Activity Code */}
-          <button
-            id="sa-add-activity-btn"
-            type="button"
-            onClick={openAddModal}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-4 py-2.5 rounded-lg hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
-          >
-            <Plus size={15} />
-            <span>Add Activity Code</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Corporate Activity Codes Master"
+        subtitle="Head Office IFS / SAP Work Breakdown Catalog (MF_G_ACTIVITY_CODE) — Standard construction activities & BOQ items"
+        breadcrumbs={[{ label: 'Super Admin' }, { label: 'Activity Codes' }]}
+        actions={
+          <>
+            <Button
+              id="sa-act-import-csv-btn"
+              variant="royal-outline"
+              icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsCsvModalOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              id="sa-add-activity-btn"
+              variant="royal"
+              icon={<Plus size={15} />}
+              onClick={openAddModal}
+            >
+              Add Activity Code
+            </Button>
+          </>
+        }
+      />
 
       {/* ── Error Banner ──────────────────────────────────────────────── */}
-      {error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          <AlertCircle size={16} />
-          {error}
-        </div>
-      )}
+      <FormErrorBanner message={error} />
 
       {/* ── KPI Summary Cards ────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -318,45 +310,46 @@ export default function SAActivityCodesPage() {
           />
           <input
             type="text"
+            aria-label="Search activity code or description"
             placeholder="Search activity code or description…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 text-xs border border-violet-200 rounded-lg bg-white text-slate-900 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50 placeholder:text-slate-400"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
           />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Classification Type Filter */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <Filter size={14} className="text-slate-400" />
-            <select
+          <div className="flex items-center gap-1.5">
+            <Filter size={15} className="text-slate-500" />
+            <Select
+              aria-label="Filter by activity classification"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as any)}
-              className="text-xs border border-violet-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50"
             >
-              <option value="all" className="bg-white text-slate-900">All Activity Types</option>
-              <option value="master" className="bg-white text-slate-900">Master BOQ (00-00-00-00)</option>
-              <option value="derived" className="bg-white text-slate-900">Derived Sub-Activities</option>
-              <option value="standalone" className="bg-white text-slate-900">Standalone Special (ZOTHE, ZIDLE)</option>
-            </select>
+              <option value="all">All Activity Types</option>
+              <option value="master">Master BOQ (00-00-00-00)</option>
+              <option value="derived">Derived Sub-Activities</option>
+              <option value="standalone">Standalone Special (ZOTHE, ZIDLE)</option>
+            </Select>
           </div>
 
           {/* Unit Filter */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <ListFilter size={14} className="text-slate-400" />
-            <select
+          <div className="flex items-center gap-1.5">
+            <ListFilter size={15} className="text-slate-500" />
+            <Select
+              aria-label="Filter by unit of measure"
               value={unitFilter}
               onChange={(e) => setUnitFilter(e.target.value)}
-              className="text-xs border border-violet-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/50"
             >
-              <option value="all" className="bg-white text-slate-900">All Units of Measure</option>
+              <option value="all">All Units of Measure</option>
               {COMMON_UNITS.map((u) => (
-                <option key={u} value={u} className="bg-white text-slate-900">
+                <option key={u} value={u}>
                   {u}
                 </option>
               ))}
-              <option value="none" className="bg-white text-slate-900">No Unit Specified</option>
-            </select>
+              <option value="none">No Unit Specified</option>
+            </Select>
           </div>
         </div>
       </div>
@@ -521,135 +514,96 @@ export default function SAActivityCodesPage() {
       </div>
 
       {/* ── Add / Edit Activity Code Modal ────────────────────────────── */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 sa-modal"
-          style={{ colorScheme: 'light' }}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-xl border border-violet-100 max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-slate-900"
-            style={{ colorScheme: 'light' }}
-          >
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] px-5 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layers size={18} className="text-[#C9A84C]" />
-                <h3 className="font-semibold text-sm">
-                  {editingCode ? 'Edit Activity Code' : 'Add Corporate Activity Code'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-white/60 hover:text-white transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
+      <SlidePanel
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingCode ? 'Edit Activity Code' : 'Add Corporate Activity Code'}
+        subtitle="Corporate standard construction activity & unit of measure"
+        icon={<Layers size={18} />}
+      >
+        <form onSubmit={handleSaveActivityCode} className="flex flex-col gap-4">
+          <FormErrorBanner message={formError} />
+
+          <Input
+            label="Activity Code"
+            required
+            type="text"
+            disabled={!!editingCode}
+            placeholder="e.g. ACT-101, EXC-01, CONC-02"
+            value={formCode}
+            onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+            className="font-mono uppercase"
+          />
+
+          <Input
+            label="Work Package / Task Description"
+            required
+            type="text"
+            placeholder="e.g. Earth Excavation for Column Foundations"
+            value={formDescription}
+            onChange={(e) => setFormDescription(e.target.value)}
+          />
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-700">Unit of Measure (UOM)</span>
+              <span className="text-[11px] text-slate-500">Optional</span>
             </div>
-
-            {/* Modal Form */}
-            <form onSubmit={handleSaveActivityCode} className="p-5 flex flex-col gap-4 bg-white text-slate-900">
-              {formError && (
-                <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 flex items-center gap-1.5">
-                  <AlertCircle size={14} className="shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              {/* Code */}
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
-                  Activity Code <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  disabled={!!editingCode}
-                  placeholder="e.g. ACT-101, EXC-01, CONC-02"
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
-                  Work Package / Task Description <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Earth Excavation for Column Foundations"
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                />
-              </div>
-
-              {/* Unit of Measure */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                    Unit of Measure (UOM)
-                  </label>
-                  <span className="text-[10px] text-slate-400 font-normal">Optional</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="e.g. m3, m2, hrs, Nos"
-                    value={formUnit}
-                    onChange={(e) => setFormUnit(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
-                  />
-                  <select
-                    onChange={(e) => {
-                      if (e.target.value) setFormUnit(e.target.value);
-                    }}
-                    value=""
-                    className="px-2 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 shrink-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  >
-                    <option value="" className="bg-white text-slate-900">Presets…</option>
-                    {COMMON_UNITS.map((u) => (
-                      <option key={u} value={u} className="bg-white text-slate-900">
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-50">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex items-center gap-1.5 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-xs"
-                >
-                  {isSubmitting ? (
-                    'Saving…'
-                  ) : editingCode ? (
-                    'Update Activity Code'
-                  ) : (
-                    <>
-                      <Plus size={14} />
-                      <span>Save Activity Code</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            <div className="flex items-center gap-2">
+              <Input
+                wrapperClassName="flex-1"
+                aria-label="Unit of Measure"
+                type="text"
+                placeholder="e.g. m3, m2, hrs, Nos"
+                value={formUnit}
+                onChange={(e) => setFormUnit(e.target.value)}
+                className="font-mono"
+              />
+              <Select
+                aria-label="Unit presets"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) setFormUnit(e.target.value);
+                }}
+              >
+                <option value="">Presets…</option>
+                {COMMON_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+            <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="royal"
+              icon={!editingCode ? <Plus size={15} /> : undefined}
+              isLoading={isSubmitting}
+              loadingText="Saving…"
+            >
+              {editingCode ? 'Update Activity Code' : 'Save Activity Code'}
+            </Button>
+          </div>
+        </form>
+      </SlidePanel>
+
+      <ConfirmDialog
+        open={Boolean(deletingCode)}
+        title="Delete Activity Code"
+        subtitle={deletingCode ? `${deletingCode.code} (${deletingCode.description})` : undefined}
+        description="Are you sure you want to delete this Corporate Activity Code? This action cannot be undone."
+        confirmLabel="Delete Activity Code"
+        confirmVariant="danger"
+        isProcessing={isDeleting}
+        onConfirm={handleConfirmDeleteActivityCode}
+        onClose={() => setDeletingCode(null)}
+      />
 
       {/* ── Universal CSV Import Modal ──────────────────────────────── */}
       <SACsvImportModal

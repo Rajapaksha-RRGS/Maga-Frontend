@@ -27,6 +27,9 @@ import {
   Building2
 } from 'lucide-react';
 import { TimeCardDocument } from './TimeCardDocument';
+import Select from '../../../components/Select';
+import Button from '../../../components/Button';
+import FormErrorBanner from '../../../components/FormErrorBanner';
 import { 
   getTimeCardReport, 
   exportTimeCardToExcel, 
@@ -79,6 +82,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [data, setData] = useState<TimeCardResponse | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (defaultWorkerType) {
@@ -89,19 +93,28 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
+    setActionError(null);
 
     getTimeCardReport({
       month: selectedMonth,
       workerType: workerType,
       employeeType: employeeType || undefined,
       businessPartner: selectedBp || undefined,
-    }).then((res) => {
-      if (isMounted) {
-        setData(res);
-        setCurrentIndex(0);
-        setLoading(false);
-      }
-    });
+    })
+      .then((res) => {
+        if (isMounted) {
+          setData(res);
+          setCurrentIndex(0);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load Time Card report:', err);
+        if (isMounted) {
+          setActionError(err instanceof Error ? err.message : 'Failed to load Time Card report.');
+          setLoading(false);
+        }
+      });
 
     return () => {
       isMounted = false;
@@ -158,6 +171,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   const handleExportExcel = async () => {
     if (!data) return;
     setIsExporting(true);
+    setActionError(null);
     try {
       const tenantId = user?.tenantId || 'tenant-001';
       const tenant = await getTenantById(tenantId);
@@ -170,6 +184,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       );
     } catch (err) {
       console.error('Failed to export Time Card report:', err);
+      setActionError(err instanceof Error ? err.message : 'Failed to export Time Card Excel.');
     } finally {
       setIsExporting(false);
     }
@@ -177,47 +192,51 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="print:hidden">
+        <FormErrorBanner message={actionError} />
+      </div>
+
       {/* ── KPI Metric Summary Cards (Consistent with BpBill & RunningChart) ── */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 print:hidden">
         <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Users size={14} className="text-slate-400" /> Active Workers
+          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
+            <Users size={14} className="text-slate-500" /> Active Workers
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
-            {totals.workerCount} <span className="text-xs font-normal text-slate-400">{workerType}s</span>
-          </span>
-        </div>
-
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Calendar size={14} className="text-blue-500" /> Total Days
-          </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
-            {totals.totalDays.toFixed(1)} <span className="text-xs font-normal text-slate-400">days</span>
+          <span className="text-xl font-semibold text-slate-900 tabular-nums">
+            {totals.workerCount} <span className="text-xs font-normal text-slate-600">{workerType}s</span>
           </span>
         </div>
 
         <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Clock size={14} className="text-amber-500" /> Total OT Hours
+          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
+            <Calendar size={14} className="text-blue-600" /> Total Days
+          </span>
+          <span className="text-xl font-semibold text-slate-900 tabular-nums">
+            {totals.totalDays.toFixed(1)} <span className="text-xs font-normal text-slate-600">days</span>
+          </span>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
+            <Clock size={14} className="text-amber-600" /> Total OT Hours
           </span>
           <span className="text-xl font-semibold text-amber-900 tabular-nums">
-            {totals.totalOtHours.toFixed(1)} <span className="text-xs font-normal text-slate-400">hrs</span>
+            {totals.totalOtHours.toFixed(1)} <span className="text-xs font-normal text-slate-600">hrs</span>
           </span>
         </div>
 
         <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
             <DollarSign size={14} className="text-slate-500" /> Gross Earnings
           </span>
-          <span className="text-lg font-semibold text-slate-800 tabular-nums">
+          <span className="text-lg font-semibold text-slate-900 tabular-nums">
             LKR {formatLKR(totals.grossPay)}
           </span>
         </div>
 
         <div className="bg-white rounded-lg border border-emerald-200/90 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
-          <span className="text-xs font-medium text-emerald-700 uppercase tracking-wide flex items-center gap-1.5">
-            <DollarSign size={14} className="text-emerald-600" /> Net Payable
+          <span className="text-xs font-medium text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
+            <DollarSign size={14} className="text-emerald-700" /> Net Payable
           </span>
           <span className="text-lg font-bold text-emerald-950 tabular-nums">
             LKR {formatLKR(totals.netPay)}
@@ -233,15 +252,16 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
             {/* Month Picker */}
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-600 flex items-center gap-1">
+              <label htmlFor="tc-month-picker" className="text-xs font-semibold text-slate-600 flex items-center gap-1">
                 <Calendar size={13} className="text-slate-500" />
                 <span>Month:</span>
-              </span>
+              </label>
               <input
+                id="tc-month-picker"
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 shadow-2xs focus:ring-1 focus:ring-blue-500 font-mono"
+                className="px-2.5 min-h-[36px] text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600 font-mono"
               />
             </div>
 
@@ -250,29 +270,30 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
+                aria-label="Search employee, name, or trade"
                 placeholder="Search Emp, Name, Trade..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentIndex(0);
                 }}
-                className="w-full pl-8 pr-3 py-1 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:ring-1 focus:ring-blue-500"
+                className="w-full pl-8 pr-3 min-h-[36px] text-xs rounded-lg border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
             {/* Employee Type Filter (Internal / External) */}
             <div className="flex items-center gap-1.5">
-              <select
+              <Select
+                size="sm"
                 aria-label="Employee type"
                 value={employeeType}
                 onChange={(e) => setEmployeeType(e.target.value as any)}
-                className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white text-slate-800"
               >
                 <option value="">All Employee Types</option>
                 <option value="INTERNAL">Internal (Direct)</option>
                 <option value="SUPPLY">Supply Labor</option>
                 <option value="FOREIGN">Foreign Worker</option>
-              </select>
+              </Select>
             </div>
 
             {/* Subcontractor Filter */}
@@ -325,41 +346,43 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </div>
 
             {/* Export Excel Button */}
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="outline"
+              icon={<Download size={13} className="text-emerald-700" />}
+              disabled={filteredCards.length === 0}
+              isLoading={isExporting}
+              loadingText="Exporting…"
               onClick={handleExportExcel}
-              disabled={isExporting || filteredCards.length === 0}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
             >
-              <Download size={13} className="text-emerald-700" />
-              <span>{isExporting ? 'Exporting…' : 'Export Excel'}</span>
-            </button>
+              Export Excel
+            </Button>
 
             {/* Print Official Sheet Button */}
-            <button
-              type="button"
-              onClick={handlePrint}
+            <Button
+              size="sm"
+              variant="outline"
+              icon={<Printer size={13} className="text-slate-600" />}
               disabled={filteredCards.length === 0}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
+              onClick={handlePrint}
             >
-              <Printer size={13} className="text-slate-600" />
-              <span>Print Official</span>
-            </button>
+              Print Official
+            </Button>
           </div>
         </div>
 
         {/* Carousel pagination bar when in Card View */}
         {viewMode === 'card' && !viewAllCards && filteredCards.length > 1 && (
           <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium">
-              Viewing Worker <strong>{currentIndex + 1}</strong> of <strong>{filteredCards.length}</strong>: <span className="text-slate-800 font-semibold">{activeCard?.fullName}</span>
+            <span className="text-slate-600 font-medium">
+              Viewing Worker <strong>{currentIndex + 1}</strong> of <strong>{filteredCards.length}</strong>: <span className="text-slate-900 font-semibold">{activeCard?.fullName}</span>
             </span>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setViewAllCards(true)}
-                className="text-xs text-blue-700 hover:underline font-medium"
+                className="text-xs text-blue-700 hover:underline font-medium cursor-pointer"
               >
                 View All Stacked
               </button>
@@ -367,9 +390,10 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               <div className="flex items-center gap-1 font-mono">
                 <button
                   type="button"
+                  aria-label="Previous worker card"
                   disabled={currentIndex === 0}
                   onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                  className="p-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-30"
+                  className="p-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronLeft size={15} />
                 </button>
@@ -378,9 +402,10 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 </span>
                 <button
                   type="button"
+                  aria-label="Next worker card"
                   disabled={currentIndex === filteredCards.length - 1}
                   onClick={() => setCurrentIndex((prev) => Math.min(filteredCards.length - 1, prev + 1))}
-                  className="p-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-30"
+                  className="p-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronRight size={15} />
                 </button>

@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  DollarSign,
   Save,
   Loader2,
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  Info,
   Users,
   Globe,
 } from 'lucide-react';
-import Breadcrumb from '../components/Breadcrumb';
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
 import InternalTradeRatesSection, { type InternalTradeRateRow } from '../components/InternalTradeRatesSection';
 import PriceModelSaveConfirmModal, { type SaveConfirmPayload } from '../components/PriceModelSaveConfirmModal';
 import PriceModelSuccessModal from '../components/PriceModelSuccessModal';
@@ -155,44 +154,33 @@ export default function PriceModelPage() {
 
   return (
     <div className="px-4 md:px-6 py-5 flex flex-col gap-5 max-w-4xl mx-auto">
-      <Breadcrumb items={[{ label: 'Price Model' }]} />
-
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2.5">
-         
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">
-              Price Model {project ? `— ${project.projectCode}` : ''}
-            </h1>
-            <p className="text-xs text-slate-500">
-              Configure project-level daily rates ({currency}) for Supply &amp; Foreign trade groups
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadRates}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={saving || loading}
-            onClick={() => handleSave()}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-            <span>{saving ? 'Saving...' : 'Save Rates'}</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={`Price Model${project ? ` — ${project.projectCode}` : ''}`}
+        subtitle={`Configure project-level daily rates (${currency}) for Supply & Foreign trade groups`}
+        breadcrumbs={[{ label: 'Price Model' }]}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              icon={<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />}
+              disabled={loading}
+              onClick={loadRates}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="primary"
+              icon={<Save size={14} />}
+              disabled={saving || loading}
+              isLoading={saving}
+              loadingText="Saving..."
+              onClick={() => handleSave()}
+            >
+              Save Rates
+            </Button>
+          </>
+        }
+      />
 
       
       {/* Alerts */}

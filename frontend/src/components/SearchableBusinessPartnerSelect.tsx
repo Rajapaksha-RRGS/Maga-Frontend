@@ -88,10 +88,10 @@ export default function SearchableBusinessPartnerSelect({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={[
-          'w-full px-3 rounded-lg border text-left flex items-center justify-between gap-2 transition-all cursor-pointer bg-white text-xs',
-          compact ? 'py-1 min-h-[28px]' : 'py-2 min-h-[40px]',
+          'w-full px-3 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer bg-white font-medium',
+          compact ? 'py-1.5 min-h-[36px] text-xs' : 'py-2 min-h-[44px] text-sm',
           isOpen
-            ? 'ring-2 ring-blue-600 border-slate-400'
+            ? 'ring-2 ring-blue-600 border-transparent'
             : 'border-slate-300 hover:border-slate-400 text-slate-800',
         ].join(' ')}
       >

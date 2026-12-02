@@ -22,6 +22,7 @@ import {
   Lock,
 } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
+import Select from '../components/Select';
 import { useEquipmentAssignments } from '../features/assignments/hooks/useEquipmentAssignments';
 
 function shiftDate(dateStr: string, days: number): string {
@@ -258,10 +259,10 @@ export default function EquipmentAssignmentsPage({
 
         {/* Type Filter */}
         {distinctTypes.length > 0 && (
-          <select
+          <Select
+            aria-label="Filter equipment by type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 min-h-[44px] focus:ring-2 focus:ring-blue-600 outline-none"
           >
             <option value="">All Types ({distinctTypes.length})</option>
             {distinctTypes.map((type) => (
@@ -269,7 +270,7 @@ export default function EquipmentAssignmentsPage({
                 {type}
               </option>
             ))}
-          </select>
+          </Select>
         )}
 
         {hideHeader && (
