@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { toast } from '../../../context/ToastContext';
 import {
   checkInEmployee,
   checkOutEmployee,
@@ -386,7 +387,10 @@ export function useTimeEntry(
       // Validate that all checked-in workers have check-out time recorded
       const missingCheckout = Object.values(entries).filter((e) => e.inTime && !e.outTime);
       if (missingCheckout.length > 0) {
-        alert('Cannot submit day: All checked-in workers must have their check-out time recorded before submission.');
+        toast.warning(
+          'Cannot submit day: All checked-in workers must have their check-out time recorded before submission.',
+          { title: 'Incomplete Check-Outs' }
+        );
         return;
       }
 

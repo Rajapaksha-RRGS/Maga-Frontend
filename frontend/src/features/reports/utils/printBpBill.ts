@@ -4,6 +4,7 @@ import type {
   SubcontractorDeductionGroup,
 } from '../services/reportService';
 import magaLogo from '../../../assets/maga-logo-47321F1221-seeklogo.com.png';
+import { toast } from '../../../context/ToastContext';
 
 function escapeHtml(str: string): string {
   return str
@@ -60,7 +61,9 @@ interface PrintShellOptions {
 function openPrintDocument(opts: PrintShellOptions): void {
   const win = window.open('', '_blank', 'width=1024,height=780');
   if (!win) {
-    alert('Please allow pop-ups in your browser to print or save as PDF.');
+    toast.warning('Please allow pop-ups in your browser to print or save as PDF.', {
+      title: 'Pop-up Blocked',
+    });
     return;
   }
 

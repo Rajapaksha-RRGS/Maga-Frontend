@@ -6,6 +6,8 @@
  * Supports cross-tenant ground-truth status verification and 1-click site transfers.
  */
 import { useState, useMemo } from 'react';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import {
   CheckCircle2,
   Database,
@@ -258,9 +260,11 @@ export default function MasterImportModal<T>({
         setSuccessMessage(null);
         onClose();
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Import failed:', err);
-      alert(err?.message || 'Failed to import master records');
+      toast.error(getErrorMessage(err, 'Failed to import master records'), {
+        title: 'Import Failed',
+      });
     } finally {
       setIsImporting(false);
     }
@@ -282,9 +286,11 @@ export default function MasterImportModal<T>({
       setTimeout(() => {
         setSuccessMessage(null);
       }, 3000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Transfer failed:', err);
-      alert(err?.message || 'Failed to transfer record');
+      toast.error(getErrorMessage(err, 'Failed to transfer record'), {
+        title: 'Transfer Failed',
+      });
     } finally {
       setIsTransferring(false);
     }

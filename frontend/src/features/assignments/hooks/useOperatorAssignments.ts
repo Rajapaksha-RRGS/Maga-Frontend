@@ -8,6 +8,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { OperatorAssignment } from '../services/assignmentService';
 import type { Employee } from '../../employees/services/employeeService';
 import type { Supervisor } from '../../supervisors/services/supervisorService';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import * as svc from '../services/assignmentService';
 import { getBusinessPartners } from '../../employees/services/employeeService';
 
@@ -144,8 +146,10 @@ export function useOperatorAssignments(controlledDate?: string, onDateChange?: (
     try {
       await svc.assignOperators(selectedDate, supervisorId, [...selectedOperatorIds]);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot assign operators to this supervisor.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot assign operators to this supervisor.'), {
+        title: 'Assignment Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);
@@ -158,8 +162,10 @@ export function useOperatorAssignments(controlledDate?: string, onDateChange?: (
     try {
       await svc.unassignOperator(assignmentId);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot remove operator assignment.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot remove operator assignment.'), {
+        title: 'Unassign Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);
@@ -173,8 +179,10 @@ export function useOperatorAssignments(controlledDate?: string, onDateChange?: (
       const prev = prevDateStr(selectedDate);
       await svc.copyOperatorGangsFromDate(prev, selectedDate);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot copy previous day operators.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot copy previous day operators.'), {
+        title: 'Copy Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);

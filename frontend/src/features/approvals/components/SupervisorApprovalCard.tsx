@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import {
   ChevronDown,
   ChevronUp,
@@ -391,8 +393,10 @@ export const SupervisorApprovalCard: React.FC<SupervisorApprovalCardProps> = ({
       if (onRefresh) {
         onRefresh();
       }
-    } catch (err: any) {
-      alert(err?.message || 'Failed to save admin adjustments');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to save admin adjustments'), {
+        title: 'Save Failed',
+      });
     } finally {
       setIsSavingEdit(false);
     }
@@ -449,9 +453,11 @@ export const SupervisorApprovalCard: React.FC<SupervisorApprovalCardProps> = ({
 
       setEditingOperatorId(null);
       if (onRefresh) onRefresh();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to save operator edit:', err);
-      alert(err?.message || 'Failed to update operator entry');
+      toast.error(getErrorMessage(err, 'Failed to update operator entry'), {
+        title: 'Update Failed',
+      });
     } finally {
       setIsSavingOpEdit(false);
     }
@@ -644,9 +650,11 @@ export const SupervisorApprovalCard: React.FC<SupervisorApprovalCardProps> = ({
       setEditingEquipmentId(null);
       setEditEqSplits([]);
       if (onRefresh) onRefresh();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to save equipment edit:', err);
-      alert(err?.message || 'Failed to update equipment log');
+      toast.error(getErrorMessage(err, 'Failed to update equipment log'), {
+        title: 'Update Failed',
+      });
     } finally {
       setIsSavingEqEdit(false);
     }

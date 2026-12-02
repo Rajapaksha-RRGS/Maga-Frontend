@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import * as assignmentService from '../../assignments/services/assignmentService';
 import { SiteOperatorPoolModal } from '../components/SiteOperatorPoolModal';
 import { SearchableEquipmentSelect, type EquipmentOptionItem } from '../components/SearchableEquipmentSelect';
@@ -127,7 +129,9 @@ export function OperatorEntryView({
 
   const handleAddMultipleOperatorsFromPool = async (newOps: OperatorEntry[]) => {
     if (isDayLocked) {
-      alert('Daily sheet is already submitted or approved and cannot be modified.');
+      toast.warning('Daily sheet is already submitted or approved and cannot be modified.', {
+        title: 'Sheet Locked',
+      });
       return;
     }
     const existingIds = new Set(operators.map((o) => o.id));
@@ -141,8 +145,14 @@ export function OperatorEntryView({
             supervisorId || user?.id || '',
             toAdd.map((o) => o.id)
           );
-        } catch (err: any) {
-          alert(err?.message || 'Cannot add operators: daily sheet may be submitted, approved, or operator locked.');
+        } catch (err: unknown) {
+          toast.error(
+            getErrorMessage(
+              err,
+              'Cannot add operators: daily sheet may be submitted, approved, or operator locked.'
+            ),
+            { title: 'Assignment Blocked' }
+          );
           return;
         }
       }

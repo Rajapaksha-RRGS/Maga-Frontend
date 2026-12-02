@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import { 
   Tractor, 
   AlertTriangle, 
@@ -199,7 +201,9 @@ export function EquipmentLogsView({
 
   const handleAddFromPool = async (newEntry: EquipmentLogEntry) => {
     if (isDayLocked) {
-      alert('Daily sheet is already submitted or approved and cannot be modified.');
+      toast.warning('Daily sheet is already submitted or approved and cannot be modified.', {
+        title: 'Sheet Locked',
+      });
       return;
     }
     const exists = equipment.some((e) => e.id === newEntry.id);
@@ -211,8 +215,14 @@ export function EquipmentLogsView({
             effectiveSupervisorId,
             [newEntry.id]
           );
-        } catch (err: any) {
-          alert(err?.message || 'Cannot add equipment: daily sheet may be submitted, approved, or equipment locked.');
+        } catch (err: unknown) {
+          toast.error(
+            getErrorMessage(
+              err,
+              'Cannot add equipment: daily sheet may be submitted, approved, or equipment locked.'
+            ),
+            { title: 'Assignment Blocked' }
+          );
           return;
         }
       }

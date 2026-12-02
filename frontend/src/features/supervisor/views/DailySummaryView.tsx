@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import { 
   ClipboardCheck, 
   Users, 
@@ -174,8 +176,10 @@ export function DailySummaryView({
       setShowConfirmModal(false);
       setSubmitSuccessToast(true);
       setTimeout(() => setSubmitSuccessToast(false), 3000);
-    } catch (err: any) {
-      alert(err?.message || 'Failed to submit and lock day');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to submit and lock day'), {
+        title: 'Submission Failed',
+      });
     } finally {
       setIsSubmitting(false);
     }

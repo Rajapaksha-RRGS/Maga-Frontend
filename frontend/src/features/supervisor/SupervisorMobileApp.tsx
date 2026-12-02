@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from '../../context/ToastContext';
 import { 
   supervisorStorage, 
   DayLockedError,
@@ -345,7 +346,7 @@ export default function SupervisorMobileApp() {
       if (err instanceof DayLockedError) {
         await refreshDayLockAndData(user.id, selectedDate, true).catch(() => {});
         setPendingSyncCount(0);
-        alert(err.message);
+        toast.warning(err.message, { title: 'Sheet Locked' });
       } else {
         console.error('Sync failed:', err);
       }
@@ -360,7 +361,7 @@ export default function SupervisorMobileApp() {
     if (user?.id) {
       await refreshDayLockAndData(user.id, selectedDate, true).catch(() => {});
     }
-    alert(message);
+    toast.warning(message, { title: 'Sheet Locked' });
   };
 
   // Live Auto-Save Data update handlers (Debounced to Backend API)
@@ -501,10 +502,9 @@ export default function SupervisorMobileApp() {
       }
       setPendingSyncCount(0);
       if (result.offline && result.message) {
-        alert(result.message);
+        toast.info(result.message, { title: 'Saved Offline' });
       }
-    } catch (err: any) {
-      alert(err.message || 'Failed to submit and lock day on backend');
+    } catch (err: unknown) {
       throw err;
     } finally {
       isInFlightSaveRef.current = false;

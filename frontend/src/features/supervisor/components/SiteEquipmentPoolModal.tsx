@@ -15,6 +15,8 @@ import {
   type EquipmentLogEntry,
 } from '../services/supervisorStorageService';
 import { useAuth } from '../../../context/AuthContext';
+import FormErrorBanner from '../../../components/FormErrorBanner';
+import { getErrorMessage } from '../../../utils/apiError';
 
 interface SiteEquipmentPoolModalProps {
   projectId?: string;
@@ -37,15 +39,20 @@ export function SiteEquipmentPoolModal({
   const [search, setSearch] = useState('');
   const [poolItems, setPoolItems] = useState<SitePoolEquipmentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string>('all');
 
   useEffect(() => {
     if (!isOpen) return;
     setIsLoading(true);
+    setLoadError(null);
     supervisorStorage
       .fetchSiteEquipmentPool(projectId, selectedDate)
       .then((items) => setPoolItems(items))
-      .catch((err) => console.warn('Could not load pool items:', err))
+      .catch((err) => {
+        console.warn('Could not load pool items:', err);
+        setLoadError(getErrorMessage(err, 'Could not load site equipment pool.'));
+      })
       .finally(() => setIsLoading(false));
   }, [isOpen, selectedDate, projectId]);
 
@@ -126,6 +133,7 @@ export function SiteEquipmentPoolModal({
 
         {/* ── Search Bar & Filter Chips ── */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 space-y-2.5">
+          {loadError && <FormErrorBanner message={loadError} />}
           <div className="relative">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input

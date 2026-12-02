@@ -8,6 +8,8 @@ import type { Employee } from '../../employees/services/employeeService';
 import type { Supervisor } from '../../supervisors/services/supervisorService';
 import * as svc from '../services/assignmentService';
 import { getBusinessPartners, getTradeGroups } from '../../employees/services/employeeService';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import { cacheManager } from '../../../utils/cacheManager';
 
 function formatDate(d: Date): string {
@@ -114,8 +116,10 @@ export function useAssignments(controlledDate?: string, onDateChange?: (date: st
     try {
       await svc.assign(selectedDate, supervisorId, [...selectedEmployeeIds]);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot assign laborers to this supervisor.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot assign laborers to this supervisor.'), {
+        title: 'Assignment Failed',
+      });
       await load(true);
     } finally {
       isSavingRef.current = false;
@@ -128,8 +132,10 @@ export function useAssignments(controlledDate?: string, onDateChange?: (date: st
     try {
       await svc.unassign(selectedDate, assignmentId);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot remove assignment.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot remove assignment.'), {
+        title: 'Unassign Failed',
+      });
       await load(true);
     } finally {
       isSavingRef.current = false;
@@ -143,8 +149,10 @@ export function useAssignments(controlledDate?: string, onDateChange?: (date: st
       const prev = prevDateStr(selectedDate);
       await svc.copyFromDate(prev, selectedDate);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot copy previous day gang.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot copy previous day gang.'), {
+        title: 'Copy Failed',
+      });
       await load(true);
     } finally {
       isSavingRef.current = false;
@@ -157,8 +165,10 @@ export function useAssignments(controlledDate?: string, onDateChange?: (date: st
     try {
       await svc.copyFromDate(sourceDate, selectedDate, supervisorIds);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot copy gang from selected date.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot copy gang from selected date.'), {
+        title: 'Copy Failed',
+      });
       await load(true);
     } finally {
       isSavingRef.current = false;
@@ -174,8 +184,10 @@ export function useAssignments(controlledDate?: string, onDateChange?: (date: st
     try {
       await svc.bulkAssign(selectedDate, supervisorId, filter);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot bulk assign laborers.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot bulk assign laborers.'), {
+        title: 'Bulk Assign Failed',
+      });
       await load(true);
     } finally {
       isSavingRef.current = false;

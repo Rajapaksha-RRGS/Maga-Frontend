@@ -73,8 +73,9 @@ const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
 //practice 
 const PracticePage = lazy(() => import('./pages/practicePage'));
 
-// Theme
+// Theme & Toast
 import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastContext';
 
 // Supervisor mobile app (lazy-loaded)
 const SupervisorMobileApp = lazy(() => import('./features/supervisor/SupervisorMobileApp'));
@@ -100,7 +101,8 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
         <Analytics />
         <ErrorBoundary>
           <Suspense fallback={<SplashScreen theme="light" indicatorType="dots" showSubtitle={false} />}>
@@ -184,6 +186,7 @@ export default function App() {
         </Suspense>
       </ErrorBoundary>
     </BrowserRouter>
+      </ToastProvider>
   </ThemeProvider>
   );
 }

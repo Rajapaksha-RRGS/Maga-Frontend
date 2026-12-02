@@ -14,6 +14,8 @@
  *   - Clean Light Pagination Footer (Rows per page, jump to page, showing count)
  */
 import { useState, useMemo, useEffect } from 'react';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import {
   useReactTable,
   getCoreRowModel,
@@ -398,9 +400,11 @@ export default function BusinessPartnerErpMasterView({
       await onImport([item]);
       setSuccessMessage(`Successfully assigned ${item.name} (${item.code}) to this site!`);
       setTimeout(() => setSuccessMessage(null), 4000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to import business partner:', err);
-      alert(err.message || 'Failed to import business partner');
+      toast.error(getErrorMessage(err, 'Failed to import business partner'), {
+        title: 'Import Failed',
+      });
     } finally {
       setIsImporting(false);
     }
@@ -423,9 +427,11 @@ export default function BusinessPartnerErpMasterView({
         setSuccessMessage(null);
         onClose();
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Batch import failed:', err);
-      alert(err.message || 'Failed to import selected partners');
+      toast.error(getErrorMessage(err, 'Failed to import selected partners'), {
+        title: 'Batch Import Failed',
+      });
     } finally {
       setIsImporting(false);
     }

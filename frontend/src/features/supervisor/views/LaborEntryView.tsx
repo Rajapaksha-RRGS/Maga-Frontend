@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { apiFetch, API_URL } from '../../../config/api';
 import { useAuth } from '../../../context/AuthContext';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import * as assignmentService from '../../assignments/services/assignmentService';
 import { 
   Users, 
@@ -111,7 +113,9 @@ export function LaborEntryView({
 
   const handleAddLaborersFromPool = async (newLaborers: LaborerEntry[]) => {
     if (isDayLocked) {
-      alert('Daily sheet is already submitted or approved and cannot be modified.');
+      toast.warning('Daily sheet is already submitted or approved and cannot be modified.', {
+        title: 'Sheet Locked',
+      });
       return;
     }
     const existingIds = new Set(laborers.map((l) => l.id));
@@ -125,8 +129,14 @@ export function LaborEntryView({
             effectiveSupervisorId,
             toAdd.map((nl) => nl.id)
           );
-        } catch (err: any) {
-          alert(err?.message || 'Cannot add laborers: daily sheet may be submitted, approved, or worker locked.');
+        } catch (err: unknown) {
+          toast.error(
+            getErrorMessage(
+              err,
+              'Cannot add laborers: daily sheet may be submitted, approved, or worker locked.'
+            ),
+            { title: 'Assignment Blocked' }
+          );
           return;
         }
       }

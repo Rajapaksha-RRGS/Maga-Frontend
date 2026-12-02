@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, ChevronDown, ChevronUp, Bell, Users, HardHat, Truck } from 'lucide-react';
 import type { SupervisorApprovalGroup } from '../services/approvalService';
+import { toast } from '../../../context/ToastContext';
 
 interface NotSubmittedCardProps {
   group: SupervisorApprovalGroup;
@@ -84,7 +85,12 @@ export const NotSubmittedCard: React.FC<NotSubmittedCardProps> = ({ group }) => 
         <div className="flex items-center gap-2.5 self-end md:self-center">
           <button
             type="button"
-            onClick={() => alert(`Reminder alert sent to supervisor ${group.supervisorName} to submit daily operations.`)}
+            onClick={() =>
+              toast.info(
+                `Reminder alert sent to supervisor ${group.supervisorName} to submit daily operations.`,
+                { title: 'Reminder Sent' }
+              )
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-amber-800 bg-amber-100 hover:bg-amber-200/80 border border-amber-300 transition-colors cursor-pointer"
           >
             <Bell size={13} />

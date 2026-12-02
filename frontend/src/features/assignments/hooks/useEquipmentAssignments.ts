@@ -8,6 +8,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { EquipmentAssignment } from '../services/assignmentService';
 import type { Equipment } from '../../equipment/services/equipmentService';
 import type { Supervisor } from '../../supervisors/services/supervisorService';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 import * as svc from '../services/assignmentService';
 
 function formatDate(d: Date): string {
@@ -141,8 +143,10 @@ export function useEquipmentAssignments(controlledDate?: string, onDateChange?: 
     try {
       await svc.assignEquipment(selectedDate, supervisorId, [...selectedEquipmentIds]);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot assign equipment to this supervisor.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot assign equipment to this supervisor.'), {
+        title: 'Assignment Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);
@@ -155,8 +159,10 @@ export function useEquipmentAssignments(controlledDate?: string, onDateChange?: 
     try {
       await svc.unassignEquipment(assignmentId);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot remove equipment assignment.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot remove equipment assignment.'), {
+        title: 'Unassign Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);
@@ -170,8 +176,10 @@ export function useEquipmentAssignments(controlledDate?: string, onDateChange?: 
       const prev = prevDateStr(selectedDate);
       await svc.copyEquipmentGangsFromDate(prev, selectedDate);
       await load(true);
-    } catch (err: any) {
-      alert(err?.message || 'Cannot copy previous day equipment.');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Cannot copy previous day equipment.'), {
+        title: 'Copy Failed',
+      });
       await load(true);
     } finally {
       setIsSaving(false);
