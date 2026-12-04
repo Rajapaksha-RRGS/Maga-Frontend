@@ -1,4 +1,4 @@
-import { Content, GoogleGenAI, Part } from '@google/genai';
+import { Content, GoogleGenAI, Part, Schema, Type } from '@google/genai';
 import { AiAgentContext, executeAiTool, getToolsForRole } from './aiToolsService';
 
 export interface ChatHistoryMessage {
@@ -8,6 +8,52 @@ export interface ChatHistoryMessage {
 
 export interface AiChatResult {
   reply: string;
+  toolsUsed: string[];
+  model: string;
+}
+
+export interface AiDashboardKpi {
+  label: string;
+  value: string;
+  subtitle?: string;
+  tone: 'emerald' | 'blue' | 'amber' | 'violet' | 'slate';
+}
+
+export interface AiDashboardChart {
+  type: 'bar' | 'line' | 'area' | 'pie';
+  title: string;
+  subtitle?: string;
+  xLabel?: string;
+  yLabel?: string;
+  series: Array<{ name: string; unit?: string }>;
+  points: Array<{ label: string; values: number[] }>;
+}
+
+export interface AiDashboardTable {
+  title: string;
+  subtitle?: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface AiDashboardInsight {
+  type: 'positive' | 'warning' | 'info';
+  text: string;
+}
+
+export interface AiDashboardReport {
+  title: string;
+  subtitle: string;
+  executiveSummary: string;
+  kpis: AiDashboardKpi[];
+  charts: AiDashboardChart[];
+  tables: AiDashboardTable[];
+  insights: AiDashboardInsight[];
+  followUpPrompts: string[];
+}
+
+export interface AiDashboardResult {
+  report: AiDashboardReport;
   toolsUsed: string[];
   model: string;
 }
@@ -166,6 +212,351 @@ export async function runAiChat(
   return {
     reply:
       'I reached the maximum number of database lookup steps for this question. Could you narrow down the date range or specify a project/employee?',
+    toolsUsed: Array.from(toolsUsed),
+    model,
+  };
+}
+
+const DASHBOARD_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING, description: 'Concise executive report title.' },
+    subtitle: { type: Type.STRING, description: 'Scope, date range, or context subtitle.' },
+    executiveSummary: {
+      type: Type.STRING,
+      description:
+        'Clear 2-4 sentence AI interpretation of the retrieved data in the same language as the prompt (English, Sinhala, or Singlish).',
+    },
+    kpis: {
+      type: Type.ARRAY,
+      description: '2 to 4 headline KPI cards summarizing the core totals.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: { type: Type.STRING },
+          value: { type: Type.STRING },
+          subtitle: { type: Type.STRING },
+          tone: { type: Type.STRING, enum: ['emerald', 'blue', 'amber', 'violet', 'slate'] },
+        },
+        required: ['label', 'value', 'tone'],
+      },
+    },
+    charts: {
+      type: Type.ARRAY,
+      description: '1 to 3 visual charts built strictly from retrieved numbers. Empty array if no numeric chart fits.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING, enum: ['bar', 'line', 'area', 'pie'] },
+          title: { type: Type.STRING },
+          subtitle: { type: Type.STRING },
+          xLabel: { type: Type.STRING },
+          yLabel: { type: Type.STRING },
+          series: {
+            type: Type.ARRAY,
+            description: 'Metric series definitions (1 series for pie, 1-3 series for bar/line/area).',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING },
+                unit: { type: Type.STRING },
+              },
+              required: ['name'],
+            },
+          },
+          points: {
+            type: Type.ARRAY,
+            description: 'Ordered chart data points; values array length must match series length.',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                label: { type: Type.STRING },
+                values: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+              },
+              required: ['label', 'values'],
+            },
+          },
+        },
+        required: ['type', 'title', 'series', 'points'],
+      },
+    },
+    tables: {
+      type: Type.ARRAY,
+      description: '1 to 2 detailed breakdown tables with formatted cell strings.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          subtitle: { type: Type.STRING },
+          columns: { type: Type.ARRAY, items: { type: Type.STRING } },
+          rows: {
+            type: Type.ARRAY,
+            items: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+        },
+        required: ['title', 'columns', 'rows'],
+      },
+    },
+    insights: {
+      type: Type.ARRAY,
+      description: '2 to 4 key analytical findings, outliers, or operational observations.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING, enum: ['positive', 'warning', 'info'] },
+          text: { type: Type.STRING },
+        },
+        required: ['type', 'text'],
+      },
+    },
+    followUpPrompts: {
+      type: Type.ARRAY,
+      description: '2 to 3 suggested next prompts the user can click to drill deeper.',
+      items: { type: Type.STRING },
+    },
+  },
+  required: ['title', 'subtitle', 'executiveSummary', 'kpis', 'charts', 'tables', 'insights', 'followUpPrompts'],
+};
+
+function normalizeDashboardReport(raw: unknown, fallbackPrompt: string): AiDashboardReport {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<AiDashboardReport>;
+
+  const validTones = new Set(['emerald', 'blue', 'amber', 'violet', 'slate']);
+  const validChartTypes = new Set(['bar', 'line', 'area', 'pie']);
+  const validInsightTypes = new Set(['positive', 'warning', 'info']);
+
+  const kpis: AiDashboardKpi[] = Array.isArray(obj.kpis)
+    ? obj.kpis.slice(0, 6).map((k) => ({
+        label: String(k?.label || 'Metric'),
+        value: String(k?.value ?? '0'),
+        subtitle: k?.subtitle ? String(k.subtitle) : undefined,
+        tone: validTones.has(String(k?.tone)) ? (k.tone as AiDashboardKpi['tone']) : 'slate',
+      }))
+    : [];
+
+  const charts: AiDashboardChart[] = Array.isArray(obj.charts)
+    ? obj.charts
+        .slice(0, 4)
+        .filter((c) => c && Array.isArray(c.series) && c.series.length > 0 && Array.isArray(c.points) && c.points.length > 0)
+        .map((c) => {
+          const series = c.series.slice(0, 4).map((s) => ({
+            name: String(s?.name || 'Value'),
+            unit: s?.unit ? String(s.unit) : undefined,
+          }));
+          const points = c.points.slice(0, 25).map((p) => ({
+            label: String(p?.label || 'Item'),
+            values: series.map((_, idx) => {
+              const v = Number(p?.values?.[idx] ?? 0);
+              return Number.isFinite(v) ? Number(v.toFixed(2)) : 0;
+            }),
+          }));
+          return {
+            type: validChartTypes.has(String(c.type)) ? (c.type as AiDashboardChart['type']) : 'bar',
+            title: String(c.title || 'Analytics Chart'),
+            subtitle: c.subtitle ? String(c.subtitle) : undefined,
+            xLabel: c.xLabel ? String(c.xLabel) : undefined,
+            yLabel: c.yLabel ? String(c.yLabel) : undefined,
+            series,
+            points,
+          };
+        })
+    : [];
+
+  const tables: AiDashboardTable[] = Array.isArray(obj.tables)
+    ? obj.tables
+        .slice(0, 3)
+        .filter((t) => t && Array.isArray(t.columns) && t.columns.length > 0)
+        .map((t) => ({
+          title: String(t.title || 'Detailed Breakdown'),
+          subtitle: t.subtitle ? String(t.subtitle) : undefined,
+          columns: t.columns.map((col) => String(col)),
+          rows: Array.isArray(t.rows)
+            ? t.rows.slice(0, 50).map((row) =>
+                t.columns.map((_, idx) => String((Array.isArray(row) ? row[idx] : '') ?? ''))
+              )
+            : [],
+        }))
+    : [];
+
+  const insights: AiDashboardInsight[] = Array.isArray(obj.insights)
+    ? obj.insights.slice(0, 5).map((ins) => ({
+        type: validInsightTypes.has(String(ins?.type))
+          ? (ins.type as AiDashboardInsight['type'])
+          : 'info',
+        text: String(ins?.text || ''),
+      }))
+    : [];
+
+  const followUpPrompts: string[] = Array.isArray(obj.followUpPrompts)
+    ? obj.followUpPrompts.slice(0, 4).map((p) => String(p)).filter(Boolean)
+    : [];
+
+  return {
+    title: String(obj.title || 'AI Analytics Report'),
+    subtitle: String(obj.subtitle || fallbackPrompt.slice(0, 120)),
+    executiveSummary: String(
+      obj.executiveSummary || 'Report generated from live database records.'
+    ),
+    kpis,
+    charts,
+    tables,
+    insights,
+    followUpPrompts,
+  };
+}
+
+export async function generateAiDashboardReport(
+  prompt: string,
+  context: AiAgentContext
+): Promise<AiDashboardResult> {
+  const { configured, model } = getGeminiConfigStatus();
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+
+  if (!configured || !apiKey) {
+    const err = new Error('GEMINI_API_KEY is not configured in backend environment variables.');
+    (err as Error & { statusCode?: number }).statusCode = 503;
+    throw err;
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const tools = getToolsForRole(context.role);
+  const baseSystem = buildSystemInstruction(context);
+
+  const gatheringInstruction = [
+    baseSystem,
+    '',
+    'DASHBOARD DATA GATHERING PHASE:',
+    '- The user wants an interactive visual BI report dashboard for their prompt.',
+    '- Call all relevant read-only database tools right now to collect complete numbers, trends, breakdowns, and top rows.',
+    '- Once you have gathered all needed tool results, reply briefly confirming the gathered facts.',
+  ].join('\n');
+
+  const contents: Content[] = [
+    {
+      role: 'user',
+      parts: [{ text: prompt.trim() }],
+    },
+  ];
+
+  const toolsUsed = new Set<string>();
+
+  // Phase 1: Multi-turn database tool calling
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const response = await ai.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction: gatheringInstruction,
+        temperature: 0.1,
+        tools: [{ functionDeclarations: tools }],
+      },
+    });
+
+    const functionCalls = response.functionCalls;
+    const modelContent = response.candidates?.[0]?.content;
+    if (modelContent) {
+      contents.push(modelContent);
+    }
+
+    if (!functionCalls || functionCalls.length === 0) {
+      break;
+    }
+
+    if (!modelContent) {
+      contents.push({
+        role: 'model',
+        parts: functionCalls.map((fc) => ({ functionCall: fc })),
+      });
+    }
+
+    const functionResponseParts: Part[] = await Promise.all(
+      functionCalls.map(async (fc) => {
+        const toolName = fc.name || 'unknown_tool';
+        toolsUsed.add(toolName);
+        try {
+          const output = await executeAiTool(
+            toolName,
+            (fc.args as Record<string, unknown>) || {},
+            context
+          );
+          return {
+            functionResponse: {
+              id: fc.id,
+              name: toolName,
+              response: { output },
+            },
+          };
+        } catch (toolError) {
+          const msg = toolError instanceof Error ? toolError.message : 'Tool execution failed';
+          return {
+            functionResponse: {
+              id: fc.id,
+              name: toolName,
+              response: { error: msg },
+            },
+          };
+        }
+      })
+    );
+
+    contents.push({
+      role: 'user',
+      parts: functionResponseParts,
+    });
+  }
+
+  // Phase 2: Synthesize strict JSON dashboard specification from verified tool outputs
+  const synthesisInstruction = [
+    baseSystem,
+    '',
+    'DASHBOARD SYNTHESIS PHASE:',
+    '- Transform the verified database tool results in this conversation into a structured BI dashboard JSON.',
+    '- Use ONLY numbers and entities observed in the tool outputs. Never invent numbers.',
+    '- Write title, executiveSummary, insights, and followUpPrompts in the same language as the user prompt (English, Sinhala, or Singlish).',
+    '- Choose the best chart types (bar for comparisons, line/area for dates/trends, pie for share/distribution). Keep chart labels concise so they display cleanly.',
+    '- Ensure every point.values array has the exact same length as chart.series.',
+    '- If no records match the prompt, return empty charts/tables and clearly explain why in executiveSummary.',
+  ].join('\n');
+
+  contents.push({
+    role: 'user',
+    parts: [
+      {
+        text: 'Now generate the complete structured JSON report dashboard based strictly on the retrieved database data above.',
+      },
+    ],
+  });
+
+  const synthesisResponse = await ai.models.generateContent({
+    model,
+    contents,
+    config: {
+      systemInstruction: synthesisInstruction,
+      temperature: 0.15,
+      responseMimeType: 'application/json',
+      responseSchema: DASHBOARD_RESPONSE_SCHEMA,
+    },
+  });
+
+  const jsonText = synthesisResponse.text?.trim() || '{}';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    parsed = {
+      title: 'AI Analytics Summary',
+      subtitle: prompt.trim(),
+      executiveSummary: jsonText || 'Unable to parse structured report response.',
+      kpis: [],
+      charts: [],
+      tables: [],
+      insights: [],
+      followUpPrompts: [],
+    };
+  }
+
+  return {
+    report: normalizeDashboardReport(parsed, prompt.trim()),
     toolsUsed: Array.from(toolsUsed),
     model,
   };

@@ -93,6 +93,7 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
     if (path.includes('/super-admin/activity-codes')) return 'Activity Codes';
     if (path.includes('/super-admin/transfers')) return 'Inter-Project Transfers';
     if (path.includes('/super-admin/ai-assistant')) return 'AI Assistant';
+    if (path.includes('/super-admin/ai-reports')) return 'AI Report Studio';
     if (path.includes('/super-admin/settings')) return 'System Settings';
     return null;
   };

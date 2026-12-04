@@ -13,6 +13,7 @@ import {
   Bot,
   User as UserIcon,
   Maximize2,
+  LineChart,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -275,6 +276,18 @@ export default function AiChatWorkspace({
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.();
+              navigate(isSA ? '/super-admin/ai-reports' : '/admin/ai-reports');
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
+            title="Open Visual AI Report Studio"
+          >
+            <LineChart size={13} />
+            <span className="hidden sm:inline">Report Studio</span>
+          </button>
           {variant === 'drawer' && (
             <button
               type="button"

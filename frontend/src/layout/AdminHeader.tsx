@@ -92,6 +92,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
     if (path.includes('/admin/reports')) return 'Reports & Analytics';
     if (path.includes('/admin/price-model')) return 'Price Model';
     if (path.includes('/admin/ai-assistant')) return 'AI Assistant';
+    if (path.includes('/admin/ai-reports')) return 'AI Report Studio';
     if (path.includes('/admin/supervisors')) return 'Supervisors';
     if (path.includes('/admin/calendar')) return 'Working Calendar';
     if (path.includes('/admin/settings')) return 'Settings';

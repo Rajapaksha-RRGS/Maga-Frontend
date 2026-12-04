@@ -70,6 +70,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const PriceModelPage = lazy(() => import('./pages/PriceModelPage'));
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
 const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
+const AiDashboardPage = lazy(() => import('./pages/AiDashboardPage'));
 
 //practice 
 const PracticePage = lazy(() => import('./pages/practicePage'));
@@ -148,6 +149,7 @@ export default function App() {
               <Route path="reports"       element={<ReportsPage />} />
               <Route path="price-model"   element={<PriceModelPage />} />
               <Route path="ai-assistant"  element={<AiAssistantPage />} />
+              <Route path="ai-reports"    element={<AiDashboardPage />} />
               <Route path="settings"      element={<AdminSettingsPage />} />
             </Route>
           </Route>
@@ -166,6 +168,7 @@ export default function App() {
               <Route path="activity-codes"  element={<SAActivityCodesPage />} />
               <Route path="transfers"       element={<SATransfersPage />} />
               <Route path="ai-assistant"    element={<AiAssistantPage />} />
+              <Route path="ai-reports"      element={<AiDashboardPage />} />
               <Route path="settings"        element={<Navigate to="/super-admin" replace />} />
             </Route>
           </Route>

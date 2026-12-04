@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
-import { ChatHistoryMessage, getGeminiConfigStatus, runAiChat } from '../services/aiAgentService';
+import {
+  ChatHistoryMessage,
+  generateAiDashboardReport,
+  getGeminiConfigStatus,
+  runAiChat,
+} from '../services/aiAgentService';
 import { AiAgentContext } from '../services/aiToolsService';
 
 const aiRateLimiter = new Map<string, { count: number; resetAt: number }>();
@@ -133,6 +138,57 @@ export const chatWithAiAgent = async (req: Request, res: Response): Promise<void
 
     console.error('Error in chatWithAiAgent:', error);
     const errMsg = error instanceof Error ? error.message : 'Failed to process AI query';
+    res.status(500).json({ error: errMsg });
+  }
+};
+
+export const generateAiDashboard = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const context = await buildAiContext(req);
+    if (!context) {
+      res.status(403).json({ error: 'Valid project or super admin context is required.' });
+      return;
+    }
+
+    if (!checkUserRateLimit(context.userId)) {
+      res.status(429).json({
+        error: 'Rate limit reached (30 requests per 5 minutes). Please wait a moment and try again.',
+      });
+      return;
+    }
+
+    const { prompt } = req.body || {};
+    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+      res.status(400).json({ error: 'Report prompt is required.' });
+      return;
+    }
+
+    if (prompt.trim().length > 2000) {
+      res.status(400).json({ error: 'Prompt is too long (maximum 2000 characters).' });
+      return;
+    }
+
+    const result = await generateAiDashboardReport(prompt, context);
+    res.json({
+      report: result.report,
+      toolsUsed: result.toolsUsed,
+      model: result.model,
+      scope: context.projectId ? 'project' : 'global',
+      projectName: context.projectName || 'Head Office (All Projects)',
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    const statusCode = (error as Error & { statusCode?: number })?.statusCode;
+    if (statusCode === 503) {
+      res.status(503).json({
+        error:
+          'Gemini API key is not configured yet. Please add GEMINI_API_KEY to backend/.env and restart the backend server.',
+      });
+      return;
+    }
+
+    console.error('Error in generateAiDashboard:', error);
+    const errMsg = error instanceof Error ? error.message : 'Failed to generate AI report dashboard';
     res.status(500).json({ error: errMsg });
   }
 };

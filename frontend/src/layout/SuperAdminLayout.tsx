@@ -36,6 +36,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
+  LineChart,
 } from 'lucide-react';
 
 // ── Nav type definitions ──────────────────────────────────────────────────────
@@ -74,6 +75,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Transfers', to: '/super-admin/transfers', icon: <GitMerge size={17} /> },
       { label: 'AI Assistant', to: '/super-admin/ai-assistant', icon: <Sparkles size={17} /> },
+      { label: 'AI Reports', to: '/super-admin/ai-reports', icon: <LineChart size={17} /> },
     ],
   },
 ];
