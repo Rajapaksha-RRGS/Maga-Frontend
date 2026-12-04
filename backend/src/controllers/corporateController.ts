@@ -16,6 +16,14 @@ import {
   getProjectInternalTradeRatesList,
 } from '../utils/tradeRateHelper';
 import {
+  validateInternalTradeRatesPayload,
+  saveInternalTradeRatesAndSyncEmployees,
+} from '../utils/internalTradeRateHelper';
+import {
+  validateExternalTradeRatesPayload,
+  saveExternalTradeRatesAndSyncEmployees,
+} from '../utils/externalTradeRateHelper';
+import {
   sendTransferRequestedEmail,
   sendTransferApprovedEmail,
   sendTransferRejectedEmail,
@@ -2349,6 +2357,88 @@ export const upsertProjectTradeRates = async (req: Request, res: Response): Prom
   } catch (error: any) {
     console.error('Error updating project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to update project trade rates' });
+  }
+};
+
+// ── 10.4. PUT /api/corporate/projects/:projectId/supply-trade-rates ───────────
+export const upsertProjectSupplyTradeRates = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId = String(req.params.projectId);
+    const validation = await validateExternalTradeRatesPayload(projectId, req.body);
+    if (!validation.valid) {
+      res.status(validation.status).json({ error: validation.error });
+      return;
+    }
+
+    const syncValidation = validateTimeEntrySyncOptions(req.body);
+    if (!syncValidation.valid) {
+      res.status(syncValidation.status).json({ error: syncValidation.error });
+      return;
+    }
+
+    if (syncValidation.options?.applyToTimeEntries && req.user?.role !== 'super_admin') {
+      res.status(403).json({ error: 'Only Super Admin can retroactively update time entry rates' });
+      return;
+    }
+
+    const { savedCount, updatedEmployeesCount, updatedTimeEntriesCount } =
+      await saveExternalTradeRatesAndSyncEmployees(
+        projectId,
+        validation.data,
+        syncValidation.options
+      );
+
+    res.json({
+      success: true,
+      count: savedCount,
+      updatedEmployeesCount,
+      updatedTimeEntriesCount,
+      message: 'Supply & foreign project trade rates saved successfully',
+    });
+  } catch (error: any) {
+    console.error('Error saving corporate supply project trade rates:', error);
+    res.status(500).json({ error: error.message || 'Failed to save supply project trade rates' });
+  }
+};
+
+// ── 10.5. PUT /api/corporate/projects/:projectId/internal-trade-rates ─────────
+export const updateProjectInternalTradeRates = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId = String(req.params.projectId);
+    const validation = await validateInternalTradeRatesPayload(projectId, req.body);
+    if (!validation.valid) {
+      res.status(validation.status).json({ error: validation.error });
+      return;
+    }
+
+    const syncValidation = validateTimeEntrySyncOptions(req.body);
+    if (!syncValidation.valid) {
+      res.status(syncValidation.status).json({ error: syncValidation.error });
+      return;
+    }
+
+    if (syncValidation.options?.applyToTimeEntries && req.user?.role !== 'super_admin') {
+      res.status(403).json({ error: 'Only Super Admin can retroactively update time entry rates' });
+      return;
+    }
+
+    const { savedCount, updatedEmployeesCount, updatedTimeEntriesCount } =
+      await saveInternalTradeRatesAndSyncEmployees(
+        projectId,
+        validation.internalRates,
+        syncValidation.options
+      );
+
+    res.json({
+      success: true,
+      count: savedCount,
+      updatedEmployeesCount,
+      updatedTimeEntriesCount,
+      message: 'Internal project trade rates saved successfully',
+    });
+  } catch (error: any) {
+    console.error('Error saving corporate internal project trade rates:', error);
+    res.status(500).json({ error: error.message || 'Failed to save internal project trade rates' });
   }
 };
 

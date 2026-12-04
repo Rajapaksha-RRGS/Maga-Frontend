@@ -4,7 +4,8 @@ import {
   X, 
   ChevronLeft, 
   ChevronRight, 
-  CalendarDays
+  CalendarDays,
+  UserCheck
 } from 'lucide-react';
 
 import { 
@@ -13,16 +14,32 @@ import {
   parseLocalDate 
 } from '../../../utils/dateUtils';
 
+export interface SupervisorSelectorOption {
+  id: string;
+  fullName: string;
+  username: string;
+}
+
 interface SupervisorSubHeaderProps {
   selectedDate: string;
   onDateChange: (date: string) => void;
   rightAction?: React.ReactNode;
+  showSupervisorSelector?: boolean;
+  supervisors?: SupervisorSelectorOption[];
+  selectedSupervisorId?: string;
+  onSelectSupervisor?: (supervisorId: string) => void;
+  loadingSupervisors?: boolean;
 }
 
 export function SupervisorSubHeader({
   selectedDate,
   onDateChange,
   rightAction,
+  showSupervisorSelector = false,
+  supervisors = [],
+  selectedSupervisorId = '',
+  onSelectSupervisor,
+  loadingSupervisors = false,
 }: SupervisorSubHeaderProps) {
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
 
@@ -82,6 +99,38 @@ export function SupervisorSubHeader({
 
           {rightAction}
         </div>
+
+        {/* Row 2: Admin / Super Admin Supervisor Selector */}
+        {showSupervisorSelector && (
+          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+              <UserCheck size={14} className="text-blue-600 dark:text-blue-400" />
+              <span>Supervisor:</span>
+            </div>
+            <select
+              aria-label="Select Supervisor"
+              value={selectedSupervisorId}
+              disabled={loadingSupervisors || supervisors.length === 0}
+              onChange={(e) => onSelectSupervisor?.(e.target.value)}
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
+            >
+              {loadingSupervisors ? (
+                <option value="">Loading supervisors...</option>
+              ) : supervisors.length === 0 ? (
+                <option value="">No active supervisors in project</option>
+              ) : (
+                <>
+                  <option value="">Select Supervisor...</option>
+                  {supervisors.map((sup) => (
+                    <option key={sup.id} value={sup.id}>
+                      {sup.fullName} ({sup.username})
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Date Picker Modal */}

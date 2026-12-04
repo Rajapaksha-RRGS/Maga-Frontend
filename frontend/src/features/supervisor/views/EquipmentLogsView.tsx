@@ -1358,9 +1358,9 @@ export function EquipmentLogsView({
             
             // CRITICAL FIX: Only consider usages logged by OTHER supervisors to avoid double-counting current supervisor's own entry!
             const otherUsages = (poolItem?.existingUsages || []).filter((u) => {
-              if (user?.id && u.supervisorId === user.id) return false;
-              if (user?.fullName && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) return false;
-              if (user?.username && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.username.trim().toLowerCase()) return false;
+              if (effectiveSupervisorId && u.supervisorId === effectiveSupervisorId) return false;
+              if (!supervisorId && user?.fullName && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) return false;
+              if (!supervisorId && user?.username && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.username.trim().toLowerCase()) return false;
               return true;
             });
 

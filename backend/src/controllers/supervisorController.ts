@@ -121,7 +121,17 @@ export const getSupervisorActiveSite = async (req: Request, res: Response): Prom
 // 2. GET /api/supervisors — List all supervisors for the project
 export const getAllSupervisors = async (req: Request, res: Response): Promise<void> => {
   try {
-    const tenantId = req.resolvedTenantId || (req.query.tenantId as string) || (await getDefaultTenantId());
+    const requestedProjectId =
+      (req.query.projectId as string) || (req.query.tenantId as string) || '';
+    const resolved =
+      req.resolvedTenantId && req.resolvedTenantId.toUpperCase() !== 'GLOBAL'
+        ? req.resolvedTenantId
+        : '';
+    const tenantId =
+      (req.user?.role === 'super_admin' && requestedProjectId ? requestedProjectId : '') ||
+      resolved ||
+      requestedProjectId ||
+      (await getDefaultTenantId());
 
     if (!tenantId) {
       res.status(401).json({ message: 'Unauthorized: No tenantId found' });

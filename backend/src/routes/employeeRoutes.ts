@@ -13,6 +13,9 @@ import {
   batchEnrollEmployees,
   getCurrentProjectTradeRates,
   upsertCurrentProjectTradeRates,
+  upsertSupplyAndForingTradeRate,
+  UpdateInternalTreadeRate
+  
 } from '../controllers/employeeController';
 import {
   getPendingCorporateEmployees,
@@ -36,6 +39,8 @@ router.post('/transfer', requireAdmin, transferEmployee);
 // Standard routes matching frontend expectations
 router.get('/trade-rates', requireAuth, getCurrentProjectTradeRates);
 router.put('/trade-rates', requireAdmin, upsertCurrentProjectTradeRates);
+router.put('/internal-trade-rates',requireAdmin,UpdateInternalTreadeRate);
+router.put('/supply-trade-rates',requireAdmin,upsertSupplyAndForingTradeRate);
 router.get('/site-pool', requireAuth, getSiteEmployeePool);
 router.get('/', requireAuth, getAllEmployees);
 router.get('/:id', requireAuth, getEmployeeById);

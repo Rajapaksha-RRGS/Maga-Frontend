@@ -138,11 +138,11 @@ export function OperatorEntryView({
     const toAdd = newOps.filter((o) => !existingIds.has(o.id));
     if (toAdd.length > 0) {
       // Persist assignment to backend first so locked/conflict checks reject before mutating UI state
-      if (selectedDate && (supervisorId || user?.id)) {
+      if (selectedDate && effectiveSupervisorId) {
         try {
           await assignmentService.assignOperators(
             selectedDate,
-            supervisorId || user?.id || '',
+            effectiveSupervisorId,
             toAdd.map((o) => o.id)
           );
         } catch (err: unknown) {
@@ -609,7 +609,7 @@ export function OperatorEntryView({
     }
 
     // Real-time backend unassign
-    assignmentService.unassignOperator(operatorId, selectedDate, supervisorId || user?.id).catch((err: any) => {
+    assignmentService.unassignOperator(operatorId, selectedDate, effectiveSupervisorId).catch((err: any) => {
       console.warn('[OperatorEntryView] Background unassign error:', err);
     });
   };
@@ -628,7 +628,7 @@ export function OperatorEntryView({
 
       // Real-time backend unassign for each operator
       idsToRemove.forEach((id) => {
-        assignmentService.unassignOperator(id, selectedDate, supervisorId || user?.id).catch((err: any) => {
+        assignmentService.unassignOperator(id, selectedDate, effectiveSupervisorId).catch((err: any) => {
           console.warn('[OperatorEntryView] Background batch unassign error:', err);
         });
       });

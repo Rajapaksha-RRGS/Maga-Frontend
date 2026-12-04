@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
+import { UserCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
+import {
+  getAll as fetchProjectSupervisors,
+  type Supervisor as ProjectSupervisor,
+} from '../supervisors/services/supervisorService';
 import { 
   supervisorStorage, 
   DayLockedError,
@@ -41,6 +46,13 @@ export default function SupervisorMobileApp() {
   const [currentSite, setCurrentSite] = useState<SiteProject>(() => supervisorStorage.getActiveSite());
   const [availableSites, setAvailableSites] = useState<SiteProject[]>(() => supervisorStorage.getAvailableSites());
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayLocalDateString());
+
+  // Admin / Super Admin acting-as-supervisor selection
+  const isAdminActing = user?.role === 'admin' || user?.role === 'super_admin';
+  const [supervisors, setSupervisors] = useState<ProjectSupervisor[]>([]);
+  const [loadingSupervisors, setLoadingSupervisors] = useState(false);
+  const [selectedSupervisorId, setSelectedSupervisorId] = useState<string>('');
+  const effectiveSupervisorId = isAdminActing ? selectedSupervisorId : (user?.id || '');
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -125,20 +137,67 @@ export default function SupervisorMobileApp() {
       .catch((err) => console.warn('Could not fetch active site for supervisor:', err));
   }, [user?.id, (user as any)?.tenantId]);
 
-  // Load data whenever selectedDate changes (Direct from Backend - Single Source of Truth)
+  // Load project supervisors when logged in as admin / super_admin
   useEffect(() => {
-    if (!user?.id) return;
+    if (!isAdminActing) return;
+    let cancelled = false;
+    setLoadingSupervisors(true);
+    fetchProjectSupervisors(true, currentSite?.id)
+      .then((list) => {
+        if (cancelled) return;
+        const activeList = list.filter((s) => s.status === 'active');
+        setSupervisors(activeList);
+        setSelectedSupervisorId((prev) =>
+          prev && activeList.some((s) => s.id === prev) ? prev : ''
+        );
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn('Could not load project supervisors:', err);
+          setSupervisors([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSupervisors(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdminActing, currentSite?.id]);
+
+  // Load data whenever selectedDate or effectiveSupervisorId changes (Direct from Backend - Single Source of Truth)
+  useEffect(() => {
+    if (!effectiveSupervisorId) {
+      setLaborers([]);
+      setOperators([]);
+      setEquipment([]);
+      setReminders([]);
+      setDayStatus({
+        status: 'draft',
+        isLocked: false,
+        submittedAt: null,
+        approvedAt: null,
+        remarks: null,
+      });
+      setIsDayLocked(false);
+      lastIsLockedRef.current = false;
+      lastStatusRef.current = 'draft';
+      lastSyncVersionRef.current = null;
+      setPendingSyncCount(0);
+      return;
+    }
 
     // Reset view states while fetching fresh records from Database
     let isCancelled = false;
     lastSyncVersionRef.current = null;
 
     Promise.all([
-      supervisorStorage.fetchDayStatus(user.id, selectedDate),
-      supervisorStorage.getAssignedEmployees(user.id, selectedDate),
-      supervisorStorage.fetchOperators(user.id, selectedDate),
-      supervisorStorage.fetchEquipment(user.id, selectedDate),
-      fetchSupervisorReminders(user.id, selectedDate).catch(() => []),
+      supervisorStorage.fetchDayStatus(effectiveSupervisorId, selectedDate),
+      supervisorStorage.getAssignedEmployees(effectiveSupervisorId, selectedDate),
+      supervisorStorage.fetchOperators(effectiveSupervisorId, selectedDate),
+      supervisorStorage.fetchEquipment(effectiveSupervisorId, selectedDate),
+      fetchSupervisorReminders(effectiveSupervisorId, selectedDate).catch(() => []),
     ]).then(([freshStatus, freshLaborers, freshOperators, freshEquipment, freshReminders]) => {
       if (isCancelled) return;
       if (!freshStatus.isFallback) {
@@ -165,11 +224,11 @@ export default function SupervisorMobileApp() {
     return () => {
       isCancelled = true;
     };
-  }, [selectedDate, user?.id]);
+  }, [selectedDate, effectiveSupervisorId]);
 
   // Initialize native local & push notifications channel (manual refresh only — no background polling)
   useEffect(() => {
-    if (!user?.id) return;
+    if (!effectiveSupervisorId) return;
 
     initializeNotifications();
     initPushNotifications({
@@ -178,7 +237,7 @@ export default function SupervisorMobileApp() {
       },
       onNotificationReceived: () => {
         // Refresh reminders when push arrives in foreground
-        fetchSupervisorReminders(user.id, selectedDate)
+        fetchSupervisorReminders(effectiveSupervisorId, selectedDate)
           .then((latest) => setReminders(latest))
           .catch(() => {});
       },
@@ -186,7 +245,7 @@ export default function SupervisorMobileApp() {
         setNotificationsModalOpen(true);
       },
     });
-  }, [user?.id, selectedDate]);
+  }, [effectiveSupervisorId, selectedDate]);
 
   const handleMarkReminderAsRead = (id: string) => {
     setReadReminderIds((prev) => {
@@ -273,14 +332,14 @@ export default function SupervisorMobileApp() {
   };
 
   const handleManualRefresh = async () => {
-    if (!user?.id) return;
+    if (!effectiveSupervisorId) return;
     setIsSyncing(true);
     try {
       const prevLocked = lastIsLockedRef.current;
       const prevStatus = lastStatusRef.current;
       const pendingEdits = hasPendingLocalEdits();
-      const fresh = await refreshDayLockAndData(user.id, selectedDate, !pendingEdits);
-      const latestReminders = await fetchSupervisorReminders(user.id, selectedDate).catch(() => null);
+      const fresh = await refreshDayLockAndData(effectiveSupervisorId, selectedDate, !pendingEdits);
+      const latestReminders = await fetchSupervisorReminders(effectiveSupervisorId, selectedDate).catch(() => null);
       if (latestReminders) setReminders(latestReminders);
 
       if (fresh) {
@@ -308,6 +367,26 @@ export default function SupervisorMobileApp() {
   const handleSelectSite = (site: SiteProject) => {
     setCurrentSite(site);
     supervisorStorage.setActiveSite(site);
+    if (isAdminActing) {
+      setSelectedSupervisorId('');
+    }
+  };
+
+  const handleSelectSupervisor = (newSupId: string) => {
+    if (laborSaveTimeoutRef.current) {
+      clearTimeout(laborSaveTimeoutRef.current);
+      laborSaveTimeoutRef.current = null;
+    }
+    if (operatorSaveTimeoutRef.current) {
+      clearTimeout(operatorSaveTimeoutRef.current);
+      operatorSaveTimeoutRef.current = null;
+    }
+    if (equipmentSaveTimeoutRef.current) {
+      clearTimeout(equipmentSaveTimeoutRef.current);
+      equipmentSaveTimeoutRef.current = null;
+    }
+    pendingEquipmentSaveRef.current = null;
+    setSelectedSupervisorId(newSupId);
   };
 
   const refreshSyncVersionAfterLocalSave = async (supId: string, date: string) => {
@@ -325,7 +404,7 @@ export default function SupervisorMobileApp() {
 
   // Sync trigger to backend
   const handleSync = async () => {
-    if (!user?.id || isDayLocked) return;
+    if (!effectiveSupervisorId || isDayLocked) return;
     setIsSyncing(true);
     isInFlightSaveRef.current = true;
     try {
@@ -337,14 +416,14 @@ export default function SupervisorMobileApp() {
         await equipmentSavePromiseRef.current.catch(() => {});
       }
 
-      await supervisorStorage.syncToBackend(user.id, selectedDate, laborers, operators, equipment);
+      await supervisorStorage.syncToBackend(effectiveSupervisorId, selectedDate, laborers, operators, equipment);
       
       // Re-fetch fresh state directly from backend to guarantee synchronization
-      await refreshDayLockAndData(user.id, selectedDate, true);
+      await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true);
       setPendingSyncCount(0);
     } catch (err: any) {
       if (err instanceof DayLockedError) {
-        await refreshDayLockAndData(user.id, selectedDate, true).catch(() => {});
+        await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true).catch(() => {});
         setPendingSyncCount(0);
         toast.warning(err.message, { title: 'Sheet Locked' });
       } else {
@@ -358,8 +437,8 @@ export default function SupervisorMobileApp() {
 
   const handleLockedSyncRejection = async (message: string) => {
     setPendingSyncCount(0);
-    if (user?.id) {
-      await refreshDayLockAndData(user.id, selectedDate, true).catch(() => {});
+    if (effectiveSupervisorId) {
+      await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true).catch(() => {});
     }
     toast.warning(message, { title: 'Sheet Locked' });
   };
@@ -368,17 +447,18 @@ export default function SupervisorMobileApp() {
   const handleSaveLaborers = (updated: LaborerEntry[]) => {
     if (isDayLocked) return;
     setLaborers(updated);
-    if (!user?.id) return;
-    const supId = user.id;
+    if (!effectiveSupervisorId) return;
+    const supId = effectiveSupervisorId;
+    const dateSnapshot = selectedDate;
     setPendingSyncCount(1);
     if (laborSaveTimeoutRef.current) clearTimeout(laborSaveTimeoutRef.current);
     laborSaveTimeoutRef.current = setTimeout(async () => {
       laborSaveTimeoutRef.current = null;
       isInFlightSaveRef.current = true;
       try {
-        await supervisorStorage.syncLaborersToBackend(supId, selectedDate, updated);
+        await supervisorStorage.syncLaborersToBackend(supId, dateSnapshot, updated);
         setPendingSyncCount(0);
-        await refreshSyncVersionAfterLocalSave(supId, selectedDate);
+        await refreshSyncVersionAfterLocalSave(supId, dateSnapshot);
       } catch (err: any) {
         if (err instanceof DayLockedError) {
           await handleLockedSyncRejection(err.message);
@@ -394,17 +474,18 @@ export default function SupervisorMobileApp() {
   const handleSaveOperators = (updated: OperatorEntry[]) => {
     if (isDayLocked) return;
     setOperators(updated);
-    if (!user?.id) return;
-    const supId = user.id;
+    if (!effectiveSupervisorId) return;
+    const supId = effectiveSupervisorId;
+    const dateSnapshot = selectedDate;
     setPendingSyncCount(1);
     if (operatorSaveTimeoutRef.current) clearTimeout(operatorSaveTimeoutRef.current);
     operatorSaveTimeoutRef.current = setTimeout(async () => {
       operatorSaveTimeoutRef.current = null;
       isInFlightSaveRef.current = true;
       try {
-        await supervisorStorage.syncOperatorsToBackend(supId, selectedDate, updated);
+        await supervisorStorage.syncOperatorsToBackend(supId, dateSnapshot, updated);
         setPendingSyncCount(0);
-        await refreshSyncVersionAfterLocalSave(supId, selectedDate);
+        await refreshSyncVersionAfterLocalSave(supId, dateSnapshot);
       } catch (err: any) {
         if (err instanceof DayLockedError) {
           await handleLockedSyncRejection(err.message);
@@ -454,8 +535,8 @@ export default function SupervisorMobileApp() {
   const handleSaveEquipment = (updated: EquipmentLogEntry[]) => {
     if (isDayLocked) return;
     setEquipment(updated);
-    if (!user?.id) return;
-    const supId = user.id;
+    if (!effectiveSupervisorId) return;
+    const supId = effectiveSupervisorId;
     const dateSnapshot = selectedDate;
     setPendingSyncCount(1);
     if (equipmentSaveTimeoutRef.current) clearTimeout(equipmentSaveTimeoutRef.current);
@@ -467,7 +548,10 @@ export default function SupervisorMobileApp() {
   };
 
   const handleLockDay = async () => {
-    if (!user?.id) return;
+    if (!effectiveSupervisorId) {
+      toast.warning('Please select a supervisor first.', { title: 'Supervisor Required' });
+      return;
+    }
     isInFlightSaveRef.current = true;
     try {
       if (laborSaveTimeoutRef.current) { clearTimeout(laborSaveTimeoutRef.current); laborSaveTimeoutRef.current = null; }
@@ -478,7 +562,7 @@ export default function SupervisorMobileApp() {
         await equipmentSavePromiseRef.current.catch(() => {});
       }
 
-      const result = await supervisorStorage.submitDayToBackend(user.id, selectedDate, laborers, operators, equipment);
+      const result = await supervisorStorage.submitDayToBackend(effectiveSupervisorId, selectedDate, laborers, operators, equipment);
       if (result.status && result.isLocked !== undefined) {
         setDayStatus({
           status: result.status,
@@ -489,9 +573,9 @@ export default function SupervisorMobileApp() {
         setIsDayLocked(result.isLocked);
         lastIsLockedRef.current = result.isLocked;
         lastStatusRef.current = result.status;
-        await refreshSyncVersionAfterLocalSave(user.id, selectedDate);
+        await refreshSyncVersionAfterLocalSave(effectiveSupervisorId, selectedDate);
       } else {
-        const freshStatus = await supervisorStorage.fetchDayStatus(user.id, selectedDate);
+        const freshStatus = await supervisorStorage.fetchDayStatus(effectiveSupervisorId, selectedDate);
         if (!freshStatus.isFallback) {
           setDayStatus(freshStatus);
           setIsDayLocked(freshStatus.isLocked);
@@ -532,7 +616,10 @@ export default function SupervisorMobileApp() {
   const operatorPendingCount = (operators || []).filter((o) => !o.inTime || !o.outTime).length;
   const equipmentPendingCount = (equipment || []).filter((e) => !isEquipmentLogged(e)).length;
 
-  const supervisorDisplayName = user?.fullName || 'Supervisor';
+  const selectedSupervisor = supervisors.find((s) => s.id === selectedSupervisorId);
+  const supervisorDisplayName = isAdminActing
+    ? (selectedSupervisor?.fullName || 'Select Supervisor')
+    : (user?.fullName || 'Supervisor');
   const unreadNotificationsCount = reminders.filter((r) => !readReminderIds.has(r.id)).length;
 
   return (
@@ -589,10 +676,33 @@ export default function SupervisorMobileApp() {
       <SupervisorSubHeader
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
+        showSupervisorSelector={isAdminActing}
+        supervisors={supervisors}
+        selectedSupervisorId={selectedSupervisorId}
+        onSelectSupervisor={handleSelectSupervisor}
+        loadingSupervisors={loadingSupervisors}
       />
 
       {/* ── Main Viewport Content ────────────────────────────────────────────── */}
       <main className="flex-1 w-full max-w-md mx-auto px-3.5 pt-3">
+        {isAdminActing && !effectiveSupervisorId ? (
+          <div className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center shadow-xs space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+              <UserCheck size={24} />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Select a Project Supervisor
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {loadingSupervisors
+                ? 'Loading supervisors for this project...'
+                : supervisors.length === 0
+                  ? 'No active supervisors are configured for this project yet.'
+                  : 'Choose a supervisor from the dropdown above to load their assigned workers, operators, and equipment for this date.'}
+            </p>
+          </div>
+        ) : (
+          <>
         {activeTab === 'dashboard' && (
           <SupervisorDashboardView
             supervisorName={supervisorDisplayName}
@@ -623,7 +733,7 @@ export default function SupervisorMobileApp() {
             isDayLocked={isDayLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
-            supervisorId={user?.id}
+            supervisorId={effectiveSupervisorId}
           />
         )}
 
@@ -636,7 +746,7 @@ export default function SupervisorMobileApp() {
             isDayLocked={isDayLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
-            supervisorId={user?.id}
+            supervisorId={effectiveSupervisorId}
           />
         )}
 
@@ -648,7 +758,7 @@ export default function SupervisorMobileApp() {
             isDayLocked={isDayLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
-            supervisorId={user?.id}
+            supervisorId={effectiveSupervisorId}
           />
         )}
 
@@ -666,6 +776,8 @@ export default function SupervisorMobileApp() {
             onLockDay={handleLockDay}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />
+        )}
+          </>
         )}
       </main>
 

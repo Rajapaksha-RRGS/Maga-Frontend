@@ -50,6 +50,7 @@ export default function SAPriceModelPage() {
   const [rates, setRates] = useState<ProjectPriceModel>(DEFAULT_RATES);
   const [internalRates, setInternalRates] = useState<InternalTradeRateRow[]>([]);
   const [loadingRates, setLoadingRates] = useState(false);
+  const [activeTab, setActiveTab] = useState<'Supply Price Rate' | 'Internal Trade rate'>('Supply Price Rate');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -120,9 +121,7 @@ export default function SAPriceModelPage() {
         const list: ProjectOption[] = res.data?.items ?? [];
         if (!cancelled) {
           setProjects(list);
-          if (list.length > 0) {
-            setSelectedProjectId(list[0].id);
-          }
+         
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -191,33 +190,50 @@ export default function SAPriceModelPage() {
     setIsSaveConfirmOpen(true);
   };
 
-  const handleConfirmSave = async ({ applyToTimeEntries, fromDate, toDate }: SaveConfirmPayload) => {
+  const saveSupplyPriceRate = async ({ applyToTimeEntries, fromDate, toDate }: SaveConfirmPayload) => {
+    const res = await api.put(`/corporate/projects/${selectedProjectId}/supply-trade-rates`, {
+      supplySkilledRate: rates.supplySkilledRate,
+      supplyUnskilledRate: rates.supplyUnskilledRate,
+      foreignSkilledRate: rates.foreignSkilledRate,
+      foreignUnskilledRate: rates.foreignUnskilledRate,
+      ...(applyToTimeEntries
+        ? { applyToTimeEntries: true, fromDate, toDate }
+        : { applyToTimeEntries: false }),
+    });
+    return res.data;
+  };
+
+  const saveInternalTradeRate = async ({ applyToTimeEntries, fromDate, toDate }: SaveConfirmPayload) => {
+    const res = await api.put(`/corporate/projects/${selectedProjectId}/internal-trade-rates`, {
+      internalRates: internalRates.map(({ tradeGroupId, dailyRate }) => ({
+        tradeGroupId,
+        dailyRate,
+      })),
+      ...(applyToTimeEntries
+        ? { applyToTimeEntries: true, fromDate, toDate }
+        : { applyToTimeEntries: false }),
+    });
+    return res.data;
+  };
+
+  const handleConfirmSave = async (payload: SaveConfirmPayload) => {
     if (!selectedProjectId) return;
     setSaving(true);
     setError('');
     setSavedMsg('');
     try {
-      const res = await api.put(`/corporate/projects/${selectedProjectId}/trade-rates`, {
-        supplySkilledRate: rates.supplySkilledRate,
-        supplyUnskilledRate: rates.supplyUnskilledRate,
-        foreignSkilledRate: rates.foreignSkilledRate,
-        foreignUnskilledRate: rates.foreignUnskilledRate,
-        internalRates: internalRates.map(({ tradeGroupId, dailyRate }) => ({
-          tradeGroupId,
-          dailyRate,
-        })),
-        ...(applyToTimeEntries
-          ? { applyToTimeEntries: true, fromDate, toDate }
-          : { applyToTimeEntries: false }),
-      });
-      const empCount = res.data?.updatedEmployeesCount ?? 0;
-      const teCount = res.data?.updatedTimeEntriesCount ?? 0;
-      const parts = ['Price model saved successfully.'];
+      const data =
+        activeTab === 'Supply Price Rate'
+          ? await saveSupplyPriceRate(payload)
+          : await saveInternalTradeRate(payload);
+      const empCount = data?.updatedEmployeesCount ?? 0;
+      const teCount = data?.updatedTimeEntriesCount ?? 0;
+      const parts = [`${activeTab} saved successfully.`];
       if (empCount > 0) {
         parts.push(`Synced ${empCount} worker${empCount === 1 ? '' : 's'}.`);
       }
-      if (applyToTimeEntries) {
-        parts.push(`Updated ${teCount} time entr${teCount === 1 ? 'y' : 'ies'} (${fromDate} to ${toDate}).`);
+      if (payload.applyToTimeEntries) {
+        parts.push(`Updated ${teCount} time entr${teCount === 1 ? 'y' : 'ies'} (${payload.fromDate} to ${payload.toDate}).`);
       }
       setIsSaveConfirmOpen(false);
       setSavedMsg(parts.join(' '));
@@ -225,9 +241,9 @@ export default function SAPriceModelPage() {
         isOpen: true,
         updatedEmployeesCount: empCount,
         updatedTimeEntriesCount: teCount,
-        appliedToTimeEntries: applyToTimeEntries,
-        fromDate,
-        toDate,
+        appliedToTimeEntries: payload.applyToTimeEntries,
+        fromDate: payload.fromDate,
+        toDate: payload.toDate,
       });
       setTimeout(() => setSavedMsg(''), 6000);
     } catch (err: any) {
@@ -273,7 +289,7 @@ export default function SAPriceModelPage() {
       {/* Project Selector */}
       <div className="bg-white border border-violet-100 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
-          <Building2 size={15} className="text-[#C9A84C]" />
+          <Building2 size={15} className="text-[rgb(201,168,76)]" />
           <span>Select Project:</span>
         </div>
         {loadingProjects ? (
@@ -292,7 +308,7 @@ export default function SAPriceModelPage() {
               <span className="truncate text-left">
                 {activeProjectOption
                   ? `${activeProjectOption.projectCode} — ${activeProjectOption.projectName} (${activeProjectOption.currency || 'LKR'})`
-                  : 'No projects available'}
+                  : 'Select Traget projects '}
               </span>
               <ChevronDown
                 size={15}
@@ -369,12 +385,47 @@ export default function SAPriceModelPage() {
         </div>
       )}
 
+      <div
+        role="tablist"
+        aria-label="Price model sections"
+        className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-xl gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'Supply Price Rate'}
+          onClick={() => setActiveTab('Supply Price Rate')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            activeTab === 'Supply Price Rate'
+              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+          }`}
+        >
+          <Users size={14} className={activeTab === 'Supply Price Rate' ? 'text-amber-600' : 'text-slate-400'} />
+          <span>Supply Price Rate</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'Internal Trade rate'}
+          onClick={() => setActiveTab('Internal Trade rate')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            activeTab === 'Internal Trade rate'
+              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+          }`}
+        >
+          <Globe size={14} className={activeTab === 'Internal Trade rate' ? 'text-violet-600' : 'text-slate-400'} />
+          <span>Internal Trade rate</span>
+        </button>
+      </div>
+
       {loadingRates ? (
         <div className="bg-white border border-violet-100 rounded-2xl py-16 flex items-center justify-center gap-2 text-sm text-slate-500">
           <Loader2 size={18} className="animate-spin text-violet-600" />
           Loading project price model...
         </div>
-      ) : (
+      ) : activeTab === 'Supply Price Rate' ? (
         <form onSubmit={handleSave} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Supply Labor Card */}
@@ -459,7 +510,9 @@ export default function SAPriceModelPage() {
               </div>
             </div>
           </div>
-
+        </form>
+      ) : (
+        <form onSubmit={handleSave} className="space-y-5">
           <InternalTradeRatesSection
             items={internalRates}
             currency={currency}

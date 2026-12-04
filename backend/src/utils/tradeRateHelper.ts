@@ -1,5 +1,27 @@
 import { EmployeeType, SkillLevel } from '@prisma/client';
 import prisma from '../config/prisma';
+import { warn } from 'console';
+import {
+  isExternalEmployeeType,
+  isPriceModelEmployeeType,
+  pickRateFromPriceModel,
+  ProjectPriceModelValues,
+} from './externalTradeRateHelper';
+import {
+  InternalTradeRateInput,
+  InternalTradeRateItem,
+  getProjectInternalTradeRatesList,
+} from './internalTradeRateHelper';
+
+export {
+  isExternalEmployeeType,
+  isPriceModelEmployeeType,
+  pickRateFromPriceModel,
+  ProjectPriceModelValues,
+  InternalTradeRateInput,
+  InternalTradeRateItem,
+  getProjectInternalTradeRatesList,
+};
 
 export function normalizeEmployeeType(
   raw?: string | null,
@@ -20,14 +42,7 @@ export function normalizeSkillLevel(raw?: string | null): SkillLevel {
   return SkillLevel.SKILLED;
 }
 
-export function isExternalEmployeeType(type?: EmployeeType | string | null): boolean {
-  return String(type ?? '').trim().toUpperCase() === 'SUPPLY';
-}
 
-export function isPriceModelEmployeeType(type?: EmployeeType | string | null): boolean {
-  const val = String(type ?? '').trim().toUpperCase();
-  return val === 'FOREIGN' || isExternalEmployeeType(val);
-}
 
 export function isEmployeeExternal(emp: any): boolean {
   if (!emp) return false;
@@ -45,31 +60,9 @@ export function isEmployeeExternal(emp: any): boolean {
   return isExternalEmployeeType(effectiveType);
 }
 
-export interface ProjectPriceModelValues {
-  supplySkilledRate: unknown;
-  supplyUnskilledRate: unknown;
-  foreignSkilledRate: unknown;
-  foreignUnskilledRate: unknown;
-}
 
-export function pickRateFromPriceModel(
-  row: ProjectPriceModelValues | null | undefined,
-  employeeType: EmployeeType | string | null | undefined,
-  skillLevel: SkillLevel | string | null | undefined
-): number | null {
-  if (!row || !employeeType) return null;
-  const typeVal = String(employeeType).trim().toUpperCase();
-  const skilled = String(skillLevel ?? 'SKILLED').trim().toUpperCase() !== 'UNSKILLED';
 
-  if (typeVal === 'SUPPLY') {
-    return Number(skilled ? row.supplySkilledRate : row.supplyUnskilledRate) || 0;
-  }
-  if (typeVal === 'FOREIGN') {
-    return Number(skilled ? row.foreignSkilledRate : row.foreignUnskilledRate) || 0;
-  }
-  // INTERNAL employees do NOT use the project price model; they use their own corporate/employee dailyRate.
-  return null;
-}
+
 
 export async function resolveProjectTradeRate(
   projectId: string,
@@ -142,21 +135,7 @@ export const PRICE_MODEL_NUMERIC_FIELDS = [
   'foreignUnskilledRate',
 ] as const;
 
-export interface InternalTradeRateInput {
-  tradeGroupId: string;
-  dailyRate: number;
-}
 
-export interface InternalTradeRateItem {
-  tradeGroupId: string;
-  code: string;
-  name: string;
-  skillLevel: string;
-  dailyRate: number;
-  workerCount: number;
-  specialWorkerCount: number;
-  updatedAt: Date | null;
-}
 
 export interface ValidatedPriceModelInput {
   supplySkilledRate: number;
@@ -164,59 +143,6 @@ export interface ValidatedPriceModelInput {
   foreignSkilledRate: number;
   foreignUnskilledRate: number;
   internalRates?: InternalTradeRateInput[];
-}
-
-export async function getProjectInternalTradeRatesList(
-  projectId: string
-): Promise<InternalTradeRateItem[]> {
-  const [internalGroups, savedRates, projectEmployees] = await Promise.all([
-    prisma.mF_G_TradeGroup.findMany({
-      where: { employeeType: 'INTERNAL', status: 'active' },
-      orderBy: { name: 'asc' },
-      select: { id: true, code: true, name: true, skillLevel: true },
-    }),
-    prisma.mF_P_InternalTradeRate.findMany({
-      where: { projectId },
-      select: { tradeGroupId: true, dailyRate: true, updatedAt: true },
-    }),
-    prisma.mF_P_Employee.findMany({
-      where: { projectId, status: 'active' },
-      select: {
-        tradeGroupId: true,
-        hasSpecialRate: true,
-        corporateEmployee: { select: { tradeGroupId: true } },
-      },
-    }),
-  ]);
-
-  const savedMap = new Map(
-    savedRates.map((r) => [r.tradeGroupId, { dailyRate: Number(r.dailyRate), updatedAt: r.updatedAt }])
-  );
-  const countsMap = new Map<string, { total: number; special: number }>();
-
-  for (const emp of projectEmployees) {
-    const tgId = emp.tradeGroupId || emp.corporateEmployee?.tradeGroupId;
-    if (!tgId) continue;
-    const entry = countsMap.get(tgId) || { total: 0, special: 0 };
-    entry.total += 1;
-    if (emp.hasSpecialRate) entry.special += 1;
-    countsMap.set(tgId, entry);
-  }
-
-  return internalGroups.map((tg) => {
-    const saved = savedMap.get(tg.id);
-    const counts = countsMap.get(tg.id) || { total: 0, special: 0 };
-    return {
-      tradeGroupId: tg.id,
-      code: tg.code,
-      name: tg.name,
-      skillLevel: String(tg.skillLevel),
-      dailyRate: saved ? saved.dailyRate : 0,
-      workerCount: counts.total,
-      specialWorkerCount: counts.special,
-      updatedAt: saved ? saved.updatedAt : null,
-    };
-  });
 }
 
 export async function validateProjectTradeRatesPayload(
@@ -509,3 +435,9 @@ export async function saveProjectTradeRatesAndSyncEmployees(
     { timeout: 15000 }
   );
 }
+
+      
+    
+
+
+  

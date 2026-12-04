@@ -11,6 +11,15 @@ import {
   validateTimeEntrySyncOptions,
   getProjectInternalTradeRatesList,
 } from '../utils/tradeRateHelper';
+import {
+  validateInternalTradeRatesPayload,
+  saveInternalTradeRatesAndSyncEmployees,
+} from '../utils/internalTradeRateHelper';
+import {
+  validateExternalTradeRatesPayload,
+  saveExternalTradeRatesAndSyncEmployees,
+} from '../utils/externalTradeRateHelper';
+import { count, error } from 'console';
 
 // Re-export getDefaultTenantId for backwards compatibility
 export { getDefaultTenantId };
@@ -1507,7 +1516,7 @@ export const getCurrentProjectTradeRates = async (req: Request, res: Response): 
   }
 };
 
-// 13. PUT /api/employees/trade-rates — Save active project's 4-rate Price Model
+// 13. PUT /api/employees/employees/trade-rates — Save active project's 4-rate Price Model
 export const upsertCurrentProjectTradeRates = async (req: Request, res: Response): Promise<void> => {
   try {
     const projectId =
@@ -1548,5 +1557,97 @@ export const upsertCurrentProjectTradeRates = async (req: Request, res: Response
   } catch (error: any) {
     console.error('Error saving current project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to save project trade rates' });
+  }
+};
+
+
+// 2. Internal Trade Rates Controller (PUT /employees/internal-trade-rates)
+
+export const UpdateInternalTreadeRate = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.body?.projectId as string) ||
+      (await getDefaultTenantId());
+    if (!projectId) {
+      res.status(400).json({ error: 'Project context is required' });
+      return;
+    }
+
+    const validation = await validateInternalTradeRatesPayload(projectId, req.body);
+    if (!validation.valid) {
+      res.status(validation.status).json({ error: validation.error });
+      return;
+    }
+
+    const syncValidation = validateTimeEntrySyncOptions(req.body);
+    if (!syncValidation.valid) {
+      res.status(syncValidation.status).json({ error: syncValidation.error });
+      return;
+    }
+
+    const { savedCount, updatedEmployeesCount, updatedTimeEntriesCount } =
+      await saveInternalTradeRatesAndSyncEmployees(
+        projectId,
+        validation.internalRates,
+        syncValidation.options
+      );
+
+    res.json({
+      success: true,
+      count: savedCount,
+      updatedEmployeesCount,
+      updatedTimeEntriesCount,
+      message: 'Internal project trade rates saved successfully',
+    });
+  } catch (error: any) {
+    console.error('Error saving internal project trade rates:', error);
+    res.status(500).json({ error: error.message || 'Failed to save internal project trade rates' });
+  }
+};
+
+// 3. External Trade Rates Controller (PUT /employees/supply-trade-rates)
+export const upsertSupplyAndForingTradeRate = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.body?.projectId as string) ||
+      (await getDefaultTenantId());
+    if (!projectId) {
+      res.status(400).json({ error: 'Project context is required' });
+      return;
+    }
+
+    const validation = await validateExternalTradeRatesPayload(projectId, req.body);
+    if (!validation.valid) {
+      res.status(validation.status).json({ error: validation.error });
+      return;
+    }
+
+    const syncValidation = validateTimeEntrySyncOptions(req.body);
+    if (!syncValidation.valid) {
+      res.status(syncValidation.status).json({ error: syncValidation.error });
+      return;
+    }
+
+    const { savedCount, updatedEmployeesCount, updatedTimeEntriesCount } =
+      await saveExternalTradeRatesAndSyncEmployees(
+        projectId,
+        validation.data,
+        syncValidation.options
+      );
+
+    res.json({
+      success: true,
+      count: savedCount,
+      updatedEmployeesCount,
+      updatedTimeEntriesCount,
+      message: 'Supply & foreign project trade rates saved successfully',
+    });
+  } catch (error: any) {
+    console.error('Error saving supply project trade rates:', error);
+    res.status(500).json({ error: error.message || 'Failed to save supply project trade rates' });
   }
 };

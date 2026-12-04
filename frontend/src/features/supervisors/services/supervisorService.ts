@@ -32,9 +32,11 @@ export interface SupervisorCreateData {
 import { API_URL, apiFetch } from '../../../config/api';
 import { cacheManager } from '../../../utils/cacheManager';
 
-export async function getAll(forceRefresh: boolean = false): Promise<Supervisor[]> {
-  return cacheManager.fetchWithCache('supervisors:list', async () => {
-    const res = await apiFetch(`${API_URL}/supervisors`);
+export async function getAll(forceRefresh: boolean = false, projectId?: string): Promise<Supervisor[]> {
+  const cacheKey = projectId ? `supervisors:list:${projectId}` : 'supervisors:list';
+  const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+  return cacheManager.fetchWithCache(cacheKey, async () => {
+    const res = await apiFetch(`${API_URL}/supervisors${query}`);
     if (!res.ok) {
       const err = await res.json().catch(() => null);
       throw new Error(err?.message || `Failed to fetch supervisors (${res.status})`);

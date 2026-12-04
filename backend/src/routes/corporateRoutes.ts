@@ -28,6 +28,8 @@ import {
   deleteCorporateTradeGroup,
   getProjectTradeRates,
   upsertProjectTradeRates,
+  upsertProjectSupplyTradeRates,
+  updateProjectInternalTradeRates,
   getCorporateBusinessPartners,
   createCorporateBusinessPartner,
   updateCorporateBusinessPartner,
@@ -105,6 +107,8 @@ router.delete('/trade-groups/:id', requireSuperAdmin, deleteCorporateTradeGroup)
 // Project-Level Trade Rates
 router.get('/projects/:projectId/trade-rates', requireAuth, getProjectTradeRates);
 router.put('/projects/:projectId/trade-rates', requireAdmin, upsertProjectTradeRates);
+router.put('/projects/:projectId/supply-trade-rates', requireAdmin, upsertProjectSupplyTradeRates);
+router.put('/projects/:projectId/internal-trade-rates', requireAdmin, updateProjectInternalTradeRates);
 
 // Global Business Partners
 router.get('/business-partners/pending', requireAdmin, getPendingBusinessPartners);

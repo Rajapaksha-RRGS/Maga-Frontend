@@ -14,6 +14,7 @@ import InternalTradeRatesSection, { type InternalTradeRateRow } from '../compone
 import PriceModelSaveConfirmModal, { type SaveConfirmPayload } from '../components/PriceModelSaveConfirmModal';
 import PriceModelSuccessModal from '../components/PriceModelSuccessModal';
 import api from '../config/api';
+import { ArrowRightLeft } from 'lucide-react';
 import type { ProjectPriceModel } from '../utils/employeeTypes';
 
 interface ProjectInfo {
@@ -35,6 +36,7 @@ export default function PriceModelPage() {
   const [rates, setRates] = useState<ProjectPriceModel>(DEFAULT_RATES);
   const [internalRates, setInternalRates] = useState<InternalTradeRateRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'Supply Price Rate' | 'Internal Trade rate'>('Supply Price Rate');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -55,7 +57,7 @@ export default function PriceModelPage() {
     toDate: '',
   });
 
-  const loadRates = async () => {
+  const loadRates = async () => { 
     setLoading(true);
     setError('');
     setSavedMsg('');
@@ -77,6 +79,80 @@ export default function PriceModelPage() {
       setLoading(false);
     }
   };
+//  gatapi eka connect karala rate eka save karana tikahthe 
+  const saveSupplyPriseRate = async ({
+    fromDate,
+    applyToTimeEntries,
+    toDate,
+  }: SaveConfirmPayload) =>{
+    const res = await api.put('/employees/supply-trade-rates',{
+      supplySkilledRate: rates.supplySkilledRate,
+      supplyUnskilledRate: rates.supplyUnskilledRate,
+      foreignSkilledRate: rates.foreignSkilledRate,
+      foreignUnskilledRate: rates.foreignUnskilledRate,
+      ...(applyToTimeEntries
+        ? {applyToTimeEntries :true  ,fromDate ,toDate} 
+        : {applyToTimeEntries : false}
+      ),
+    });
+    return res.data;
+  }
+
+  const saveInternalTradeRate = async ({applyToTimeEntries, fromDate,toDate} : SaveConfirmPayload) => {
+    const res = await api.put('/employees/internal-trade-rates',{
+      internalRates : internalRates.map(({tradeGroupId,dailyRate})=>({
+        tradeGroupId,
+        dailyRate,    
+      })),
+      ...(applyToTimeEntries 
+        ? {applyToTimeEntries:true , fromDate , toDate}
+        : {applyToTimeEntries : false}
+      )
+    })
+     return res.data ;
+  }
+
+  const handaleComformsave = async (payload : SaveConfirmPayload) =>{
+    setSaving(true);
+    setError ('');
+    setSavedMsg('');
+
+    try{
+      const data = activeTab === 'Supply Price Rate' 
+      ? await saveSupplyPriseRate(payload) 
+      : await saveInternalTradeRate(payload);
+
+      const updatedCount = data?.updatedEmployeesCount ?? 0;
+      const teCount = data?.updatedTimeEntriesCount ?? 0;
+      const parts = [`${activeTab} saved successfully.`];
+
+      if (updatedCount > 0)
+        parts.push(`Synced ${updatedCount} site worker rate${updatedCount === 1 ? '' : 's'}.`);
+      if(payload.applyToTimeEntries){
+        parts.push(`Updated ${teCount} time entr${teCount === 1 ? '' : 'ies'} (${payload.fromDate} to ${payload.toDate}).`);
+      }
+
+      setIsSaveConfirmOpen(false);
+      setSavedMsg(parts.join(' '));
+      setSuccessPopup({
+        isOpen: true,
+        updatedEmployeesCount: updatedCount,
+        updatedTimeEntriesCount: teCount,
+        appliedToTimeEntries: payload.applyToTimeEntries,
+        fromDate: payload.fromDate,
+        toDate: payload.toDate,
+      });
+      setTimeout(() => setSavedMsg(''), 6000);
+
+    }catch(err:any){
+      setIsSaveConfirmOpen(false);
+      setError(err.response?.data?.error || err.message ||  'Fail to save price modal')
+    }finally {
+      setSaving(false);
+    }
+    
+
+  }
 
   useEffect(() => {
     loadRates();
@@ -115,7 +191,7 @@ export default function PriceModelPage() {
         foreignSkilledRate: rates.foreignSkilledRate,
         foreignUnskilledRate: rates.foreignUnskilledRate,
         internalRates: internalRates.map(({ tradeGroupId, dailyRate }) => ({
-          tradeGroupId,
+          tradeGroupId, 
           dailyRate,
         })),
         ...(applyToTimeEntries
@@ -175,12 +251,47 @@ export default function PriceModelPage() {
               isLoading={saving}
               loadingText="Saving..."
               onClick={() => handleSave()}
+            
             >
               Save Rates
             </Button>
           </>
         }
       />
+      <div
+        role="tablist"
+        aria-label="Price model sections"
+        className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-xl gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'Supply Price Rate'}
+          onClick={() => setActiveTab('Supply Price Rate')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            activeTab === 'Supply Price Rate'
+              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+          }`}
+        >
+          <Users size={14} className={activeTab === 'Supply Price Rate' ? 'text-amber-600' : 'text-slate-400'} />
+          <span>Supply Price Rate</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'Internal Trade rate'}
+          onClick={() => setActiveTab('Internal Trade rate')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            activeTab === 'Internal Trade rate'
+              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+          }`}
+        >
+          <Globe size={14} className={activeTab === 'Internal Trade rate' ? 'text-violet-600' : 'text-slate-400'} />
+          <span>Internal Trade rate</span>
+        </button>
+      </div>
 
       
       {/* Alerts */}
@@ -202,8 +313,9 @@ export default function PriceModelPage() {
           <Loader2 size={18} className="animate-spin text-blue-600" />
           Loading project price model...
         </div>
-      ) : (
+      ) : activeTab === 'Supply Price Rate' ?  (
         <form onSubmit={handleSave} className="space-y-5">
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Supply Labor Card */}
           <div className="bg-white border border-amber-200 rounded-2xl overflow-hidden shadow-2xs">
@@ -288,18 +400,27 @@ export default function PriceModelPage() {
           </div>
           </div>
 
+          
+        </form>
+        ):(
+
+
+
+        <form onSubmit={handleSave} className="space-y-5">
           <InternalTradeRatesSection
             items={internalRates}
             currency={currency}
             onChangeRate={handleInternalRateChange}
           />
         </form>
-      )}
+        )}
+
+      
 
       <PriceModelSaveConfirmModal
         isOpen={isSaveConfirmOpen}
         onClose={() => setIsSaveConfirmOpen(false)}
-        onConfirm={handleConfirmSave}
+        onConfirm={handaleComformsave}
         projectLabel={project ? `${project.projectCode} — ${project.projectName}` : ''}
         isSaving={saving}
       />
