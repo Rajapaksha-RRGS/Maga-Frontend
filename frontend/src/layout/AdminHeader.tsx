@@ -27,9 +27,11 @@ import {
   Moon,
   HardHat,
   Crown,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications, type NotificationItem } from '../context/NotificationContext';
+import AiAssistantDrawer from '../features/ai/components/AiAssistantDrawer';
 
 interface Props {
   onOpenMobileNav: () => void;
@@ -42,6 +44,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -88,6 +91,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
     if (path.includes('/admin/approvals')) return 'Daily Approvals';
     if (path.includes('/admin/reports')) return 'Reports & Analytics';
     if (path.includes('/admin/price-model')) return 'Price Model';
+    if (path.includes('/admin/ai-assistant')) return 'AI Assistant';
     if (path.includes('/admin/supervisors')) return 'Supervisors';
     if (path.includes('/admin/calendar')) return 'Working Calendar';
     if (path.includes('/admin/settings')) return 'Settings';
@@ -142,6 +146,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
   const { text: greetingText, Icon: GreetingIcon } = getGreeting();
 
   return (
+    <>
     <header className="h-[52px] bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none">
 
       {/* ── Left: Mobile Toggle & Page Context ──────────────────────────── */}
@@ -197,6 +202,22 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
             <span>HQ Portal</span>
           </button>
         )}
+
+        {/* ── Mäga AI Assistant Trigger ────────────────────────────────── */}
+        <button
+          type="button"
+          onClick={() => {
+            setAiDrawerOpen(true);
+            setNotifOpen(false);
+            setUserMenuOpen(false);
+          }}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-colors cursor-pointer"
+          title="Ask Mäga AI Assistant"
+          aria-label="Open Mäga AI Assistant"
+        >
+          <Sparkles size={14} className="text-emerald-600" />
+          <span className="hidden sm:inline">Mäga AI</span>
+        </button>
 
         {/* ── Notification Bell Center ─────────────────────────────────── */}
         <div className="relative" ref={notifRef}>
@@ -413,5 +434,11 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
       </div>
     </header>
+    <AiAssistantDrawer
+      open={aiDrawerOpen}
+      onClose={() => setAiDrawerOpen(false)}
+      theme="admin"
+    />
+    </>
   );
 }

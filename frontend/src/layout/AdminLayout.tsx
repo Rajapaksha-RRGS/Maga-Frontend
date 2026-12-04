@@ -44,6 +44,7 @@ import {
   PanelLeftOpen,
   Settings,
   DollarSign,
+  Sparkles,
 } from 'lucide-react';
 
 // ── Nav item definition ────────────────────────────────────────────────────────
@@ -81,6 +82,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Approvals',         to: '/admin/approvals',         icon: <CheckCircle2 size={18} /> },
   { label: 'Reports',           to: '/admin/reports',           icon: <BarChart3 size={18} /> },
   { label: 'Price Model',       to: '/admin/price-model',       icon: <DollarSign size={18} /> },
+  { label: 'AI Assistant',      to: '/admin/ai-assistant',      icon: <Sparkles size={18} /> },
   { label: 'Settings',          to: '/admin/settings',          icon: <Settings size={18} /> },
 ];
 

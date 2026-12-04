@@ -35,6 +35,7 @@ import {
   HardHat,
   PanelLeftClose,
   PanelLeftOpen,
+  Sparkles,
 } from 'lucide-react';
 
 // ── Nav type definitions ──────────────────────────────────────────────────────
@@ -72,6 +73,7 @@ const NAV_SECTIONS: NavSection[] = [
     sectionLabel: 'OPERATIONS',
     items: [
       { label: 'Transfers', to: '/super-admin/transfers', icon: <GitMerge size={17} /> },
+      { label: 'AI Assistant', to: '/super-admin/ai-assistant', icon: <Sparkles size={17} /> },
     ],
   },
 ];
