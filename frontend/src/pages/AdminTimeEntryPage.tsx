@@ -84,6 +84,38 @@ export function AdminTimeEntryPage() {
   ).length;
 
   const supervisorName = ws.selectedSupervisor?.fullName || 'Supervisor';
+  const activeTabLabel =
+    activeTab === 'labor' ? 'Labor' : activeTab === 'operators' ? 'Operators' : 'Equipment';
+  const activeTabStatus =
+    activeTab === 'labor'
+      ? ws.laborStatus
+      : activeTab === 'operators'
+      ? ws.operatorStatus
+      : ws.equipmentStatus;
+  const isActiveTabLocked =
+    activeTab === 'labor'
+      ? ws.isLaborLocked
+      : activeTab === 'operators'
+      ? ws.isOperatorLocked
+      : ws.isEquipmentLocked;
+
+  const renderTabStatusBadge = (tabStatus: 'draft' | 'submitted' | 'approved') => {
+    if (tabStatus === 'approved') {
+      return (
+        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+          Approved
+        </span>
+      );
+    }
+    if (tabStatus === 'submitted') {
+      return (
+        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+          Submitted
+        </span>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="px-4 md:px-6 py-3.5 w-full space-y-3 bg-[#F7F8FA]">
@@ -202,29 +234,29 @@ export function AdminTimeEntryPage() {
         </div>
       ) : (
         <>
-          {/* Locked Banner if Submitted or Approved */}
-          {ws.isDayLocked && (
+          {/* Locked Banner if Active Tab is Submitted or Approved */}
+          {isActiveTabLocked && (
             <div
               className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs ${
-                ws.dayStatus.status === 'approved'
+                activeTabStatus === 'approved'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-blue-50 border-blue-200 text-blue-900'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                {ws.dayStatus.status === 'approved' ? (
+                {activeTabStatus === 'approved' ? (
                   <ShieldCheck size={17} className="text-emerald-600 shrink-0" />
                 ) : (
                   <Lock size={17} className="text-blue-600 shrink-0" />
                 )}
                 <div>
                   <span className="font-bold">
-                    {ws.dayStatus.status === 'approved'
-                      ? 'Approved & Finalized Sheet (Read-Only)'
-                      : 'Submitted & Locked Sheet (Read-Only)'}
+                    {activeTabStatus === 'approved'
+                      ? `${activeTabLabel} Tab Approved & Finalized (Read-Only)`
+                      : `${activeTabLabel} Tab Submitted & Locked (Read-Only)`}
                   </span>
                   <span className="ml-2 opacity-80">
-                    Use &ldquo;Re-Open to Draft&rdquo; in the bottom bar if you need to make changes.
+                    Other unsubmitted tabs remain editable. Use &ldquo;Re-Open {activeTabLabel}&rdquo; below if you need to edit this tab.
                   </span>
                 </div>
               </div>
@@ -244,7 +276,8 @@ export function AdminTimeEntryPage() {
             >
               <Users size={15} />
               <span>Labor ({ws.laborers.length})</span>
-              {laborPendingCount > 0 && (
+              {renderTabStatusBadge(ws.laborStatus)}
+              {!ws.isLaborLocked && laborPendingCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
                   {laborPendingCount} pending
                 </span>
@@ -262,7 +295,8 @@ export function AdminTimeEntryPage() {
             >
               <HardHat size={15} />
               <span>Operators ({ws.operators.length})</span>
-              {operatorPendingCount > 0 && (
+              {renderTabStatusBadge(ws.operatorStatus)}
+              {!ws.isOperatorLocked && operatorPendingCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
                   {operatorPendingCount} pending
                 </span>
@@ -280,7 +314,8 @@ export function AdminTimeEntryPage() {
             >
               <Tractor size={15} />
               <span>Equipment ({ws.equipment.length})</span>
-              {equipmentPendingCount > 0 && (
+              {renderTabStatusBadge(ws.equipmentStatus)}
+              {!ws.isEquipmentLocked && equipmentPendingCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
                   {equipmentPendingCount} pending
                 </span>
@@ -300,7 +335,7 @@ export function AdminTimeEntryPage() {
                 subcontractors={ws.subcontractors}
                 dayRule={ws.dayRule}
                 mealPolicy={ws.mealPolicy}
-                isDayLocked={ws.isDayLocked}
+                isDayLocked={ws.isLaborLocked}
               />
             )}
 
@@ -315,7 +350,7 @@ export function AdminTimeEntryPage() {
                 onOpenPoolModal={() => setOperatorPoolOpen(true)}
                 dayRule={ws.dayRule}
                 mealPolicy={ws.mealPolicy}
-                isDayLocked={ws.isDayLocked}
+                isDayLocked={ws.isOperatorLocked}
               />
             )}
 
@@ -329,7 +364,7 @@ export function AdminTimeEntryPage() {
                 onChangeEquipment={ws.updateEquipment}
                 onRemoveEquipment={ws.removeEquipment}
                 onOpenPoolModal={() => setEquipmentPoolOpen(true)}
-                isDayLocked={ws.isDayLocked}
+                isDayLocked={ws.isEquipmentLocked}
               />
             )}
           </div>
@@ -338,10 +373,14 @@ export function AdminTimeEntryPage() {
           <AdminFinalizeDock
             supervisorName={supervisorName}
             selectedDate={ws.selectedDate}
+            activeTab={activeTab}
             laborers={ws.laborers}
             operators={ws.operators}
             equipment={ws.equipment}
             dayStatus={ws.dayStatus}
+            laborStatus={ws.laborStatus}
+            operatorStatus={ws.operatorStatus}
+            equipmentStatus={ws.equipmentStatus}
             isDayLocked={ws.isDayLocked}
             saveState={ws.saveState}
             isSubmitting={ws.isSubmitting}

@@ -129,6 +129,13 @@ export function useAdminTimeEntryWorkspace() {
   const loadSeqRef = useRef<number>(0);
 
   const isDayLocked = dayStatus.isLocked || dayStatus.status === 'submitted' || dayStatus.status === 'approved';
+  const laborStatus = dayStatus.laborStatus || (isDayLocked ? (dayStatus.status === 'approved' ? 'approved' : 'submitted') : 'draft');
+  const operatorStatus = dayStatus.operatorStatus || (isDayLocked ? (dayStatus.status === 'approved' ? 'approved' : 'submitted') : 'draft');
+  const equipmentStatus = dayStatus.equipmentStatus || (isDayLocked ? (dayStatus.status === 'approved' ? 'approved' : 'submitted') : 'draft');
+
+  const isLaborLocked = isDayLocked || laborStatus === 'submitted' || laborStatus === 'approved';
+  const isOperatorLocked = isDayLocked || operatorStatus === 'submitted' || operatorStatus === 'approved';
+  const isEquipmentLocked = isDayLocked || equipmentStatus === 'submitted' || equipmentStatus === 'approved';
 
   // Keep URL query params cleanly synced (without cluttering history)
   const syncUrlParams = useCallback(
@@ -456,7 +463,7 @@ export function useAdminTimeEntryWorkspace() {
   // Debounced auto-save handlers
   const updateLaborers = useCallback(
     (updater: LaborerEntry[] | ((prev: LaborerEntry[]) => LaborerEntry[])) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isLaborLocked || !selectedSupervisorId) return;
       setLaborers((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
@@ -497,12 +504,12 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isLaborLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
   );
 
   const updateOperators = useCallback(
     (updater: OperatorEntry[] | ((prev: OperatorEntry[]) => OperatorEntry[])) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isOperatorLocked || !selectedSupervisorId) return;
       setOperators((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
@@ -543,12 +550,12 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
   );
 
   const updateEquipment = useCallback(
     (updater: EquipmentLogEntry[] | ((prev: EquipmentLogEntry[]) => EquipmentLogEntry[])) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isEquipmentLocked || !selectedSupervisorId) return;
       setEquipment((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
@@ -589,7 +596,7 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
   );
 
   // 1-Click Load Previous Day (Roster Only!)
@@ -654,7 +661,7 @@ export function useAdminTimeEntryWorkspace() {
   // Add / Remove from Site Pool (persisted immediately to backend assignments)
   const addLaborersFromPool = useCallback(
     async (newLaborers: LaborerEntry[]) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isLaborLocked || !selectedSupervisorId) return;
       const existingIds = new Set(laborers.map((l) => l.id));
       const toAdd = newLaborers.filter((l) => !existingIds.has(l.id));
       if (toAdd.length === 0) return;
@@ -670,12 +677,12 @@ export function useAdminTimeEntryWorkspace() {
         toast.error(getErrorMessage(err, 'Failed to add laborers to supervisor sheet.'));
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, laborers, updateLaborers]
+    [isLaborLocked, selectedSupervisorId, selectedDate, laborers, updateLaborers]
   );
 
   const removeLaborer = useCallback(
     async (laborerId: string) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isLaborLocked || !selectedSupervisorId) return;
       updateLaborers((prev) => prev.filter((l) => l.id !== laborerId));
       try {
         await assignmentService.unassign(selectedDate, laborerId, selectedSupervisorId);
@@ -683,12 +690,12 @@ export function useAdminTimeEntryWorkspace() {
         console.warn('Unassign laborer error:', err);
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, updateLaborers]
+    [isLaborLocked, selectedSupervisorId, selectedDate, updateLaborers]
   );
 
   const addOperatorsFromPool = useCallback(
     async (newOps: OperatorEntry[]) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isOperatorLocked || !selectedSupervisorId) return;
       const existingIds = new Set(operators.map((o) => o.id));
       const toAdd = newOps.filter((o) => !existingIds.has(o.id));
       if (toAdd.length === 0) return;
@@ -704,12 +711,12 @@ export function useAdminTimeEntryWorkspace() {
         toast.error(getErrorMessage(err, 'Failed to add operators to supervisor sheet.'));
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, operators, updateOperators]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, operators, updateOperators]
   );
 
   const removeOperator = useCallback(
     async (operatorId: string) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isOperatorLocked || !selectedSupervisorId) return;
       updateOperators((prev) => prev.filter((o) => o.id !== operatorId));
       try {
         await assignmentService.unassignOperator(operatorId, selectedDate, selectedSupervisorId);
@@ -717,12 +724,12 @@ export function useAdminTimeEntryWorkspace() {
         console.warn('Unassign operator error:', err);
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, updateOperators]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, updateOperators]
   );
 
   const addEquipmentFromPool = useCallback(
     async (newEntry: EquipmentLogEntry) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isEquipmentLocked || !selectedSupervisorId) return;
       if (equipment.some((e) => e.id === newEntry.id)) return;
       try {
         await assignmentService.assignEquipment(
@@ -736,12 +743,12 @@ export function useAdminTimeEntryWorkspace() {
         toast.error(getErrorMessage(err, 'Failed to add equipment to supervisor sheet.'));
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, equipment, updateEquipment]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, equipment, updateEquipment]
   );
 
   const removeEquipment = useCallback(
     async (eqId: string) => {
-      if (isDayLocked || !selectedSupervisorId) return;
+      if (isEquipmentLocked || !selectedSupervisorId) return;
       updateEquipment((prev) => prev.filter((e) => e.id !== eqId));
       try {
         await assignmentService.unassignEquipment(eqId, selectedDate, selectedSupervisorId);
@@ -749,29 +756,34 @@ export function useAdminTimeEntryWorkspace() {
         console.warn('Unassign equipment error:', err);
       }
     },
-    [isDayLocked, selectedSupervisorId, selectedDate, updateEquipment]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, updateEquipment]
   );
 
-  // Manual Save Draft
+  // Manual Save Draft (only syncs unlocked tabs)
   const handleSaveDraft = useCallback(async () => {
     if (!selectedSupervisorId || isDayLocked) return;
     setSaveState('saving');
     try {
       await flushPendingSaves();
-      const res = await supervisorStorage.syncToBackend(
-        selectedSupervisorId,
-        selectedDate,
-        laborers,
-        operators,
-        equipment
-      );
-      if (res.success) {
+      const tasks: Promise<boolean>[] = [];
+      if (!isLaborLocked) {
+        tasks.push(supervisorStorage.syncLaborersToBackend(selectedSupervisorId, selectedDate, laborers));
+      }
+      if (!isOperatorLocked) {
+        tasks.push(supervisorStorage.syncOperatorsToBackend(selectedSupervisorId, selectedDate, operators));
+      }
+      if (!isEquipmentLocked) {
+        tasks.push(supervisorStorage.syncEquipmentToBackend(selectedSupervisorId, selectedDate, equipment));
+      }
+      const results = await Promise.all(tasks);
+      const allOk = results.every(Boolean);
+      if (allOk) {
         setSaveState('saved');
         setLastSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         toast.success('Draft saved to server.');
       } else {
         setSaveState('error');
-        toast.warning(res.errors[0] || 'Some entries failed to save.');
+        toast.warning('Some entries failed to save.');
       }
       await refreshSheetStatuses(selectedDate);
     } catch (err) {
@@ -781,6 +793,9 @@ export function useAdminTimeEntryWorkspace() {
   }, [
     selectedSupervisorId,
     isDayLocked,
+    isLaborLocked,
+    isOperatorLocked,
+    isEquipmentLocked,
     flushPendingSaves,
     selectedDate,
     laborers,
@@ -789,87 +804,110 @@ export function useAdminTimeEntryWorkspace() {
     refreshSheetStatuses,
   ]);
 
-  // Submit & Lock
-  const handleSubmitAndLock = useCallback(async () => {
-    if (!selectedSupervisorId) return;
-    setIsSubmitting(true);
-    setApprovalBlockError(null);
-    try {
-      await flushPendingSaves();
-      await supervisorStorage.submitDayToBackend(
-        selectedSupervisorId,
-        selectedDate,
-        laborers,
-        operators,
-        equipment
-      );
-      toast.success('Daily sheet submitted & locked.', { title: 'Submitted' });
-      await Promise.all([
-        loadSupervisorData(selectedSupervisorId, selectedDate, false),
-        refreshSheetStatuses(selectedDate),
-      ]);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to submit daily sheet.'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [
-    selectedSupervisorId,
-    selectedDate,
-    laborers,
-    operators,
-    equipment,
-    flushPendingSaves,
-    loadSupervisorData,
-    refreshSheetStatuses,
-  ]);
+  // Submit & Lock (supports per-tab scope: 'labor' | 'operators' | 'equipment' | 'all')
+  const handleSubmitAndLock = useCallback(
+    async (scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all') => {
+      if (!selectedSupervisorId) return;
+      setIsSubmitting(true);
+      setApprovalBlockError(null);
+      try {
+        await flushPendingSaves();
+        await supervisorStorage.submitDayToBackend(
+          selectedSupervisorId,
+          selectedDate,
+          laborers,
+          operators,
+          equipment,
+          scope
+        );
+        const label =
+          scope === 'labor'
+            ? 'Labor tab'
+            : scope === 'operators'
+            ? 'Operators tab'
+            : scope === 'equipment'
+            ? 'Equipment tab'
+            : 'Daily sheet';
+        toast.success(`${label} submitted & locked.`, { title: 'Submitted' });
+        await Promise.all([
+          loadSupervisorData(selectedSupervisorId, selectedDate, false),
+          refreshSheetStatuses(selectedDate),
+        ]);
+      } catch (err) {
+        toast.error(getErrorMessage(err, 'Failed to submit entries.'));
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [
+      selectedSupervisorId,
+      selectedDate,
+      laborers,
+      operators,
+      equipment,
+      flushPendingSaves,
+      loadSupervisorData,
+      refreshSheetStatuses,
+    ]
+  );
 
-  // Submit & Approve (1-Click Admin Finalization)
-  const handleSubmitAndApprove = useCallback(async () => {
-    if (!selectedSupervisorId) return;
-    setIsApproving(true);
-    setApprovalBlockError(null);
-    try {
-      await flushPendingSaves();
-      await supervisorStorage.submitDayToBackend(
-        selectedSupervisorId,
-        selectedDate,
-        laborers,
-        operators,
-        equipment
-      );
-      await approveSupervisor(selectedSupervisorId, selectedDate);
-      toast.success('Daily sheet submitted & approved!', { title: 'Approved' });
-      await Promise.all([
-        loadSupervisorData(selectedSupervisorId, selectedDate, false),
-        refreshSheetStatuses(selectedDate),
-      ]);
-    } catch (err) {
-      const msg = getErrorMessage(err, 'Could not approve daily sheet.');
-      setApprovalBlockError(msg);
-      toast.error(msg, { title: 'Approval Blocked' });
-      // Refresh because submitDayToBackend may have succeeded prior to rate block
-      await Promise.all([
-        loadSupervisorData(selectedSupervisorId, selectedDate, false),
-        refreshSheetStatuses(selectedDate),
-      ]);
-    } finally {
-      setIsApproving(false);
-    }
-  }, [
-    selectedSupervisorId,
-    selectedDate,
-    laborers,
-    operators,
-    equipment,
-    flushPendingSaves,
-    loadSupervisorData,
-    refreshSheetStatuses,
-  ]);
+  // Submit & Approve (1-Click Admin Finalization, supports per-tab scope)
+  const handleSubmitAndApprove = useCallback(
+    async (scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all') => {
+      if (!selectedSupervisorId) return;
+      setIsApproving(true);
+      setApprovalBlockError(null);
+      try {
+        await flushPendingSaves();
+        await supervisorStorage.submitDayToBackend(
+          selectedSupervisorId,
+          selectedDate,
+          laborers,
+          operators,
+          equipment,
+          scope
+        );
+        await approveSupervisor(selectedSupervisorId, selectedDate, scope);
+        const label =
+          scope === 'labor'
+            ? 'Labor tab'
+            : scope === 'operators'
+            ? 'Operators tab'
+            : scope === 'equipment'
+            ? 'Equipment tab'
+            : 'Daily sheet';
+        toast.success(`${label} submitted & approved!`, { title: 'Approved' });
+        await Promise.all([
+          loadSupervisorData(selectedSupervisorId, selectedDate, false),
+          refreshSheetStatuses(selectedDate),
+        ]);
+      } catch (err) {
+        const msg = getErrorMessage(err, 'Could not approve entries.');
+        setApprovalBlockError(msg);
+        toast.error(msg, { title: 'Approval Blocked' });
+        await Promise.all([
+          loadSupervisorData(selectedSupervisorId, selectedDate, false),
+          refreshSheetStatuses(selectedDate),
+        ]);
+      } finally {
+        setIsApproving(false);
+      }
+    },
+    [
+      selectedSupervisorId,
+      selectedDate,
+      laborers,
+      operators,
+      equipment,
+      flushPendingSaves,
+      loadSupervisorData,
+      refreshSheetStatuses,
+    ]
+  );
 
-  // Re-Open Submitted / Approved Sheet back to Draft
+  // Re-Open Submitted / Approved Sheet (or single tab) back to Draft
   const handleReopenToDraft = useCallback(
-    async (reason?: string) => {
+    async (reason?: string, scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all') => {
       if (!selectedSupervisorId) return;
       setIsReopening(true);
       setApprovalBlockError(null);
@@ -877,9 +915,18 @@ export function useAdminTimeEntryWorkspace() {
         await rejectSupervisor(
           selectedSupervisorId,
           selectedDate,
-          reason || 'Re-opened by Admin for editing'
+          reason || 'Re-opened by Admin for editing',
+          scope
         );
-        toast.info('Daily sheet unlocked to editable draft.', { title: 'Sheet Re-Opened' });
+        const label =
+          scope === 'labor'
+            ? 'Labor tab'
+            : scope === 'operators'
+            ? 'Operators tab'
+            : scope === 'equipment'
+            ? 'Equipment tab'
+            : 'Daily sheet';
+        toast.info(`${label} unlocked to editable draft.`, { title: 'Re-Opened' });
         await Promise.all([
           loadSupervisorData(selectedSupervisorId, selectedDate, false),
           refreshSheetStatuses(selectedDate),
@@ -917,7 +964,13 @@ export function useAdminTimeEntryWorkspace() {
     operators,
     equipment,
     dayStatus,
+    laborStatus,
+    operatorStatus,
+    equipmentStatus,
     isDayLocked,
+    isLaborLocked,
+    isOperatorLocked,
+    isEquipmentLocked,
     loadingRecords,
     pastRosterInfo,
     isCopyingRoster,

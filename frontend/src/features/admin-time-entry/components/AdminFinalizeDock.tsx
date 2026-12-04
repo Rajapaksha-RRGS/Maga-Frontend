@@ -26,17 +26,24 @@ import type {
   LaborerEntry,
   OperatorEntry,
   SupervisorDayStatus,
+  TimeSheetScope,
 } from '../../supervisor/services/supervisorStorageService';
 import { formatHhmm, sumHhmm } from '../../supervisor/utils/timeUtils';
 import type { SaveSyncState } from '../hooks/useAdminTimeEntryWorkspace';
 
+type ResourceTab = 'labor' | 'operators' | 'equipment';
+
 interface AdminFinalizeDockProps {
   supervisorName: string;
   selectedDate: string;
+  activeTab: ResourceTab;
   laborers: LaborerEntry[];
   operators: OperatorEntry[];
   equipment: EquipmentLogEntry[];
   dayStatus: SupervisorDayStatus;
+  laborStatus: 'draft' | 'submitted' | 'approved';
+  operatorStatus: 'draft' | 'submitted' | 'approved';
+  equipmentStatus: 'draft' | 'submitted' | 'approved';
   isDayLocked: boolean;
   saveState: SaveSyncState;
   isSubmitting: boolean;
@@ -45,18 +52,22 @@ interface AdminFinalizeDockProps {
   approvalBlockError: string | null;
   onDismissApprovalError: () => void;
   onSaveDraft: () => void;
-  onSubmitAndLock: () => Promise<void>;
-  onSubmitAndApprove: () => Promise<void>;
-  onReopenToDraft: (reason?: string) => Promise<void>;
+  onSubmitAndLock: (scope?: TimeSheetScope) => Promise<void>;
+  onSubmitAndApprove: (scope?: TimeSheetScope) => Promise<void>;
+  onReopenToDraft: (reason?: string, scope?: TimeSheetScope) => Promise<void>;
 }
 
 export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
   supervisorName,
   selectedDate,
+  activeTab,
   laborers,
   operators,
   equipment,
   dayStatus,
+  laborStatus,
+  operatorStatus,
+  equipmentStatus,
   isDayLocked,
   saveState,
   isSubmitting,
@@ -70,6 +81,19 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
   onReopenToDraft,
 }) => {
   const [confirmMode, setConfirmMode] = useState<null | 'submit' | 'approve' | 'reopen'>(null);
+
+  const activeTabLabel =
+    activeTab === 'labor' ? 'Labor' : activeTab === 'operators' ? 'Operators' : 'Equipment';
+  const activeTabStatus =
+    activeTab === 'labor'
+      ? laborStatus
+      : activeTab === 'operators'
+      ? operatorStatus
+      : equipmentStatus;
+  const isActiveTabLocked =
+    isDayLocked || activeTabStatus === 'submitted' || activeTabStatus === 'approved';
+  const isActiveTabApproved =
+    dayStatus.status === 'approved' || activeTabStatus === 'approved';
 
   const activeLabor = laborers.filter((l) => !l.isAbsent);
   const doneLabor = activeLabor.filter((l) => l.inTime && l.outTime).length;
@@ -91,8 +115,13 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
       (e.activitySplits || []).some((s) => Number(s.utilization) > 0)
   ).length;
 
-  const isApproved = dayStatus.status === 'approved';
-  const summaryDesc = `${supervisorName} · ${selectedDate} — Labor: ${doneLabor}/${activeLabor.length} (${formatHhmm(totalLaborHours)}h), Operators: ${doneOperators}/${operators.length} (${formatHhmm(totalOperatorHours)}h), Equipment: ${loggedEquipment}/${equipment.length}.`;
+  const activeTabSummary =
+    activeTab === 'labor'
+      ? `Labor: ${doneLabor}/${activeLabor.length} (${formatHhmm(totalLaborHours)}h)`
+      : activeTab === 'operators'
+      ? `Operators: ${doneOperators}/${operators.length} (${formatHhmm(totalOperatorHours)}h)`
+      : `Equipment: ${loggedEquipment}/${equipment.length}`;
+  const summaryDesc = `${supervisorName} · ${selectedDate} — ${activeTabSummary}.`;
 
   return (
     <>
@@ -163,22 +192,24 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Buttons (Scoped to Active Tab) */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {isDayLocked ? (
+          {isActiveTabLocked ? (
             <>
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border ${
-                  isApproved
+                  isActiveTabApproved
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-blue-50 text-blue-800 border-blue-200'
                 }`}
               >
-                {isApproved ? <ShieldCheck size={14} /> : <Lock size={14} />}
-                <span>{isApproved ? 'Approved & Finalized' : 'Submitted & Locked'}</span>
+                {isActiveTabApproved ? <ShieldCheck size={14} /> : <Lock size={14} />}
+                <span>
+                  {activeTabLabel}: {isActiveTabApproved ? 'Approved & Finalized' : 'Submitted & Locked'}
+                </span>
               </span>
 
-              {!isApproved && (
+              {!isActiveTabApproved && (
                 <button
                   type="button"
                   onClick={() => setConfirmMode('approve')}
@@ -186,7 +217,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
                   <ShieldCheck size={14} />
-                  <span>Approve Sheet</span>
+                  <span>Approve {activeTabLabel}</span>
                 </button>
               )}
 
@@ -197,7 +228,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Unlock size={14} />
-                <span>Re-Open to Draft</span>
+                <span>Re-Open {activeTabLabel}</span>
               </button>
             </>
           ) : (
@@ -219,7 +250,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
               >
                 <Lock size={14} />
-                <span>Submit & Lock</span>
+                <span>Submit {activeTabLabel}</span>
               </button>
 
               <button
@@ -229,59 +260,59 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs shadow-emerald-600/20 transition-all cursor-pointer"
               >
                 <ShieldCheck size={14} />
-                <span>Submit & Approve</span>
+                <span>Submit &amp; Approve {activeTabLabel}</span>
               </button>
             </>
           )}
         </div>
       </div>
 
-      {/* Confirm Submit */}
+      {/* Confirm Submit (Active Tab Only) */}
       <ConfirmDialog
         open={confirmMode === 'submit'}
-        title="Submit & Lock Daily Sheet"
+        title={`Submit & Lock ${activeTabLabel} Tab`}
         subtitle={`${supervisorName} · ${selectedDate}`}
-        description={`Confirm submitting and locking this sheet? Any unallocated shift hours will be recorded as ZIDLE. (${summaryDesc})`}
-        confirmLabel="Submit & Lock"
+        description={`Confirm submitting and locking only the ${activeTabLabel} tab? Other tabs will remain editable. (${summaryDesc})`}
+        confirmLabel={`Submit ${activeTabLabel}`}
         confirmVariant="primary"
         isProcessing={isSubmitting}
         onConfirm={async () => {
-          await onSubmitAndLock();
+          await onSubmitAndLock(activeTab);
           setConfirmMode(null);
         }}
         onClose={() => setConfirmMode(null)}
       />
 
-      {/* Confirm Submit & Approve */}
+      {/* Confirm Submit & Approve (Active Tab Only) */}
       <ConfirmDialog
         open={confirmMode === 'approve'}
-        title={isDayLocked ? 'Approve Daily Sheet' : 'Submit & Approve Daily Sheet'}
+        title={isActiveTabLocked ? `Approve ${activeTabLabel} Tab` : `Submit & Approve ${activeTabLabel} Tab`}
         subtitle={`${supervisorName} · ${selectedDate}`}
-        description={`This will finalize, lock, and immediately approve all Labor, Operator, and Equipment records for payroll & ERP reporting. (${summaryDesc})`}
-        confirmLabel={isDayLocked ? 'Approve Now' : 'Submit & Approve'}
+        description={`This will finalize, lock, and approve ${activeTabLabel} records for payroll & ERP reporting. Other tabs will not be affected. (${summaryDesc})`}
+        confirmLabel={isActiveTabLocked ? `Approve ${activeTabLabel}` : `Submit & Approve ${activeTabLabel}`}
         confirmVariant="emerald"
         isProcessing={isApproving}
         onConfirm={async () => {
-          await onSubmitAndApprove();
+          await onSubmitAndApprove(activeTab);
           setConfirmMode(null);
         }}
         onClose={() => setConfirmMode(null)}
       />
 
-      {/* Confirm Re-Open */}
+      {/* Confirm Re-Open (Active Tab Only) */}
       <ConfirmDialog
         open={confirmMode === 'reopen'}
-        title="Re-Open Daily Sheet to Draft"
+        title={`Re-Open ${activeTabLabel} Tab to Draft`}
         subtitle={`${supervisorName} · ${selectedDate}`}
-        description="Unlock this sheet back to editable draft so you can adjust times, activities, or equipment logs?"
-        confirmLabel="Re-Open to Draft"
+        description={`Unlock the ${activeTabLabel} tab back to editable draft so you can adjust entries?`}
+        confirmLabel={`Re-Open ${activeTabLabel}`}
         confirmVariant="danger"
         requireReason
         reasonLabel="Reason / Audit Note *"
         reasonPlaceholder="e.g. Admin correcting OT hours or equipment meter reading."
         isProcessing={isReopening}
         onConfirm={async (reason) => {
-          await onReopenToDraft(reason);
+          await onReopenToDraft(reason, activeTab);
           setConfirmMode(null);
         }}
         onClose={() => setConfirmMode(null)}

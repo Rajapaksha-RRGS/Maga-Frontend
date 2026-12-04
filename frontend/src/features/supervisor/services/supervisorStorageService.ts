@@ -28,8 +28,13 @@ export class DayLockedError extends Error {
   }
 }
 
+export type TimeSheetScope = 'labor' | 'operators' | 'equipment' | 'all';
+
 export interface SupervisorDayStatus {
   status: 'draft' | 'pending_submit' | 'submitted' | 'approved';
+  laborStatus?: 'draft' | 'submitted' | 'approved';
+  operatorStatus?: 'draft' | 'submitted' | 'approved';
+  equipmentStatus?: 'draft' | 'submitted' | 'approved';
   isLocked: boolean;
   submittedAt?: string | null;
   approvedAt?: string | null;
@@ -829,6 +834,9 @@ export const supervisorStorage = {
 
         return {
           status: serverStatus,
+          laborStatus: data.laborStatus || (isLocked ? serverStatus : 'draft'),
+          operatorStatus: data.operatorStatus || (isLocked ? serverStatus : 'draft'),
+          equipmentStatus: data.equipmentStatus || (isLocked ? serverStatus : 'draft'),
           isLocked,
           submittedAt: data.submittedAt || null,
           approvedAt: data.approvedAt || null,
@@ -844,6 +852,9 @@ export const supervisorStorage = {
 
     return {
       status: 'draft',
+      laborStatus: 'draft',
+      operatorStatus: 'draft',
+      equipmentStatus: 'draft',
       isLocked: false,
       submittedAt: null,
       approvedAt: null,
@@ -1129,15 +1140,34 @@ export const supervisorStorage = {
     date: string,
     laborers: LaborerEntry[],
     operators: OperatorEntry[],
-    equipment: EquipmentLogEntry[]
-  ): Promise<{ success: boolean; offline?: boolean; message?: string; status?: any; isLocked?: boolean; submittedAt?: string }> {
+    equipment: EquipmentLogEntry[],
+    scope: TimeSheetScope = 'all'
+  ): Promise<{
+    success: boolean;
+    offline?: boolean;
+    message?: string;
+    status?: any;
+    laborStatus?: 'draft' | 'submitted' | 'approved';
+    operatorStatus?: 'draft' | 'submitted' | 'approved';
+    equipmentStatus?: 'draft' | 'submitted' | 'approved';
+    isLocked?: boolean;
+    submittedAt?: string;
+  }> {
     try {
-      await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
+      if (scope === 'labor') {
+        await this.syncLaborersToBackend(supervisorId, date, laborers);
+      } else if (scope === 'operators') {
+        await this.syncOperatorsToBackend(supervisorId, date, operators);
+      } else if (scope === 'equipment') {
+        await this.syncEquipmentToBackend(supervisorId, date, equipment);
+      } else {
+        await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
+      }
 
       const res = await apiFetch(`${API_URL}/time-entries/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supervisorId, date }),
+        body: JSON.stringify({ supervisorId, date, scope }),
       });
 
       if (!res.ok) {
@@ -1151,7 +1181,10 @@ export const supervisorStorage = {
         success: true,
         offline: false,
         status: data.status || 'submitted',
-        isLocked: true,
+        laborStatus: data.laborStatus,
+        operatorStatus: data.operatorStatus,
+        equipmentStatus: data.equipmentStatus,
+        isLocked: Boolean(data.isLocked),
         submittedAt: data.submittedAt,
       };
     } catch (err: any) {

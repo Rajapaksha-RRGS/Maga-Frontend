@@ -391,8 +391,11 @@ model MF_OP_DailySheet {
   date         DateTime  @db.Date
   supervisorId String    @map("supervisor_id")
   siteCode     String?   @map("site_code")
-  status       String    @default("draft")
-  isLocked     Boolean   @default(false) @map("is_locked")
+  status          String    @default("draft")
+  laborStatus     String    @default("draft") @map("labor_status")
+  operatorStatus  String    @default("draft") @map("operator_status")
+  equipmentStatus String    @default("draft") @map("equipment_status")
+  isLocked        Boolean   @default(false) @map("is_locked")
   submittedAt  DateTime? @map("submitted_at")
   approvedAt   DateTime? @map("approved_at")
   approvedById String?   @map("approved_by_id")

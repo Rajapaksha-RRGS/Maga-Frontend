@@ -28,9 +28,31 @@ async function getOrCreateDailySheet(projectId: string, supervisorId: string, da
   });
 }
 
+type SheetTab = 'labor' | 'operators' | 'equipment';
+
+interface SheetLockFields {
+  status?: string | null;
+  isLocked?: boolean | null;
+  laborStatus?: string | null;
+  operatorStatus?: string | null;
+  equipmentStatus?: string | null;
+}
+
 function isSheetLocked(sheet: { status?: string | null; isLocked?: boolean | null } | null | undefined): boolean {
   if (!sheet) return false;
   return sheet.status === 'submitted' || sheet.status === 'approved' || Boolean(sheet.isLocked);
+}
+
+function isTabLocked(sheet: SheetLockFields | null | undefined, tab: SheetTab): boolean {
+  if (!sheet) return false;
+  if (isSheetLocked(sheet)) return true;
+  const tabStatus =
+    tab === 'labor'
+      ? sheet.laborStatus
+      : tab === 'operators'
+      ? sheet.operatorStatus
+      : sheet.equipmentStatus;
+  return tabStatus === 'submitted' || tabStatus === 'approved';
 }
 
 // 0. GET /api/assignments/sheet-statuses?date=YYYY-MM-DD — Supervisor daily sheet lock statuses for a date
@@ -55,17 +77,35 @@ export const getDailySheetStatusesForDate = async (req: Request, res: Response):
       select: {
         supervisorId: true,
         status: true,
+        laborStatus: true,
+        operatorStatus: true,
+        equipmentStatus: true,
         isLocked: true,
         submittedAt: true,
         approvedAt: true,
       },
     });
 
-    const statuses: Record<string, { status: string; isLocked: boolean; submittedAt: Date | null; approvedAt: Date | null }> = {};
+    const statuses: Record<
+      string,
+      {
+        status: string;
+        laborStatus: string;
+        operatorStatus: string;
+        equipmentStatus: string;
+        isLocked: boolean;
+        submittedAt: Date | null;
+        approvedAt: Date | null;
+      }
+    > = {};
     for (const s of sheets) {
+      const locked = isSheetLocked(s);
       statuses[s.supervisorId] = {
         status: s.status,
-        isLocked: isSheetLocked(s),
+        laborStatus: locked ? (s.laborStatus === 'approved' ? 'approved' : s.status) : s.laborStatus,
+        operatorStatus: locked ? (s.operatorStatus === 'approved' ? 'approved' : s.status) : s.operatorStatus,
+        equipmentStatus: locked ? (s.equipmentStatus === 'approved' ? 'approved' : s.status) : s.equipmentStatus,
+        isLocked: locked,
         submittedAt: s.submittedAt,
         approvedAt: s.approvedAt,
       };
@@ -390,9 +430,9 @@ export const assignEmployees = async (req: Request, res: Response): Promise<void
 
     // Ensure DailySheet exists & verify it is not already submitted/approved
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
-    if (isSheetLocked(dailySheet)) {
+    if (isTabLocked(dailySheet, 'labor')) {
       res.status(403).json({
-        error: 'Cannot assign employees: This supervisor\'s daily sheet for this date is already submitted or approved.',
+        error: 'Cannot assign employees: This supervisor\'s labor sheet for this date is already submitted or approved.',
       });
       return;
     }
@@ -525,15 +565,15 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
         id: true,
         employeeId: true,
         dailySheet: {
-          select: { id: true, status: true, isLocked: true, date: true, supervisorId: true },
+          select: { id: true, status: true, laborStatus: true, isLocked: true, date: true, supervisorId: true },
         },
       },
     });
     const targetEmpId = existingAsgn?.employeeId || id;
 
-    if (isSheetLocked(existingAsgn?.dailySheet)) {
+    if (isTabLocked(existingAsgn?.dailySheet, 'labor')) {
       res.status(403).json({
-        error: 'Cannot unassign employee: This daily sheet is already submitted or approved.',
+        error: 'Cannot unassign employee: This labor sheet is already submitted or approved.',
       });
       return;
     }
@@ -662,7 +702,7 @@ export const copyGangsFromDate = async (req: Request, res: Response): Promise<vo
       if (srcSheet.assignments.length === 0) continue;
 
       const targetSheet = await getOrCreateDailySheet(projectId, srcSheet.supervisorId, tgtDateParsed);
-      if (isSheetLocked(targetSheet)) {
+      if (isTabLocked(targetSheet, 'labor')) {
         skippedLockedCount++;
         continue;
       }
@@ -1106,9 +1146,9 @@ export const assignOperators = async (req: Request, res: Response): Promise<void
 
     const targetDate = parseDate(date);
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
-    if (isSheetLocked(dailySheet)) {
+    if (isTabLocked(dailySheet, 'operators')) {
       res.status(403).json({
-        error: 'Cannot assign operators: This supervisor\'s daily sheet for this date is already submitted or approved.',
+        error: 'Cannot assign operators: This supervisor\'s operators sheet for this date is already submitted or approved.',
       });
       return;
     }
@@ -1231,7 +1271,7 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
         id: true,
         operatorId: true,
         dailySheetId: true,
-        dailySheet: { select: { id: true, status: true, isLocked: true, date: true, supervisorId: true } },
+        dailySheet: { select: { id: true, status: true, operatorStatus: true, isLocked: true, date: true, supervisorId: true } },
       },
     });
     const existingDailyAsgn = await prisma.mF_OP_DailyAssignment.findFirst({
@@ -1248,13 +1288,13 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
         id: true,
         employeeId: true,
         dailySheetId: true,
-        dailySheet: { select: { id: true, status: true, isLocked: true, date: true, supervisorId: true } },
+        dailySheet: { select: { id: true, status: true, operatorStatus: true, isLocked: true, date: true, supervisorId: true } },
       },
     });
 
-    if (isSheetLocked(existingEqAsgn?.dailySheet) || isSheetLocked(existingDailyAsgn?.dailySheet)) {
+    if (isTabLocked(existingEqAsgn?.dailySheet, 'operators') || isTabLocked(existingDailyAsgn?.dailySheet, 'operators')) {
       res.status(403).json({
-        error: 'Cannot unassign operator: This daily sheet is already submitted or approved.',
+        error: 'Cannot unassign operator: This operators sheet is already submitted or approved.',
       });
       return;
     }
@@ -1385,7 +1425,7 @@ export const copyOperatorGangsFromDate = async (req: Request, res: Response): Pr
       if (srcSheet.equipmentAssignments.length === 0) continue;
 
       const targetSheet = await getOrCreateDailySheet(projectId, srcSheet.supervisorId, tgtDateParsed);
-      if (isSheetLocked(targetSheet)) {
+      if (isTabLocked(targetSheet, 'operators')) {
         skippedLockedCount++;
         continue;
       }
@@ -1607,9 +1647,9 @@ export const assignEquipment = async (req: Request, res: Response): Promise<void
 
     const targetDate = parseDate(date);
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
-    if (isSheetLocked(dailySheet)) {
+    if (isTabLocked(dailySheet, 'equipment')) {
       res.status(403).json({
-        error: 'Cannot assign equipment: This supervisor\'s daily sheet for this date is already submitted or approved.',
+        error: 'Cannot assign equipment: This supervisor\'s equipment sheet for this date is already submitted or approved.',
       });
       return;
     }
@@ -1685,16 +1725,16 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
       where: whereClause,
       include: {
         dailyLog: true,
-        dailySheet: { select: { status: true, isLocked: true } },
+        dailySheet: { select: { status: true, equipmentStatus: true, isLocked: true } },
       },
     });
 
     const hasLockedEquipmentSheet = assignmentsToDelete.some(
-      (asgn) => isSheetLocked(asgn.dailySheet) || asgn.dailyLog?.status === 'submitted' || asgn.dailyLog?.status === 'approved'
+      (asgn) => isTabLocked(asgn.dailySheet, 'equipment') || asgn.dailyLog?.status === 'submitted' || asgn.dailyLog?.status === 'approved'
     );
     if (hasLockedEquipmentSheet) {
       res.status(403).json({
-        error: 'Cannot unassign equipment: This daily sheet is already submitted or approved.',
+        error: 'Cannot unassign equipment: This equipment sheet is already submitted or approved.',
       });
       return;
     }
@@ -1702,11 +1742,11 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
     if (assignmentsToDelete.length === 0) {
       const byId = await prisma.mF_OP_DailyEquipmentAssignment.findUnique({
         where: { id },
-        include: { dailyLog: true, dailySheet: { select: { status: true, isLocked: true } } },
+        include: { dailyLog: true, dailySheet: { select: { status: true, equipmentStatus: true, isLocked: true } } },
       });
-      if (byId && (isSheetLocked(byId.dailySheet) || byId.dailyLog?.status === 'submitted' || byId.dailyLog?.status === 'approved')) {
+      if (byId && (isTabLocked(byId.dailySheet, 'equipment') || byId.dailyLog?.status === 'submitted' || byId.dailyLog?.status === 'approved')) {
         res.status(403).json({
-          error: 'Cannot unassign equipment: This daily sheet is already submitted or approved.',
+          error: 'Cannot unassign equipment: This equipment sheet is already submitted or approved.',
         });
         return;
       }

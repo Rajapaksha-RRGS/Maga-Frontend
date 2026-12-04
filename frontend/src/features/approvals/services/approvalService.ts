@@ -205,11 +205,15 @@ export async function getApprovalOverview(date: string): Promise<ApprovalOvervie
 /**
  * Approve time entries for a specific supervisor and date
  */
-export async function approveSupervisor(supervisorId: string, date: string): Promise<{ success: boolean; approvedCount: number }> {
+export async function approveSupervisor(
+  supervisorId: string,
+  date: string,
+  scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all'
+): Promise<{ success: boolean; approvedCount: number }> {
   const res = await apiFetch(`${API_URL}/time-entries/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ supervisorId, date }),
+    body: JSON.stringify({ supervisorId, date, scope }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
@@ -239,11 +243,16 @@ export async function approveAllSubmitted(date: string): Promise<{ success: bool
 /**
  * Reject supervisor submission and return back to draft for supervisor to edit
  */
-export async function rejectSupervisor(supervisorId: string, date: string, reason?: string): Promise<{ success: boolean }> {
+export async function rejectSupervisor(
+  supervisorId: string,
+  date: string,
+  reason?: string,
+  scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all'
+): Promise<{ success: boolean }> {
   const res = await apiFetch(`${API_URL}/time-entries/reject`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ supervisorId, date, reason }),
+    body: JSON.stringify({ supervisorId, date, reason, scope }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
