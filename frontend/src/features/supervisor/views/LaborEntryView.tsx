@@ -180,7 +180,7 @@ export function LaborEntryView({
   const [activityOptions, setActivityOptions] = useState<ActivityCodeItem[]>([]);
 
   const [batchActivities, setBatchActivities] = useState<BatchActivityItem[]>([
-    { id: 'batch-act-1', activityCode: '', hours: defaultBatchShift }
+    { id: 'batch-act-1', activityCode: '', hours: 0 }
   ]);
 
   // Load real tenant activity codes on mount
@@ -196,7 +196,7 @@ export function LaborEntryView({
   const [isBatchOpen, setIsBatchOpen] = useState(false);
 
 
-  // Derived unique Trade Groups for Trade filter chips
+  // Derived unique Trade Groups for Trade filter chips trade group serch user memeo 
   const tradeGroupStats = useMemo(() => {
     const counts: Record<string, number> = {};
     laborers.forEach((l) => {
@@ -262,7 +262,7 @@ export function LaborEntryView({
       if (fullCompare !== 0) return fullCompare;
       return (a.employeeCode || '').localeCompare(b.employeeCode || '', undefined, { numeric: true, sensitivity: 'base' });
     });
-  }, [laborers, effectiveSearch, selectedTradeFilter, batchOutTime, effectiveStatus]);
+  }, [laborers, effectiveSearch, selectedTradeFilter, batchOutTime, effectiveStatus, statusFilterChip]);
 
   // Stats
   const inMarkedCount = laborers.filter((l) => !l.isAbsent && !!l.inTime).length;
@@ -402,7 +402,7 @@ export function LaborEntryView({
           return [{
             id: 'batch-act-1',
             activityCode: prev[0]?.activityCode || '',
-            hours: shift,
+            hours: 0,
           }];
         } else {
           const sum = prev.reduce((acc, a) => acc + (a.hours || 0), 0);
@@ -468,16 +468,16 @@ export function LaborEntryView({
 
   // ── BATCH ACTIVITY ROW HANDLERS (SMART AUTO-BALANCING & STRICT SHIFT CAP) ──
   const handleAddBatchActivityRow = () => {
-    const currentSum = sumHhmm(batchActivities.map((b) => b.hours));
-    const targetMins = hhmmToMinutes(targetShiftHours);
-    const currentMins = hhmmToMinutes(currentSum);
-    const diffMins = Math.max(0, targetMins - currentMins);
-    const fillHours = diffMins > 0 ? minutesToHhmm(diffMins) : 0;
+    //const currentSum = sumHhmm(batchActivities.map((b) => b.hours));
+    //const targetMins = hhmmToMinutes(targetShiftHours);
+    //const currentMins = hhmmToMinutes(currentSum);
+    //const diffMins = Math.max(0, targetMins - currentMins);
+    //const fillHours = diffMins > 0 ? minutesToHhmm(diffMins) : 0;
 
     const newRow: BatchActivityItem = {
       id: `batch-act-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
       activityCode: '',
-      hours: fillHours,
+      hours: 0,
     };
     setBatchActivities((prev) => [...prev, newRow]);
   };
@@ -719,16 +719,17 @@ export function LaborEntryView({
     const laborer = laborers.find((l) => l.id === laborerId);
     if (!laborer) return;
 
-    const allocatedSum = sumHhmm(laborer.activities.map((a) => a.hours));
-    const allocatedMins = hhmmToMinutes(allocatedSum);
-    const shiftMins = hhmmToMinutes(laborer.shiftHours);
-    const remainingMins = Math.max(0, shiftMins - allocatedMins);
-    const fillHours = remainingMins > 0 ? minutesToHhmm(remainingMins) : 0;
+   // const allocatedSum = sumHhmm(laborer.activities.map((a) => a.hours));
+    //const allocatedMins = hhmmToMinutes(allocatedSum);
+    //const shiftMins = hhmmToMinutes(laborer.shiftHours);
+  //  const remainingMins = Math.max(0, shiftMins - allocatedMins);
+    //const fillHours = remainingMins > 0 ? minutesToHhmm(remainingMins) : 0;
 
     const newSplit: ActivitySplit = {
-      id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      id: 
+      `split-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
       activityCode: '',
-      hours: fillHours,
+      hours: 0,
     };
 
     const updated = laborers.map((l) => 
@@ -2012,6 +2013,7 @@ export function LaborEntryView({
           currentLaborers={laborers}
           onAddLaborers={handleAddLaborersFromPool}
           projectId={projectId}
+          supervisorId={effectiveSupervisorId}
         />
       )}
     </div>

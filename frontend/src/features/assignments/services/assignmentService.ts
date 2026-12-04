@@ -51,7 +51,8 @@ export async function getDailySheetStatuses(date: string): Promise<Record<string
     const res = await apiFetch(`${API_URL}/assignments/sheet-statuses?date=${encodeURIComponent(date)}`);
     if (!res.ok) return {};
     const data = await res.json();
-    return data?.statuses && typeof data.statuses === 'object' ? data.statuses : {};
+    const map = data?.statuses && typeof data.statuses === 'object' ? data.statuses : data;
+    return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
   } catch {
     return {};
   }

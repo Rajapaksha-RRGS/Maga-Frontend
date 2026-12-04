@@ -28,6 +28,7 @@ interface SiteOperatorPoolModalProps {
   onAddOperator: (newOperator: OperatorEntry) => void;
   onAddOperators?: (newOperators: OperatorEntry[]) => void;
   projectId?: string;
+  supervisorId?: string;
 }
 
 export function SiteOperatorPoolModal({
@@ -38,8 +39,10 @@ export function SiteOperatorPoolModal({
   onAddOperator,
   onAddOperators,
   projectId,
+  supervisorId,
 }: SiteOperatorPoolModalProps) {
   const { user } = useAuth();
+  const effectiveSupervisorId = supervisorId || user?.id || '';
   const [search, setSearch] = useState('');
   const [poolOperators, setPoolOperators] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,16 +64,16 @@ export function SiteOperatorPoolModal({
     setShowPastDaysDropdown(false);
 
     supervisorStorage
-      .fetchSiteOperatorPool(projectId, selectedDate, user?.id)
+      .fetchSiteOperatorPool(projectId, selectedDate, effectiveSupervisorId || undefined)
       .then((items) => setPoolOperators(items))
       .catch((err) => console.warn('Could not load operator pool:', err))
       .finally(() => setIsLoading(false));
 
     supervisorStorage
-      .getPastOperatorsForSupervisor(user?.id || '', selectedDate, 5)
+      .getPastOperatorsForSupervisor(effectiveSupervisorId, selectedDate, 5)
       .then((gangs) => setPastOperatorsGangs(gangs))
       .catch((err) => console.warn('Could not load past operators:', err));
-  }, [isOpen, selectedDate, projectId, user?.id]);
+  }, [isOpen, selectedDate, projectId, effectiveSupervisorId]);
 
   // Set of IDs already in the current supervisor's active daily list
   const currentIds = useMemo(() => {

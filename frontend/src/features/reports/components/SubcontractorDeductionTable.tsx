@@ -12,7 +12,7 @@ const fmtLkr = (n: number) =>
   n.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function SubcontractorDeductionTable({ data }: Props) {
-  const { user, tenant } = useAuth();
+  const { user, tenantName } = useAuth();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     data.groups.forEach((g) => {
@@ -111,8 +111,7 @@ export default function SubcontractorDeductionTable({ data }: Props) {
                         group: grp,
                         dateFrom: data.dateFrom,
                         dateTo: data.dateTo,
-                        projectName: tenant?.name,
-                        projectCode: tenant?.code,
+                        projectName: tenantName || undefined,
                         preparedBy: user?.fullName,
                       });
                     }}
@@ -124,8 +123,7 @@ export default function SubcontractorDeductionTable({ data }: Props) {
                           group: grp,
                           dateFrom: data.dateFrom,
                           dateTo: data.dateTo,
-                          projectName: tenant?.name,
-                          projectCode: tenant?.code,
+                          projectName: tenantName || undefined,
                           preparedBy: user?.fullName,
                         });
                       }

@@ -23,7 +23,7 @@ export function BulkUpdateModal({
   const [bulkOut, setBulkOut] = useState('17:00');
   const [activityOptions, setActivityOptions] = useState<ActivityCodeItem[]>(propActivities || []);
   const [bulkActivity, setBulkActivity] = useState('');
-  const [bulkHours, setBulkHours] = useState(8.0);
+  const [bulkHours, setBulkHours] = useState(0);
 
   useEffect(() => {
     if (propActivities && propActivities.length > 0) {

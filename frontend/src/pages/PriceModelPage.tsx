@@ -14,7 +14,6 @@ import InternalTradeRatesSection, { type InternalTradeRateRow } from '../compone
 import PriceModelSaveConfirmModal, { type SaveConfirmPayload } from '../components/PriceModelSaveConfirmModal';
 import PriceModelSuccessModal from '../components/PriceModelSuccessModal';
 import api from '../config/api';
-import { ArrowRightLeft } from 'lucide-react';
 import type { ProjectPriceModel } from '../utils/employeeTypes';
 
 interface ProjectInfo {
@@ -178,52 +177,6 @@ export default function PriceModelPage() {
     setError('');
     setSavedMsg('');
     setIsSaveConfirmOpen(true);
-  };
-
-  const handleConfirmSave = async ({ applyToTimeEntries, fromDate, toDate }: SaveConfirmPayload) => {
-    setSaving(true);
-    setError('');
-    setSavedMsg('');
-    try {
-      const res = await api.put('/employees/trade-rates', {
-        supplySkilledRate: rates.supplySkilledRate,
-        supplyUnskilledRate: rates.supplyUnskilledRate,
-        foreignSkilledRate: rates.foreignSkilledRate,
-        foreignUnskilledRate: rates.foreignUnskilledRate,
-        internalRates: internalRates.map(({ tradeGroupId, dailyRate }) => ({
-          tradeGroupId, 
-          dailyRate,
-        })),
-        ...(applyToTimeEntries
-          ? { applyToTimeEntries: true, fromDate, toDate }
-          : { applyToTimeEntries: false }),
-      });
-      const updatedCount = res.data?.updatedEmployeesCount ?? 0;
-      const teCount = res.data?.updatedTimeEntriesCount ?? 0;
-      const parts = ['Price model saved successfully.'];
-      if (updatedCount > 0) {
-        parts.push(`Synced ${updatedCount} site worker rate${updatedCount === 1 ? '' : 's'}.`);
-      }
-      if (applyToTimeEntries) {
-        parts.push(`Updated ${teCount} time entr${teCount === 1 ? 'y' : 'ies'} (${fromDate} to ${toDate}).`);
-      }
-      setIsSaveConfirmOpen(false);
-      setSavedMsg(parts.join(' '));
-      setSuccessPopup({
-        isOpen: true,
-        updatedEmployeesCount: updatedCount,
-        updatedTimeEntriesCount: teCount,
-        appliedToTimeEntries: applyToTimeEntries,
-        fromDate,
-        toDate,
-      });
-      setTimeout(() => setSavedMsg(''), 6000);
-    } catch (err: any) {
-      setIsSaveConfirmOpen(false);
-      setError(err.response?.data?.error || err.message || 'Failed to save price model');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const currency = project?.currency || 'LKR';

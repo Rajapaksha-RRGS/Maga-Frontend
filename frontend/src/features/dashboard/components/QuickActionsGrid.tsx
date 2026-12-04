@@ -13,6 +13,7 @@ import {
   BarChart3,
   Users,
   ArrowRight,
+  Clock,
 } from 'lucide-react';
 
 interface QuickAction {
@@ -25,6 +26,14 @@ interface QuickAction {
 }
 
 const ACTIONS: QuickAction[] = [
+  {
+    label: 'Daily Time Entry',
+    description: 'Log supervisor labor & plant hours',
+    to: '/admin/time-entry',
+    icon: <Clock size={20} />,
+    accent: 'text-blue-600',
+    accentBg: 'bg-blue-50 group-hover:bg-blue-100',
+  },
   {
     label: 'Labour assign',
     description: 'Assign employees to supervisors',
@@ -79,7 +88,7 @@ export default function QuickActionsGrid() {
   return (
     <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 flex flex-col gap-4">
       <h2 className="text-sm font-semibold text-slate-800">Quick actions</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5">
         {ACTIONS.map((action) => (
           <Link
             key={action.to}

@@ -244,7 +244,7 @@ export function OperatorEntryView({
 
       return true;
     });
-  }, [operators, equipment, effectiveSearch, selectedRole, effectiveStatus]);
+  }, [operators, equipment, allEquipmentOptions, effectiveSearch, selectedRole, effectiveStatus, statusFilterChip]);
 
   // Helper to get total operating hours and idle hours for an operator
   const getOperatorHourBreakdown = (operator: OperatorEntry) => {
@@ -1499,6 +1499,7 @@ export function OperatorEntryView({
           onAddOperator={handleAddOperatorFromPool}
           onAddOperators={handleAddMultipleOperatorsFromPool}
           projectId={projectId}
+          supervisorId={effectiveSupervisorId}
         />
       )}
     </div>

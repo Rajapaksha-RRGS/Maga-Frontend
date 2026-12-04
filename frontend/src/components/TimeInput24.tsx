@@ -10,6 +10,8 @@ export interface TimeInput24Props {
   id?: string;
   autoFocus?: boolean;
   'aria-label'?: string;
+  'data-grid-cell'?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 }
 
 /**
@@ -153,6 +155,8 @@ export const TimeInput24: React.FC<TimeInput24Props> = ({
   id,
   autoFocus = false,
   'aria-label': ariaLabel,
+  'data-grid-cell': dataGridCell,
+  onKeyDown: externalOnKeyDown,
 }) => {
   const [displayValue, setDisplayValue] = useState<string>(() => value || '');
   const isInternalChange = useRef<boolean>(false);
@@ -194,7 +198,8 @@ export const TimeInput24: React.FC<TimeInput24Props> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
+    externalOnKeyDown?.(e);
+    if (e.defaultPrevented || disabled) return;
 
     if (e.key === 'Enter') {
       e.currentTarget.blur();
@@ -229,6 +234,7 @@ export const TimeInput24: React.FC<TimeInput24Props> = ({
       title={title}
       autoFocus={autoFocus}
       aria-label={ariaLabel || title}
+      data-grid-cell={dataGridCell}
       maxLength={5}
       className={className}
     />

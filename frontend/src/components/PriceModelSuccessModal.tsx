@@ -2,6 +2,17 @@ import { useEffect } from 'react';
 import { CheckCircle2, Users, CalendarRange, X } from 'lucide-react';
 import ConstructionLottieLoader from './ConstructionLottieLoader';
 
+export interface PriceModelSuccessModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  projectLabel?: string;
+  updatedEmployeesCount?: number;
+  updatedTimeEntriesCount?: number;
+  appliedToTimeEntries?: boolean;
+  fromDate?: string;
+  toDate?: string;
+}
+
 export default function PriceModelSuccessModal({
   isOpen,
   onClose,
@@ -11,10 +22,10 @@ export default function PriceModelSuccessModal({
   appliedToTimeEntries = false,
   fromDate = '',
   toDate = '',
-}) {
+}: PriceModelSuccessModalProps) {
   useEffect(() => {
     if (!isOpen) return;
-    const onKeyDown = (e) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);

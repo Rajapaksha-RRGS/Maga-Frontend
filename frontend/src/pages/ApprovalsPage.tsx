@@ -548,7 +548,7 @@ export default function ApprovalsPage() {
                   </div>
                 ) : (
                   notSubmittedFiltered.map((group) => (
-                    <NotSubmittedCard key={group.supervisorId} group={group} />
+                    <NotSubmittedCard key={group.supervisorId} group={group} selectedDate={selectedDate} />
                   ))
                 )}
               </>

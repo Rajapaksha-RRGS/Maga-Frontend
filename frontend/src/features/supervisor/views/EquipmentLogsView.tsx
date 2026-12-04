@@ -1844,6 +1844,8 @@ export function EquipmentLogsView({
         selectedDate={selectedDate}
         currentEquipment={equipment}
         onAddEquipment={handleAddFromPool}
+        projectId={projectId}
+        supervisorId={effectiveSupervisorId}
       />
     </div>
   );

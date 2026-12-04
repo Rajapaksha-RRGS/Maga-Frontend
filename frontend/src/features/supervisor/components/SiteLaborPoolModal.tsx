@@ -30,6 +30,7 @@ interface SiteLaborPoolModalProps {
   currentLaborers: LaborerEntry[];
   onAddLaborers: (newLaborers: LaborerEntry[]) => void;
   projectId?: string;
+  supervisorId?: string;
 }
 
 export function SiteLaborPoolModal({
@@ -39,8 +40,10 @@ export function SiteLaborPoolModal({
   currentLaborers,
   onAddLaborers,
   projectId,
+  supervisorId,
 }: SiteLaborPoolModalProps) {
   const { user } = useAuth();
+  const effectiveSupervisorId = supervisorId || user?.id || '';
   const [search, setSearch] = useState('');
   const [poolWorkers, setPoolWorkers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,17 +64,17 @@ export function SiteLaborPoolModal({
     setShowPastDaysDropdown(false);
 
     supervisorStorage
-      .fetchSiteLaborPool(projectId, selectedDate, user?.id)
+      .fetchSiteLaborPool(projectId, selectedDate, effectiveSupervisorId || undefined)
       .then((items) => setPoolWorkers(items))
       .catch((err) => console.warn('Could not load labor pool:', err))
       .finally(() => setIsLoading(false));
 
     supervisorStorage
-      .getPastGangsForSupervisor(user?.id || '', selectedDate, 5)
+      .getPastGangsForSupervisor(effectiveSupervisorId, selectedDate, 5)
       .then((gangs) => setPastGangs(gangs))
       .catch((err) => console.warn('Could not load past gangs:', err))
       .finally(() => setIsPastGangsLoading(false));
-  }, [isOpen, selectedDate, projectId, user?.id]);
+  }, [isOpen, selectedDate, projectId, effectiveSupervisorId]);
 
   // Set of IDs already in the current supervisor's active daily list
   const currentIds = useMemo(() => {

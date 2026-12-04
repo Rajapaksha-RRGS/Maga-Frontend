@@ -20,6 +20,7 @@ import { getErrorMessage } from '../../../utils/apiError';
 
 interface SiteEquipmentPoolModalProps {
   projectId?: string;
+  supervisorId?: string;
   isOpen: boolean;
   onClose: () => void;
   selectedDate: string;
@@ -34,8 +35,10 @@ export function SiteEquipmentPoolModal({
   currentEquipment,
   onAddEquipment,
   projectId,
+  supervisorId,
 }: SiteEquipmentPoolModalProps) {
   const { user } = useAuth();
+  const effectiveSupervisorId = supervisorId || user?.id || '';
   const [search, setSearch] = useState('');
   const [poolItems, setPoolItems] = useState<SitePoolEquipmentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -203,9 +206,9 @@ export function SiteEquipmentPoolModal({
 
               // Filter out current supervisor's own usages so they don't see themselves as "Shared with"
               const otherUsages = (item.existingUsages || []).filter((u) => {
-                if (user?.id && u.supervisorId === user.id) return false;
-                if (user?.fullName && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) return false;
-                if (user?.username && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.username.trim().toLowerCase()) return false;
+                if (effectiveSupervisorId && u.supervisorId === effectiveSupervisorId) return false;
+                if (!supervisorId && user?.fullName && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) return false;
+                if (!supervisorId && user?.username && u.supervisorName && u.supervisorName.trim().toLowerCase() === user.username.trim().toLowerCase()) return false;
                 return true;
               });
 

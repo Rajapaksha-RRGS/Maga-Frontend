@@ -44,6 +44,7 @@ import {
   PanelLeftOpen,
   Settings,
   DollarSign,
+  Clock,
 } from 'lucide-react';
 
 // ── Nav item definition ────────────────────────────────────────────────────────
@@ -78,6 +79,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Equipment assign',  to: '/admin/assignments/equipment', icon: <Truck size={16} /> },
     ],
   },
+  { label: 'Daily Time Entry',  to: '/admin/time-entry',        icon: <Clock size={18} /> },
   { label: 'Approvals',         to: '/admin/approvals',         icon: <CheckCircle2 size={18} /> },
   { label: 'Reports',           to: '/admin/reports',           icon: <BarChart3 size={18} /> },
   { label: 'Price Model',       to: '/admin/price-model',       icon: <DollarSign size={18} /> },

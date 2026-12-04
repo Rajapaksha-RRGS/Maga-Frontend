@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Clock, ChevronDown, ChevronUp, Bell, Users, HardHat, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clock, ChevronDown, ChevronUp, Bell, Users, HardHat, Truck, ClipboardEdit } from 'lucide-react';
 import type { SupervisorApprovalGroup } from '../services/approvalService';
 import { toast } from '../../../context/ToastContext';
 
 interface NotSubmittedCardProps {
   group: SupervisorApprovalGroup;
+  selectedDate?: string;
 }
 
-export const NotSubmittedCard: React.FC<NotSubmittedCardProps> = ({ group }) => {
+export const NotSubmittedCard: React.FC<NotSubmittedCardProps> = ({ group, selectedDate }) => {
   const [expanded, setExpanded] = useState(false);
   const [subTab, setSubTab] = useState<'labor' | 'operators' | 'equipment'>('labor');
 
@@ -83,6 +85,17 @@ export const NotSubmittedCard: React.FC<NotSubmittedCardProps> = ({ group }) => 
 
         {/* Right action button */}
         <div className="flex items-center gap-2.5 self-end md:self-center">
+          <Link
+            to={`/admin/time-entry?${new URLSearchParams({
+              ...(selectedDate ? { date: selectedDate } : {}),
+              supervisorId: group.supervisorId,
+            }).toString()}`}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-white bg-blue-600 hover:bg-blue-700 shadow-2xs transition-colors cursor-pointer"
+          >
+            <ClipboardEdit size={13} />
+            <span>Enter Time Sheet</span>
+          </Link>
+
           <button
             type="button"
             onClick={() =>

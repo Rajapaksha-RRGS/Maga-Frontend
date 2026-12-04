@@ -25,7 +25,6 @@ import {
   Sun,
   Sunset,
   Moon,
-  HardHat,
   Crown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -381,17 +380,6 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                     <span>Head Office Super Admin</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate('/supervisor');
-                    setUserMenuOpen(false);
-                  }}
-                  className="w-full text-left px-4 py-2 text-xs text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer flex items-center gap-2 font-medium"
-                >
-                  <HardHat size={14} className="text-amber-600" />
-                  <span>Supervisor Mobile App</span>
-                </button>
               </div>
 
               <div className="border-t border-slate-100 pt-1">
