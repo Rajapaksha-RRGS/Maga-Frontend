@@ -65,10 +65,12 @@ const ActivityCodesPage = lazy(() => import('./pages/ActivityCodesPage'));
 const SupervisorsPage = lazy(() => import('./pages/SupervisorsPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const AssignmentsHubPage = lazy(() => import('./pages/AssignmentsHubPage'));
+const AdminTimeEntryPage = lazy(() => import('./pages/AdminTimeEntryPage'));
 const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const PriceModelPage = lazy(() => import('./pages/PriceModelPage'));
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
+
 
 //practice 
 const PracticePage = lazy(() => import('./pages/practicePage'));
@@ -143,6 +145,8 @@ export default function App() {
               <Route path="assignments/labour"    element={<AssignmentsHubPage defaultTab="labour" />} />
               <Route path="assignments/operator"   element={<AssignmentsHubPage defaultTab="operator" />} />
               <Route path="assignments/equipment"  element={<AssignmentsHubPage defaultTab="equipment" />} />
+              <Route path="time-entry"     element={<AdminTimeEntryPage />} />
+              <Route path="adminTimeEnty"  element={<Navigate to="/admin/time-entry" replace />} />
               <Route path="approvals"     element={<ApprovalsPage />} />
               <Route path="reports"       element={<ReportsPage />} />
               <Route path="price-model"   element={<PriceModelPage />} />
