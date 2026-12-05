@@ -17,7 +17,7 @@ function renderInline(text: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={match.index} className="font-semibold text-slate-900">
+        <strong key={match.index} className="font-semibold text-slate-900 dark:text-zinc-50">
           {token.slice(2, -2)}
         </strong>
       );
@@ -25,7 +25,7 @@ function renderInline(text: string): React.ReactNode[] {
       parts.push(
         <code
           key={match.index}
-          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px] border border-slate-200/70"
+          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-200 font-mono text-[11px] border border-slate-200/70 dark:border-obsidian-700"
         >
           {token.slice(1, -1)}
         </code>
@@ -80,7 +80,7 @@ export default function MarkdownMessage({ content }: Props) {
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="my-2 p-2.5 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto"
+          className="my-2 p-2.5 rounded-lg bg-slate-900 dark:bg-obsidian-950 border border-transparent dark:border-obsidian-700 text-slate-100 dark:text-zinc-100 text-xs font-mono overflow-x-auto"
         >
           <code>{codeLines.join('\n')}</code>
         </pre>
@@ -104,23 +104,23 @@ export default function MarkdownMessage({ content }: Props) {
       blocks.push(
         <div
           key={`table-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-200 bg-white"
+          className="my-2 overflow-x-auto rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900"
         >
           <table className="min-w-full text-xs text-left border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200">
+            <thead className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700">
               <tr>
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-2.5 py-1.5 font-semibold text-slate-700 whitespace-nowrap">
+                  <th key={hi} className="px-2.5 py-1.5 font-semibold text-slate-700 dark:text-zinc-300 whitespace-nowrap">
                     {renderInline(h)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700/70">
               {rows.map((row, ri) => (
-                <tr key={ri} className="hover:bg-slate-50/70">
+                <tr key={ri} className="hover:bg-slate-50/70 dark:hover:bg-obsidian-850/70">
                   {headers.map((_, ci) => (
-                    <td key={ci} className="px-2.5 py-1.5 text-slate-700 whitespace-nowrap">
+                    <td key={ci} className="px-2.5 py-1.5 text-slate-700 dark:text-zinc-200 whitespace-nowrap">
                       {renderInline(row[ci] ?? '')}
                     </td>
                   ))}
@@ -139,10 +139,10 @@ export default function MarkdownMessage({ content }: Props) {
       const level = headingMatch[1].length;
       const cls =
         level === 1
-          ? 'text-sm font-bold text-slate-900 mt-2 mb-1'
+          ? 'text-sm font-bold text-slate-900 dark:text-zinc-50 mt-2 mb-1'
           : level === 2
-          ? 'text-[13px] font-bold text-slate-900 mt-2 mb-1'
-          : 'text-xs font-semibold text-slate-800 mt-1.5 mb-0.5';
+          ? 'text-[13px] font-bold text-slate-900 dark:text-zinc-50 mt-2 mb-1'
+          : 'text-xs font-semibold text-slate-800 dark:text-zinc-200 mt-1.5 mb-0.5';
       blocks.push(
         <p key={`h-${i}`} className={cls}>
           {renderInline(headingMatch[2])}
@@ -160,7 +160,7 @@ export default function MarkdownMessage({ content }: Props) {
         i += 1;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 pl-4 space-y-1 list-disc text-slate-700">
+        <ul key={`ul-${i}`} className="my-1.5 pl-4 space-y-1 list-disc text-slate-700 dark:text-zinc-300">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -179,7 +179,7 @@ export default function MarkdownMessage({ content }: Props) {
         i += 1;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 pl-4 space-y-1 list-decimal text-slate-700">
+        <ol key={`ol-${i}`} className="my-1.5 pl-4 space-y-1 list-decimal text-slate-700 dark:text-zinc-300">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -205,7 +205,7 @@ export default function MarkdownMessage({ content }: Props) {
       i += 1;
     }
     blocks.push(
-      <p key={`p-${i}`} className="leading-relaxed text-slate-700 my-1">
+      <p key={`p-${i}`} className="leading-relaxed text-slate-700 dark:text-zinc-300 my-1">
         {renderInline(paraLines.join(' '))}
       </p>
     );

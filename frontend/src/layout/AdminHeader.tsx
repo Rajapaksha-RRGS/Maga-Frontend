@@ -148,7 +148,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
   return (
     <>
-    <header className="h-[52px] bg-white dark:bg-obsidian-900 border-b border-slate-200 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none transition-colors">
+    <header className="h-[56px] bg-white dark:bg-obsidian-900 border-b border-slate-200 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none transition-colors">
 
       {/* ── Left: Mobile Toggle & Page Context ──────────────────────────── */}
       <div className="flex items-center gap-3 min-w-0">

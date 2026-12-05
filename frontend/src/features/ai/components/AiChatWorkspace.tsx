@@ -217,8 +217,8 @@ export default function AiChatWorkspace({
   };
 
   const headerGradient = isSA
-    ? 'bg-gradient-to-r from-[#1A0A2E] via-[#261142] to-[#130820] border-b border-violet-500/20'
-    : 'bg-gradient-to-r from-[#091D36] via-[#0D284A] to-[#07172B] border-b border-blue-500/20';
+    ? 'bg-gradient-to-r from-[#1A0A2E] via-[#261142] to-[#130820] dark:from-obsidian-900 dark:via-obsidian-850 dark:to-obsidian-950 border-b border-violet-500/20 dark:border-obsidian-700'
+    : 'bg-gradient-to-r from-[#091D36] via-[#0D284A] to-[#07172B] dark:from-obsidian-900 dark:via-obsidian-850 dark:to-obsidian-950 border-b border-blue-500/20 dark:border-obsidian-700';
 
   const accentBadge = isSA
     ? 'bg-[#C9A84C]/15 text-[#E8CD7E] border-[#C9A84C]/30'
@@ -226,11 +226,11 @@ export default function AiChatWorkspace({
 
   const sendBtnClass = isSA
     ? 'bg-gradient-to-r from-[#C9A84C] to-[#b08d32] hover:from-[#d4b458] hover:to-[#bc983a] text-[#130820] shadow-sm'
-    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm';
+    : 'bg-emerald-600 dark:bg-blue-600 hover:bg-emerald-700 dark:hover:bg-blue-500 text-white shadow-sm';
 
   const userBubbleClass = isSA
-    ? 'bg-gradient-to-br from-[#23103C] to-[#170A29] text-white border border-violet-500/20'
-    : 'bg-gradient-to-br from-[#091D36] to-[#0D2A4E] text-white border border-blue-500/20';
+    ? 'bg-gradient-to-br from-[#23103C] to-[#170A29] dark:from-obsidian-800 dark:to-obsidian-850 text-white border border-violet-500/20 dark:border-violet-500/30'
+    : 'bg-gradient-to-br from-[#091D36] to-[#0D2A4E] dark:from-blue-600 dark:to-blue-700 text-white border border-blue-500/20 dark:border-blue-500/40';
 
   const scopeLabel =
     status?.projectName ||
@@ -239,7 +239,7 @@ export default function AiChatWorkspace({
   return (
     <div
       className={[
-        'flex flex-col bg-slate-50 overflow-hidden',
+        'flex flex-col bg-slate-50 dark:bg-obsidian-950 overflow-hidden',
         variant === 'page' ? 'h-full min-h-0' : 'h-full',
       ].join(' ')}
     >
@@ -328,13 +328,13 @@ export default function AiChatWorkspace({
 
       {/* ── API Key Not Configured Banner ───────────────────────────────────── */}
       {!statusLoading && status && !status.configured && (
-        <div className="mx-4 mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900 flex-shrink-0">
-          <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+        <div className="mx-4 mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 flex-shrink-0">
+          <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">Gemini API Key Required</p>
-            <p className="text-amber-800/90 mt-0.5 leading-relaxed">
-              Add <code className="px-1 py-0.5 rounded bg-amber-100 font-mono text-[11px]">GEMINI_API_KEY=your_key</code> to{' '}
-              <code className="px-1 py-0.5 rounded bg-amber-100 font-mono text-[11px]">backend/.env</code> and restart the backend server to enable live AI database queries.
+            <p className="text-amber-800/90 dark:text-amber-200/80 mt-0.5 leading-relaxed">
+              Add <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-mono text-[11px]">GEMINI_API_KEY=your_key</code> to{' '}
+              <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-mono text-[11px]">backend/.env</code> and restart the backend server to enable live AI database queries.
             </p>
           </div>
         </div>
@@ -348,16 +348,16 @@ export default function AiChatWorkspace({
               className={[
                 'w-12 h-12 rounded-2xl flex items-center justify-center mb-3 border shadow-sm',
                 isSA
-                  ? 'bg-violet-50 border-violet-200 text-violet-700'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700',
+                  ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
+                  : 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
               ].join(' ')}
             >
               <Bot size={24} />
             </div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
               Ask Mäga AI about your ERP data
             </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-md leading-relaxed">
               Ask in English, Sinhala, or Singlish. Powered by Google Gemini with live read-only access to PostgreSQL ({scopeLabel}).
             </p>
 
@@ -368,7 +368,7 @@ export default function AiChatWorkspace({
                   type="button"
                   disabled={Boolean(status && !status.configured)}
                   onClick={() => handleSend(prompt)}
-                  className="text-left p-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all text-xs text-slate-700 leading-snug disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 hover:border-slate-300 dark:hover:border-obsidian-600 hover:shadow-sm transition-all text-xs text-slate-700 dark:text-zinc-200 leading-snug disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="font-medium block">{prompt}</span>
                 </button>
@@ -389,10 +389,10 @@ export default function AiChatWorkspace({
                       className={[
                         'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 border',
                         msg.isError
-                          ? 'bg-red-50 border-red-200 text-red-600'
+                          ? 'bg-red-50 dark:bg-red-500/15 border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400'
                           : isSA
-                          ? 'bg-violet-100 border-violet-200 text-violet-700'
-                          : 'bg-emerald-100 border-emerald-200 text-emerald-700',
+                          ? 'bg-violet-100 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
+                          : 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
                       ].join(' ')}
                     >
                       {msg.isError ? <AlertTriangle size={14} /> : <Bot size={14} />}
@@ -405,8 +405,8 @@ export default function AiChatWorkspace({
                       isUser
                         ? `${userBubbleClass} rounded-tr-sm`
                         : msg.isError
-                        ? 'bg-red-50 border border-red-200 text-red-800 rounded-tl-sm'
-                        : 'bg-white border border-slate-200/90 text-slate-800 rounded-tl-sm',
+                        ? 'bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-200 rounded-tl-sm'
+                        : 'bg-white dark:bg-obsidian-900 border border-slate-200/90 dark:border-obsidian-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm',
                     ].join(' ')}
                   >
                     {isUser ? (
@@ -422,8 +422,8 @@ export default function AiChatWorkspace({
                       className={[
                         'mt-2 pt-1.5 flex items-center justify-between gap-2 flex-wrap border-t',
                         isUser
-                          ? 'border-white/10 text-slate-300'
-                          : 'border-slate-100 text-slate-400',
+                          ? 'border-white/10 text-slate-300 dark:text-zinc-200'
+                          : 'border-slate-100 dark:border-obsidian-700 text-slate-400 dark:text-zinc-500',
                       ].join(' ')}
                     >
                       <div className="flex items-center gap-1 flex-wrap">
@@ -434,7 +434,7 @@ export default function AiChatWorkspace({
                             {msg.toolsUsed.map((t) => (
                               <span
                                 key={t}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium"
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 font-medium"
                               >
                                 {TOOL_LABELS[t] || t}
                               </span>
@@ -447,13 +447,13 @@ export default function AiChatWorkspace({
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.text)}
-                          className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-700 transition-colors"
+                          className="inline-flex items-center gap-1 text-[10px] text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors"
                           title="Copy answer"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check size={11} className="text-emerald-600" />
-                              <span className="text-emerald-600">Copied</span>
+                              <Check size={11} className="text-emerald-600 dark:text-emerald-400" />
+                              <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
                             </>
                           ) : (
                             <>
@@ -467,7 +467,7 @@ export default function AiChatWorkspace({
                   </div>
 
                   {isUser && (
-                    <div className="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <div className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-obsidian-800 border border-transparent dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 flex items-center justify-center flex-shrink-0 mt-0.5">
                       <UserIcon size={14} />
                     </div>
                   )}
@@ -481,14 +481,14 @@ export default function AiChatWorkspace({
                   className={[
                     'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 border',
                     isSA
-                      ? 'bg-violet-100 border-violet-200 text-violet-700'
-                      : 'bg-emerald-100 border-emerald-200 text-emerald-700',
+                      ? 'bg-violet-100 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
+                      : 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
                   ].join(' ')}
                 >
                   <Loader2 size={14} className="animate-spin" />
                 </div>
-                <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-sm">
-                  <p className="text-xs text-slate-500 flex items-center gap-2">
+                <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-sm">
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-2">
                     <span>Querying database & analyzing...</span>
                   </p>
                 </div>
@@ -500,9 +500,9 @@ export default function AiChatWorkspace({
       </div>
 
       {/* ── Composer ────────────────────────────────────────────────────────── */}
-      <div className="p-3 bg-white border-t border-slate-200 flex-shrink-0">
+      <div className="p-3 bg-white dark:bg-obsidian-900 border-t border-slate-200 dark:border-obsidian-700 flex-shrink-0">
         <div className="max-w-3xl mx-auto">
-          <div className="flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus-within:border-slate-400 focus-within:bg-white transition-colors">
+          <div className="flex items-end gap-2 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl px-3 py-2 focus-within:border-slate-400 dark:focus-within:border-obsidian-600 focus-within:bg-white dark:focus-within:bg-obsidian-850 transition-colors">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -516,7 +516,7 @@ export default function AiChatWorkspace({
                   ? 'Configure GEMINI_API_KEY in backend/.env to start...'
                   : 'Ask about labor hours, OT, equipment logs, employees, approvals...'
               }
-              className="flex-1 bg-transparent resize-none text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none max-h-[140px] leading-relaxed disabled:opacity-60"
+              className="flex-1 bg-transparent resize-none text-[13px] text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none max-h-[140px] leading-relaxed disabled:opacity-60"
             />
             <button
               type="button"
@@ -528,7 +528,7 @@ export default function AiChatWorkspace({
               {isSending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
             </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 px-1">
+          <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-500 px-1">
             <span>Enter to send · Shift+Enter for new line</span>
             <span>Read-only · {status?.model || 'gemini-2.5-flash'}</span>
           </div>

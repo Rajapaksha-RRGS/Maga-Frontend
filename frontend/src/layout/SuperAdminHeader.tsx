@@ -141,7 +141,7 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
 
   return (
     <>
-    <header className="h-[52px] bg-white dark:bg-obsidian-900 border-b border-violet-100 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none shadow-sm shadow-violet-900/5 dark:shadow-none transition-colors">
+    <header className="h-[56px] bg-white dark:bg-obsidian-900 border-b border-violet-100 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none shadow-sm shadow-violet-900/5 dark:shadow-none transition-colors">
 
       {/* ── Left: Mobile Toggle & Page Context ─────────────────────── */}
       <div className="flex items-center gap-3 min-w-0">

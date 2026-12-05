@@ -118,12 +118,12 @@ function SidebarContent({ onNavClick, isCollapsed = false, onToggleCollapse }: S
       {/* ── Brand Header ─────────────────────────────────────────── */}
       <div
         className={[
-          'flex items-center border-b border-violet-500/15 bg-[#1A0A2E]/60 transition-all',
-          isCollapsed ? 'justify-center py-3 px-2' : 'gap-3 px-3.5 py-3',
+          'h-[56px] flex-shrink-0 flex items-center border-b border-violet-500/15 bg-[#1A0A2E]/60 transition-all',
+          isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5',
         ].join(' ')}
       >
         <div
-          className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-950/30 border border-[#C9A84C]/30 cursor-pointer"
+          className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-950/30 border border-[#C9A84C]/30 cursor-pointer"
           onClick={isCollapsed ? onToggleCollapse : undefined}
           title={isCollapsed ? 'Expand sidebar' : undefined}
         >
@@ -131,11 +131,11 @@ function SidebarContent({ onNavClick, isCollapsed = false, onToggleCollapse }: S
         </div>
 
         {!isCollapsed && (
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-white truncate tracking-tight">
+          <div className="min-w-0 flex-1 flex flex-col justify-center">
+            <p className="text-[13px] font-semibold text-white truncate tracking-tight leading-tight">
               Mäga ERP Head Office
             </p>
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C9A84C] bg-amber-950/80 border border-[#C9A84C]/30 px-1.5 py-0.5 rounded-full mt-0.5">
+            <span className="inline-flex items-center gap-1 self-start text-[10px] font-semibold text-[#C9A84C] bg-amber-950/80 border border-[#C9A84C]/30 px-1.5 py-0.5 rounded-full mt-0.5 leading-none">
               <Crown size={9} className="text-[#C9A84C]" />
               {user?.fullName?.split(' ')[0] || 'Super Admin'}
             </span>

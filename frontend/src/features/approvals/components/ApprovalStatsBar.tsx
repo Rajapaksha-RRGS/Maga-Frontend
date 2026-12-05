@@ -26,90 +26,91 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({
   const eqDays = stats.equipment?.totalDays ?? 0;
   const eqFuel = stats.equipment?.totalFuelLiters ?? 0;
 
+  const pillars = [
+    {
+      key: 'labor',
+      title: 'Labor Attendance',
+      icon: Users,
+      titleColor: 'text-blue-700 dark:text-blue-400',
+      iconColor: 'text-blue-600 dark:text-blue-400',
+      primaryValue: laborAttended,
+      primarySuffix: `/${laborAssigned} active`,
+      leftLabel: 'Normal:',
+      leftValue: `${laborNormal.toFixed(2)}h`,
+      leftValueClass: 'text-slate-900 dark:text-zinc-50',
+      rightLabel: 'OT:',
+      rightValue: `${laborOt.toFixed(2)}h`,
+      rightClass: 'text-amber-700 dark:text-amber-400',
+    },
+    {
+      key: 'operators',
+      title: 'Machine Operators',
+      icon: HardHat,
+      titleColor: 'text-emerald-700 dark:text-emerald-400',
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
+      primaryValue: opDeployed,
+      primarySuffix: `/${opAssigned} deployed`,
+      leftLabel: 'Mapped:',
+      leftValue: String(opMapped),
+      leftValueClass: 'text-emerald-700 dark:text-emerald-400',
+      rightLabel: '',
+      rightValue: opAssigned > 0 ? `${Math.round((opDeployed / opAssigned) * 100)}% deployed` : '—',
+      rightClass: 'text-slate-500 dark:text-zinc-400',
+    },
+    {
+      key: 'equipment',
+      title: 'Plant & Equipment',
+      icon: Truck,
+      titleColor: 'text-orange-700 dark:text-orange-400',
+      iconColor: 'text-orange-600 dark:text-orange-400',
+      primaryValue: eqRunning,
+      primarySuffix: 'units operating',
+      leftLabel: 'Days:',
+      leftValue: `${eqDays.toFixed(1)}d`,
+      leftValueClass: 'text-slate-900 dark:text-zinc-50',
+      rightLabel: 'Fuel:',
+      rightValue: eqFuel > 0 ? `${eqFuel.toFixed(1)}L` : '—',
+      rightClass: 'text-orange-700 dark:text-orange-400',
+    },
+  ];
+
   return (
-    <div className="space-y-3">
-      {/* ── 3 Resource Pillars: Labor | Machine Operators | Equipment ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* 1. Labor Card */}
-        <div className="p-4 rounded-2xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-              <Users size={15} className="text-blue-600 dark:text-blue-400" />
-              <span>Labor Attendance</span>
-            </span>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-              {laborAttended}/{laborAssigned} Active
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 tabular-nums">
-              {laborAttended}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400">workers on site</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-xs font-mono">
-            <span className="text-slate-600 dark:text-zinc-300">
-              Normal: <strong className="text-slate-900 dark:text-zinc-50">{laborNormal.toFixed(2)}h</strong>
-            </span>
-            <span className="text-amber-700 dark:text-amber-400">
-              OT: <strong>{laborOt.toFixed(2)}h</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* 2. Machine Operators Card */}
-        <div className="p-4 rounded-2xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-              <HardHat size={15} className="text-emerald-600 dark:text-emerald-400" />
-              <span>Machine Operators</span>
-            </span>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-              {opDeployed}/{opAssigned} Deployed
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 tabular-nums">
-              {opDeployed}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400">operators checked-in</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-xs font-mono">
-            <span className="text-slate-600 dark:text-zinc-300">
-              Mapped Machines: <strong className="text-emerald-700 dark:text-emerald-400">{opMapped}</strong>
-            </span>
-            <span className="text-slate-400 dark:text-zinc-400">
-              {opAssigned > 0 ? `${Math.round((opDeployed / opAssigned) * 100)}% deployed` : '—'}
-            </span>
-          </div>
-        </div>
-
-        {/* 3. Plant & Equipment Card */}
-        <div className="p-4 rounded-2xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-orange-700 dark:text-orange-400 flex items-center gap-1.5">
-              <Truck size={15} className="text-orange-600 dark:text-orange-400" />
-              <span>Plant & Equipment</span>
-            </span>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-              {eqRunning} Logged
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 tabular-nums">
-              {eqRunning}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400">units operating</span>
-          </div>
-          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-xs font-mono">
-            <span className="text-slate-600 dark:text-zinc-300">
-              Days Logged: <strong className="text-slate-900 dark:text-zinc-50">{eqDays.toFixed(1)}d</strong>
-            </span>
-            <span className="text-orange-700 dark:text-orange-400">
-              Fuel: <strong>{eqFuel > 0 ? `${eqFuel.toFixed(1)}L` : '—'}</strong>
-            </span>
-          </div>
-        </div>
+    <div className="space-y-2.5">
+      {/* ── 3 Compact Resource Pillars: Labor | Machine Operators | Equipment ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {pillars.map((pillar) => {
+          const Icon = pillar.icon;
+          return (
+            <div
+              key={pillar.key}
+              className="px-3.5 py-2.5 rounded-xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 min-w-0 truncate ${pillar.titleColor}`}>
+                  <Icon size={14} className={`flex-shrink-0 ${pillar.iconColor}`} />
+                  <span className="truncate">{pillar.title}</span>
+                </span>
+                <div className="flex items-baseline gap-1 flex-shrink-0">
+                  <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-zinc-50 tabular-nums leading-none">
+                    {pillar.primaryValue}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 whitespace-nowrap">
+                    {pillar.primarySuffix}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-1.5 pt-1.5 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-600 dark:text-zinc-300">
+                  {pillar.leftLabel} <strong className={pillar.leftValueClass}>{pillar.leftValue}</strong>
+                </span>
+                <span className={pillar.rightClass}>
+                  {pillar.rightLabel ? `${pillar.rightLabel} ` : ''}
+                  <strong>{pillar.rightValue}</strong>
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* ── Approval Status Tabs Selector ── */}

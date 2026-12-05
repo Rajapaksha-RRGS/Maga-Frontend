@@ -34,16 +34,15 @@ import {
 function ApprovalsSkeleton() {
   return (
     <div className="space-y-5 animate-pulse">
-      {/* 3 KPI Stats Cards Skeleton */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* ── 3 KPI Stats Cards Skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="p-4 rounded-2xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-3">
+          <div key={i} className="px-3.5 py-2.5 rounded-xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-2">
             <div className="flex justify-between items-center">
-              <div className="h-3.5 bg-slate-200 dark:bg-obsidian-700 rounded w-28" />
-              <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-16" />
+              <div className="h-3 bg-slate-200 dark:bg-obsidian-700 rounded w-28" />
+              <div className="h-4 bg-slate-200 dark:bg-obsidian-700 rounded w-16" />
             </div>
-            <div className="h-7 bg-slate-200 dark:bg-obsidian-700 rounded w-24" />
-            <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-full pt-1" />
+            <div className="h-2.5 bg-slate-100 dark:bg-obsidian-800 rounded w-full pt-1" />
           </div>
         ))}
       </div>

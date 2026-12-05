@@ -31,7 +31,7 @@ export default function AiAssistantDrawer({ open, onClose, theme = 'admin' }: Pr
       />
 
       {/* Slide-over panel */}
-      <div className="relative z-10 w-full max-w-xl h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+      <div className="relative z-10 w-full max-w-xl h-full bg-white dark:bg-obsidian-900 shadow-2xl border-l border-slate-200 dark:border-obsidian-700 flex flex-col">
         <AiChatWorkspace variant="drawer" theme={theme} onClose={onClose} />
       </div>
     </div>

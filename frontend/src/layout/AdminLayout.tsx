@@ -161,12 +161,12 @@ function SidebarContent({ tenantName, onNavClick, isCollapsed = false, onToggleC
       {/* Product / tenant name header */}
       <div
         className={[
-          'flex items-center border-b border-blue-500/15 bg-[#0D2444]/60 transition-all',
-          isCollapsed ? 'justify-center py-3 px-2' : 'gap-3 px-3.5 py-3',
+          'h-[56px] flex-shrink-0 flex items-center border-b border-blue-500/15 bg-[#0D2444]/60 transition-all',
+          isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5',
         ].join(' ')}
       >
         <div
-          className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md shadow-emerald-950/20 border border-emerald-400/30 cursor-pointer"
+          className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md shadow-emerald-950/20 border border-emerald-400/30 cursor-pointer"
           onClick={isCollapsed ? onToggleCollapse : undefined}
           title={isCollapsed ? 'Expand sidebar' : undefined}
         >
@@ -178,11 +178,11 @@ function SidebarContent({ tenantName, onNavClick, isCollapsed = false, onToggleC
         </div>
 
         {!isCollapsed && (
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-white truncate tracking-tight">
+          <div className="min-w-0 flex-1 flex flex-col justify-center">
+            <p className="text-[13px] font-semibold text-white truncate tracking-tight leading-tight">
               {tenantName ?? 'Labour Entry System'}
             </p>
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-1.5 py-0.5 rounded-full mt-0.5">
+            <span className="inline-flex items-center gap-1 self-start text-[10px] font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-1.5 py-0.5 rounded-full mt-0.5 leading-none">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               {user?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
             </span>
