@@ -30,6 +30,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@prisma/client": "^6.4.1",
     "@types/multer": "^2.3.0",
     "bcrypt": "^6.0.0",
