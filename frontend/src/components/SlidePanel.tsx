@@ -50,18 +50,15 @@ export default function SlidePanel({
   const maxWidthClass = size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      style={{ colorScheme: 'light' }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity duration-200"
+        className="fixed inset-0 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs transition-opacity duration-200"
         aria-hidden="true"
         onClick={onClose}
       />
 
-      {/* Clean Light Modal Container */}
+      {/* Modal Container */}
       <div
         ref={panelRef}
         role="dialog"
@@ -69,38 +66,38 @@ export default function SlidePanel({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={[
-          'relative w-full max-h-[90vh] bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-xl z-50',
+          'relative w-full max-h-[90vh] bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 border border-slate-200 dark:border-obsidian-700 rounded-2xl shadow-xl dark:shadow-black/50 z-50',
           'flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 focus:outline-hidden',
           maxWidthClass,
         ].join(' ')}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/80 shrink-0 gap-3">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850 shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
                 {icon}
               </div>
             )}
             <div className="min-w-0">
-              <h2 id={titleId} className="text-base font-semibold text-slate-900 truncate">
+              <h2 id={titleId} className="text-base font-semibold text-slate-900 dark:text-zinc-50 truncate">
                 {title}
               </h2>
-              {subtitle && <p className="text-xs text-slate-600 mt-0.5 truncate">{subtitle}</p>}
+              {subtitle && <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 truncate">{subtitle}</p>}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-200/70 dark:hover:bg-obsidian-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 bg-white">
+        <div className="flex-1 overflow-y-auto px-6 py-5 bg-white dark:bg-obsidian-900">
           {children}
         </div>
       </div>

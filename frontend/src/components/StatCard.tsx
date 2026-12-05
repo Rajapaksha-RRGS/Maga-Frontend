@@ -16,15 +16,15 @@ interface StatCardProps {
 }
 
 const VARIANT_CLASSES = {
-  default: 'bg-white border-slate-200',
-  success: 'bg-green-50 border-green-200',
-  warning: 'bg-amber-50 border-amber-200',
+  default: 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700',
+  success: 'bg-green-50 dark:bg-emerald-500/10 border-green-200 dark:border-emerald-500/30',
+  warning: 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
 } as const;
 
 const VALUE_CLASSES = {
-  default: 'text-slate-900',
-  success: 'text-green-700',
-  warning: 'text-amber-800',
+  default: 'text-slate-900 dark:text-zinc-50',
+  success: 'text-green-700 dark:text-emerald-400',
+  warning: 'text-amber-800 dark:text-amber-400',
 } as const;
 
 export default function StatCard({ label, value, variant = 'default' }: StatCardProps) {
@@ -35,7 +35,7 @@ export default function StatCard({ label, value, variant = 'default' }: StatCard
         VARIANT_CLASSES[variant],
       ].join(' ')}
     >
-      <span className="text-sm text-slate-500">{label}</span>
+      <span className="text-sm text-slate-500 dark:text-zinc-400">{label}</span>
       <span className={['text-3xl font-medium tabular-nums', VALUE_CLASSES[variant]].join(' ')}>
         {value}
       </span>

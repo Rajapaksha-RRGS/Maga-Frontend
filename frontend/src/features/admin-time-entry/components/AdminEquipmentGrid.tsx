@@ -342,22 +342,22 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search machine code, Maga No, name, type…"
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer"
               >
                 <X size={13} />
               </button>
@@ -378,7 +378,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   'px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer',
                   statusFilter === chip.key
                     ? chip.active
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                    : 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                 ].join(' ')}
               >
                 {chip.label}
@@ -400,24 +400,24 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
         {filteredEquipment.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-2">
-            <Tractor size={32} className="mx-auto text-slate-300" />
-            <p className="text-sm font-semibold text-slate-700">
+            <Tractor size={32} className="mx-auto text-slate-300 dark:text-zinc-600" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">
               {equipment.length === 0 ? 'No equipment assigned for this sheet' : 'No matching equipment'}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               Load the previous roster or click &ldquo;+ Add Equipment&rdquo; to select machinery from the site yard.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto min-h-[320px] max-h-[68vh] overflow-y-auto">
+          <div className="overflow-x-auto min-h-[180px] max-h-[62vh] overflow-y-auto">
             <table className="w-full text-xs text-left border-collapse min-w-[1100px]">
-              <thead className="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <thead className="sticky top-0 z-20 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-xs border-b border-slate-200 dark:border-obsidian-700 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
                 <tr>
                   <th className="px-2.5 py-2.5 w-10 text-center">#</th>
-                  <th className="px-3 py-2.5 min-w-[230px] sticky left-0 z-30 bg-slate-100/95 border-r border-slate-200">
+                  <th className="px-3 py-2.5 min-w-[230px] sticky left-0 z-30 bg-slate-100/95 dark:bg-obsidian-800/95 border-r border-slate-200 dark:border-obsidian-700">
                     Equipment / Condition
                   </th>
                   <th className="px-2 py-2.5 w-20 text-center">Unit</th>
@@ -429,7 +429,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   <th className="px-2 py-2.5 w-14 text-right">Del</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {filteredEquipment.map((eq, rowIdx) => {
                   const unit = normalizeRatingUnit(eq.primaryUnit || eq.activeUnit);
                   const qtyVal = getPrimaryValue(eq, unit);
@@ -463,41 +463,41 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                     <tr
                       key={eq.id}
                       className={[
-                        'hover:bg-blue-50/25 transition-colors align-top',
+                        'hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top',
                         isDone
-                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10'
-                          : 'border-l-4 border-l-transparent bg-white',
+                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
+                          : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
                       ].join(' ')}
                     >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400">
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Equipment Identity */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 backdrop-blur-xs border-r border-slate-100">
+                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-slate-900">{eq.code}</span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-zinc-50">{eq.code}</span>
                           <span
                             className={`text-[9px] font-bold px-1.5 py-0.2 rounded border uppercase ${
                               eq.condition === 'WET'
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
+                                : 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
                             }`}
                           >
                             {eq.condition || 'DRY'}
                           </span>
-                          {isDone && <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />}
+                          {isDone && <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
                         </div>
-                        <div className="text-[11px] text-slate-600 font-medium truncate max-w-[215px]">
+                        <div className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium truncate max-w-[215px]">
                           {eq.name}
                         </div>
                         {linkedOps.length > 0 && (
-                          <div className="text-[10px] text-indigo-700 mt-0.5 font-medium">
+                          <div className="text-[10px] text-indigo-700 dark:text-indigo-400 mt-0.5 font-medium">
                             Op: {linkedOps.map((o) => o.callingName).join(', ')}
                           </div>
                         )}
                         {sharedSupNames.length > 0 && (
-                          <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                          <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                             <Users size={10} />
                             <span>Shared w/ {sharedSupNames.join(', ')}</span>
                           </div>
@@ -506,7 +506,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
 
                       {/* Unit */}
                       <td className="px-2 py-2 text-center">
-                        <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 font-mono font-bold text-[11px] text-slate-700">
+                        <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 font-mono font-bold text-[11px] text-slate-700 dark:text-zinc-200">
                           {unit}
                         </span>
                       </td>
@@ -533,14 +533,14 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 filteredEquipment.length
                               )
                             }
-                            className="w-24 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-center text-slate-900 focus:ring-2 focus:ring-blue-600"
+                            className="w-24 px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-600"
                           />
                           {!isDayLocked && unit === 'Hrs' && linkedOpHours > 0 && qtyVal !== linkedOpHours && (
                             <button
                               type="button"
                               onClick={() => updatePrimaryQuantity(eq.id, 'Hrs', linkedOpHours)}
                               title={`Set to operator logged hours (${linkedOpHours}h)`}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 text-[10px] font-bold cursor-pointer"
                             >
                               <Sparkles size={10} />
                               <span>{linkedOpHours}h</span>
@@ -559,7 +559,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                   'px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors',
                                   qtyVal === p.val
                                     ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                                    : 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                                 ].join(' ')}
                               >
                                 {p.label}
@@ -587,10 +587,10 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                   )
                                 }
                                 placeholder="Start km"
-                                className="w-16 px-1.5 py-1 rounded border border-slate-200 text-[11px] font-mono text-center"
+                                className="w-16 px-1.5 py-1 rounded border border-slate-200 dark:border-obsidian-700 text-[11px] font-mono text-center"
                                 title="Start Mileage"
                               />
-                              <span className="text-slate-400">→</span>
+                              <span className="text-slate-400 dark:text-zinc-400">→</span>
                               <input
                                 type="number"
                                 step="1"
@@ -605,13 +605,13 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 }
                                 placeholder="End km"
                                 className={`w-16 px-1.5 py-1 rounded border text-[11px] font-mono text-center ${
-                                  isMileageInvalid ? 'border-red-500 bg-red-50' : 'border-slate-200'
+                                  isMileageInvalid ? 'border-red-500 bg-red-50 dark:bg-red-500/10' : 'border-slate-200 dark:border-obsidian-700'
                                 }`}
                                 title="End Mileage"
                               />
                             </div>
                             {isMileageInvalid && (
-                              <span className="text-[10px] text-red-600 font-semibold flex items-center gap-0.5">
+                              <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold flex items-center gap-0.5">
                                 <AlertTriangle size={10} /> End &lt; Start
                               </span>
                             )}
@@ -632,10 +632,10 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                   )
                                 }
                                 placeholder="Start"
-                                className="w-16 px-1.5 py-1 rounded border border-slate-200 text-[11px] font-mono text-center"
+                                className="w-16 px-1.5 py-1 rounded border border-slate-200 dark:border-obsidian-700 text-[11px] font-mono text-center"
                                 title="Start Meter"
                               />
-                              <span className="text-slate-400">→</span>
+                              <span className="text-slate-400 dark:text-zinc-400">→</span>
                               <input
                                 type="number"
                                 step="0.1"
@@ -650,7 +650,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 }
                                 placeholder="End"
                                 className={`w-16 px-1.5 py-1 rounded border text-[11px] font-mono text-center ${
-                                  isMeterInvalid ? 'border-red-500 bg-red-50' : 'border-slate-200'
+                                  isMeterInvalid ? 'border-red-500 bg-red-50 dark:bg-red-500/10' : 'border-slate-200 dark:border-obsidian-700'
                                 }`}
                                 title="End Meter"
                               />
@@ -659,13 +659,13 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                               <button
                                 type="button"
                                 onClick={() => updateMeterReadings(eq.id, handoverMeter, eq.endMeter || handoverMeter)}
-                                className="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                               >
                                 Use prev meter ({handoverMeter})
                               </button>
                             )}
                             {isMeterInvalid && (
-                              <span className="text-[10px] text-red-600 font-semibold flex items-center gap-0.5">
+                              <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold flex items-center gap-0.5">
                                 <AlertTriangle size={10} /> End &lt; Start
                               </span>
                             )}
@@ -701,7 +701,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                               filteredEquipment.length
                             )
                           }
-                          className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-center text-slate-900"
+                          className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50"
                         />
                       </td>
 
@@ -733,13 +733,13 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                     utilization: parseFloat(e.target.value) || 0,
                                   })
                                 }
-                                className="w-20 px-1.5 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-center text-slate-900"
+                                className="w-20 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50"
                               />
                               {!isDayLocked && (
                                 <button
                                   type="button"
                                   onClick={() => removeActivitySplit(eq.id, sp.id)}
-                                  className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                                  className="p-1 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
                                 >
                                   <X size={13} />
                                 </button>
@@ -752,8 +752,8 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                               <span
                                 className={`text-[10px] font-mono font-bold ${
                                   Math.abs(splitSum - qtyVal) < 0.00001
-                                    ? 'text-emerald-700'
-                                    : 'text-amber-700'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-amber-700 dark:text-amber-400'
                                 }`}
                               >
                                 {fmtQty(splitSum)} / {fmtQty(qtyVal)} {unit}
@@ -763,7 +763,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                               <button
                                 type="button"
                                 onClick={() => addActivitySplit(eq.id, unit)}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-0.5 rounded-lg cursor-pointer ml-auto"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-500/15 px-2 py-0.5 rounded-lg cursor-pointer ml-auto"
                               >
                                 <Plus size={12} />
                                 <span>{splits.length === 0 ? 'Add Activity' : 'Split'}</span>
@@ -788,7 +788,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                             );
                           }}
                           placeholder="Remarks…"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </td>
 
@@ -799,7 +799,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                             type="button"
                             onClick={() => requestRemove(eq)}
                             title="Remove equipment from sheet"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                           >
                             <Trash2 size={13} />
                           </button>

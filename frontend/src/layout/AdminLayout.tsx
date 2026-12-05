@@ -373,12 +373,12 @@ export default function AdminLayout() {
   }, []);
 
   return (
-    <div className="flex h-screen h-[100dvh] overflow-hidden bg-slate-50 print:block print:h-auto print:overflow-visible print:bg-white">
+    <div className="flex h-screen h-[100dvh] overflow-hidden bg-slate-50 dark:bg-obsidian-950 text-slate-900 dark:text-zinc-50 transition-colors print:block print:h-auto print:overflow-visible print:bg-white print:text-slate-900">
 
       {/* ── Desktop sidebar (fixed full screen height on md+) ────────────────── */}
       <aside
         className={[
-          'hidden md:flex md:flex-col h-full bg-gradient-to-b from-[#091D36] via-[#07172B] to-[#051120] border-r border-blue-500/20 shadow-xl flex-shrink-0 text-slate-100 z-20 select-none transition-all duration-300 ease-in-out overscroll-contain print:hidden',
+          'hidden md:flex md:flex-col h-full bg-gradient-to-b from-[#091D36] via-[#07172B] to-[#051120] dark:from-[#121215] dark:via-[#0D0D10] dark:to-[#09090B] border-r border-blue-500/20 dark:border-obsidian-700 shadow-xl flex-shrink-0 text-slate-100 z-20 select-none transition-all duration-300 ease-in-out overscroll-contain print:hidden',
           isCollapsed ? 'md:w-[68px]' : 'md:w-[210px]',
         ].join(' ')}
         aria-label="Admin sidebar"

@@ -71,7 +71,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Date" align="center" />,
         meta: {
           thClass: 'px-3.5 py-3 text-center whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 text-center text-slate-600 font-medium whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 text-center text-slate-600 dark:text-zinc-300 font-medium whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -83,8 +83,8 @@ export default function RunningChartTable({ data }: Props) {
           tdClass: 'px-3.5 py-2.5 whitespace-nowrap',
         },
         cell: ({ getValue }) => (
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-            <UserCheck size={14} className="text-blue-600 flex-shrink-0" />
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-zinc-100">
+            <UserCheck size={14} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
             <span>{getValue<string>()}</span>
           </span>
         ),
@@ -97,7 +97,7 @@ export default function RunningChartTable({ data }: Props) {
           tdClass: 'px-3.5 py-2.5 whitespace-nowrap',
         },
         cell: ({ getValue }) => (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-obsidian-700">
             {getValue<string>()}
           </span>
         ),
@@ -107,13 +107,13 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Calling Name" />,
         meta: {
           thClass: 'px-3.5 py-3 whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 font-medium text-slate-900 dark:text-zinc-50 whitespace-nowrap',
         },
         cell: ({ row }) => (
           <div>
             <div>{row.original.callingName}</div>
             {row.original.tradeGroup && (
-              <div className="text-[11px] text-slate-400 font-normal">{row.original.tradeGroup}</div>
+              <div className="text-[11px] text-slate-400 dark:text-zinc-400 font-normal">{row.original.tradeGroup}</div>
             )}
           </div>
         ),
@@ -123,7 +123,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Business Partner" />,
         meta: {
           thClass: 'px-3.5 py-3 whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 text-slate-500 whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 text-slate-500 dark:text-zinc-400 whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -132,7 +132,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="In Time" align="center" />,
         meta: {
           thClass: 'px-3 py-3 text-center whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-center text-slate-700 font-mono text-xs whitespace-nowrap',
+          tdClass: 'px-3 py-2.5 text-center text-slate-700 dark:text-zinc-200 font-mono text-xs whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -141,7 +141,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Out Time" align="center" />,
         meta: {
           thClass: 'px-3 py-3 text-center whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-center text-slate-700 font-mono text-xs whitespace-nowrap',
+          tdClass: 'px-3 py-2.5 text-center text-slate-700 dark:text-zinc-200 font-mono text-xs whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -150,7 +150,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Work Hrs" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-medium text-slate-700 tabular-nums whitespace-nowrap',
+          tdClass: 'px-3 py-2.5 text-right font-medium text-slate-700 dark:text-zinc-200 tabular-nums whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<number>().toFixed(1),
       },
@@ -164,11 +164,11 @@ export default function RunningChartTable({ data }: Props) {
         cell: ({ getValue }) => {
           const val = getValue<number>();
           return val > 0 ? (
-            <span className="font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded-md">
+            <span className="font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 px-1.5 py-0.5 rounded-md">
               +{val.toFixed(1)}h
             </span>
           ) : (
-            <span className="text-slate-400">0.0</span>
+            <span className="text-slate-400 dark:text-zinc-400">0.0</span>
           );
         },
       },
@@ -177,7 +177,7 @@ export default function RunningChartTable({ data }: Props) {
         header: ({ column }) => <SortableHeader column={column} label="Total Hrs" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap',
+          tdClass: 'px-3 py-2.5 text-right font-semibold text-slate-900 dark:text-zinc-50 tabular-nums whitespace-nowrap',
         },
         cell: ({ row }) => {
           const r = row.original;
@@ -191,7 +191,7 @@ export default function RunningChartTable({ data }: Props) {
             >
               <div>{r.totalHours.toFixed(1)}</div>
               {r.breakHours && r.breakHours > 0 ? (
-                <div className="text-[10px] text-slate-400 font-normal">-{r.breakHours.toFixed(1)}h brk</div>
+                <div className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">-{r.breakHours.toFixed(1)}h brk</div>
               ) : null}
             </div>
           );
@@ -209,18 +209,18 @@ export default function RunningChartTable({ data }: Props) {
         cell: ({ row }) => {
           const acts = row.original.activities;
           if (!acts || acts.length === 0) {
-            return <span className="text-slate-400 text-xs">—</span>;
+            return <span className="text-slate-400 dark:text-zinc-400 text-xs">—</span>;
           }
           return (
             <div className="flex flex-wrap gap-1.5">
               {acts.map((act, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50/80 text-blue-800 border border-blue-200/60"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50/80 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-200/60 dark:border-blue-500/30"
                   title={act.description || act.code}
                 >
                   <span className="font-mono">{act.code}</span>
-                  <span className="font-semibold text-blue-900 bg-blue-100/80 px-1 rounded">
+                  <span className="font-semibold text-blue-900 dark:text-blue-200 bg-blue-100/80 dark:bg-blue-500/20 px-1 rounded">
                     {act.hours.toFixed(1)}h
                   </span>
                 </span>
@@ -258,45 +258,45 @@ export default function RunningChartTable({ data }: Props) {
     <div className="flex flex-col gap-4">
       {/* Metric Cards Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Users size={14} className="text-slate-400" /> Total Records
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Users size={14} className="text-slate-400 dark:text-zinc-400" /> Total Records
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
+          <span className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {totals.totalRecords.toLocaleString()}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
             <Clock size={14} className="text-blue-500" /> Work Hours
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
+          <span className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {totals.totalWorkHours.toFixed(1)}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-amber-700 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/40 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
             <Timer size={14} className="text-amber-500" /> Overtime Hours
           </span>
-          <span className="text-xl font-semibold text-amber-900 tabular-nums">
+          <span className="text-xl font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
             {totals.totalOtHours.toFixed(1)}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-emerald-200 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
-            <Layers size={14} className="text-emerald-600" /> Total Hours
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300 uppercase tracking-wide flex items-center gap-1.5">
+            <Layers size={14} className="text-emerald-600 dark:text-emerald-400" /> Total Hours
           </span>
-          <span className="text-xl font-semibold text-emerald-950 tabular-nums">
+          <span className="text-xl font-semibold text-emerald-950 dark:text-emerald-200 tabular-nums">
             {totals.totalHours.toFixed(1)}
           </span>
         </div>
       </div>
 
       {/* Main Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+      <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 overflow-hidden shadow-2xs">
         <ReportTableToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
@@ -315,7 +315,7 @@ export default function RunningChartTable({ data }: Props) {
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
-                  className="bg-slate-50/90 border-b border-slate-200 text-slate-600 font-medium"
+                  className="bg-slate-50/90 dark:bg-obsidian-850/90 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-medium"
                 >
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as { thClass?: string } | undefined;
@@ -330,10 +330,10 @@ export default function RunningChartTable({ data }: Props) {
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-400 dark:text-zinc-400">
                     {items.length === 0 ? (
                       'No running chart records found for the selected criteria.'
                     ) : (
@@ -342,7 +342,7 @@ export default function RunningChartTable({ data }: Props) {
                         <button
                           type="button"
                           onClick={() => handleSearchChange('')}
-                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                         >
                           Clear search
                         </button>
@@ -352,7 +352,7 @@ export default function RunningChartTable({ data }: Props) {
                 </tr>
               ) : (
                 pageRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-obsidian-800/70 transition-colors">
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as { tdClass?: string } | undefined;
                       return (
@@ -367,17 +367,17 @@ export default function RunningChartTable({ data }: Props) {
             </tbody>
             {items.length > 0 && (
               <tfoot>
-                <tr className="bg-slate-100/90 border-t-2 border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm">
-                  <td colSpan={7} className="px-4 py-3 text-right uppercase tracking-wider text-slate-600">
+                <tr className="bg-slate-100/90 dark:bg-obsidian-800/90 border-t-2 border-slate-300 dark:border-obsidian-700 text-slate-800 dark:text-zinc-100 font-semibold text-xs sm:text-sm">
+                  <td colSpan={7} className="px-4 py-3 text-right uppercase tracking-wider text-slate-600 dark:text-zinc-300">
                     Grand Totals ({items.length.toLocaleString()} Records):
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-slate-900">
+                  <td className="px-3 py-3 text-right tabular-nums text-slate-900 dark:text-zinc-50">
                     {totals.totalWorkHours.toFixed(1)}
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-amber-800">
+                  <td className="px-3 py-3 text-right tabular-nums text-amber-800 dark:text-amber-300">
                     +{totals.totalOtHours.toFixed(1)}
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-blue-900">
+                  <td className="px-3 py-3 text-right tabular-nums text-blue-900 dark:text-blue-200">
                     {totals.totalHours.toFixed(1)}
                   </td>
                   <td className="px-4 py-3"></td>

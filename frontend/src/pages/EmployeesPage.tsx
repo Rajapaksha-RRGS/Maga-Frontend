@@ -330,7 +330,7 @@ export default function EmployeesPage() {
   return (
     <div
       className={[
-        'bg-[#F7F8FA] w-full',
+        'bg-[#F7F8FA] dark:bg-obsidian-950 w-full min-h-full',
         importModalOpen
           ? 'h-full max-h-full flex-1 flex flex-col min-h-0 p-2 md:p-3 overflow-hidden box-border overscroll-none'
           : 'min-h-full px-4 md:px-6 py-5',
@@ -378,10 +378,10 @@ export default function EmployeesPage() {
 
           {/* Prerequisite banner: If no business partners exist */}
           {!loadingPartners && registeredPartners.length === 0 && (
-            <div className="p-4 mb-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+            <div className="p-4 mb-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
               <div>
-                <h2 className="text-sm font-semibold text-amber-900">No Business Partners Registered</h2>
-                <p className="text-xs text-amber-800 mt-0.5">
+                <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">No Business Partners Registered</h2>
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
                   Employees must be linked to a registered business partner. Please register at least one business partner before adding employees.
                 </p>
               </div>
@@ -398,7 +398,7 @@ export default function EmployeesPage() {
           <div
             role="tablist"
             aria-label="Employee management views"
-            className="flex items-center gap-1 border-b border-slate-200 mb-4"
+            className="flex items-center gap-1 border-b border-slate-200 dark:border-obsidian-700 mb-4"
           >
             <button
               type="button"
@@ -408,8 +408,8 @@ export default function EmployeesPage() {
               className={[
                 'inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px',
                 activeTab === 'workforce'
-                  ? 'border-blue-700 text-blue-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+                  ? 'border-blue-700 text-blue-700 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:border-slate-300',
               ].join(' ')}
             >
               <Users size={16} />
@@ -417,7 +417,7 @@ export default function EmployeesPage() {
               <span
                 className={[
                   'text-[11px] font-semibold px-2 py-0.5 rounded-full',
-                  activeTab === 'workforce' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600',
+                  activeTab === 'workforce' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400' : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300',
                 ].join(' ')}
               >
                 {employees.length}
@@ -431,8 +431,8 @@ export default function EmployeesPage() {
               className={[
                 'inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px',
                 activeTab === 'transfers'
-                  ? 'border-blue-700 text-blue-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+                  ? 'border-blue-700 text-blue-700 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:border-slate-300',
               ].join(' ')}
             >
               <ArrowRightLeft size={16} />
@@ -442,8 +442,8 @@ export default function EmployeesPage() {
                   className={[
                     'text-[11px] font-semibold px-2 py-0.5 rounded-full',
                     pendingTransfers.length > 0
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                      : 'bg-sky-100 text-sky-800',
+                      ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40'
+                      : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300',
                   ].join(' ')}
                 >
                   {pendingTransfers.length + outboundTransfers.length}
@@ -456,9 +456,9 @@ export default function EmployeesPage() {
             <>
               {/* Compact Action-Required Strip when inbound releases are pending */}
               {pendingTransfers.length > 0 && (
-                <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 text-amber-900 font-medium">
-                    <ArrowRightLeft size={15} className="text-amber-700 flex-shrink-0" />
+                <div className="mb-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-medium">
+                    <ArrowRightLeft size={15} className="text-amber-700 dark:text-amber-400 flex-shrink-0" />
                     <span>
                       <strong>{pendingTransfers.length}</strong> inter-site release request
                       {pendingTransfers.length !== 1 ? 's' : ''} awaiting your approval.
@@ -478,7 +478,7 @@ export default function EmployeesPage() {
               {error && !isLoading && (
                 <div
                   role="alert"
-                  className="bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg mb-4 flex items-center justify-between"
+                  className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-300 text-sm px-4 py-3 rounded-lg mb-4 flex items-center justify-between"
                 >
                   <span>{error}</span>
                   <button
@@ -519,12 +519,12 @@ export default function EmployeesPage() {
               {/* Active Filter Chips (Recognition rather than recall) */}
               {(search || tradeGroupFilter || statusFilter) && (
                 <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
-                  <span className="text-slate-600 font-medium">Active filters:</span>
+                  <span className="text-slate-600 dark:text-zinc-300 font-medium">Active filters:</span>
                   {search && (
                     <button
                       type="button"
                       onClick={() => setSearch('')}
-                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 px-2.5 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
                     >
                       <span>Search: "{search}"</span>
                       <X size={12} />
@@ -534,7 +534,7 @@ export default function EmployeesPage() {
                     <button
                       type="button"
                       onClick={() => setTradeGroupFilter('')}
-                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 px-2.5 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
                     >
                       <span>Trade: {tradeGroupFilter}</span>
                       <X size={12} />
@@ -544,7 +544,7 @@ export default function EmployeesPage() {
                     <button
                       type="button"
                       onClick={() => setStatusFilter('')}
-                      className="inline-flex items-center gap-1 bg-white border border-slate-300 text-slate-700 px-2.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer capitalize"
+                      className="inline-flex items-center gap-1 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 px-2.5 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer capitalize"
                     >
                       <span>Status: {statusFilter}</span>
                       <X size={12} />
@@ -555,7 +555,7 @@ export default function EmployeesPage() {
 
               {/* Loading */}
               {isLoading && (
-                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+                <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm py-6">
                   <ConstructionLottieLoader
                     text="Loading employees"
                     subtext="Fetching site workforce and rate details..."
@@ -567,13 +567,13 @@ export default function EmployeesPage() {
 
               {/* Empty States (Differentiated: No data vs No filter match) */}
               {!isLoading && employees.length === 0 && (
-                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm p-6 text-center">
                   <EmptyState message="No employees enrolled on this site yet." />
                   <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
                     <button
                       type="button"
                       onClick={() => setIsDirectRegisterModalOpen(true)}
-                      className="inline-flex items-center gap-2 bg-white border border-emerald-600 text-emerald-800 font-medium text-xs rounded-lg px-3.5 min-h-[44px] hover:bg-emerald-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 bg-white dark:bg-obsidian-900 border border-emerald-600 text-emerald-800 dark:text-emerald-300 font-medium text-xs rounded-lg px-3.5 min-h-[44px] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 cursor-pointer"
                     >
                       <UserPlus size={14} />
                       <span>Direct Site Register</span>
@@ -591,7 +591,7 @@ export default function EmployeesPage() {
               )}
 
               {!isLoading && employees.length > 0 && filteredEmployees.length === 0 && (
-                <div className="md:hidden bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                <div className="md:hidden bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm p-6 text-center">
                   <EmptyState message="No employees match your current search or filters." />
                   <button
                     type="button"
@@ -599,7 +599,7 @@ export default function EmployeesPage() {
                       setSearch('');
                       clearFilters();
                     }}
-                    className="inline-flex items-center gap-1.5 mt-1 px-4 min-h-[44px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 mt-1 px-4 min-h-[44px] rounded-lg bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-800 dark:text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <RotateCcw size={14} />
                     <span>Reset Search &amp; Filters</span>
@@ -641,7 +641,7 @@ export default function EmployeesPage() {
 
               {/* Result count (WCAG AA compliant contrast) */}
               {!isLoading && filteredEmployees.length > 0 && (
-                <p className="text-xs text-slate-600 mt-3 font-medium">
+                <p className="text-xs text-slate-600 dark:text-zinc-300 mt-3 font-medium">
                   Showing {filteredEmployees.length} of {employees.length} employee
                   {employees.length !== 1 ? 's' : ''}
                 </p>
@@ -651,7 +651,7 @@ export default function EmployeesPage() {
             <div className="space-y-5">
               {/* Empty state when no transfers exist */}
               {pendingTransfers.length === 0 && outboundTransfers.length === 0 && (
-                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6 text-center">
+                <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm p-6 text-center">
                   <EmptyState
                     icon={<ArrowRightLeft size={32} />}
                     message="No pending inbound or outbound transfer requests."
@@ -661,13 +661,13 @@ export default function EmployeesPage() {
 
               {/* 2-Way Handshake: Inbound Release Requests Banner (Action Required) */}
               {pendingTransfers.length > 0 && (
-                <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-xs animate-in fade-in">
+                <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-xl p-4 shadow-xs animate-in fade-in">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2 text-amber-900 font-bold text-xs sm:text-sm">
-                      <ArrowRightLeft size={16} className="text-amber-700" />
+                    <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold text-xs sm:text-sm">
+                      <ArrowRightLeft size={16} className="text-amber-700 dark:text-amber-400" />
                       <span>Pending Inter-Site Release Requests ({pendingTransfers.length})</span>
                     </div>
-                    <span className="text-[11px] font-medium text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                    <span className="text-[11px] font-medium text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-500/40">
                       2-Way Handshake Release Required
                     </span>
                   </div>
@@ -675,30 +675,30 @@ export default function EmployeesPage() {
                     {pendingTransfers.map((req) => (
                       <div
                         key={req.id}
-                        className="bg-white p-3.5 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        className="bg-white dark:bg-obsidian-900 p-3.5 rounded-lg border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                       >
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-slate-900">{req.corporateEmployee?.fullName}</span>
-                            <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
+                            <span className="font-bold text-slate-900 dark:text-zinc-50">{req.corporateEmployee?.fullName}</span>
+                            <span className="font-mono text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-obsidian-800 px-1.5 py-0.5 rounded text-[11px]">
                               {req.corporateEmployee?.employeeCode}
                             </span>
-                            <span className="text-slate-600 font-medium">
+                            <span className="text-slate-600 dark:text-zinc-300 font-medium">
                               ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
                             </span>
                           </div>
-                          <div className="text-slate-600 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                          <div className="text-slate-600 dark:text-zinc-300 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
                             <span>Requested by Project:</span>
-                            <span className="font-semibold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                            <span className="font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-500/30">
                               {req.toProject?.projectName || req.toProject?.projectCode}
                             </span>
                             {req.startDate && (
-                              <span className="text-slate-600 flex items-center gap-1 ml-1">
+                              <span className="text-slate-600 dark:text-zinc-300 flex items-center gap-1 ml-1">
                                 <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
                               </span>
                             )}
                             {req.remarks && (
-                              <span className="italic text-slate-600 ml-1">
+                              <span className="italic text-slate-600 dark:text-zinc-300 ml-1">
                                 — "{req.remarks}"
                               </span>
                             )}
@@ -709,7 +709,7 @@ export default function EmployeesPage() {
                             type="button"
                             onClick={() => openRejectModal(req, false)}
                             disabled={isProcessingTransfer}
-                            className="flex-1 sm:flex-initial px-3.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium cursor-pointer transition-colors"
+                            className="flex-1 sm:flex-initial px-3.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-xs font-medium cursor-pointer transition-colors"
                           >
                             Reject
                           </button>
@@ -731,13 +731,13 @@ export default function EmployeesPage() {
 
               {/* 2-Way Handshake: Outbound Transfer Requests Banner (Awaiting Source Site Release) */}
               {outboundTransfers.length > 0 && (
-                <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-xs animate-in fade-in">
+                <div className="bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 rounded-xl p-4 shadow-xs animate-in fade-in">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2 text-sky-900 font-bold text-xs sm:text-sm">
-                      <Clock size={16} className="text-sky-700" />
+                    <div className="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold text-xs sm:text-sm">
+                      <Clock size={16} className="text-sky-700 dark:text-sky-400" />
                       <span>Transfers Requested by This Site ({outboundTransfers.length})</span>
                     </div>
-                    <span className="text-[11px] font-medium text-sky-900 bg-sky-100 px-2.5 py-0.5 rounded-full border border-sky-300">
+                    <span className="text-[11px] font-medium text-sky-900 dark:text-sky-300 bg-sky-100 dark:bg-sky-500/20 px-2.5 py-0.5 rounded-full border border-sky-300 dark:border-sky-500/30">
                       Awaiting Source Site Release
                     </span>
                   </div>
@@ -745,37 +745,37 @@ export default function EmployeesPage() {
                     {outboundTransfers.map((req) => (
                       <div
                         key={req.id}
-                        className="bg-white p-3.5 rounded-lg border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        className="bg-white dark:bg-obsidian-900 p-3.5 rounded-lg border border-sky-200 dark:border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                       >
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-slate-900">{req.corporateEmployee?.fullName}</span>
-                            <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
+                            <span className="font-bold text-slate-900 dark:text-zinc-50">{req.corporateEmployee?.fullName}</span>
+                            <span className="font-mono text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-obsidian-800 px-1.5 py-0.5 rounded text-[11px]">
                               {req.corporateEmployee?.employeeCode}
                             </span>
-                            <span className="text-slate-600 font-medium">
+                            <span className="text-slate-600 dark:text-zinc-300 font-medium">
                               ({req.corporateEmployee?.tradeGroup?.name || 'General Labour'})
                             </span>
                           </div>
-                          <div className="text-slate-600 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                          <div className="text-slate-600 dark:text-zinc-300 text-[11px] mt-1.5 flex items-center gap-1.5 flex-wrap">
                             <span>Current Station:</span>
-                            <span className="font-semibold text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                            <span className="font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-500/30">
                               {req.fromProject?.projectName || req.fromProject?.projectCode || 'Central Depot'}
                             </span>
                             {req.startDate && (
-                              <span className="text-slate-600 flex items-center gap-1 ml-1">
+                              <span className="text-slate-600 dark:text-zinc-300 flex items-center gap-1 ml-1">
                                 <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
                               </span>
                             )}
                             {req.remarks && (
-                              <span className="italic text-slate-600 ml-1">
+                              <span className="italic text-slate-600 dark:text-zinc-300 ml-1">
                                 — "{req.remarks}"
                               </span>
                             )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 self-stretch sm:self-auto flex-shrink-0 justify-between sm:justify-end">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1.5 rounded-md font-medium">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 px-2.5 py-1.5 rounded-md font-medium">
                             <Clock size={12} />
                             <span>Pending Release by Station</span>
                           </span>
@@ -784,7 +784,7 @@ export default function EmployeesPage() {
                             onClick={() => openRejectModal(req, true)}
                             disabled={isProcessingTransfer}
                             title="Cancel this request"
-                            className="px-3.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 hover:text-red-700 hover:bg-red-50 hover:border-red-300 text-xs font-medium cursor-pointer transition-colors"
+                            className="px-3.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/15 hover:border-red-300 text-xs font-medium cursor-pointer transition-colors"
                           >
                             Cancel
                           </button>
@@ -827,17 +827,17 @@ export default function EmployeesPage() {
           aria-labelledby="release-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
         >
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2 text-slate-900">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
+          <div className="bg-white dark:bg-obsidian-900 rounded-xl shadow-xl border border-slate-200 dark:border-obsidian-700 w-full max-w-lg p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-obsidian-700 pb-3">
+              <div className="flex items-center gap-2 text-slate-900 dark:text-zinc-50">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-400">
                   <ArrowRightLeft size={16} />
                 </div>
                 <div>
-                  <h3 id="release-modal-title" className="text-sm font-bold text-slate-900">
+                  <h3 id="release-modal-title" className="text-sm font-bold text-slate-900 dark:text-zinc-50">
                     Confirm Personnel Release
                   </h3>
-                  <p className="text-[11px] text-slate-500">MAGA Inter-Site Handshake Approval &amp; Auto-Transfer</p>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">MAGA Inter-Site Handshake Approval &amp; Auto-Transfer</p>
                 </div>
               </div>
               <button
@@ -845,44 +845,44 @@ export default function EmployeesPage() {
                 aria-label="Close modal"
                 disabled={isProcessingTransfer}
                 onClick={() => setReleasingTransfer(null)}
-                className="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg p-2 transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                className="text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg p-2 transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Personnel Summary Card */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
+            <div className="p-3 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-lg space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-slate-900 text-sm">
+                  <span className="font-bold text-slate-900 dark:text-zinc-50 text-sm">
                     {releasingTransfer.corporateEmployee?.fullName}
                   </span>
-                  <span className="ml-2 font-mono text-[11px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
+                  <span className="ml-2 font-mono text-[11px] bg-slate-200 dark:bg-obsidian-700 text-slate-700 dark:text-zinc-200 px-1.5 py-0.5 rounded">
                     {releasingTransfer.corporateEmployee?.employeeCode}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-500/20 px-2 py-0.5 rounded-full">
                   {releasingTransfer.corporateEmployee?.tradeGroup?.name || 'General Labour'}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-600 flex items-center gap-1.5 pt-1 border-t border-slate-200">
-                <Building2 size={13} className="text-slate-500 flex-shrink-0" />
+              <div className="text-[11px] text-slate-600 dark:text-zinc-300 flex items-center gap-1.5 pt-1 border-t border-slate-200 dark:border-obsidian-700">
+                <Building2 size={13} className="text-slate-500 dark:text-zinc-400 flex-shrink-0" />
                 <span>Destination Project:</span>
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-slate-800 dark:text-zinc-100">
                   {releasingTransfer.toProject?.projectName || releasingTransfer.toProject?.projectCode}
                 </span>
               </div>
             </div>
 
             {/* Requested Mobilization Date (Read-only Badge) */}
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg text-xs space-y-1">
+            <div className="p-3 bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg text-xs space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-amber-900 font-semibold flex items-center gap-1">
-                  <Clock size={12} className="text-amber-600" />
+                <span className="text-amber-900 dark:text-amber-200 font-semibold flex items-center gap-1">
+                  <Clock size={12} className="text-amber-600 dark:text-amber-400" />
                   Requested Mobilization Date (ඉල්ලූ දිනය):
                 </span>
-                <span className="font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
+                <span className="font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-500/40">
                   {releasingTransfer.startDate
                     ? new Date(releasingTransfer.startDate).toLocaleDateString('en-GB', {
                         day: '2-digit',
@@ -893,7 +893,7 @@ export default function EmployeesPage() {
                 </span>
               </div>
               {releasingTransfer.remarks && (
-                <p className="text-[11px] text-amber-800 italic pt-1">
+                <p className="text-[11px] text-amber-800 dark:text-amber-300 italic pt-1">
                   Scope / Justification: "{releasingTransfer.remarks}"
                 </p>
               )}
@@ -902,7 +902,7 @@ export default function EmployeesPage() {
             {/* Releasing PM Inputs (Actual Release Date & Remarks) */}
             <div className="space-y-3 pt-1">
               <div>
-                <label className="block text-xs font-semibold text-slate-800 mb-1">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-100 mb-1">
                   Actual Effective Release Date (ඔබට සැබවින්ම මුදාහළ හැකි දිනය) *
                 </label>
                 <div className="relative">
@@ -910,16 +910,16 @@ export default function EmployeesPage() {
                     type="date"
                     value={effectiveReleaseDate}
                     onChange={(e) => setEffectiveReleaseDate(e.target.value)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-blue-600 bg-white font-medium"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-2 focus:ring-blue-600 bg-white dark:bg-obsidian-900 font-medium"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
                   * If ongoing site casting or works delay release, adjust this date. The worker will be auto-transferred effective on this date.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-800 mb-1">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-100 mb-1">
                   Release / Handover Remarks (සටහන් / Gate Pass විස්තර):
                 </label>
                 <input
@@ -927,18 +927,18 @@ export default function EmployeesPage() {
                   placeholder="e.g. Released after slab casting. Gate pass #GP-891 issued."
                   value={releaseRemarks}
                   onChange={(e) => setReleaseRemarks(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-blue-600 bg-white"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-2 focus:ring-blue-600 bg-white dark:bg-obsidian-900"
                 />
               </div>
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-obsidian-700">
               <button
                 type="button"
                 disabled={isProcessingTransfer}
                 onClick={() => setReleasingTransfer(null)}
-                className="px-4 min-h-[44px] rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="px-4 min-h-[44px] rounded-lg border border-slate-300 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors cursor-pointer"
               >
                 Cancel
               </button>

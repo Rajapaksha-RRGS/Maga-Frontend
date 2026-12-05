@@ -170,7 +170,7 @@ export default function TransferReviewPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-slate-800 font-sans antialiased flex flex-col justify-between py-6 px-4 sm:px-6">
+    <div className="min-h-screen bg-[#F4F6F9] dark:bg-obsidian-950 text-slate-800 dark:text-zinc-100 font-sans antialiased flex flex-col justify-between py-6 px-4 sm:px-6">
       <div className="max-w-xl w-full mx-auto space-y-4">
         {/* MAGA Corporate Banner Header */}
         <div className="bg-gradient-to-r from-[#002B49] via-[#00223A] to-[#001728] text-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-700/60">
@@ -184,7 +184,7 @@ export default function TransferReviewPage() {
                 MAGA Engineering (Pvt) Ltd
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold tracking-wide bg-amber-400/15 text-amber-300 border border-amber-400/30">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold tracking-wide bg-amber-400/15 text-amber-300 border border-amber-400/30 dark:border-amber-500/30">
               <ShieldCheck size={13} className="text-amber-400" />
               <span>1-Click Authorization</span>
             </span>
@@ -201,22 +201,22 @@ export default function TransferReviewPage() {
 
         {/* Loading Screen */}
         {isLoading && (
-          <div className="bg-white rounded-2xl p-10 text-center shadow-xs border border-slate-200/80">
-            <Loader2 size={30} className="animate-spin text-blue-700 mx-auto mb-3" />
-            <p className="text-xs font-semibold text-slate-700 tracking-tight">Verifying authorization token…</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Connecting to MAGA mobilization ledger</p>
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl p-10 text-center shadow-xs border border-slate-200/80 dark:border-obsidian-700">
+            <Loader2 size={30} className="animate-spin text-blue-700 dark:text-blue-400 mx-auto mb-3" />
+            <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200 tracking-tight">Verifying authorization token…</p>
+            <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">Connecting to MAGA mobilization ledger</p>
           </div>
         )}
 
         {/* Error Screen */}
         {!isLoading && error && (
-          <div className="bg-white rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-red-200">
-            <div className="w-11 h-11 bg-red-50 rounded-full flex items-center justify-center text-red-600 mx-auto mb-3 border border-red-200">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-red-200 dark:border-red-500/30">
+            <div className="w-11 h-11 bg-red-50 dark:bg-red-500/10 rounded-full flex items-center justify-center text-red-600 dark:text-red-400 mx-auto mb-3 border border-red-200 dark:border-red-500/30">
               <XCircle size={24} />
             </div>
-            <h2 className="text-sm font-semibold text-slate-900 mb-1">Authorization Link Unavailable</h2>
-            <p className="text-xs text-slate-600 max-w-sm mx-auto mb-4">{error}</p>
-            <p className="text-[11px] text-slate-400 italic">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-50 mb-1">Authorization Link Unavailable</h2>
+            <p className="text-xs text-slate-600 dark:text-zinc-300 max-w-sm mx-auto mb-4">{error}</p>
+            <p className="text-[11px] text-slate-400 dark:text-zinc-400 italic">
               Please contact Central HR or the requesting Project Manager to re-issue the transfer request.
             </p>
           </div>
@@ -224,25 +224,25 @@ export default function TransferReviewPage() {
 
         {/* Already Processed Screen */}
         {!isLoading && !error && isProcessed && !successMessage && (
-          <div className="bg-white rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-slate-200/80 space-y-4">
-            <div className="w-11 h-11 bg-blue-50 rounded-full flex items-center justify-center text-blue-700 mx-auto border border-blue-200">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-slate-200/80 dark:border-obsidian-700 space-y-4">
+            <div className="w-11 h-11 bg-blue-50 dark:bg-blue-500/10 rounded-full flex items-center justify-center text-blue-700 dark:text-blue-400 mx-auto border border-blue-200 dark:border-blue-500/30">
               <CheckCircle2 size={24} />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Transfer Already Processed</h2>
-              <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">{processedMessage}</p>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-50">Transfer Already Processed</h2>
+              <p className="text-xs text-slate-600 dark:text-zinc-300 mt-1 max-w-md mx-auto">{processedMessage}</p>
             </div>
             {transfer && (
-              <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-left text-xs text-slate-700 space-y-1.5">
+              <div className="p-3.5 bg-slate-50 dark:bg-obsidian-850 border border-slate-200/80 dark:border-obsidian-700 rounded-xl text-left text-xs text-slate-700 dark:text-zinc-200 space-y-1.5">
                 <div>
-                  <span className="text-slate-500 font-medium">Personnel:</span>{' '}
-                  <span className="font-semibold text-slate-800">
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Personnel:</span>{' '}
+                  <span className="font-semibold text-slate-800 dark:text-zinc-100">
                     {transfer.corporateEmployee?.fullName} ({transfer.corporateEmployee?.employeeCode})
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 font-medium">Status:</span>{' '}
-                  <span className="font-semibold uppercase text-blue-700">{transfer.status}</span>
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Status:</span>{' '}
+                  <span className="font-semibold uppercase text-blue-700 dark:text-blue-400">{transfer.status}</span>
                 </div>
               </div>
             )}
@@ -251,17 +251,17 @@ export default function TransferReviewPage() {
 
         {/* Success Screen after Confirmation */}
         {successMessage && (
-          <div className="bg-white rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-emerald-200 space-y-4 animate-in fade-in">
-            <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 mx-auto border border-emerald-200">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl p-6 sm:p-8 text-center shadow-xs border border-emerald-200 dark:border-emerald-500/30 space-y-4 animate-in fade-in">
+            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-500/10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 mx-auto border border-emerald-200 dark:border-emerald-500/30">
               <CheckCircle2 size={28} />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Personnel Mobilization Confirmed!</h2>
-              <p className="text-xs text-emerald-800 bg-emerald-50/80 p-3.5 rounded-xl border border-emerald-200 mt-2 text-left leading-relaxed">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">Personnel Mobilization Confirmed!</h2>
+              <p className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-500/15 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 mt-2 text-left leading-relaxed">
                 {successMessage}
               </p>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
               The employee has been automatically deactivated at your station and enrolled into the destination project roster. Both Project Managers have been notified via confirmation email.
             </p>
           </div>
@@ -269,52 +269,52 @@ export default function TransferReviewPage() {
 
         {/* Active Review & Approval Form */}
         {!isLoading && !error && !isProcessed && !successMessage && transfer && (
-          <form onSubmit={handleApprove} className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-3.5">
+          <form onSubmit={handleApprove} className="bg-white dark:bg-obsidian-900 rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 dark:border-obsidian-700 space-y-3.5">
             {/* Personnel Details Card */}
-            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 space-y-2 text-xs">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                <User size={12} className="text-slate-400" />
+            <div className="bg-slate-50/80 dark:bg-obsidian-850/80 border border-slate-200/80 dark:border-obsidian-700 rounded-xl p-3.5 space-y-2 text-xs">
+              <div className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+                <User size={12} className="text-slate-400 dark:text-zinc-400" />
                 <span>Personnel Identification</span>
               </div>
-              <div className="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-slate-200/70">
-                <div className="font-semibold text-slate-900 text-sm">
+              <div className="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-slate-200/70 dark:border-obsidian-700">
+                <div className="font-semibold text-slate-900 dark:text-zinc-50 text-sm">
                   {transfer.corporateEmployee?.fullName}
                 </div>
-                <span className="font-mono text-[11px] bg-white border border-slate-300 text-slate-800 px-2 py-0.5 rounded-md font-semibold">
+                <span className="font-mono text-[11px] bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-slate-800 dark:text-zinc-100 px-2 py-0.5 rounded-md font-semibold">
                   {transfer.corporateEmployee?.employeeCode}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 pt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-zinc-300 pt-0.5">
                 <div>
-                  <span className="text-slate-400 text-[11px]">Designation:</span>{' '}
-                  <span className="font-semibold text-slate-800">
+                  <span className="text-slate-400 dark:text-zinc-400 text-[11px]">Designation:</span>{' '}
+                  <span className="font-semibold text-slate-800 dark:text-zinc-100">
                     {transfer.corporateEmployee?.tradeGroup?.name || 'General Labour'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 text-[11px]">NIC:</span>{' '}
-                  <span className="font-semibold text-slate-800">{transfer.corporateEmployee?.nicNo || 'N/A'}</span>
+                  <span className="text-slate-400 dark:text-zinc-400 text-[11px]">NIC:</span>{' '}
+                  <span className="font-semibold text-slate-800 dark:text-zinc-100">{transfer.corporateEmployee?.nicNo || 'N/A'}</span>
                 </div>
               </div>
             </div>
 
             {/* Transfer Station Route */}
-            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 text-xs space-y-2">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                <Building2 size={12} className="text-slate-400" />
+            <div className="bg-slate-50/80 dark:bg-obsidian-850/80 border border-slate-200/80 dark:border-obsidian-700 rounded-xl p-3.5 text-xs space-y-2">
+              <div className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+                <Building2 size={12} className="text-slate-400 dark:text-zinc-400" />
                 <span>Mobilization Stations</span>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-obsidian-700">
                 <div>
-                  <span className="text-slate-400 text-[10px] uppercase font-semibold block">Releasing Station (From):</span>
-                  <span className="font-semibold text-amber-900">
+                  <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold block">Releasing Station (From):</span>
+                  <span className="font-semibold text-amber-900 dark:text-amber-200">
                     {transfer.fromProject?.projectName || transfer.fromProject?.projectCode}
                   </span>
                 </div>
-                <ArrowRightLeft size={14} className="text-slate-400 hidden sm:block flex-shrink-0" />
+                <ArrowRightLeft size={14} className="text-slate-400 dark:text-zinc-400 hidden sm:block flex-shrink-0" />
                 <div>
-                  <span className="text-slate-400 text-[10px] uppercase font-semibold block">Destination Station (To):</span>
-                  <span className="font-semibold text-blue-800">
+                  <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold block">Destination Station (To):</span>
+                  <span className="font-semibold text-blue-800 dark:text-blue-300">
                     {transfer.toProject?.projectName || transfer.toProject?.projectCode}
                   </span>
                 </div>
@@ -322,13 +322,13 @@ export default function TransferReviewPage() {
             </div>
 
             {/* Requested Mobilization Timeline Card */}
-            <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-3.5 text-xs space-y-1.5">
+            <div className="bg-amber-50/60 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 rounded-xl p-3.5 text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-amber-900 uppercase tracking-widest flex items-center gap-1.5">
-                  <Clock size={12} className="text-amber-700" />
+                <span className="text-[10px] font-bold text-amber-900 dark:text-amber-200 uppercase tracking-widest flex items-center gap-1.5">
+                  <Clock size={12} className="text-amber-700 dark:text-amber-400" />
                   <span>Requested Mobilization Date</span>
                 </span>
-                <span className="font-bold text-amber-950 bg-amber-100/90 px-2.5 py-0.5 rounded-md border border-amber-300/80 text-[11px]">
+                <span className="font-bold text-amber-950 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-500/20 px-2.5 py-0.5 rounded-md border border-amber-300/80 dark:border-amber-500/30 text-[11px]">
                   {transfer.startDate
                     ? new Date(transfer.startDate).toLocaleDateString('en-GB', {
                         day: '2-digit',
@@ -339,7 +339,7 @@ export default function TransferReviewPage() {
                 </span>
               </div>
               {transfer.remarks && (
-                <div className="text-[11px] text-amber-900/90 italic pt-1 border-t border-amber-200/60">
+                <div className="text-[11px] text-amber-900/90 dark:text-amber-300 italic pt-1 border-t border-amber-200/60 dark:border-amber-500/30">
                   Scope: "{transfer.remarks}"
                 </div>
               )}
@@ -350,13 +350,13 @@ export default function TransferReviewPage() {
               {actionError && (
                 <div
                   role="alert"
-                  className="bg-red-50 border border-red-300 text-red-900 rounded-lg px-3 py-2 text-xs font-medium"
+                  className="bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-red-900 dark:text-red-200 rounded-lg px-3 py-2 text-xs font-medium"
                 >
                   {actionError}
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold text-slate-800 mb-1">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-100 mb-1">
                   Actual Effective Release Date (ඔබට සැබවින්ම මුදාහළ හැකි දිනය) *
                 </label>
                 <div className="relative">
@@ -365,16 +365,16 @@ export default function TransferReviewPage() {
                     required
                     value={effectiveReleaseDate}
                     onChange={(e) => setEffectiveReleaseDate(e.target.value)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-white font-medium text-slate-800"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-white dark:bg-obsidian-900 font-medium text-slate-800 dark:text-zinc-100"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-400 dark:text-zinc-400 mt-1">
                   * Worker will be automatically enrolled at the destination project roster starting on this date.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-800 mb-1">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-100 mb-1">
                   Release / Handover Remarks (සටහන් / Gate Pass අංකය):
                 </label>
                 <input
@@ -382,19 +382,19 @@ export default function TransferReviewPage() {
                   placeholder="e.g. Released with gate pass #GP-891."
                   value={releaseRemarks}
                   onChange={(e) => setReleaseRemarks(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-white text-slate-800"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100"
                 />
               </div>
             </div>
 
             {/* Action Buttons */}
             {!showDeclineForm ? (
-              <div className="pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-obsidian-700 flex flex-col sm:flex-row items-center justify-end gap-2.5">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setShowDeclineForm(true)}
-                  className="w-full sm:w-auto px-4 py-2 rounded-lg border border-slate-300 text-slate-600 hover:text-red-700 hover:bg-red-50 hover:border-red-200 text-xs font-semibold cursor-pointer transition-colors"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/15 hover:border-red-200 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Decline Request
                 </button>
@@ -418,8 +418,8 @@ export default function TransferReviewPage() {
               </div>
             ) : (
               /* Decline Form */
-              <div className="pt-3 border-t border-red-200/80 space-y-2 bg-red-50/50 p-3 rounded-xl border border-red-200">
-                <label className="block text-xs font-semibold text-red-900">
+              <div className="pt-3 border-t border-red-200/80 space-y-2 bg-red-50/50 dark:bg-red-500/10 p-3 rounded-xl border border-red-200 dark:border-red-500/30">
+                <label className="block text-xs font-semibold text-red-900 dark:text-red-200">
                   Reason for Declining (ප්‍රතික්ෂේප කිරීමට හේතුව):
                 </label>
                 <textarea
@@ -428,14 +428,14 @@ export default function TransferReviewPage() {
                   placeholder="e.g. Worker currently required for ongoing critical site works."
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
-                  className="w-full text-xs p-2 rounded-lg border border-red-300 focus:outline-hidden focus:ring-2 focus:ring-red-600 bg-white text-slate-800"
+                  className="w-full text-xs p-2 rounded-lg border border-red-300 dark:border-red-500/40 focus:outline-hidden focus:ring-2 focus:ring-red-600 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100"
                 />
                 <div className="flex items-center justify-end gap-2 pt-1">
                   <button
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => setShowDeclineForm(false)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-white cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-obsidian-700 text-xs text-slate-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-obsidian-800 cursor-pointer"
                   >
                     Back
                   </button>
@@ -455,40 +455,40 @@ export default function TransferReviewPage() {
       </div>
 
       {/* ── Official MAGA Corporate Footer ─────────────────────────────────── */}
-      <footer className="max-w-xl w-full mx-auto mt-8 pt-6 border-t border-slate-300/70 text-slate-500 text-[11px] space-y-3">
+      <footer className="max-w-xl w-full mx-auto mt-8 pt-6 border-t border-slate-300/70 dark:border-obsidian-700 text-slate-500 dark:text-zinc-400 text-[11px] space-y-3">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-slate-800 tracking-wider text-xs">MAGA</span>
-            <span className="text-slate-400">&bull;</span>
-            <span className="font-semibold text-slate-700">MAGA ENGINEERING (PVT) LTD</span>
+            <span className="font-extrabold text-slate-800 dark:text-zinc-100 tracking-wider text-xs">MAGA</span>
+            <span className="text-slate-400 dark:text-zinc-400">&bull;</span>
+            <span className="font-semibold text-slate-700 dark:text-zinc-200">MAGA ENGINEERING (PVT) LTD</span>
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
+          <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-500 dark:text-zinc-400">
             <Award size={12} className="text-[#E5A93C]" />
             <span>ISO 9001 &bull; ISO 14001 &bull; ISO 45001 Certified</span>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] text-slate-500 pt-1">
-          <div className="flex items-center gap-1 text-slate-600">
-            <MapPin size={11} className="text-slate-400 flex-shrink-0" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-zinc-400 pt-1">
+          <div className="flex items-center gap-1 text-slate-600 dark:text-zinc-300">
+            <MapPin size={11} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
             <span>Head Office: 200, Nawala Road, Narahenpita, Colombo 05, Sri Lanka</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <Phone size={11} className="text-slate-400" /> +94 11 280 8835
+              <Phone size={11} className="text-slate-400 dark:text-zinc-400" /> +94 11 280 8835
             </span>
             <a
               href="https://www.maga.lk"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-blue-700 hover:underline font-medium"
+              className="flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
             >
               <Globe size={11} /> www.maga.lk
             </a>
           </div>
         </div>
 
-        <p className="text-[10px] text-slate-400 text-center sm:text-left pt-1 border-t border-slate-200/60 leading-normal">
+        <p className="text-[10px] text-slate-400 dark:text-zinc-400 text-center sm:text-left pt-1 border-t border-slate-200/60 dark:border-obsidian-700 leading-normal">
           &copy; {new Date().getFullYear()} Maga Engineering (Pvt) Ltd. All rights reserved. Automated Inter-Site Clearance Protocol.
         </p>
       </footer>

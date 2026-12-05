@@ -191,18 +191,18 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
   // ── Day-cell badge colour helper ───────────────────────────────────────────
   const getDayBadgeClass = (dtCode: string, isCurrentMonth: boolean) => {
     if (!isCurrentMonth)
-      return 'text-slate-300 hover:text-slate-500 border border-transparent';
+      return 'text-slate-300 dark:text-zinc-600 hover:text-slate-500 border border-transparent';
     if (dtCode === 'sunday')
-      return 'bg-emerald-50 text-emerald-800 border-2 border-emerald-400 font-bold hover:bg-emerald-100 shadow-2xs';
+      return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-2 border-emerald-400 dark:border-emerald-500/30 font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/25 shadow-2xs';
     if (dtCode === 'saturday')
-      return 'bg-blue-50 text-blue-800 border-2 border-blue-400 font-bold hover:bg-blue-100 shadow-2xs';
+      return 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-2 border-blue-400 dark:border-blue-500/30 font-bold hover:bg-blue-100 dark:hover:bg-blue-500/25 shadow-2xs';
     if (dtCode === 'poya')
-      return 'bg-amber-100 text-amber-950 border-2 border-amber-500 font-black hover:bg-amber-200/80 shadow-2xs';
+      return 'bg-amber-100 dark:bg-amber-500/20 text-amber-950 dark:text-amber-200 border-2 border-amber-500 font-black hover:bg-amber-200/80 dark:hover:bg-amber-500/25 shadow-2xs';
     if (dtCode === 'public_holiday')
-      return 'bg-purple-100 text-purple-950 border-2 border-purple-500 font-black hover:bg-purple-200/80 shadow-2xs';
+      return 'bg-purple-100 dark:bg-purple-500/20 text-purple-950 dark:text-purple-300 border-2 border-purple-500 font-black hover:bg-purple-200/80 dark:hover:bg-purple-500/25 shadow-2xs';
     if (dtCode === 'shutdown')
-      return 'bg-rose-100 text-rose-900 border-2 border-rose-400 font-bold hover:bg-rose-200/80 shadow-2xs';
-    return 'text-slate-700 hover:bg-slate-100 border border-slate-200/60 font-semibold bg-white';
+      return 'bg-rose-100 dark:bg-rose-500/20 text-rose-900 dark:text-rose-300 border-2 border-rose-400 dark:border-rose-500/30 font-bold hover:bg-rose-200/80 dark:hover:bg-rose-500/25 shadow-2xs';
+    return 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 border border-slate-200/60 dark:border-obsidian-700 font-semibold bg-white dark:bg-obsidian-900';
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -216,11 +216,11 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
 
       {/* ════ LEFT: Calendar — fills height, never scrolls ═══════════════════ */}
       <div className="w-full lg:w-[55%] lg:flex-shrink-0 lg:h-full lg:overflow-hidden">
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 flex flex-col gap-5 w-full h-full">
+        <div className="bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-5 flex flex-col gap-5 w-full h-full">
 
           {/* Month / year header + nav */}
           <div className="flex items-center justify-between">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-50 tracking-tight">
               {MONTH_NAMES[month]} {year}
             </h2>
             <div className="flex items-center gap-1">
@@ -228,7 +228,7 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
                 type="button"
                 onClick={onPrevMonth}
                 aria-label="Previous month"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors"
               >
                 <ChevronLeft size={20} />
               </button>
@@ -236,7 +236,7 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
                 type="button"
                 onClick={onNextMonth}
                 aria-label="Next month"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors"
               >
                 <ChevronRight size={20} />
               </button>
@@ -249,7 +249,7 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
               {WEEKDAYS.map((w, i) => (
                 <div
                   key={i}
-                  className="text-center text-xs font-semibold text-slate-400 tracking-wider py-1"
+                  className="text-center text-xs font-semibold text-slate-400 dark:text-zinc-400 tracking-wider py-1"
                 >
                   {w.label}
                 </div>
@@ -295,14 +295,14 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
           </div>
 
           {/* Legend */}
-          <div className="pt-4 border-t border-slate-100 flex items-center gap-2 flex-wrap text-[11px] font-semibold text-slate-600">
+          <div className="pt-4 border-t border-slate-100 dark:border-obsidian-700 flex items-center gap-2 flex-wrap text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
             {[
-              { label: 'Normal',     border: 'border-slate-200',   bg: 'bg-white'      },
-              { label: 'Sat',        border: 'border-blue-400',    bg: 'bg-blue-50'    },
-              { label: 'Sun (OT)',   border: 'border-emerald-400', bg: 'bg-emerald-50' },
-              { label: 'Poya',       border: 'border-amber-500',   bg: 'bg-amber-100'  },
-              { label: 'Public Hol', border: 'border-purple-500',  bg: 'bg-purple-100' },
-              { label: 'Shutdown',   border: 'border-rose-400',    bg: 'bg-rose-100'   },
+              { label: 'Normal',     border: 'border-slate-200 dark:border-obsidian-700',   bg: 'bg-white dark:bg-obsidian-900'      },
+              { label: 'Sat',        border: 'border-blue-400 dark:border-blue-500/30',    bg: 'bg-blue-50 dark:bg-blue-500/10'    },
+              { label: 'Sun (OT)',   border: 'border-emerald-400 dark:border-emerald-500/30', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+              { label: 'Poya',       border: 'border-amber-500',   bg: 'bg-amber-100 dark:bg-amber-500/20'  },
+              { label: 'Public Hol', border: 'border-purple-500',  bg: 'bg-purple-100 dark:bg-purple-500/20' },
+              { label: 'Shutdown',   border: 'border-rose-400 dark:border-rose-500/30',    bg: 'bg-rose-100 dark:bg-rose-500/20'   },
             ].map(({ label, border, bg }) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span className={['w-4 h-4 rounded-md border-2 shadow-2xs flex-shrink-0', border, bg].join(' ')} />
@@ -322,7 +322,7 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
       <div className="flex-1 flex flex-col gap-4 min-w-0 lg:h-full lg:overflow-hidden">
 
         {/* Labour Day Type Panel (Compact, fixed at top) */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-5 flex-shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-4 sm:p-5 flex-shrink-0">
           <LabourDayTypePanel
             selectedDate={selectedDate}
             currentDayType={currentDayType}
@@ -332,7 +332,7 @@ export const ModernCalendarPlanner: React.FC<ModernCalendarPlannerProps> = ({
         </div>
 
         {/* Daily Events Section (Fills remaining height, internal scroll only) */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden flex-1 min-h-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm overflow-hidden flex-1 min-h-0">
           <DailyEventsSection
             selectedDate={selectedDate}
             events={events}

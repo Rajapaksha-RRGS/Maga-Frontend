@@ -38,11 +38,11 @@ export default function AssignmentsPage({
       {/* ── Page header ── */}
       {!hideHeader && (
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center flex-shrink-0">
-            <HardHat size={18} className="text-emerald-700" />
+          <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+            <HardHat size={18} className="text-emerald-700 dark:text-emerald-400" />
           </div>
           <div>
-            <h1 className="text-base font-medium text-slate-800">Labour assign</h1>
+            <h1 className="text-base font-medium text-slate-800 dark:text-zinc-100">Labour assign</h1>
             <Breadcrumb items={[{ label: 'Assignments', to: '/admin/assignments/labour' }, { label: 'Labour assign' }]} className="mt-1" />
           </div>
         </div>
@@ -51,27 +51,27 @@ export default function AssignmentsPage({
       {/* ── Stat cards ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
         {/* Total employees */}
-        <div className="bg-white border border-slate-200 rounded-lg px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0">
-            <Users size={18} className="text-blue-600" />
+        <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-lg px-4 py-3.5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center flex-shrink-0">
+            <Users size={18} className="text-blue-600 dark:text-blue-400" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Total employees</p>
-            <p className="text-xl font-semibold text-slate-800 tabular-nums leading-tight">
+            <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-400 uppercase tracking-wide">Total employees</p>
+            <p className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums leading-tight">
               {hook.isLoading ? '—' : totalEmployees}
             </p>
           </div>
         </div>
 
         {/* Assigned */}
-        <div className="bg-white border border-slate-200 rounded-lg px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0">
-            <UserCheck size={18} className="text-emerald-600" />
+        <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-lg px-4 py-3.5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/25 flex items-center justify-center flex-shrink-0">
+            <UserCheck size={18} className="text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Assigned</p>
+            <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-400 uppercase tracking-wide">Assigned</p>
             <div className="flex items-baseline gap-1.5">
-              <p className="text-xl font-semibold text-emerald-700 tabular-nums leading-tight">
+              <p className="text-xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums leading-tight">
                 {hook.isLoading ? '—' : assignedCount}
               </p>
               {!hook.isLoading && totalEmployees > 0 && (
@@ -85,24 +85,24 @@ export default function AssignmentsPage({
         <div className={[
           'border rounded-lg px-4 py-3.5 flex items-center gap-3',
           !hook.isLoading && hook.unassignedCount > 0
-            ? 'bg-amber-50/60 border-amber-200'
-            : 'bg-white border-slate-200',
+            ? 'bg-amber-50/60 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30'
+            : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700',
         ].join(' ')}>
           <div className={[
             'w-10 h-10 rounded-lg border flex items-center justify-center flex-shrink-0',
             !hook.isLoading && hook.unassignedCount > 0
-              ? 'bg-amber-100 border-amber-200'
-              : 'bg-slate-50 border-slate-100',
+              ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-200 dark:border-amber-500/30'
+              : 'bg-slate-50 dark:bg-obsidian-850 border-slate-100 dark:border-obsidian-700',
           ].join(' ')}>
             <UserX size={18} className={
-              !hook.isLoading && hook.unassignedCount > 0 ? 'text-amber-600' : 'text-slate-400'
+              !hook.isLoading && hook.unassignedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-zinc-400'
             } />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Unassigned</p>
+            <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-400 uppercase tracking-wide">Unassigned</p>
             <p className={[
               'text-xl font-semibold tabular-nums leading-tight',
-              !hook.isLoading && hook.unassignedCount > 0 ? 'text-amber-700' : 'text-slate-800',
+              !hook.isLoading && hook.unassignedCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-zinc-100',
             ].join(' ')}>
               {hook.isLoading ? '—' : hook.unassignedCount}
             </p>
@@ -110,13 +110,13 @@ export default function AssignmentsPage({
         </div>
 
         {/* Supervisors */}
-        <div className="bg-white border border-slate-200 rounded-lg px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0">
-            <UserCog size={18} className="text-violet-600" />
+        <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-lg px-4 py-3.5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-violet-50 dark:bg-violet-500/10 border border-violet-100 dark:border-obsidian-700 flex items-center justify-center flex-shrink-0">
+            <UserCog size={18} className="text-violet-600 dark:text-violet-400" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Supervisors</p>
-            <p className="text-xl font-semibold text-slate-800 tabular-nums leading-tight">
+            <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-400 uppercase tracking-wide">Supervisors</p>
+            <p className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums leading-tight">
               {hook.isLoading ? '—' : supervisorCount}
             </p>
           </div>
@@ -127,10 +127,10 @@ export default function AssignmentsPage({
       {!hook.isLoading && totalEmployees > 0 && (
         <div className="mb-5">
           <div className="flex items-center justify-between mb-1.5">
-            <p className="text-xs font-medium text-slate-500">Assignment progress</p>
-            <p className="text-xs font-medium text-slate-500 tabular-nums">{assignedCount}/{totalEmployees}</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">Assignment progress</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-zinc-400 tabular-nums">{assignedCount}/{totalEmployees}</p>
           </div>
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+          <div className="h-2 bg-slate-100 dark:bg-obsidian-800 rounded-full overflow-hidden border border-slate-200 dark:border-obsidian-700">
             <div
               className="h-full rounded-full transition-all duration-500 ease-out"
               style={{
@@ -167,8 +167,8 @@ export default function AssignmentsPage({
       {/* ── Loading ── */}
       {hook.isLoading && (
         <div className="flex flex-col items-center justify-center py-12">
-          <div className="w-8 h-8 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin mb-3" />
-          <p className="text-sm text-slate-400">Loading assignments…</p>
+          <div className="w-8 h-8 border-2 border-slate-200 dark:border-obsidian-700 border-t-blue-600 rounded-full animate-spin mb-3" />
+          <p className="text-sm text-slate-400 dark:text-zinc-400">Loading assignments…</p>
         </div>
       )}
 

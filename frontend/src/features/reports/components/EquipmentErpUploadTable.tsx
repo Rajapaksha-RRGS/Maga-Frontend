@@ -78,8 +78,8 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         accessorKey: 'equipment',
         header: ({ column }) => <SortableHeader column={column} label="Equipment" />,
         meta: {
-          thClass: 'px-4 py-2.5 border-r border-slate-300 w-36',
-          tdClass: 'px-4 py-1.5 border-r border-slate-300 font-bold text-slate-900',
+          thClass: 'px-4 py-2.5 border-r border-slate-300 dark:border-obsidian-700 w-36',
+          tdClass: 'px-4 py-1.5 border-r border-slate-300 dark:border-obsidian-700 font-bold text-slate-900 dark:text-zinc-50',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -87,8 +87,8 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         accessorKey: 'condition',
         header: ({ column }) => <SortableHeader column={column} label="Condition" align="center" />,
         meta: {
-          thClass: 'px-4 py-2.5 border-r border-slate-300 w-28 text-center',
-          tdClass: 'px-4 py-1.5 border-r border-slate-300 text-center font-semibold text-slate-800',
+          thClass: 'px-4 py-2.5 border-r border-slate-300 dark:border-obsidian-700 w-28 text-center',
+          tdClass: 'px-4 py-1.5 border-r border-slate-300 dark:border-obsidian-700 text-center font-semibold text-slate-800 dark:text-zinc-100',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -96,8 +96,8 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         accessorKey: 'unit',
         header: ({ column }) => <SortableHeader column={column} label="Unit" align="center" />,
         meta: {
-          thClass: 'px-4 py-2.5 border-r border-slate-300 w-24 text-center',
-          tdClass: 'px-4 py-1.5 border-r border-slate-300 text-center text-slate-700',
+          thClass: 'px-4 py-2.5 border-r border-slate-300 dark:border-obsidian-700 w-24 text-center',
+          tdClass: 'px-4 py-1.5 border-r border-slate-300 dark:border-obsidian-700 text-center text-slate-700 dark:text-zinc-200',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -105,8 +105,8 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         accessorKey: 'date',
         header: ({ column }) => <SortableHeader column={column} label="Date" align="center" />,
         meta: {
-          thClass: 'px-4 py-2.5 border-r border-slate-300 w-32 text-center',
-          tdClass: 'px-4 py-1.5 border-r border-slate-300 text-center text-slate-700 whitespace-nowrap',
+          thClass: 'px-4 py-2.5 border-r border-slate-300 dark:border-obsidian-700 w-32 text-center',
+          tdClass: 'px-4 py-1.5 border-r border-slate-300 dark:border-obsidian-700 text-center text-slate-700 dark:text-zinc-200 whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -114,8 +114,8 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         accessorKey: 'activity',
         header: ({ column }) => <SortableHeader column={column} label="Activity" align="center" />,
         meta: {
-          thClass: 'px-4 py-2.5 border-r border-slate-300 w-36 text-center',
-          tdClass: 'px-4 py-1.5 border-r border-slate-300 text-center text-slate-700',
+          thClass: 'px-4 py-2.5 border-r border-slate-300 dark:border-obsidian-700 w-36 text-center',
+          tdClass: 'px-4 py-1.5 border-r border-slate-300 dark:border-obsidian-700 text-center text-slate-700 dark:text-zinc-200',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -129,7 +129,7 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         },
         meta: {
           thClass: 'px-4 py-2.5 text-right w-32',
-          tdClass: 'px-4 py-1.5 text-right font-bold tabular-nums text-slate-900',
+          tdClass: 'px-4 py-1.5 text-right font-bold tabular-nums text-slate-900 dark:text-zinc-50',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -161,19 +161,19 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
   return (
     <div className="flex flex-col gap-4">
       {/* ── Summary & Export Bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-obsidian-900 p-3.5 rounded-xl border border-slate-200/90 dark:border-obsidian-700 shadow-2xs">
         <div className="flex items-center gap-2.5">
-          <span className="p-1.5 bg-purple-50 text-purple-700 rounded-lg">
+          <span className="p-1.5 bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 rounded-lg">
             <FileSpreadsheet size={18} />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100 flex items-center gap-2">
               <span>Equipment ERP Upload File</span>
-              <span className="text-[11px] font-normal text-slate-500 font-mono">
+              <span className="text-[11px] font-normal text-slate-500 dark:text-zinc-400 font-mono">
                 ({data.totalRows.toLocaleString()} rows)
               </span>
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
               Direct Maga SAP/ERP batch upload format for plant equipment
             </p>
           </div>
@@ -182,15 +182,15 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
         <button
           onClick={handleExport}
           disabled={isExporting || data.rows.length === 0}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold transition-colors shadow-2xs disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
+          className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 active:bg-slate-100 dark:active:bg-obsidian-800 text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-obsidian-700 text-xs font-semibold transition-colors shadow-2xs disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
         >
-          <Download size={14} className="text-emerald-700" />
+          <Download size={14} className="text-emerald-700 dark:text-emerald-400" />
           <span>{isExporting ? 'Exporting…' : 'Download ERP Excel (.xlsx)'}</span>
         </button>
       </div>
 
       {/* ── Excel-Styled Data Table ── */}
-      <div className="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-2xs">
+      <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-300 dark:border-obsidian-700 overflow-hidden shadow-2xs">
         <ReportTableToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
@@ -209,7 +209,7 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
-                  className="bg-slate-100 border-b border-slate-300 text-slate-800 font-semibold tracking-wide"
+                  className="bg-slate-100 dark:bg-obsidian-800 border-b border-slate-300 dark:border-obsidian-700 text-slate-800 dark:text-zinc-100 font-semibold tracking-wide"
                 >
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as { thClass?: string } | undefined;
@@ -224,10 +224,10 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-slate-200 text-slate-800 font-mono">
+            <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700 text-slate-800 dark:text-zinc-100 font-mono">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-4 py-10 text-center text-slate-400 font-sans">
+                  <td colSpan={columns.length} className="px-4 py-10 text-center text-slate-400 dark:text-zinc-400 font-sans">
                     {data.rows.length === 0 ? (
                       'No equipment ERP rows generated for the selected filters.'
                     ) : (
@@ -236,7 +236,7 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
                         <button
                           type="button"
                           onClick={() => handleSearchChange('')}
-                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                         >
                           Clear search
                         </button>
@@ -246,7 +246,7 @@ export const EquipmentErpUploadTable: React.FC<Props> = ({ data }) => {
                 </tr>
               ) : (
                 pageRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70 transition-colors h-[28px]">
+                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-obsidian-800/70 transition-colors h-[28px]">
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as { tdClass?: string } | undefined;
                       return (

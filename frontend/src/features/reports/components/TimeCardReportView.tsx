@@ -198,62 +198,62 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
       {/* ── KPI Metric Summary Cards (Consistent with BpBill & RunningChart) ── */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 print:hidden">
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-            <Users size={14} className="text-slate-500" /> Active Workers
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 uppercase tracking-wide flex items-center gap-1.5">
+            <Users size={14} className="text-slate-500 dark:text-zinc-400" /> Active Workers
           </span>
-          <span className="text-xl font-semibold text-slate-900 tabular-nums">
-            {totals.workerCount} <span className="text-xs font-normal text-slate-600">{workerType}s</span>
-          </span>
-        </div>
-
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-            <Calendar size={14} className="text-blue-600" /> Total Days
-          </span>
-          <span className="text-xl font-semibold text-slate-900 tabular-nums">
-            {totals.totalDays.toFixed(1)} <span className="text-xs font-normal text-slate-600">days</span>
+          <span className="text-xl font-semibold text-slate-900 dark:text-zinc-50 tabular-nums">
+            {totals.workerCount} <span className="text-xs font-normal text-slate-600 dark:text-zinc-300">{workerType}s</span>
           </span>
         </div>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-            <Clock size={14} className="text-amber-600" /> Total OT Hours
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 uppercase tracking-wide flex items-center gap-1.5">
+            <Calendar size={14} className="text-blue-600 dark:text-blue-400" /> Total Days
           </span>
-          <span className="text-xl font-semibold text-amber-900 tabular-nums">
-            {totals.totalOtHours.toFixed(1)} <span className="text-xs font-normal text-slate-600">hrs</span>
+          <span className="text-xl font-semibold text-slate-900 dark:text-zinc-50 tabular-nums">
+            {totals.totalDays.toFixed(1)} <span className="text-xs font-normal text-slate-600 dark:text-zinc-300">days</span>
           </span>
         </div>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-            <DollarSign size={14} className="text-slate-500" /> Gross Earnings
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 uppercase tracking-wide flex items-center gap-1.5">
+            <Clock size={14} className="text-amber-600 dark:text-amber-400" /> Total OT Hours
           </span>
-          <span className="text-lg font-semibold text-slate-900 tabular-nums">
+          <span className="text-xl font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
+            {totals.totalOtHours.toFixed(1)} <span className="text-xs font-normal text-slate-600 dark:text-zinc-300">hrs</span>
+          </span>
+        </div>
+
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 uppercase tracking-wide flex items-center gap-1.5">
+            <DollarSign size={14} className="text-slate-500 dark:text-zinc-400" /> Gross Earnings
+          </span>
+          <span className="text-lg font-semibold text-slate-900 dark:text-zinc-50 tabular-nums">
             LKR {formatLKR(totals.grossPay)}
           </span>
         </div>
 
-        <div className="bg-white rounded-lg border border-emerald-200/90 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
-          <span className="text-xs font-medium text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
-            <DollarSign size={14} className="text-emerald-700" /> Net Payable
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-emerald-200/90 dark:border-emerald-500/30 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
+          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300 uppercase tracking-wide flex items-center gap-1.5">
+            <DollarSign size={14} className="text-emerald-700 dark:text-emerald-400" /> Net Payable
           </span>
-          <span className="text-lg font-bold text-emerald-950 tabular-nums">
+          <span className="text-lg font-bold text-emerald-950 dark:text-emerald-200 tabular-nums">
             LKR {formatLKR(totals.netPay)}
           </span>
         </div>
       </div>
 
       {/* ── Filter Bar & Actions Toolbar (Print Hidden) ── */}
-      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-3 print:hidden">
+      <div className="bg-white dark:bg-obsidian-900 p-3.5 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs space-y-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           
           {/* Left Controls: Month & Search */}
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
             {/* Month Picker */}
             <div className="flex items-center gap-1.5">
-              <label htmlFor="tc-month-picker" className="text-xs font-semibold text-slate-600 flex items-center gap-1">
-                <Calendar size={13} className="text-slate-500" />
+              <label htmlFor="tc-month-picker" className="text-xs font-semibold text-slate-600 dark:text-zinc-300 flex items-center gap-1">
+                <Calendar size={13} className="text-slate-500 dark:text-zinc-400" />
                 <span>Month:</span>
               </label>
               <input
@@ -261,13 +261,13 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-2.5 min-h-[36px] text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600 font-mono"
+                className="px-2.5 min-h-[36px] text-xs font-semibold rounded-lg border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-blue-600 font-mono"
               />
             </div>
 
             {/* Quick Search */}
             <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
               <input
                 type="text"
                 aria-label="Search employee, name, or trade"
@@ -277,7 +277,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   setSearchQuery(e.target.value);
                   setCurrentIndex(0);
                 }}
-                className="w-full pl-8 pr-3 min-h-[36px] text-xs rounded-lg border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                className="w-full pl-8 pr-3 min-h-[36px] text-xs rounded-lg border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -299,7 +299,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             {/* Subcontractor Filter */}
             {businessPartners.length > 0 && (
               <div className="flex items-center gap-1.5 min-w-[200px]">
-                <Filter size={13} className="text-slate-400 shrink-0" />
+                <Filter size={13} className="text-slate-400 dark:text-zinc-400 shrink-0" />
                 <SearchableBusinessPartnerSelect
                   value={selectedBp}
                   onChange={setSelectedBp}
@@ -315,15 +315,15 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           {/* Right Controls: View Mode Toggle & Exports */}
           <div className="flex items-center gap-2">
             {/* View Mode Toggle: Table View vs Official Card Carousel */}
-            <div className="flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+            <div className="flex items-center p-0.5 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
                 className={[
                   'px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1',
                   viewMode === 'table'
-                    ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
-                    : 'text-slate-600 hover:text-slate-900',
+                    ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
                 ].join(' ')}
               >
                 <Layers size={13} />
@@ -336,8 +336,8 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 className={[
                   'px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1',
                   viewMode === 'card'
-                    ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
-                    : 'text-slate-600 hover:text-slate-900',
+                    ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
                 ].join(' ')}
               >
                 <FileText size={13} />
@@ -349,7 +349,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             <Button
               size="sm"
               variant="outline"
-              icon={<Download size={13} className="text-emerald-700" />}
+              icon={<Download size={13} className="text-emerald-700 dark:text-emerald-400" />}
               disabled={filteredCards.length === 0}
               isLoading={isExporting}
               loadingText="Exporting…"
@@ -362,7 +362,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             <Button
               size="sm"
               variant="outline"
-              icon={<Printer size={13} className="text-slate-600" />}
+              icon={<Printer size={13} className="text-slate-600 dark:text-zinc-300" />}
               disabled={filteredCards.length === 0}
               onClick={handlePrint}
             >
@@ -373,16 +373,16 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
         {/* Carousel pagination bar when in Card View */}
         {viewMode === 'card' && !viewAllCards && filteredCards.length > 1 && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-            <span className="text-slate-600 font-medium">
-              Viewing Worker <strong>{currentIndex + 1}</strong> of <strong>{filteredCards.length}</strong>: <span className="text-slate-900 font-semibold">{activeCard?.fullName}</span>
+          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-obsidian-700 text-xs">
+            <span className="text-slate-600 dark:text-zinc-300 font-medium">
+              Viewing Worker <strong>{currentIndex + 1}</strong> of <strong>{filteredCards.length}</strong>: <span className="text-slate-900 dark:text-zinc-50 font-semibold">{activeCard?.fullName}</span>
             </span>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setViewAllCards(true)}
-                className="text-xs text-blue-700 hover:underline font-medium cursor-pointer"
+                className="text-xs text-blue-700 dark:text-blue-400 hover:underline font-medium cursor-pointer"
               >
                 View All Stacked
               </button>
@@ -393,11 +393,11 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   aria-label="Previous worker card"
                   disabled={currentIndex === 0}
                   onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                  className="p-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 rounded-md border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronLeft size={15} />
                 </button>
-                <span className="px-2 font-semibold text-slate-700">
+                <span className="px-2 font-semibold text-slate-700 dark:text-zinc-200">
                   {currentIndex + 1} / {filteredCards.length}
                 </span>
                 <button
@@ -405,7 +405,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   aria-label="Next worker card"
                   disabled={currentIndex === filteredCards.length - 1}
                   onClick={() => setCurrentIndex((prev) => Math.min(filteredCards.length - 1, prev + 1))}
-                  className="p-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 rounded-md border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronRight size={15} />
                 </button>
@@ -415,14 +415,14 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
         )}
 
         {viewMode === 'card' && viewAllCards && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium">
+          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-obsidian-700 text-xs">
+            <span className="text-slate-500 dark:text-zinc-400 font-medium">
               Showing All <strong>{filteredCards.length}</strong> Time Cards (Stacked Print Mode)
             </span>
             <button
               type="button"
               onClick={() => setViewAllCards(false)}
-              className="text-xs text-blue-700 hover:underline font-medium"
+              className="text-xs text-blue-700 dark:text-blue-400 hover:underline font-medium"
             >
               Back to Single Card Browse
             </button>
@@ -433,37 +433,37 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       {/* ── Content View Area ── */}
       <div className={selectedModalCard ? 'print:hidden' : ''}>
       {loading ? (
-        <div className="py-20 text-center bg-white rounded-xl border border-slate-200 shadow-2xs space-y-3">
+        <div className="py-20 text-center bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs space-y-3">
           <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-slate-600 font-medium">Compiling Time Card records & wages...</p>
+          <p className="text-xs text-slate-600 dark:text-zinc-300 font-medium">Compiling Time Card records & wages...</p>
         </div>
       ) : filteredCards.length === 0 ? (
-        <div className="py-16 text-center bg-white rounded-xl border border-slate-200 shadow-2xs">
-          <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-slate-700">No Time Cards Found</h3>
-          <p className="text-xs text-slate-400 mt-1">
+        <div className="py-16 text-center bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
+          <FileText className="w-10 h-10 text-slate-300 dark:text-zinc-600 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-slate-700 dark:text-zinc-200">No Time Cards Found</h3>
+          <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
             No work logs recorded for the selected month or filter.
           </p>
         </div>
       ) : viewMode === 'table' ? (
         /* ── INTERACTIVE TABLE VIEW (Matches BpBillTable & RunningChart) ── */
-        <div className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden">
           {/* Table Header Bar */}
-          <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between flex-wrap gap-2">
+          <div className="bg-slate-50/90 dark:bg-obsidian-850/90 border-b border-slate-200 dark:border-obsidian-700 px-4 py-2.5 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <span className="p-1 bg-blue-100 text-blue-800 rounded-md">
+              <span className="p-1 bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 rounded-md">
                 <FileText size={14} />
               </span>
-              <h2 className="font-semibold text-slate-800 text-xs sm:text-sm">
+              <h2 className="font-semibold text-slate-800 dark:text-zinc-100 text-xs sm:text-sm">
                 {workerType === 'operator' ? 'Operator Time Cards & Wages' : 'Labor Time Cards & Wages'}
               </h2>
-              <span className="text-xs text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full font-medium">
+              <span className="text-xs text-slate-500 dark:text-zinc-400 bg-slate-200/70 dark:bg-obsidian-800/70 px-2 py-0.5 rounded-full font-medium">
                 {filteredCards.length} records
               </span>
             </div>
 
-            <span className="text-xs text-slate-500 font-mono">
-              Month: <strong className="text-slate-800">{data?.monthLabel || selectedMonth}</strong>
+            <span className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+              Month: <strong className="text-slate-800 dark:text-zinc-100">{data?.monthLabel || selectedMonth}</strong>
             </span>
           </div>
 
@@ -471,7 +471,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           <div className="overflow-x-auto max-w-full">
             <table className="w-full text-xs text-left border-collapse min-w-[950px]">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
+                <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-semibold text-[11px] uppercase tracking-wider">
                   <th className="px-3.5 py-3 whitespace-nowrap">Emp Code</th>
                   <th className="px-3.5 py-3 whitespace-nowrap">Worker Name</th>
                   <th className="px-3.5 py-3 whitespace-nowrap">Trade / Designation</th>
@@ -485,64 +485,64 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   <th className="px-3.5 py-3 text-center whitespace-nowrap">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 text-slate-700 dark:text-zinc-200">
                 {filteredCards.map((c) => (
-                  <tr key={c.employeeId} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={c.employeeId} className="hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 transition-colors">
                     {/* Emp Code */}
-                    <td className="px-3.5 py-2.5 font-bold font-mono text-slate-900 whitespace-nowrap">
+                    <td className="px-3.5 py-2.5 font-bold font-mono text-slate-900 dark:text-zinc-50 whitespace-nowrap">
                       {c.employeeCode}
                     </td>
 
                     {/* Name */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="font-semibold text-slate-800">{c.fullName}</div>
+                      <div className="font-semibold text-slate-800 dark:text-zinc-100">{c.fullName}</div>
                       {c.callingName && (
-                        <div className="text-[10px] text-slate-400 font-medium">({c.callingName})</div>
+                        <div className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium">({c.callingName})</div>
                       )}
                     </td>
 
                     {/* Trade */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 text-[11px] font-medium">
                         {c.trade || 'General'}
                       </span>
                     </td>
 
                     {/* Business Partner */}
-                    <td className="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">
+                    <td className="px-3.5 py-2.5 text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                       <span className="flex items-center gap-1">
-                        <Building2 size={12} className="text-slate-400" />
+                        <Building2 size={12} className="text-slate-400 dark:text-zinc-400" />
                         <span>{c.businessPartner || 'Direct'}</span>
                       </span>
                     </td>
 
                     {/* Daily Rate */}
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-zinc-200 tabular-nums whitespace-nowrap">
                       {c.dailyRate > 0 ? formatLKR(c.dailyRate) : '—'}
                     </td>
 
                     {/* Days */}
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-zinc-50 tabular-nums whitespace-nowrap">
                       {c.totals.totalDays.toFixed(1)}
                     </td>
 
                     {/* OT Hours */}
-                    <td className="px-3 py-2.5 text-right font-mono text-amber-800 tabular-nums whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-right font-mono text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
                       {c.totals.totalOtHours > 0 ? c.totals.totalOtHours.toFixed(1) : '—'}
                     </td>
 
                     {/* Gross Pay */}
-                    <td className="px-3.5 py-2.5 text-right font-mono text-slate-800 tabular-nums whitespace-nowrap">
+                    <td className="px-3.5 py-2.5 text-right font-mono text-slate-800 dark:text-zinc-100 tabular-nums whitespace-nowrap">
                       {c.totals.grossPay > 0 ? formatLKR(c.totals.grossPay) : '—'}
                     </td>
 
                     {/* Deductions */}
-                    <td className="px-3.5 py-2.5 text-right font-mono text-rose-700 tabular-nums whitespace-nowrap">
+                    <td className="px-3.5 py-2.5 text-right font-mono text-rose-700 dark:text-rose-400 tabular-nums whitespace-nowrap">
                       {c.totals.deductions?.total > 0 ? `-${formatLKR(c.totals.deductions.total)}` : '—'}
                     </td>
 
                     {/* Net Payable */}
-                    <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-950 tabular-nums whitespace-nowrap bg-emerald-50/30">
+                    <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap bg-emerald-50/30 dark:bg-emerald-500/10">
                       {c.totals.netPay > 0 ? formatLKR(c.totals.netPay) : '—'}
                     </td>
 
@@ -551,7 +551,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedModalCard(c)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
                       >
                         <Eye size={12} />
                         <span>View Card</span>
@@ -563,26 +563,26 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
               {/* Grand Totals Footer Row */}
               <tfoot>
-                <tr className="bg-slate-50 border-t-2 border-slate-300 font-bold text-xs text-slate-800">
-                  <td colSpan={5} className="px-4 py-3 text-right uppercase tracking-wide text-slate-900">
+                <tr className="bg-slate-50 dark:bg-obsidian-850 border-t-2 border-slate-300 dark:border-obsidian-700 font-bold text-xs text-slate-800 dark:text-zinc-100">
+                  <td colSpan={5} className="px-4 py-3 text-right uppercase tracking-wide text-slate-900 dark:text-zinc-50">
                     Grand Total ({filteredCards.length} Workers):
                   </td>
-                  <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 tabular-nums">
+                  <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {totals.totalDays.toFixed(1)}
                   </td>
-                  <td className="px-3 py-3 text-right font-mono font-bold text-amber-900 tabular-nums">
+                  <td className="px-3 py-3 text-right font-mono font-bold text-amber-900 dark:text-amber-200 tabular-nums">
                     {totals.totalOtHours.toFixed(1)}
                   </td>
-                  <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900 tabular-nums">
+                  <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {formatLKR(totals.grossPay)}
                   </td>
-                  <td className="px-3.5 py-3 text-right font-mono font-bold text-rose-800 tabular-nums">
+                  <td className="px-3.5 py-3 text-right font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
                     {totals.deductions > 0 ? `-${formatLKR(totals.deductions)}` : '0.00'}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold text-emerald-950 tabular-nums bg-emerald-50/50">
+                  <td className="px-4 py-3 text-right font-mono font-bold text-emerald-950 dark:text-emerald-200 tabular-nums bg-emerald-50/50 dark:bg-emerald-500/10">
                     LKR {formatLKR(totals.netPay)}
                   </td>
-                  <td className="px-3.5 py-3 text-center text-slate-400">
+                  <td className="px-3.5 py-3 text-center text-slate-400 dark:text-zinc-400">
                     —
                   </td>
                 </tr>
@@ -613,12 +613,12 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       {/* ── Individual Official Card Overlay Modal ── */}
       {selectedModalCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 print:static print:inset-auto print:block print:p-0 print:bg-white">
-          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-w-none print:max-h-none print:overflow-visible print:shadow-none print:border-none print:rounded-none">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-obsidian-700 overflow-hidden print:max-w-none print:max-h-none print:overflow-visible print:shadow-none print:border-none print:rounded-none">
             {/* Modal Header */}
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between print:hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 flex items-center justify-between print:hidden">
               <div className="flex items-center gap-2">
-                <FileText size={16} className="text-blue-700" />
-                <h3 className="font-bold text-sm text-slate-800">
+                <FileText size={16} className="text-blue-700 dark:text-blue-400" />
+                <h3 className="font-bold text-sm text-slate-800 dark:text-zinc-100">
                   Official Time Card — {selectedModalCard.fullName} ({selectedModalCard.employeeCode})
                 </h3>
               </div>
@@ -627,7 +627,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors shadow-2xs"
                 >
                   <Printer size={13} />
                   <span>Print Card</span>
@@ -636,7 +636,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedModalCard(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
+                  className="p-1 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -644,7 +644,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </div>
 
             {/* Modal Body with Time Card Document */}
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-65px)] bg-slate-100/50 print:p-0 print:overflow-visible print:max-h-none print:bg-white">
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-65px)] bg-slate-100/50 dark:bg-obsidian-800/50 print:p-0 print:overflow-visible print:max-h-none print:bg-white">
               <TimeCardDocument card={selectedModalCard} />
             </div>
           </div>

@@ -61,9 +61,9 @@ export function BulkUpdateModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 w-full max-w-sm shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-4 w-full max-w-sm shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-obsidian-700 flex-shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center">
               <Users size={18} />
@@ -80,7 +80,7 @@ export function BulkUpdateModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200"
           >
             <X size={16} />
           </button>
@@ -98,7 +98,7 @@ export function BulkUpdateModal({
               <TimeInput24
                 value={bulkIn}
                 onChange={(val) => setBulkIn(val)}
-                className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
               />
             </div>
             <div>
@@ -108,7 +108,7 @@ export function BulkUpdateModal({
               <TimeInput24
                 value={bulkOut}
                 onChange={(val) => setBulkOut(val)}
-                className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -121,7 +121,7 @@ export function BulkUpdateModal({
             <select
               value={bulkActivity}
               onChange={(e) => setBulkActivity(e.target.value)}
-              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600 font-medium"
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-xs text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600 font-medium"
             >
               <option value="">Select activity code (optional)...</option>
               {activityOptions.map((act) => (
@@ -144,7 +144,7 @@ export function BulkUpdateModal({
               max="24"
               value={bulkHours}
               onChange={(e) => setBulkHours(parseFloat(e.target.value) || 0)}
-              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-xs font-bold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -162,7 +162,7 @@ export function BulkUpdateModal({
                 {selectedIds.length === laborers.length ? 'Deselect All' : 'Select All'}
               </button>
             </div>
-            <div className="max-h-36 overflow-y-auto space-y-1 pr-1 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5 bg-slate-50/50 dark:bg-slate-850">
+            <div className="max-h-36 overflow-y-auto space-y-1 pr-1 border border-slate-200 dark:border-obsidian-700 rounded-xl p-1.5 bg-slate-50/50 dark:bg-slate-850">
               {laborers.map((l) => {
                 const checked = selectedIds.includes(l.id);
                 return (
@@ -170,18 +170,18 @@ export function BulkUpdateModal({
                     key={l.id}
                     type="button"
                     onClick={() => toggleWorker(l.id)}
-                    className="w-full text-left p-1.5 rounded-lg flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs"
+                    className="w-full text-left p-1.5 rounded-lg flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-xs"
                   >
                     {checked ? (
                       <CheckSquare size={16} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
                     ) : (
-                      <Square size={16} className="text-slate-400 flex-shrink-0" />
+                      <Square size={16} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
                     )}
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-bold text-slate-900 dark:text-slate-100 font-mono text-xs">{l.employeeCode || l.id}</span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">({l.callingName})</span>
                     </div>
-                    <span className="text-[10px] text-slate-400 ml-auto flex-shrink-0">{l.tradeGroup}</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 ml-auto flex-shrink-0">{l.tradeGroup}</span>
                   </button>
                 );
               })}
@@ -190,11 +190,11 @@ export function BulkUpdateModal({
         </div>
 
         {/* Footer */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 flex-shrink-0">
+        <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center gap-2 flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex-1 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-800"
           >
             Cancel
           </button>

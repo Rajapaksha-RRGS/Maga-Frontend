@@ -72,15 +72,15 @@ export default function ErpUploadTable({ data }: Props) {
           const r = row.original;
           return (
             <div>
-              <span className="font-medium text-slate-800">{r.employeeName}</span>
+              <span className="font-medium text-slate-800 dark:text-zinc-100">{r.employeeName}</span>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-[10px] font-mono text-slate-400">{r.employeeId}</span>
+                <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-400">{r.employeeId}</span>
                 {r.employeeType && (
                   <span
                     className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase tracking-wide border ${
                       !isExternalEmployeeTypeClient(r.employeeType)
-                        ? 'bg-sky-50 text-sky-700 border-sky-200'
-                        : 'bg-violet-50 text-violet-700 border-violet-200'
+                        ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/30'
+                        : 'bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-500/30'
                     }`}
                   >
                     {formatEmployeeTypeLabel(r.employeeType)}
@@ -94,7 +94,7 @@ export default function ErpUploadTable({ data }: Props) {
       {
         accessorKey: 'date',
         header: ({ column }) => <SortableHeader column={column} label="Date" />,
-        meta: { thClass: 'px-4 py-3 min-w-[110px]', tdClass: 'px-4 py-3 font-mono text-slate-600 text-xs whitespace-nowrap' },
+        meta: { thClass: 'px-4 py-3 min-w-[110px]', tdClass: 'px-4 py-3 font-mono text-slate-600 dark:text-zinc-300 text-xs whitespace-nowrap' },
         cell: ({ getValue }) => getValue<string>(),
       },
       {
@@ -106,20 +106,20 @@ export default function ErpUploadTable({ data }: Props) {
           const upper = code.toUpperCase();
           if (upper === 'OT') {
             return (
-              <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-100 border border-amber-300 font-bold text-amber-900">
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 font-bold text-amber-900 dark:text-amber-200">
                 OT
               </span>
             );
           }
           if (upper === 'ZIDLE') {
             return (
-              <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 border border-red-300 font-bold text-red-800">
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 dark:bg-red-500/20 border border-red-300 dark:border-red-500/40 font-bold text-red-800 dark:text-red-300">
                 ZIDLE
               </span>
             );
           }
           return (
-            <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-medium text-slate-800">
+            <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 font-medium text-slate-800 dark:text-zinc-100">
               {code}
             </span>
           );
@@ -133,7 +133,7 @@ export default function ErpUploadTable({ data }: Props) {
           const r = row.original;
           const isOtRow = r.activityCode.toUpperCase() === 'OT';
           const isZidleRow = r.activityCode.toUpperCase() === 'ZIDLE';
-          if (isOtRow) return <span className="text-slate-300">—</span>;
+          if (isOtRow) return <span className="text-slate-300 dark:text-zinc-600">—</span>;
           if (isZidleRow) {
             return (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded bg-red-600 text-white font-mono text-xs font-bold shadow-xs">
@@ -152,18 +152,18 @@ export default function ErpUploadTable({ data }: Props) {
           const r = row.original;
           const isOtRow = r.activityCode.toUpperCase() === 'OT';
           return isOtRow && r.overtimeHours > 0 ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 font-bold font-mono">
+            <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-500/20 text-purple-900 dark:text-purple-300 border border-purple-300 dark:border-purple-500/30 font-bold font-mono">
               {r.overtimeHours.toFixed(1)}
             </span>
           ) : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-300 dark:text-zinc-600">—</span>
           );
         },
       },
       {
         accessorKey: 'remarks',
         header: ({ column }) => <SortableHeader column={column} label="Remarks" />,
-        meta: { thClass: 'px-4 py-3 min-w-[200px]', tdClass: 'px-4 py-3 text-slate-500 italic' },
+        meta: { thClass: 'px-4 py-3 min-w-[200px]', tdClass: 'px-4 py-3 text-slate-500 dark:text-zinc-400 italic' },
         cell: ({ getValue }) => getValue<string>() || '—',
       },
     ],
@@ -195,44 +195,44 @@ export default function ErpUploadTable({ data }: Props) {
     <div className="flex flex-col gap-4">
       {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Layers size={14} className="text-slate-400" /> Export Rows
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Layers size={14} className="text-slate-400 dark:text-zinc-400" /> Export Rows
           </span>
-          <span className="text-xl font-medium text-slate-800 tabular-nums">
+          <span className="text-xl font-medium text-slate-800 dark:text-zinc-100 tabular-nums">
             {rowCount.toLocaleString()}
           </span>
         </div>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col gap-1">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Clock size={14} className="text-slate-400" /> Total Standard Hours
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Clock size={14} className="text-slate-400 dark:text-zinc-400" /> Total Standard Hours
           </span>
-          <span className="text-xl font-medium text-slate-800 tabular-nums">
+          <span className="text-xl font-medium text-slate-800 dark:text-zinc-100 tabular-nums">
             {totalHours.toFixed(2)}
           </span>
         </div>
 
-        <div className="bg-white rounded-lg border border-amber-200/70 bg-amber-50/40 p-3.5 flex flex-col gap-1">
-          <span className="text-xs font-medium text-amber-700 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-amber-200/70 dark:border-amber-500/30 bg-amber-50/40 p-3.5 flex flex-col gap-1">
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
             <Timer size={14} className="text-amber-500" /> Total OT Hours
           </span>
-          <span className="text-xl font-medium text-amber-800 tabular-nums">
+          <span className="text-xl font-medium text-amber-800 dark:text-amber-300 tabular-nums">
             {totalOtHours.toFixed(2)}
           </span>
         </div>
       </div>
 
       {/* Export Format Note */}
-      <div className="bg-blue-50/50 border border-blue-200/60 rounded-lg px-4 py-2.5 flex items-center gap-2 text-xs text-blue-800">
-        <FileUp size={15} className="text-blue-600 flex-shrink-0" />
+      <div className="bg-blue-50/50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/30 rounded-lg px-4 py-2.5 flex items-center gap-2 text-xs text-blue-800 dark:text-blue-300">
+        <FileUp size={15} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
         <span>
           ERP Import File Preview: This tabular schema directly matches the SAP / IFS / ERP CSV batch import format.
         </span>
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden">
         <ReportTableToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
@@ -251,7 +251,7 @@ export default function ErpUploadTable({ data }: Props) {
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
-                  className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 uppercase tracking-wide"
+                  className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide"
                 >
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as { thClass?: string } | undefined;
@@ -267,10 +267,10 @@ export default function ErpUploadTable({ data }: Props) {
               ))}
             </thead>
 
-            <tbody className="divide-y divide-slate-100 font-sans">
+            <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 font-sans">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-4 py-10 text-center text-xs text-slate-400">
+                  <td colSpan={columns.length} className="px-4 py-10 text-center text-xs text-slate-400 dark:text-zinc-400">
                     {rows.length === 0 ? (
                       'No ERP upload rows found for the selected filters.'
                     ) : (
@@ -279,7 +279,7 @@ export default function ErpUploadTable({ data }: Props) {
                         <button
                           type="button"
                           onClick={() => handleSearchChange('')}
-                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                         >
                           Clear search
                         </button>
@@ -298,10 +298,10 @@ export default function ErpUploadTable({ data }: Props) {
                       key={row.id}
                       className={`transition-colors text-xs ${
                         isOtRow
-                          ? 'bg-amber-50/50 hover:bg-amber-50/80 font-medium'
+                          ? 'bg-amber-50/50 dark:bg-amber-500/10 hover:bg-amber-50/80 dark:hover:bg-amber-500/15 font-medium'
                           : isZidleRow
-                          ? 'bg-rose-50/40 hover:bg-rose-50/70 font-medium'
-                          : 'hover:bg-slate-50/80'
+                          ? 'bg-rose-50/40 dark:bg-rose-500/10 hover:bg-rose-50/70 dark:hover:bg-rose-500/15 font-medium'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70'
                       }`}
                     >
                       {row.getVisibleCells().map((cell) => {
@@ -309,7 +309,7 @@ export default function ErpUploadTable({ data }: Props) {
                         const isHoursCol = cell.column.id === 'hours';
                         const tdClass = isHoursCol
                           ? `px-4 py-3 text-right tabular-nums font-medium ${
-                              isZidleRow ? 'text-red-700 font-bold' : 'text-slate-800'
+                              isZidleRow ? 'text-red-700 dark:text-red-400 font-bold' : 'text-slate-800 dark:text-zinc-100'
                             }`
                           : meta?.tdClass || 'px-4 py-3';
 
@@ -326,14 +326,14 @@ export default function ErpUploadTable({ data }: Props) {
             </tbody>
 
             <tfoot>
-              <tr className="bg-slate-50/90 border-t-2 border-slate-200 text-xs font-medium text-slate-800">
+              <tr className="bg-slate-50/90 dark:bg-obsidian-850/90 border-t-2 border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-800 dark:text-zinc-100">
                 <td colSpan={3} className="px-4 py-3 uppercase tracking-wider font-semibold">
                   Grand Total ({rowCount.toLocaleString()} rows)
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums font-semibold text-slate-900">
+                <td className="px-4 py-3 text-right tabular-nums font-semibold text-slate-900 dark:text-zinc-50">
                   {totalHours.toFixed(1)}
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums font-semibold text-amber-700">
+                <td className="px-4 py-3 text-right tabular-nums font-semibold text-amber-700 dark:text-amber-400">
                   {totalOtHours.toFixed(1)}
                 </td>
                 <td className="px-4 py-3" />

@@ -96,7 +96,6 @@ export default function App() {
   if (isLoading) {
     return (
       <SplashScreen
-        theme="light"
         indicatorType="dots"
         showSubtitle={true}
       />
@@ -109,7 +108,7 @@ export default function App() {
         <BrowserRouter>
         <Analytics />
         <ErrorBoundary>
-          <Suspense fallback={<SplashScreen theme="light" indicatorType="dots" showSubtitle={false} />}>
+          <Suspense fallback={<SplashScreen indicatorType="dots" showSubtitle={false} />}>
           <Routes>
             {/* ── Public ─────────────────────────────────────────────────────── */}
             <Route path="/" element={<Navigate to="/login" replace />} />

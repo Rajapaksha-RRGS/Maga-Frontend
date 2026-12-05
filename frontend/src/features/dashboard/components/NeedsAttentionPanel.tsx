@@ -24,14 +24,14 @@ interface Props {
 
 export default function NeedsAttentionPanel({ items }: Props) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col h-[480px] transition-colors">
+    <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/80 dark:border-obsidian-700 shadow-xs p-5 flex flex-col h-[480px] transition-colors">
       <div className="flex items-center justify-between flex-shrink-0 mb-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
             <AlertTriangle size={16} className="text-amber-500" />
             Needs Attention
           </h2>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">
             Pending actions and alerts requiring supervisor or admin review
           </p>
         </div>
@@ -44,11 +44,11 @@ export default function NeedsAttentionPanel({ items }: Props) {
 
       {items.length === 0 ? (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-6 gap-2">
-          <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
             <CheckCircle2 size={20} className="text-emerald-500" />
           </div>
-          <p className="text-sm font-semibold text-slate-700">All clear!</p>
-          <p className="text-xs text-slate-400 text-center max-w-xs">
+          <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">All clear!</p>
+          <p className="text-xs text-slate-400 dark:text-zinc-400 text-center max-w-xs">
             All employees are assigned and supervisors have submitted.
           </p>
         </div>
@@ -58,18 +58,18 @@ export default function NeedsAttentionPanel({ items }: Props) {
             <Link
               key={item.id}
               to={item.link}
-              className="group flex items-start gap-3 p-3 rounded-xl border border-amber-100 bg-amber-50/60 hover:bg-amber-50 hover:border-amber-200 transition-all flex-shrink-0"
+              className="group flex items-start gap-3 p-3 rounded-xl border border-amber-100 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 hover:bg-amber-50 dark:hover:bg-amber-500/15 hover:border-amber-200 transition-all flex-shrink-0"
             >
               <div className="mt-0.5 flex-shrink-0">
                 {item.type === 'unassigned' ? (
-                  <UserX size={15} className="text-amber-600" />
+                  <UserX size={15} className="text-amber-600 dark:text-amber-400" />
                 ) : (
-                  <AlertTriangle size={15} className="text-amber-600" />
+                  <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-slate-800 truncate">{item.label}</p>
-                <p className="text-[11px] text-amber-700 mt-0.5">{item.detail}</p>
+                <p className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">{item.label}</p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">{item.detail}</p>
               </div>
               <ArrowRight
                 size={14}
@@ -81,13 +81,13 @@ export default function NeedsAttentionPanel({ items }: Props) {
       )}
 
       {/* ── Footer ──────────────────────────────────────────────────────── */}
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs flex-shrink-0 mt-auto">
-        <span className="text-[11px] text-slate-400">
+      <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-xs flex-shrink-0 mt-auto">
+        <span className="text-[11px] text-slate-400 dark:text-zinc-400">
           {items.length} {items.length === 1 ? 'item requires action' : 'items require action'}
         </span>
         <Link
           to="/admin/approvals"
-          className="text-xs font-semibold text-amber-600 hover:text-amber-800 hover:underline flex items-center gap-1 transition-colors"
+          className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-800 hover:underline flex items-center gap-1 transition-colors"
         >
           <span>Review Approvals</span>
           <ArrowRight size={13} />

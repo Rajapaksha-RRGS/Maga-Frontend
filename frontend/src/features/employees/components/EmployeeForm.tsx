@@ -212,11 +212,11 @@ export default function EmployeeForm({
       <FormErrorBanner message={error} />
       {/* Current Status banner with toggle if in edit mode */}
       {employee && (
-        <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50/80">
+        <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850/80">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-600">Employee Status:</span>
+            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">Employee Status:</span>
             {status === 'pending_approval' ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
                 Pending HO Approval
               </span>
             ) : (
@@ -256,9 +256,9 @@ export default function EmployeeForm({
           ))}
         </datalist>
         {tradeGroup.trim() && (
-          <div className="flex items-center justify-between px-3 py-1.5 mt-1 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-            <span className="text-slate-600">Derived Classification</span>
-            <span className="font-semibold text-slate-800">
+          <div className="flex items-center justify-between px-3 py-1.5 mt-1 rounded-lg bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-xs">
+            <span className="text-slate-600 dark:text-zinc-300">Derived Classification</span>
+            <span className="font-semibold text-slate-800 dark:text-zinc-100">
               {formatEmployeeTypeLabel(derivedEmployeeType)} · {derivedSkillLevel === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
             </span>
           </div>
@@ -284,7 +284,7 @@ export default function EmployeeForm({
             ))}
           </Select>
           {partners.find((p) => p.id === businessPartnerId)?.status === 'pending_approval' && (
-            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-1 font-medium leading-tight">
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg p-2 mt-1 font-medium leading-tight">
               <strong>Subcontractor Pending HO:</strong> This subcontractor is awaiting Head Office approval. Daily site attendance can be recorded, but wage disbursement will be held until approved.
             </p>
           )}
@@ -303,10 +303,10 @@ export default function EmployeeForm({
       {/* Daily Rate */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="emp-rate" className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+          <label htmlFor="emp-rate" className="text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center gap-1.5">
             <span>{usesPriceModel ? 'Daily Rate (LKR — From Project Price Model)' : 'Daily Rate (LKR — Direct / Internal)'}</span>
             {!usesPriceModel && employee?.hasSpecialRate && !resetToTradeGroupRate && (
-              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30">
                 Special Rate
               </span>
             )}
@@ -315,7 +315,7 @@ export default function EmployeeForm({
             <button
               type="button"
               onClick={() => setResetToTradeGroupRate((prev) => !prev)}
-              className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
+              className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:text-blue-900 cursor-pointer"
             >
               {resetToTradeGroupRate ? 'Cancel Reset' : 'Reset to Trade Group Rate'}
             </button>
@@ -333,7 +333,7 @@ export default function EmployeeForm({
             }
           }}
           readOnly={usesPriceModel || resetToTradeGroupRate}
-          className={usesPriceModel || resetToTradeGroupRate ? 'bg-slate-50 text-slate-600 cursor-not-allowed' : ''}
+          className={usesPriceModel || resetToTradeGroupRate ? 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 cursor-not-allowed' : ''}
           placeholder="0.00"
           hint={
             resetToTradeGroupRate
@@ -365,7 +365,7 @@ export default function EmployeeForm({
       </div>
 
       {/* Optional details (Calling name / Full name) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-obsidian-700">
         <Input
           id="emp-calling-name"
           label="Calling Name"
@@ -385,13 +385,13 @@ export default function EmployeeForm({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
         <div>
           {employee && employee.status === 'active' && onDeactivate && (
             <Button
               variant="outline"
               size="sm"
-              icon={<UserX size={15} className="text-slate-600" />}
+              icon={<UserX size={15} className="text-slate-600 dark:text-zinc-300" />}
               disabled={isSaving || isStatusChanging}
               isLoading={isStatusChanging}
               loadingText="Deactivating…"

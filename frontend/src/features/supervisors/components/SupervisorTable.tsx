@@ -19,7 +19,7 @@ export default function SupervisorTable({ data, onRowClick, onResetPassword, onD
     { header: 'Full name', accessor: 'fullName', render: (s) => <span className="font-medium">{s.fullName}</span> },
     { header: 'Username', accessor: 'username', render: (s) => <span className="font-mono text-sm">{s.username}</span> },
     { header: 'Linked employee', accessor: 'linkedEmployeeName', render: (s) => (
-      <span className="text-slate-500">{s.linkedEmployeeName ?? '—'}</span>
+      <span className="text-slate-500 dark:text-zinc-400">{s.linkedEmployeeName ?? '—'}</span>
     )},
     { header: 'Status', accessor: 'status', render: (s) => <StatusBadge status={s.status} /> },
     { header: '', accessor: 'id', render: (s) => (
@@ -27,7 +27,7 @@ export default function SupervisorTable({ data, onRowClick, onResetPassword, onD
         <button
           onClick={(e) => { e.stopPropagation(); onResetPassword(s.id); }}
           title="Reset password"
-          className="w-9 h-9 rounded-md flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="w-9 h-9 rounded-md flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 active:bg-slate-200 dark:active:bg-obsidian-700 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <KeyRound size={16} />
         </button>
@@ -35,7 +35,7 @@ export default function SupervisorTable({ data, onRowClick, onResetPassword, onD
           <button
             onClick={(e) => { e.stopPropagation(); onDeactivate(s.id); }}
             title="Deactivate"
-            className="w-9 h-9 rounded-md flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="w-9 h-9 rounded-md flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 active:bg-slate-200 dark:active:bg-obsidian-700 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <UserX size={16} />
           </button>
@@ -49,7 +49,7 @@ export default function SupervisorTable({ data, onRowClick, onResetPassword, onD
               }
             }}
             title="Delete supervisor"
-            className="w-9 h-9 rounded-md flex items-center justify-center text-red-500 hover:bg-red-50 active:bg-red-100 transition-colors focus-visible:ring-2 focus-visible:ring-red-600"
+            className="w-9 h-9 rounded-md flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-500/15 active:bg-red-100 dark:active:bg-red-500/30 transition-colors focus-visible:ring-2 focus-visible:ring-red-600"
           >
             <Trash2 size={16} />
           </button>

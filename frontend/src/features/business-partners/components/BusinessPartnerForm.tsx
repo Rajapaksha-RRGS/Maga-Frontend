@@ -162,7 +162,7 @@ export default function BusinessPartnerForm({
               size="md"
               onClick={handleAutoGenerateCode}
               title="Auto-generate next code"
-              className="whitespace-nowrap text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100"
+              className="whitespace-nowrap text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25"
             >
               Auto Next
             </Button>
@@ -219,7 +219,7 @@ export default function BusinessPartnerForm({
 
       {/* Status Toggle */}
       <div>
-        <span className="block text-xs font-medium text-slate-700 mb-1.5">Status</span>
+        <span className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1.5">Status</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -227,11 +227,11 @@ export default function BusinessPartnerForm({
             className={[
               'flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer',
               status === 'active'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50',
+                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40 shadow-2xs font-semibold'
+                : 'bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 border-slate-300 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
             ].join(' ')}
           >
-            <CheckCircle2 size={14} className={status === 'active' ? 'text-emerald-600' : 'text-slate-400'} />
+            <CheckCircle2 size={14} className={status === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-400'} />
             Active
           </button>
 
@@ -241,8 +241,8 @@ export default function BusinessPartnerForm({
             className={[
               'flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer',
               status === 'inactive'
-                ? 'bg-slate-100 text-slate-900 border-slate-400 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50',
+                ? 'bg-slate-100 dark:bg-obsidian-800 text-slate-900 dark:text-zinc-50 border-slate-400 shadow-2xs font-semibold'
+                : 'bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 border-slate-300 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
             ].join(' ')}
           >
             Inactive
@@ -251,7 +251,7 @@ export default function BusinessPartnerForm({
       </div>
 
       {/* Action Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 mt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700 mt-1">
         <div>
           {partner && onDelete && (
             !confirmDelete ? (
@@ -261,7 +261,7 @@ export default function BusinessPartnerForm({
                 icon={<Trash2 size={14} />}
                 onClick={() => setConfirmDelete(true)}
                 disabled={isSaving}
-                className="text-red-700 hover:bg-red-50"
+                className="text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
               >
                 Delete
               </Button>

@@ -115,10 +115,10 @@ export function SearchableActivitySelect({
         className={[
           'w-full min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer select-none',
           disabled
-            ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+            ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 text-slate-400 dark:text-zinc-400'
             : isOpen
-            ? 'ring-2 ring-blue-500 border-blue-500 bg-white dark:bg-slate-800'
-            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100',
+            ? 'ring-2 ring-blue-500 border-blue-500 bg-white dark:bg-obsidian-850'
+            : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100',
         ].join(' ')}
       >
         <span className="truncate text-xs font-medium">
@@ -134,7 +134,7 @@ export function SearchableActivitySelect({
           ) : value ? (
             <span className="font-mono font-bold">{value}</span>
           ) : (
-            <span className="text-slate-400 text-xs">{placeholder}</span>
+            <span className="text-slate-400 dark:text-zinc-400 text-xs">{placeholder}</span>
           )}
         </span>
 
@@ -153,7 +153,7 @@ export function SearchableActivitySelect({
                   onChange('');
                 }
               }}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               title="Clear activity"
             >
               <X size={14} />
@@ -161,7 +161,7 @@ export function SearchableActivitySelect({
           )}
           <ChevronDown
             size={16}
-            className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+            className={`text-slate-400 dark:text-zinc-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
           />
         </div>
       </button>
@@ -174,7 +174,7 @@ export function SearchableActivitySelect({
             onClick={() => setIsOpen(false)}
           >
             <div
-              className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200"
+              className="w-full sm:max-w-md bg-white dark:bg-obsidian-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 dark:border-obsidian-700 flex flex-col max-h-[85vh] overflow-hidden animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Mobile Drag Handle */}
@@ -183,10 +183,10 @@ export function SearchableActivitySelect({
               </div>
 
               {/* Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-obsidian-700">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Briefcase size={16} className="text-blue-600" />
+                    <Briefcase size={16} className="text-blue-600 dark:text-blue-400" />
                     <span>Select Activity Code</span>
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -196,7 +196,7 @@ export function SearchableActivitySelect({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
                   aria-label="Close"
                 >
                   <X size={18} />
@@ -204,9 +204,9 @@ export function SearchableActivitySelect({
               </div>
 
               {/* Search Input */}
-              <div className="p-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
-                <div className="flex items-center gap-2 px-3 min-h-[44px] rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
-                  <Search size={16} className="text-slate-400 flex-shrink-0" />
+              <div className="p-3 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-900/60">
+                <div className="flex items-center gap-2 px-3 min-h-[44px] rounded-xl bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+                  <Search size={16} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -219,7 +219,7 @@ export function SearchableActivitySelect({
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                     >
                       <X size={14} />
                     </button>
@@ -232,7 +232,7 @@ export function SearchableActivitySelect({
                 {recentOptions.length > 0 && (
                   <div>
                     <div className="flex items-center gap-1.5 px-1 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <Clock size={12} className="text-blue-600" />
+                      <Clock size={12} className="text-blue-600 dark:text-blue-400" />
                       <span>Recent Activities</span>
                     </div>
                     <div className="space-y-1.5">
@@ -247,7 +247,7 @@ export function SearchableActivitySelect({
                               'w-full min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer',
                               isSelected
                                 ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 shadow-2xs'
-                                : 'bg-blue-50/30 dark:bg-slate-800/50 border-blue-200/70 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-800',
+                                : 'bg-blue-50/30 dark:bg-obsidian-850/50 border-blue-200/70 dark:border-obsidian-700 hover:bg-blue-50 dark:hover:bg-obsidian-800',
                             ].join(' ')}
                           >
                             <div className="min-w-0 flex-1">
@@ -265,7 +265,7 @@ export function SearchableActivitySelect({
                                 {opt.name || opt.code}
                               </p>
                             </div>
-                            {isSelected && <Check size={18} className="text-blue-600 flex-shrink-0" />}
+                            {isSelected && <Check size={18} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />}
                           </button>
                         );
                       })}
@@ -280,7 +280,7 @@ export function SearchableActivitySelect({
                   </div>
 
                   {filteredOptions.length === 0 ? (
-                    <div className="py-8 px-3 text-center text-xs text-slate-400">
+                    <div className="py-8 px-3 text-center text-xs text-slate-400 dark:text-zinc-400">
                       No matching activities found
                     </div>
                   ) : (
@@ -296,7 +296,7 @@ export function SearchableActivitySelect({
                               'w-full min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer',
                               isSelected
                                 ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 shadow-2xs'
-                                : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800',
+                                : 'bg-white dark:bg-obsidian-850/60 border-slate-200 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800',
                             ].join(' ')}
                           >
                             <div className="min-w-0 flex-1">
@@ -314,7 +314,7 @@ export function SearchableActivitySelect({
                                 {opt.name || opt.code}
                               </p>
                             </div>
-                            {isSelected && <Check size={18} className="text-blue-600 flex-shrink-0" />}
+                            {isSelected && <Check size={18} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />}
                           </button>
                         );
                       })}

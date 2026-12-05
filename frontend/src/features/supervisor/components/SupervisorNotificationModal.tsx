@@ -39,11 +39,11 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[82vh] transition-colors"
+        className="w-full max-w-lg bg-white dark:bg-obsidian-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-obsidian-700 overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[82vh] transition-colors"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-obsidian-700 flex items-center justify-between bg-slate-50/70 dark:bg-obsidian-850/40">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-2xs">
               <Bell size={18} />
@@ -81,7 +81,7 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-1.5 rounded-full text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors"
               aria-label="Close"
             >
               <X size={18} />
@@ -90,10 +90,10 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
         </div>
 
         {/* Content / Reminders List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 divide-y divide-slate-100 dark:divide-slate-800/60">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 divide-y divide-slate-100 dark:divide-obsidian-700/60">
           {reminders.length === 0 ? (
             <div className="py-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 dark:text-slate-500">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-obsidian-850 flex items-center justify-center mx-auto text-slate-400 dark:text-slate-500">
                 <Sparkles size={24} />
               </div>
               <div className="space-y-1">
@@ -123,12 +123,12 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
                     className={[
                       'p-4 rounded-2xl border transition-all',
                       isRead
-                        ? 'bg-slate-50/60 dark:bg-slate-800/30 border-slate-200/70 dark:border-slate-800'
+                        ? 'bg-slate-50/60 dark:bg-obsidian-850/30 border-slate-200/70 dark:border-obsidian-700'
                         : isUrgent
                         ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60 shadow-xs'
                         : isImportant
                         ? 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60 shadow-xs'
-                        : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 shadow-2xs',
+                        : 'bg-white dark:bg-obsidian-850/80 border-slate-200 dark:border-obsidian-700 shadow-2xs',
                     ].join(' ')}
                   >
                     {/* Top Row: Title, Priority, Target */}
@@ -197,7 +197,7 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
 
                     {/* Detailed Notes if present */}
                     {reminder.notes && (
-                      <div className="mt-3 p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <div className="mt-3 p-2.5 rounded-xl bg-slate-100/70 dark:bg-obsidian-900/60 border border-slate-200/60 dark:border-obsidian-700 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                         <span className="font-semibold text-slate-900 dark:text-slate-200 block mb-0.5">
                           Instructions:
                         </span>
@@ -212,7 +212,7 @@ export const SupervisorNotificationModal: React.FC<SupervisorNotificationModalPr
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-obsidian-700 bg-slate-50/50 dark:bg-obsidian-850/20 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>Updates automatically with Head Office Planner</span>
           <button
             type="button"

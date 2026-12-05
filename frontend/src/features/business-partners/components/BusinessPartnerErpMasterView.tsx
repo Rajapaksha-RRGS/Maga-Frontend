@@ -175,7 +175,7 @@ export default function BusinessPartnerErpMasterView({
                   }
                 }}
                 title="Select all available partners"
-                className="rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-30"
+                className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-30"
               />
             </div>
           );
@@ -190,7 +190,7 @@ export default function BusinessPartnerErpMasterView({
                 checked={row.getIsSelected()}
                 onChange={row.getToggleSelectedHandler()}
                 aria-label={`Select ${row.original.code}`}
-                className="rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               />
             </div>
           );
@@ -205,7 +205,7 @@ export default function BusinessPartnerErpMasterView({
         minSize: 95,
         maxSize: 220,
         cell: ({ getValue }) => (
-          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 whitespace-nowrap">
+          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
             {String(getValue() || '')}
           </span>
         ),
@@ -222,17 +222,17 @@ export default function BusinessPartnerErpMasterView({
           const bp = row.original;
           return (
             <div className="flex flex-col min-w-0">
-              <span className="font-semibold text-slate-800 leading-snug truncate" title={bp.name}>
+              <span className="font-semibold text-slate-800 dark:text-zinc-100 leading-snug truncate" title={bp.name}>
                 {bp.name}
               </span>
-              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 flex-wrap">
+              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400 flex-wrap">
                 {bp.brNumber && (
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">
                     BR: {bp.brNumber}
                   </span>
                 )}
                 {bp.rating && (
-                  <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded font-medium">
+                  <span className="text-[10px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1 rounded font-medium">
                     ★ {bp.rating}
                   </span>
                 )}
@@ -252,7 +252,7 @@ export default function BusinessPartnerErpMasterView({
         cell: ({ getValue }) => {
           const val = String(getValue() || 'Subcontractor').replace(/_/g, ' ');
           return (
-            <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full text-[11px] font-medium border border-slate-200 capitalize whitespace-nowrap">
+            <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-2 py-0.5 rounded-full text-[11px] font-medium border border-slate-200 dark:border-obsidian-700 capitalize whitespace-nowrap">
               {val}
             </span>
           );
@@ -267,7 +267,7 @@ export default function BusinessPartnerErpMasterView({
         minSize: 120,
         maxSize: 300,
         cell: ({ getValue }) => (
-          <span className="text-slate-700 text-xs truncate block" title={String(getValue() || '')}>
+          <span className="text-slate-700 dark:text-zinc-200 text-xs truncate block" title={String(getValue() || '')}>
             {String(getValue() || '—')}
           </span>
         ),
@@ -283,14 +283,14 @@ export default function BusinessPartnerErpMasterView({
         enableSorting: false,
         cell: ({ row }) => {
           const { phone, email } = row.original;
-          if (!phone && !email) return <span className="text-slate-400">—</span>;
+          if (!phone && !email) return <span className="text-slate-400 dark:text-zinc-400">—</span>;
           return (
             <div className="flex flex-col gap-0.5 text-[11px]">
               {phone && (
-                <span className="font-mono text-slate-700">{phone}</span>
+                <span className="font-mono text-slate-700 dark:text-zinc-200">{phone}</span>
               )}
               {email && (
-                <span className="text-slate-500 truncate" title={email}>
+                <span className="text-slate-500 dark:text-zinc-400 truncate" title={email}>
                   {email}
                 </span>
               )}
@@ -310,13 +310,13 @@ export default function BusinessPartnerErpMasterView({
           const isExisting = existingCodes.has(row.original.code.toUpperCase());
           if (isExisting) {
             return (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full whitespace-nowrap">
                 In Site
               </span>
             );
           }
           return (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Corporate
             </span>
@@ -339,7 +339,7 @@ export default function BusinessPartnerErpMasterView({
 
           if (isExisting) {
             return (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
                 <Check size={11} /> Added
               </span>
             );
@@ -353,7 +353,7 @@ export default function BusinessPartnerErpMasterView({
                 e.stopPropagation();
                 handleSingleImport(bp);
               }}
-              className="px-2.5 py-1 text-[11px] font-semibold rounded border border-blue-600 text-blue-700 bg-white hover:bg-blue-50 active:bg-blue-100 transition-colors cursor-pointer shadow-2xs"
+              className="px-2.5 py-1 text-[11px] font-semibold rounded border border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-obsidian-900 hover:bg-blue-50 dark:hover:bg-blue-500/15 active:bg-blue-100 transition-colors cursor-pointer shadow-2xs"
             >
               + Add
             </button>
@@ -442,44 +442,44 @@ export default function BusinessPartnerErpMasterView({
   };
 
   return (
-    <div className="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden flex flex-col font-sans transition-colors animate-in fade-in duration-150 flex-1 min-h-[500px]">
+    <div className="bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-sm overflow-hidden flex flex-col font-sans transition-colors animate-in fade-in duration-150 flex-1 min-h-[500px]">
       {/* ── 1. Tab Bar (Clean Light matching /admin/employees) ────────────────── */}
       {successMessage && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 flex items-center justify-between text-xs text-emerald-800 animate-in fade-in">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border-b border-emerald-200 dark:border-emerald-500/30 px-4 py-2 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 animate-in fade-in">
           <span className="flex items-center gap-2">
-            <CheckCircle2 size={14} className="text-emerald-600 flex-shrink-0" />
+            <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
             <span>{successMessage}</span>
           </span>
           <button
             type="button"
             onClick={() => setSuccessMessage(null)}
-            className="text-emerald-600 hover:text-emerald-900 font-bold ml-2 cursor-pointer"
+            className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-900 font-bold ml-2 cursor-pointer"
           >
             ×
           </button>
         </div>
       )}
 
-      <div className="bg-slate-50/80 border-b border-slate-300 px-2 pt-1.5 flex items-center justify-between select-none">
+      <div className="bg-slate-50/80 dark:bg-obsidian-850/80 border-b border-slate-300 dark:border-obsidian-700 px-2 pt-1.5 flex items-center justify-between select-none">
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
           {/* Back button */}
           <button
             type="button"
             onClick={onClose}
             title="Back to Site Business Partners"
-            className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded transition-colors mr-1 cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 rounded transition-colors mr-1 cursor-pointer"
           >
             <ArrowLeft size={14} />
           </button>
 
           {/* Active Tab: Corporate Partner Directory */}
-          <div className="bg-white text-slate-800 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 flex items-center gap-2 rounded-t-md shadow-xs">
-            <Building2 size={13} className="text-blue-600" />
+          <div className="bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 dark:border-obsidian-700 flex items-center gap-2 rounded-t-md shadow-xs">
+            <Building2 size={13} className="text-blue-600 dark:text-blue-400" />
             <span>Corporate Partner Directory (TanStack Table)</span>
             <button
               type="button"
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 rounded p-0.5 transition-colors cursor-pointer"
+              className="text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 rounded p-0.5 transition-colors cursor-pointer"
               title="Close Tab"
             >
               <X size={12} />
@@ -488,12 +488,12 @@ export default function BusinessPartnerErpMasterView({
         </div>
 
         {/* Right Exit View Button */}
-        <div className="flex items-center gap-1 text-slate-500 pb-1">
+        <div className="flex items-center gap-1 text-slate-500 dark:text-zinc-400 pb-1">
           <button
             type="button"
             onClick={onClose}
             title="Close ERP view"
-            className="text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded hover:bg-slate-200/60 border border-slate-300 bg-white transition-colors mr-1 cursor-pointer font-medium"
+            className="text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 px-2.5 py-1 rounded hover:bg-slate-200/60 dark:hover:bg-obsidian-800 border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 transition-colors mr-1 cursor-pointer font-medium"
           >
             Exit view
           </button>
@@ -501,16 +501,16 @@ export default function BusinessPartnerErpMasterView({
       </div>
 
       {/* ── 2. Control Toolbar ─────────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="bg-white dark:bg-obsidian-900 border-b border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Refresh button */}
           <button
             type="button"
             onClick={handleRefresh}
             title="Refresh ERP Records"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 active:scale-95 shadow-xs transition-all cursor-pointer"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 active:scale-95 shadow-xs transition-all cursor-pointer"
           >
-            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600' : ''} />
+            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
           </button>
 
           {/* Filters Pill & Popover */}
@@ -518,19 +518,19 @@ export default function BusinessPartnerErpMasterView({
             <button
               type="button"
               onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors cursor-pointer shadow-xs"
             >
-              <SlidersHorizontal size={12} className="text-slate-500" />
+              <SlidersHorizontal size={12} className="text-slate-500 dark:text-zinc-400" />
               <span>Filters</span>
-              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200">
+              <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200 dark:border-obsidian-700">
                 {selectedType === 'all' ? 'All' : selectedType}
               </span>
             </button>
 
             {/* Filter Dropdown Popover */}
             {showFilterDropdown && (
-              <div className="absolute left-0 mt-1 w-48 bg-white border border-slate-300 rounded-lg shadow-lg z-30 p-1.5 space-y-1">
-                <div className="px-2 py-1 text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+              <div className="absolute left-0 mt-1 w-48 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-lg z-30 p-1.5 space-y-1">
+                <div className="px-2 py-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider border-b border-slate-100 dark:border-obsidian-700">
                   Partner Category
                 </div>
                 {partnerTypes.map((t) => (
@@ -545,12 +545,12 @@ export default function BusinessPartnerErpMasterView({
                     className={[
                       'w-full text-left px-2 py-1.5 rounded text-xs capitalize flex items-center justify-between cursor-pointer transition-colors',
                       selectedType === t
-                        ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200'
-                        : 'text-slate-700 hover:bg-slate-100',
+                        ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 font-semibold border border-blue-200 dark:border-blue-500/30'
+                        : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                     ].join(' ')}
                   >
                     <span>{t === 'all' ? 'All Categories' : t}</span>
-                    {selectedType === t && <Check size={12} className="text-blue-600" />}
+                    {selectedType === t && <Check size={12} className="text-blue-600 dark:text-blue-400" />}
                   </button>
                 ))}
               </div>
@@ -561,7 +561,7 @@ export default function BusinessPartnerErpMasterView({
           <div className="relative">
             <Search
               size={12}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none"
             />
             <input
               type="text"
@@ -571,13 +571,13 @@ export default function BusinessPartnerErpMasterView({
                 table.setPageIndex(0);
               }}
               placeholder="Search code, name, contact..."
-              className="pl-7 pr-7 py-1 text-xs rounded border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 w-56 transition-all shadow-xs"
+              className="pl-7 pr-7 py-1 text-xs rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 w-56 transition-all shadow-xs"
             />
             {globalFilter && (
               <button
                 type="button"
                 onClick={() => setGlobalFilter('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 p-0.5 cursor-pointer"
               >
                 <X size={11} />
               </button>
@@ -586,17 +586,17 @@ export default function BusinessPartnerErpMasterView({
 
           {/* Column Resizing Helper Indicator */}
           <div
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-200 bg-slate-50 text-slate-600 text-[11px] font-medium"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 text-[11px] font-medium"
             title="You can drag the right border of any column header to resize its width"
           >
-            <MoveHorizontal size={12} className="text-blue-600" />
+            <MoveHorizontal size={12} className="text-blue-600 dark:text-blue-400" />
             <span>Resize Columns enabled</span>
           </div>
 
           {/* Showing Count Badge */}
-          <div className="flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium shadow-xs">
+          <div className="flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium shadow-xs">
             <span>Showing</span>
-            <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-normal tabular-nums border border-slate-200">
+            <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-1.5 py-0.2 rounded text-[11px] font-normal tabular-nums border border-slate-200 dark:border-obsidian-700">
               {table.getFilteredRowModel().rows.length} of {catalog.length}
             </span>
           </div>
@@ -605,7 +605,7 @@ export default function BusinessPartnerErpMasterView({
         {/* Right Action: Batch Add + Direct Site Register */}
         <div className="flex items-center gap-2">
           {selectedCount > 0 && (
-            <span className="text-xs text-blue-700 font-semibold">
+            <span className="text-xs text-blue-700 dark:text-blue-400 font-semibold">
               {selectedCount} selected
             </span>
           )}
@@ -635,7 +635,7 @@ export default function BusinessPartnerErpMasterView({
               'px-3.5 py-1.5 rounded font-medium text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer',
               selectedCount > 0
                 ? 'bg-slate-800 hover:bg-slate-900 text-white active:scale-98'
-                : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed',
+                : 'bg-slate-100 dark:bg-obsidian-800 text-slate-400 dark:text-zinc-400 border border-slate-200 dark:border-obsidian-700 cursor-not-allowed',
             ].join(' ')}
           >
             {isImporting ? (
@@ -658,9 +658,9 @@ export default function BusinessPartnerErpMasterView({
       </div>
 
       {/* ── 3. TanStack Table Grid with Interactive Column Resizing ────────── */}
-      <div className="overflow-x-auto scrollbar-none flex-1 max-h-[calc(100vh-280px)] min-h-[380px] bg-white">
+      <div className="overflow-x-auto scrollbar-none flex-1 max-h-[calc(100vh-280px)] min-h-[380px] bg-white dark:bg-obsidian-900">
         <table
-          className="border-collapse text-left text-xs bg-white"
+          className="border-collapse text-left text-xs bg-white dark:bg-obsidian-900"
           style={{
             width: table.getCenterTotalSize(),
             minWidth: '100%',
@@ -671,7 +671,7 @@ export default function BusinessPartnerErpMasterView({
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="bg-slate-50 text-slate-800 border-b-2 border-slate-300 select-none sticky top-0 z-10 shadow-xs"
+                className="bg-slate-50 dark:bg-obsidian-850 text-slate-800 dark:text-zinc-100 border-b-2 border-slate-300 dark:border-obsidian-700 select-none sticky top-0 z-10 shadow-xs"
               >
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
@@ -688,19 +688,19 @@ export default function BusinessPartnerErpMasterView({
                         position: 'relative',
                       }}
                       className={[
-                        'px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap bg-slate-50',
-                        canSort ? 'cursor-pointer hover:bg-slate-100/90 transition-colors' : '',
+                        'px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap bg-slate-50 dark:bg-obsidian-850',
+                        canSort ? 'cursor-pointer hover:bg-slate-100/90 dark:hover:bg-obsidian-800 transition-colors' : '',
                       ].join(' ')}
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-slate-800 font-semibold truncate">
+                          <span className="text-slate-800 dark:text-zinc-100 font-semibold truncate">
                             {flexRender(header.column.columnDef.header, header.getContext())}
                           </span>
                           {/* Prisma Studio Data Type Indicator */}
                           {canSort && (
-                            <span className="text-slate-400 font-mono text-[10px] font-normal">
+                            <span className="text-slate-400 dark:text-zinc-400 font-mono text-[10px] font-normal">
                               A
                             </span>
                           )}
@@ -710,11 +710,11 @@ export default function BusinessPartnerErpMasterView({
                         {canSort && (
                           <div className="flex items-center flex-shrink-0">
                             {isSorted === 'asc' ? (
-                              <ArrowUp size={11} className="text-blue-600 font-bold" />
+                              <ArrowUp size={11} className="text-blue-600 dark:text-blue-400 font-bold" />
                             ) : isSorted === 'desc' ? (
-                              <ArrowDown size={11} className="text-blue-600 font-bold" />
+                              <ArrowDown size={11} className="text-blue-600 dark:text-blue-400 font-bold" />
                             ) : (
-                              <ArrowUpDown size={11} className="text-slate-400" />
+                              <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                             )}
                           </div>
                         )}
@@ -734,7 +734,7 @@ export default function BusinessPartnerErpMasterView({
                         >
                           <div
                             className={`w-[2px] h-3.5 rounded-full transition-colors ${
-                              isResizing ? 'bg-white' : 'bg-slate-300 group-hover:bg-blue-600'
+                              isResizing ? 'bg-white dark:bg-obsidian-900' : 'bg-slate-300 group-hover:bg-blue-600'
                             }`}
                           />
                         </div>
@@ -747,16 +747,16 @@ export default function BusinessPartnerErpMasterView({
           </thead>
 
           {/* Table Body */}
-          <tbody className="divide-y divide-slate-200 bg-white">
+          <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700 bg-white dark:bg-obsidian-900">
             {isLoadingCatalog ? (
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="py-16 text-center text-slate-400 text-xs bg-white"
+                  className="py-16 text-center text-slate-400 dark:text-zinc-400 text-xs bg-white dark:bg-obsidian-900"
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
-                    <Loader2 size={18} className="animate-spin text-blue-600" />
-                    <span className="font-medium text-slate-600">
+                    <Loader2 size={18} className="animate-spin text-blue-600 dark:text-blue-400" />
+                    <span className="font-medium text-slate-600 dark:text-zinc-300">
                       Loading corporate business partner directory…
                     </span>
                   </div>
@@ -766,10 +766,10 @@ export default function BusinessPartnerErpMasterView({
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="py-16 text-center text-slate-500 text-xs bg-white"
+                  className="py-16 text-center text-slate-500 dark:text-zinc-400 text-xs bg-white dark:bg-obsidian-900"
                 >
                   <div className="flex flex-col items-center justify-center max-w-sm mx-auto space-y-2">
-                    <p className="text-slate-600 font-medium">
+                    <p className="text-slate-600 dark:text-zinc-300 font-medium">
                       No corporate business partners found matching your search.
                     </p>
                     <button
@@ -778,7 +778,7 @@ export default function BusinessPartnerErpMasterView({
                         setGlobalFilter('');
                         setSelectedType('all');
                       }}
-                      className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline cursor-pointer"
                     >
                       Reset filters
                     </button>
@@ -798,12 +798,12 @@ export default function BusinessPartnerErpMasterView({
                       if (!isExisting) row.toggleSelected();
                     }}
                     className={[
-                      'transition-colors border-b border-slate-200',
+                      'transition-colors border-b border-slate-200 dark:border-obsidian-700',
                       isExisting
-                        ? 'bg-slate-50 text-slate-400 cursor-default opacity-85'
+                        ? 'bg-slate-50 dark:bg-obsidian-850 text-slate-400 dark:text-zinc-400 cursor-default opacity-85'
                         : isChecked
-                        ? 'bg-blue-50/70 hover:bg-blue-100/60 cursor-pointer'
-                        : 'bg-white hover:bg-slate-50 cursor-pointer',
+                        ? 'bg-blue-50/70 dark:bg-blue-500/10 hover:bg-blue-100/60 dark:hover:bg-blue-500/25 cursor-pointer'
+                        : 'bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 cursor-pointer',
                     ].join(' ')}
                   >
                     {row.getVisibleCells().map((cell) => {
@@ -814,7 +814,7 @@ export default function BusinessPartnerErpMasterView({
                             width: cell.column.getSize(),
                             maxWidth: cell.column.getSize(),
                           }}
-                          className="px-3.5 py-2 border-r border-slate-200 text-xs truncate"
+                          className="px-3.5 py-2 border-r border-slate-200 dark:border-obsidian-700 text-xs truncate"
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
@@ -829,7 +829,7 @@ export default function BusinessPartnerErpMasterView({
       </div>
 
       {/* ── 4. Clean Light Footer Bar with Pagination & Return Link ───────────── */}
-      <div className="bg-slate-50 border-t border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 select-none">
+      <div className="bg-slate-50 dark:bg-obsidian-850 border-t border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-300 select-none">
         {/* Left: Counts and Page Size Selector */}
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1.5">
@@ -839,7 +839,7 @@ export default function BusinessPartnerErpMasterView({
               onChange={(e) => {
                 table.setPageSize(Number(e.target.value));
               }}
-              className="px-2 py-0.5 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700 outline-none cursor-pointer"
+              className="px-2 py-0.5 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-medium text-slate-700 dark:text-zinc-200 outline-none cursor-pointer"
             >
               {[10, 25, 50, 100].map((sz) => (
                 <option key={sz} value={sz}>
@@ -849,16 +849,16 @@ export default function BusinessPartnerErpMasterView({
             </select>
           </div>
 
-          <span className="text-slate-300">|</span>
+          <span className="text-slate-300 dark:text-zinc-600">|</span>
 
           <div className="flex items-center gap-2">
             <span>
-              Total records: <strong className="text-slate-800 font-mono">{catalog.length}</strong>
+              Total records: <strong className="text-slate-800 dark:text-zinc-100 font-mono">{catalog.length}</strong>
             </span>
             <span>•</span>
             <span>
               Already in Project:{' '}
-              <strong className="text-slate-800 font-mono">{existingCodes.size}</strong>
+              <strong className="text-slate-800 dark:text-zinc-100 font-mono">{existingCodes.size}</strong>
             </span>
           </div>
         </div>
@@ -870,7 +870,7 @@ export default function BusinessPartnerErpMasterView({
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title="First Page"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
           >
             <ChevronsLeft size={13} />
           </button>
@@ -879,12 +879,12 @@ export default function BusinessPartnerErpMasterView({
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title="Previous Page"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
           >
             <ChevronLeft size={13} />
           </button>
 
-          <span className="px-2 text-xs font-medium text-slate-700">
+          <span className="px-2 text-xs font-medium text-slate-700 dark:text-zinc-200">
             Page <strong className="font-bold">{table.getState().pagination.pageIndex + 1}</strong> of{' '}
             <strong className="font-bold">{Math.max(1, table.getPageCount())}</strong>
           </span>
@@ -894,7 +894,7 @@ export default function BusinessPartnerErpMasterView({
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title="Next Page"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
           >
             <ChevronRight size={13} />
           </button>
@@ -903,7 +903,7 @@ export default function BusinessPartnerErpMasterView({
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title="Last Page"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
           >
             <ChevronsRight size={13} />
           </button>
@@ -913,7 +913,7 @@ export default function BusinessPartnerErpMasterView({
         <button
           type="button"
           onClick={onClose}
-          className="text-xs text-slate-600 hover:text-slate-900 font-medium underline-offset-2 hover:underline cursor-pointer"
+          className="text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 font-medium underline-offset-2 hover:underline cursor-pointer"
         >
           ← Return to Site Business Partners
         </button>

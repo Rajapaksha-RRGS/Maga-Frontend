@@ -887,7 +887,7 @@ export function LaborEntryView({
       )}
 
       {/* ── 1. Shift Metrics & Status Filter Chips (Unified View) ────────────────── */}
-      <div className="p-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+      <div className="p-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-2.5">
         {/* Quick Shift Counter Badges */}
         {/* <div className="flex items-center justify-between text-xs px-1 flex-wrap gap-1.5">
           <div className="flex items-center gap-2 flex-wrap">
@@ -927,7 +927,7 @@ export function LaborEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'all'
                 ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs font-bold'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
             ].join(' ')}
           >
             All ({laborers.length})
@@ -940,7 +940,7 @@ export function LaborEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'in_site'
                 ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-800/60'
             ].join(' ')}
           >
             🟢 In-Site ({inSiteCount})
@@ -953,7 +953,7 @@ export function LaborEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'done'
                 ? 'bg-blue-600 text-white shadow-xs font-bold'
-                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 border border-blue-200 dark:border-blue-800/60'
+                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-800/60'
             ].join(' ')}
           >
             ⭐ Done ({completedCount})
@@ -966,7 +966,7 @@ export function LaborEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'pending_in'
                 ? 'bg-amber-600 text-white shadow-xs font-bold'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 border border-amber-200 dark:border-amber-800/60'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-800/60'
             ].join(' ')}
           >
             🕒 Pending In ({pendingInCount})
@@ -980,7 +980,7 @@ export function LaborEntryView({
                 'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
                 statusFilterChip === 'absent'
                   ? 'bg-rose-600 text-white shadow-xs font-bold'
-                  : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 border border-rose-200 dark:border-rose-800/60'
+                  : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-800/60'
               ].join(' ')}
             >
               Absent ({absentCount})
@@ -992,19 +992,19 @@ export function LaborEntryView({
       {/* ── 3. Search Bar & Add from Pool ───────────────────────────────────────── */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" size={16} />
           <input
             type="text"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Search employee code, calling name, NIC..."
-            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-blue-600 focus:outline-none shadow-2xs transition-colors"
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-blue-600 focus:outline-none shadow-2xs transition-colors"
           />
           {localSearch && (
             <button
               type="button"
               onClick={() => setLocalSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               <X size={14} />
             </button>
@@ -1026,7 +1026,7 @@ export function LaborEntryView({
       </div>
 
       {/* ── 4. Trade Group Filter Chips (Under Search Bar) ────────────── */}
-      <div className="py-2 px-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="py-2 px-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-obsidian-700 shadow-2xs">
         {/* Trade Group Filter Chips */}
         <div>
           <div className="flex items-center justify-between mb-1.5 px-0.5">
@@ -1053,7 +1053,7 @@ export function LaborEntryView({
                 'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
                 selectedTradeFilter === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs font-bold'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                  : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
               ].join(' ')}
             >
               All Trades ({laborers.length})
@@ -1070,7 +1070,7 @@ export function LaborEntryView({
                     'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
                     isSelected
                       ? 'bg-blue-600 text-white shadow-xs font-bold'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                      : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
                   ].join(' ')}
                 >
                   {trade} ({count})
@@ -1082,7 +1082,7 @@ export function LaborEntryView({
       </div>
 
       {/* ── 5. Unified Batch Action Bar (IN, OUT & Activities Combined - Collapsible) ────────── */}
-      <div className="rounded-2xl bg-slate-900/5 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden transition-all">
+      <div className="rounded-2xl bg-slate-900/5 dark:bg-obsidian-900/60 border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden transition-all">
         {/* Header Toggle Row */}
         <div
           role="button"
@@ -1133,7 +1133,7 @@ export function LaborEntryView({
 
         {/* Collapsible Body Content */}
         {isBatchOpen && (
-          <div className="p-3.5 pt-1 space-y-3 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="p-3.5 pt-1 space-y-3 border-t border-slate-200/80 dark:border-obsidian-700">
             {/* Quick 1-Tap Presets */}
             <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
               <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
@@ -1143,7 +1143,7 @@ export function LaborEntryView({
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '17:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer"
                   title="Set Batch In to 07:00 and Out to 17:00 (Standard 9.0h shift)"
                 >
                   Std Day (07-17)
@@ -1151,7 +1151,7 @@ export function LaborEntryView({
                 <button
                   type="button"
                   onClick={() => handleSetPreset('08:00', '17:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                   title="Set Batch In to 08:00 and Out to 17:00 (8.0h shift)"
                 >
                   Std (08-17)
@@ -1159,7 +1159,7 @@ export function LaborEntryView({
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '12:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                   title="Set Batch In to 07:00 and Out to 12:00 (Half Day 5.0h)"
                 >
                   Half Day (07-12)
@@ -1167,7 +1167,7 @@ export function LaborEntryView({
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '19:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                   title="Set Batch In to 07:00 and Out to 19:00 (OT Shift 11.0h)"
                 >
                   OT (07-19)
@@ -1221,12 +1221,12 @@ export function LaborEntryView({
             </div>
 
             {/* Master Activity Code Splits for Batch */}
-            <div className="space-y-2 bg-white dark:bg-slate-800/90 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <div className="space-y-2 bg-white dark:bg-obsidian-850/90 p-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                  <Briefcase size={12} className="text-blue-600" />
+                  <Briefcase size={12} className="text-blue-600 dark:text-blue-400" />
                   Activity Codes Split 
-                  <span className="text-[10px] text-slate-500 font-normal ml-1">
+                  <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-normal ml-1">
                     (Target: <strong className="text-blue-700 dark:text-blue-300 font-mono">{formatHourWithClockText(targetShiftHours)}</strong>)
                   </span>
                 </span>
@@ -1266,7 +1266,7 @@ export function LaborEntryView({
                         value={row.hours}
                         onChange={(e) => handleUpdateBatchActivityRow(row.id, 'hours', parseFloat(e.target.value) || 0)}
                         placeholder="Hrs"
-                        className="w-full min-h-[44px] px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-center text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600 font-mono"
+                        className="w-full min-h-[44px] px-2 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-xs font-bold text-center text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-600 font-mono"
                       />
                       <div className="flex items-center gap-1 mt-0.5">
                         <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400">
@@ -1284,7 +1284,7 @@ export function LaborEntryView({
                       type="button"
                       onClick={() => handleRemoveBatchActivityRow(row.id)}
                       title={batchActivities.length > 1 ? "Remove activity row" : "Clear activity code"}
-                      className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                      className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -1339,22 +1339,22 @@ export function LaborEntryView({
                 );
               })()}
 
-              <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 pt-0.5">
+              <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-400 px-1 pt-0.5">
                 <span>Rule: 0.50h = 30m · 0.25h = 15m · 0.75h = 45m (Decimal Hours)</span>
               </div>
             </div>
 
             {/* Selection Controls & Unified Actions */}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 flex-wrap">
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-obsidian-700 flex-wrap">
               <button
                 type="button"
                 onClick={handleToggleSelectAll}
                 className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
               >
                 {isAllFilteredSelected ? (
-                  <CheckSquare size={16} className="text-blue-600" />
+                  <CheckSquare size={16} className="text-blue-600 dark:text-blue-400" />
                 ) : (
-                  <Square size={16} className="text-slate-400" />
+                  <Square size={16} className="text-slate-400 dark:text-zinc-400" />
                 )}
                 <span>{isAllFilteredSelected ? 'Deselect All' : `Select All (${filteredLaborers.length})`}</span>
               </button>
@@ -1403,7 +1403,7 @@ export function LaborEntryView({
       {/* ── 6. Worker Cards List (Matches Hand-Drawn Sketch) ───────────────────── */}
       <div className="space-y-2">
         {filteredLaborers.length === 0 ? (
-          <div className="py-12 px-4 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+          <div className="py-12 px-4 text-center bg-white dark:bg-obsidian-850 rounded-2xl border border-dashed border-slate-300 dark:border-obsidian-700">
             <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               {laborers.length === 0
@@ -1412,7 +1412,7 @@ export function LaborEntryView({
                   : 'No laborers assigned'
                 : 'No laborers found'}
             </p>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
               {effectiveSearch
                 ? 'Try a different search query or trade filter.'
                 : laborers.length === 0
@@ -1441,11 +1441,11 @@ export function LaborEntryView({
                     ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/25 dark:bg-rose-950/20'
                     : isDone
                     ? 'border-emerald-500 dark:border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/30 ring-1 ring-emerald-500/30 shadow-emerald-500/5'
-                    : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                    : 'border-slate-200 dark:border-obsidian-700/80 bg-white dark:bg-obsidian-850 hover:border-slate-300 dark:hover:border-slate-600'
                 ].join(' ')}
               >
                 {/* ── 1. Card Top Row: Checkbox, Worker Identity & Quick Done / Chevron ── */}
-                <div className="p-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800/80">
+                <div className="p-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-obsidian-700/80">
                   {/* Selection Checkbox (Dedicated to selecting worker) */}
                   <button
                     type="button"
@@ -1453,13 +1453,13 @@ export function LaborEntryView({
                       e.stopPropagation();
                       handleToggleWorkerSelect(worker.id, e);
                     }}
-                    className="p-1 -ml-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none flex-shrink-0 cursor-pointer"
+                    className="p-1 -ml-1 text-slate-400 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none flex-shrink-0 cursor-pointer"
                     aria-label={`Select ${worker.employeeCode}`}
                   >
                     {isSelected ? (
                       <CheckSquare size={20} className="text-blue-600 dark:text-blue-400" />
                     ) : (
-                      <Square size={20} className="text-slate-400" />
+                      <Square size={20} className="text-slate-400 dark:text-zinc-400" />
                     )}
                   </button>
 
@@ -1479,7 +1479,7 @@ export function LaborEntryView({
                         </span>
                       )}
                       {worker.isStandbyAssigned && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200">
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
                           Standby
                         </span>
                       )}
@@ -1503,7 +1503,7 @@ export function LaborEntryView({
 
                     {worker.claimedBySupervisor && !worker.claimedByMe && (
                       <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
-                        <Lock size={10} className="text-amber-600 shrink-0" />
+                        <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>Logged by Sup. {worker.claimedBySupervisor} ({worker.claimedInTime || '--:--'} - {worker.claimedOutTime || '--:--'})</span>
                       </div>
                     )}
@@ -1514,14 +1514,14 @@ export function LaborEntryView({
                     {worker.isAbsent && (
                       <div className="flex items-center gap-1">
                         <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-800 px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-2xs">
-                          <UserX size={12} className="text-rose-600" />
+                          <UserX size={12} className="text-rose-600 dark:text-rose-400" />
                           Absent
                         </span>
                         {!isDayLocked && (
                           <button
                             type="button"
                             onClick={() => handleToggleAbsent(worker.id)}
-                            className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="w-6 h-6 flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
                             title="Unmark Absent (Make Pending)"
                           >
                             <X size={13} />
@@ -1534,7 +1534,7 @@ export function LaborEntryView({
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : worker.id)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer focus:outline-none"
+                      className="p-1.5 text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-xl transition-colors cursor-pointer focus:outline-none"
                       aria-label={isExpanded ? "Collapse worker details" : "Expand worker details"}
                       title={isExpanded ? "Collapse details" : "Expand details"}
                     >
@@ -1545,10 +1545,10 @@ export function LaborEntryView({
 
                 {/* ── 2. Card Time & Shift Action Bar (Responsive Mobile Row) ── */}
                 {!worker.isAbsent && (
-                  <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900/30">
+                  <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-obsidian-900/30">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {/* IN TIME INPUT */}
-                      <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                         <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase flex items-center gap-0.5">
                           <LogIn size={11} /> In:
                         </span>
@@ -1577,7 +1577,7 @@ export function LaborEntryView({
                       </div>
 
                       {/* OUT TIME INPUT */}
-                      <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                         <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase flex items-center gap-0.5">
                           <LogOut size={11} /> Out:
                         </span>
@@ -1606,7 +1606,7 @@ export function LaborEntryView({
                       </div>
 
                       {/* ADDITIONAL HOURS INPUT */}
-                      <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                         <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase flex items-center gap-0.5" title="Additional Hours added directly to effective shift">
                           +Add:
                         </span>
@@ -1622,7 +1622,7 @@ export function LaborEntryView({
                           className="w-[42px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-amber-500 bg-transparent cursor-pointer font-mono text-amber-800 dark:text-amber-200"
                           title="Additional Hours (Added directly to effective shift)"
                         />
-                        <span className="text-[10px] text-slate-400 font-mono">h</span>
+                        <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">h</span>
                       </div>
                     </div>
 
@@ -1642,7 +1642,7 @@ export function LaborEntryView({
                         <button
                           type="button"
                           onClick={() => handleToggleAbsent(worker.id)}
-                          className="text-[10px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-slate-200 dark:border-slate-700 hover:border-rose-300 px-2 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
+                          className="text-[10px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 bg-white dark:bg-obsidian-850 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-slate-200 dark:border-obsidian-700 hover:border-rose-300 px-2 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
                           title="Mark as Absent"
                         >
                           <UserX size={11} className="inline mr-0.5" />
@@ -1662,11 +1662,11 @@ export function LaborEntryView({
                   const isOverShift = hhmmToMinutes(currentSum) > hhmmToMinutes(worker.shiftHours);
 
                   return (
-                    <div className="px-3.5 pb-2.5 pt-0.5 flex items-center justify-between gap-1.5 flex-wrap border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/20">
+                    <div className="px-3.5 pb-2.5 pt-0.5 flex items-center justify-between gap-1.5 flex-wrap border-t border-slate-100 dark:border-obsidian-700/80 bg-slate-50/40 dark:bg-obsidian-900/20">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {worker.activities.length > 0 && (
                           <>
-                            <span className="text-[10px] uppercase font-bold text-slate-400">Tasks:</span>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-400">Tasks:</span>
                             {worker.activities.map((act) => {
                               const subName =
                                 act.chargedBusinessPartnerName ||
@@ -1681,7 +1681,7 @@ export function LaborEntryView({
                                     'group text-[10px] font-semibold pl-2 pr-1.5 py-0.5 rounded-full border flex items-center gap-1',
                                     isSub
                                       ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-300 dark:border-red-700'
-                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+                                      : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-obsidian-700',
                                   ].join(' ')}
                                 >
                                   <span>
@@ -1700,7 +1700,7 @@ export function LaborEntryView({
                                         e.stopPropagation();
                                         handleRemoveIndividualActivitySplit(worker.id, act.id);
                                       }}
-                                      className="w-6 h-6 -mr-0.5 rounded-full flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-100/70 dark:hover:bg-red-950/50 cursor-pointer"
+                                      className="w-6 h-6 -mr-0.5 rounded-full flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-100/70 dark:hover:bg-red-950/50 cursor-pointer"
                                       title={act.activityCode ? `Delete ${act.activityCode}` : 'Delete task'}
                                     >
                                       <X size={12} />
@@ -1715,7 +1715,7 @@ export function LaborEntryView({
                         {/* Always display real-time Auto-Idle if remaining shift hours exist */}
                         {worker.shiftHours > 0 && idleMinutes > 0 && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800 shadow-2xs">
-                            <PauseCircle size={11} className="text-amber-600" />
+                            <PauseCircle size={11} className="text-amber-600 dark:text-amber-400" />
                             <span>Idle (ZIDLE): {formatHourWithClockText(idleHours)}</span>
                           </span>
                         )}
@@ -1740,7 +1740,7 @@ export function LaborEntryView({
                       <button
                         type="button"
                         onClick={() => setExpandedId(worker.id)}
-                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/40 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:text-blue-300 ml-auto cursor-pointer"
+                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/40 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:hover:bg-blue-500/25 dark:text-blue-300 ml-auto cursor-pointer"
                       >
                         Edit Tasks ({worker.activities.length}) →
                       </button>
@@ -1750,12 +1750,12 @@ export function LaborEntryView({
 
                 {/* ── Accordion Expanded Content: Individual Worker Fine-Tuning ── */}
                 {isExpanded && (
-                  <div className="px-3.5 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
+                  <div className="px-3.5 pb-4 pt-2 border-t border-slate-100 dark:border-obsidian-700 space-y-3 bg-slate-50/50 dark:bg-obsidian-900/40">
                     {/* Master Activity Splits Section for single worker */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1">
-                          <Briefcase size={12} className="text-blue-600" />
+                          <Briefcase size={12} className="text-blue-600 dark:text-blue-400" />
                           Activity Code
                         </label>
                         {!isDayLocked && (
@@ -1784,7 +1784,7 @@ export function LaborEntryView({
 
                       <div className="space-y-2">
                         {worker.activities.length === 0 ? (
-                          <div className="p-3 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
+                          <div className="p-3 text-center rounded-xl border border-dashed border-slate-200 dark:border-obsidian-700 text-xs text-slate-400 dark:text-zinc-400">
                             No activities assigned. Tap "+ Add Task" to allocate hours.
                           </div>
                         ) : (
@@ -1795,7 +1795,7 @@ export function LaborEntryView({
                                 'flex flex-col gap-1.5 p-2 rounded-xl border w-full transition-colors',
                                 act.chargedBusinessPartnerId
                                   ? 'bg-red-50/70 dark:bg-red-950/25 border-red-300 dark:border-red-800'
-                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700',
+                                  : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700',
                               ].join(' ')}
                             >
                               <div className="flex items-center gap-1.5 w-full">
@@ -1816,7 +1816,7 @@ export function LaborEntryView({
                                     disabled={isDayLocked}
                                     value={act.hours}
                                     onChange={(e) => handleUpdateIndividualActivitySplit(worker.id, act.id, 'hours', parseFloat(e.target.value) || 0)}
-                                    className="w-full min-h-[44px] px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-800 dark:text-slate-100 text-center focus:ring-2 focus:ring-blue-600 font-mono"
+                                    className="w-full min-h-[44px] px-2 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-900 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-800 dark:text-slate-100 text-center focus:ring-2 focus:ring-blue-600 font-mono"
                                   />
                                   <div className="flex items-center gap-1 mt-0.5">
                                     <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400">
@@ -1834,7 +1834,7 @@ export function LaborEntryView({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveIndividualActivitySplit(worker.id, act.id)}
-                                    className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer transition-colors"
+                                    className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer transition-colors"
                                     title="Delete activity"
                                   >
                                     <Trash2 size={16} />
@@ -1867,7 +1867,7 @@ export function LaborEntryView({
                             {worker.shiftHours > 0 && diffMinutes > 0 && (
                               <div className="p-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 flex items-center justify-between text-xs">
                                 <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-200 font-bold">
-                                  <PauseCircle size={14} className="text-amber-600 shrink-0" />
+                                  <PauseCircle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
                                   <span> Idle (ZIDLE): <strong className="font-mono text-sm">{formatHourWithClockText(idleHhmm)}</strong></span>
                                 </div>
                                 <span className="text-[10px] text-amber-800/80 dark:text-amber-400 font-medium">
@@ -1901,7 +1901,7 @@ export function LaborEntryView({
                     </div>
 
                     {/* ── Auto-save Status ── */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400 dark:text-slate-500">
+                    <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700/80 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400 dark:text-slate-500">
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
                           <Check size={13} className="text-emerald-500" />
@@ -1911,7 +1911,7 @@ export function LaborEntryView({
                           <button
                             type="button"
                             onClick={() => handleRemoveLaborer(worker.id)}
-                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                             title="Remove this worker from today's shift"
                           >
                             <Trash2 size={12} />
@@ -1932,7 +1932,7 @@ export function LaborEntryView({
       {/* ── 7. Shift Hours Mismatch Error Modal (Popup) ── */}
       {showShiftMismatchModal && mismatchData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm shadow-2xl border border-amber-200 dark:border-amber-800 space-y-4 animate-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-obsidian-850 rounded-2xl p-5 w-full max-w-sm shadow-2xl border border-amber-200 dark:border-amber-800 space-y-4 animate-in zoom-in-95 duration-150">
             {/* Header with AlertTriangle */}
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
@@ -1949,29 +1949,29 @@ export function LaborEntryView({
               <button
                 type="button"
                 onClick={() => setShowShiftMismatchModal(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                className="text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Shift Breakdown List */}
-            <div className="bg-slate-50 dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            <div className="bg-slate-50 dark:bg-obsidian-900/80 p-3 rounded-xl border border-slate-200 dark:border-obsidian-700/80 space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400 block">
                 Selected Workers Breakdown:
               </span>
               <div className="space-y-1.5">
                 {Object.entries(mismatchData.groups).map(([shiftKey, workers]) => (
                   <div 
                     key={shiftKey} 
-                    className="flex items-center justify-between text-xs p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700"
+                    className="flex items-center justify-between text-xs p-2 rounded-lg bg-white dark:bg-obsidian-850 border border-slate-200/60 dark:border-obsidian-700"
                   >
                     <div className="flex items-center gap-1.5 font-medium">
                       <span className="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0" />
                       <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
                         {shiftKey === 'pending_in' ? 'Pending In' : `${shiftKey} Shift`}
                       </span>
-                      <span className="text-slate-400 text-[11px]">({workers.length} workers)</span>
+                      <span className="text-slate-400 dark:text-zinc-400 text-[11px]">({workers.length} workers)</span>
                     </div>
                     <button
                       type="button"

@@ -29,17 +29,17 @@ function ComingSoonCard({
   description: string;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-violet-100 p-5 shadow-sm">
+    <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 p-5 shadow-sm">
       <div className="flex items-center gap-3 mb-3">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1A0A2E] to-[#2D1055] flex items-center justify-center">
           {icon}
         </div>
         <div>
-          <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-100">{title}</h3>
         </div>
       </div>
-      <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
-      <div className="mt-4 flex items-center gap-2 text-[10px] font-semibold text-[#C9A84C] bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg w-fit">
+      <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">{description}</p>
+      <div className="mt-4 flex items-center gap-2 text-[10px] font-semibold text-[#C9A84C] bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1.5 rounded-lg w-fit">
         <Settings2 size={10} />
         Full master editor coming soon
       </div>
@@ -81,7 +81,7 @@ export default function SASettingsPage() {
       </div>
 
       {/* ── Site-Level Settings Notice ── */}
-      <div className="p-4 bg-violet-50/50 rounded-2xl border border-violet-100 flex items-center gap-3 text-xs text-slate-600">
+      <div className="p-4 bg-violet-50/50 dark:bg-violet-500/10 rounded-2xl border border-violet-100 dark:border-obsidian-700 flex items-center gap-3 text-xs text-slate-600 dark:text-zinc-300">
         <Layers size={18} className="text-[#2D1055] flex-shrink-0" />
         <p>
           <strong>Looking for Site Operational Settings?</strong> Machinery pool assignment rules, shift timings, and site-specific dispatch modes are managed directly by Site Admins in their respective <strong>Site Settings</strong> portals.

@@ -26,14 +26,14 @@ export default function PageHeader({
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
       <div>
         <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-lg font-semibold text-slate-900 tracking-tight">{title}</h1>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-zinc-50 tracking-tight">{title}</h1>
           {badge !== undefined && badge !== null && (
-            <span className="text-[11px] font-semibold bg-slate-200/80 text-slate-700 px-2 py-0.5 rounded-full">
+            <span className="text-[11px] font-semibold bg-slate-200/80 dark:bg-obsidian-850 text-slate-700 dark:text-zinc-300 border border-transparent dark:border-obsidian-700 px-2 py-0.5 rounded-full">
               {badge}
             </span>
           )}
         </div>
-        {subtitle && <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">{subtitle}</p>}
         {breadcrumbs && breadcrumbs.length > 0 && (
           <Breadcrumb items={breadcrumbs} className="mt-1" />
         )}

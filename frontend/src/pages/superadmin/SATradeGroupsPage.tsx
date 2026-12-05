@@ -72,12 +72,12 @@ export function formatRateWithCurrency(rate: number, currency: string = 'LKR'): 
 function SkeletonRow() {
   return (
     <tr className="animate-pulse">
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-32" /></td>
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-16" /></td>
-      <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-8" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-32" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" /></td>
+      <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-8" /></td>
     </tr>
   );
 }
@@ -227,12 +227,12 @@ export default function SATradeGroupsPage() {
   const getTypeBadgeClass = (empType: string) => {
     const norm = normalizeEmployeeTypeClient(empType);
     if (norm === 'SUPPLY') {
-      return 'text-amber-800 bg-amber-50 border-amber-200';
+      return 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30';
     }
     if (norm === 'FOREIGN') {
-      return 'text-indigo-800 bg-indigo-50 border-indigo-200';
+      return 'text-indigo-800 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30';
     }
-    return 'text-blue-700 bg-blue-50 border-blue-200';
+    return 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30';
   };
 
   return (
@@ -272,7 +272,7 @@ export default function SATradeGroupsPage() {
 
       {/* Error */}
       {error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg px-4 py-3">
           <XCircle size={16} />
           {error}
         </div>
@@ -281,14 +281,14 @@ export default function SATradeGroupsPage() {
       {/* Search & Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none" />
           <input
             type="text"
             aria-label="Search trade code or designation"
             placeholder="Search trade code or designation…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
           />
         </div>
 
@@ -316,15 +316,15 @@ export default function SATradeGroupsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)] min-h-[380px]">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-              <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Code</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Trade Designation</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Trade Type</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Skill Level</th>
+            <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+              <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Code</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Trade Designation</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Trade Type</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Skill Level</th>
                 
                 <th className="px-4 py-3" />
               </tr>
@@ -335,7 +335,7 @@ export default function SATradeGroupsPage() {
                 : filtered.length === 0
                 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
                       No trade groups found.
                     </td>
                   </tr>
@@ -343,13 +343,13 @@ export default function SATradeGroupsPage() {
                 : filtered.map((tg) => {
                     const isUnskilled = normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED';
                     return (
-                      <tr key={tg.id} className="hover:bg-violet-50/30 transition-colors">
+                      <tr key={tg.id} className="hover:bg-violet-50/30 dark:hover:bg-violet-500/15 transition-colors">
                         <td className="px-4 py-3">
-                          <span className="font-mono text-xs bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-semibold">
+                          <span className="font-mono text-xs bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold">
                             {tg.code}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-medium text-slate-800">{tg.name}</td>
+                        <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-100">{tg.name}</td>
                         <td className="px-4 py-3 text-center">
                           <span className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getTypeBadgeClass(tg.employeeType)}`}>
                             {formatEmployeeTypeLabel(tg.employeeType)}
@@ -359,8 +359,8 @@ export default function SATradeGroupsPage() {
                           <span
                             className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                               isUnskilled
-                                ? 'text-slate-600 bg-slate-100 border-slate-200'
-                                : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                ? 'text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700'
+                                : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
                             }`}
                           >
                             {isUnskilled ? 'Unskilled' : 'Skilled'}
@@ -372,7 +372,7 @@ export default function SATradeGroupsPage() {
                             <button
                               type="button"
                               onClick={() => openEditModal(tg)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15 transition-colors cursor-pointer"
                               title="Edit Trade Group Name"
                               aria-label={`Edit ${tg.name}`}
                             >
@@ -381,7 +381,7 @@ export default function SATradeGroupsPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteTradeGroup(tg)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                               title="Delete Trade Group"
                               aria-label={`Delete ${tg.name}`}
                             >
@@ -397,8 +397,8 @@ export default function SATradeGroupsPage() {
           </table>
         </div>
         {!isLoading && filtered.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-violet-50 bg-violet-50/30 shrink-0">
-            <p className="text-xs text-slate-400">{filtered.length} trade group{filtered.length !== 1 ? 's' : ''}</p>
+          <div className="px-4 py-2.5 border-t border-violet-50 dark:border-obsidian-700 bg-violet-50/30 dark:bg-violet-500/10 shrink-0">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">{filtered.length} trade group{filtered.length !== 1 ? 's' : ''}</p>
           </div>
         )}
       </div>
@@ -467,7 +467,7 @@ export default function SATradeGroupsPage() {
             </Select>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
             <Button
               variant="outline"
               onClick={() => {

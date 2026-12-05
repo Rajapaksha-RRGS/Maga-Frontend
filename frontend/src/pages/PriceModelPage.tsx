@@ -202,7 +202,7 @@ export default function PriceModelPage() {
       <div
         role="tablist"
         aria-label="Price model sections"
-        className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-xl gap-1"
+        className="inline-flex p-1 bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 rounded-xl gap-1"
       >
         <button
           type="button"
@@ -211,11 +211,11 @@ export default function PriceModelPage() {
           onClick={() => setActiveTab('Supply Price Rate')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             activeTab === 'Supply Price Rate'
-              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-200/80 dark:border-obsidian-700'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-white/50 dark:hover:bg-obsidian-800/50'
           }`}
         >
-          <Users size={14} className={activeTab === 'Supply Price Rate' ? 'text-amber-600' : 'text-slate-400'} />
+          <Users size={14} className={activeTab === 'Supply Price Rate' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-zinc-400'} />
           <span>Supply Price Rate</span>
         </button>
         <button
@@ -225,19 +225,19 @@ export default function PriceModelPage() {
           onClick={() => setActiveTab('Internal Trade rate')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             activeTab === 'Internal Trade rate'
-              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-200/80 dark:border-obsidian-700'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-white/50 dark:hover:bg-obsidian-800/50'
           }`}
         >
-          <Globe size={14} className={activeTab === 'Internal Trade rate' ? 'text-violet-600' : 'text-slate-400'} />
+          <Globe size={14} className={activeTab === 'Internal Trade rate' ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400 dark:text-zinc-400'} />
           <span>Internal Trade rate</span>
         </button>
       </div>
 
       
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-xl py-16 flex items-center justify-center gap-2 text-sm text-slate-500">
-          <Loader2 size={18} className="animate-spin text-blue-600" />
+        <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-xl py-16 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-zinc-400">
+          <Loader2 size={18} className="animate-spin text-blue-600 dark:text-blue-400" />
           Loading project price model...
         </div>
       ) : activeTab === 'Supply Price Rate' ?  (
@@ -245,19 +245,19 @@ export default function PriceModelPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Supply Labor Card */}
-          <div className="bg-white border border-amber-200 rounded-2xl overflow-hidden shadow-2xs">
-            <div className="px-5 py-3.5 bg-amber-50/80 border-b border-amber-200 flex items-center gap-2">
-              <Users size={16} className="text-amber-700" />
+          <div className="bg-white dark:bg-obsidian-900 border border-amber-200 dark:border-amber-500/30 rounded-2xl overflow-hidden shadow-2xs">
+            <div className="px-5 py-3.5 bg-amber-50/80 dark:bg-amber-500/15 border-b border-amber-200 dark:border-amber-500/30 flex items-center gap-2">
+              <Users size={16} className="text-amber-700 dark:text-amber-400" />
               <div>
-                <h2 className="text-sm font-bold text-amber-950">Supply Labor Rates</h2>
-                <p className="text-[11px] text-amber-800/80">
+                <h2 className="text-sm font-bold text-amber-950 dark:text-amber-200">Supply Labor Rates</h2>
+                <p className="text-[11px] text-amber-800/80 dark:text-amber-300">
                   Applies to all Supply trade groups (e.g. SMS, SBB, SUH, SUS)
                 </p>
               </div>
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1.5">
                   Supply — Skilled Daily Rate ({currency})
                 </label>
                 <input
@@ -266,11 +266,11 @@ export default function PriceModelPage() {
                   step="0.01"
                   value={rates.supplySkilledRate}
                   onChange={(e) => handleChange('supplySkilledRate', e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1.5">
                   Supply — Unskilled Daily Rate ({currency})
                 </label>
                 <input
@@ -279,26 +279,26 @@ export default function PriceModelPage() {
                   step="0.01"
                   value={rates.supplyUnskilledRate}
                   onChange={(e) => handleChange('supplyUnskilledRate', e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
           </div>
 
           {/* Foreign Labor Card */}
-          <div className="bg-white border border-indigo-200 rounded-2xl overflow-hidden shadow-2xs">
-            <div className="px-5 py-3.5 bg-indigo-50/80 border-b border-indigo-200 flex items-center gap-2">
-              <Globe size={16} className="text-indigo-700" />
+          <div className="bg-white dark:bg-obsidian-900 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl overflow-hidden shadow-2xs">
+            <div className="px-5 py-3.5 bg-indigo-50/80 dark:bg-indigo-500/10 border-b border-indigo-200 dark:border-indigo-500/30 flex items-center gap-2">
+              <Globe size={16} className="text-indigo-700 dark:text-indigo-400" />
               <div>
-                <h2 className="text-sm font-bold text-indigo-950">Foreign Worker Rates</h2>
-                <p className="text-[11px] text-indigo-800/80">
+                <h2 className="text-sm font-bold text-indigo-950 dark:text-indigo-300">Foreign Worker Rates</h2>
+                <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300">
                   Applies to all Foreign trade groups (e.g. TCO, Foreign Trades)
                 </p>
               </div>
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1.5">
                   Foreign — Skilled Daily Rate ({currency})
                 </label>
                 <input
@@ -307,11 +307,11 @@ export default function PriceModelPage() {
                   step="0.01"
                   value={rates.foreignSkilledRate}
                   onChange={(e) => handleChange('foreignSkilledRate', e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1.5">
                   Foreign — Unskilled Daily Rate ({currency})
                 </label>
                 <input
@@ -320,7 +320,7 @@ export default function PriceModelPage() {
                   step="0.01"
                   value={rates.foreignUnskilledRate}
                   onChange={(e) => handleChange('foreignUnskilledRate', e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-right border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>

@@ -10,26 +10,26 @@ function CalendarSkeleton() {
   return (
     <div className="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-9rem)] animate-pulse">
       {/* Left calendar skeleton */}
-      <div className="w-full lg:w-[55%] bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 flex flex-col gap-5 h-full">
+      <div className="w-full lg:w-[55%] bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-5 flex flex-col gap-5 h-full">
         <div className="flex justify-between items-center pb-2">
-          <div className="h-7 bg-slate-200 rounded w-36" />
+          <div className="h-7 bg-slate-200 dark:bg-obsidian-700 rounded w-36" />
           <div className="flex gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100" />
-            <div className="w-8 h-8 rounded-xl bg-slate-100" />
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-obsidian-800" />
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-obsidian-800" />
           </div>
         </div>
         <div className="grid grid-cols-7 gap-2 flex-1">
           {Array.from({ length: 35 }).map((_, i) => (
-            <div key={i} className="bg-slate-50 border border-slate-100 rounded-2xl min-h-[60px]" />
+            <div key={i} className="bg-slate-50 dark:bg-obsidian-850 border border-slate-100 dark:border-obsidian-700 rounded-2xl min-h-[60px]" />
           ))}
         </div>
       </div>
 
       {/* Right panel skeleton */}
-      <div className="w-full lg:flex-1 bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 flex flex-col gap-4 h-full">
-        <div className="h-6 bg-slate-200 rounded w-44" />
-        <div className="h-20 bg-slate-50 rounded-2xl border border-slate-100" />
-        <div className="h-40 bg-slate-50 rounded-2xl border border-slate-100" />
+      <div className="w-full lg:flex-1 bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-5 flex flex-col gap-4 h-full">
+        <div className="h-6 bg-slate-200 dark:bg-obsidian-700 rounded w-44" />
+        <div className="h-20 bg-slate-50 dark:bg-obsidian-850 rounded-2xl border border-slate-100 dark:border-obsidian-700" />
+        <div className="h-40 bg-slate-50 dark:bg-obsidian-850 rounded-2xl border border-slate-100 dark:border-obsidian-700" />
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ export default function CalendarPage() {
         breadcrumbs={[{ label: 'Working Calendar' }]}
         actions={
           calendar.isUpdating ? (
-            <div className="inline-flex items-center gap-1.5 text-xs text-indigo-700 font-semibold px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 shadow-2xs">
+            <div className="inline-flex items-center gap-1.5 text-xs text-indigo-700 dark:text-indigo-400 font-semibold px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 shadow-2xs">
               <div className="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
               <span>Syncing…</span>
             </div>

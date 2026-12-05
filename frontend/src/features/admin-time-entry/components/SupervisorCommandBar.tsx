@@ -57,25 +57,25 @@ function getStatusPillMeta(status?: string) {
       return {
         label: 'Approved',
         dot: 'bg-emerald-500',
-        badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        badge: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
       };
     case 'submitted':
       return {
         label: 'Submitted',
         dot: 'bg-blue-500',
-        badge: 'bg-blue-50 text-blue-800 border-blue-200',
+        badge: 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-500/30',
       };
     case 'draft':
       return {
         label: 'Draft',
         dot: 'bg-amber-500',
-        badge: 'bg-amber-50 text-amber-800 border-amber-200',
+        badge: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
       };
     default:
       return {
         label: 'Not Started',
         dot: 'bg-slate-400',
-        badge: 'bg-slate-100 text-slate-600 border-slate-200',
+        badge: 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700',
       };
   }
 }
@@ -115,30 +115,30 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
   );
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-4 space-y-3">
+    <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-xs p-3.5 sm:p-4 space-y-3">
       {/* Row 1: Date Stepper, Day Type Rule, View Toggle & Sync Indicator */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Date Stepper */}
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => shiftDate(-1)}
               aria-label="Previous day"
               title="Previous day"
-              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-white dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
             >
               <ChevronLeft size={16} />
             </button>
 
             <div className="flex items-center gap-1.5 px-2">
-              <Calendar size={14} className="text-blue-600 shrink-0" />
+              <Calendar size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
               <input
                 type="date"
                 aria-label="Select work date"
                 value={selectedDate}
                 onChange={(e) => e.target.value && onDateChange(e.target.value)}
-                className="text-xs font-bold font-mono text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                className="text-xs font-bold font-mono text-slate-800 dark:text-zinc-100 bg-transparent focus:outline-none cursor-pointer"
               />
             </div>
 
@@ -147,7 +147,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
               onClick={() => shiftDate(1)}
               aria-label="Next day"
               title="Next day"
-              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-white dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
             >
               <ChevronRight size={16} />
             </button>
@@ -156,7 +156,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
               <button
                 type="button"
                 onClick={() => onDateChange(getTodayLocalDateString())}
-                className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
               >
                 Today
               </button>
@@ -168,10 +168,10 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
             className={[
               'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border',
               dayRule.isAllOvertime
-                ? 'bg-amber-50 text-amber-900 border-amber-200'
+                ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-500/30'
                 : dayRule.isSaturday
-                ? 'bg-blue-50 text-blue-900 border-blue-200'
-                : 'bg-emerald-50 text-emerald-900 border-emerald-200',
+                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-500/30'
+                : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-500/30',
             ].join(' ')}
             title={`OT Cap: ${dayRule.standardHoursCap}h · ${lunchSummary}`}
           >
@@ -195,32 +195,32 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
         <div className="flex items-center gap-2 flex-wrap">
           {quickRosterControl}
           {selectedSupervisorId && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 border border-slate-200 text-slate-600">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300">
               {saveState === 'saving' ? (
                 <>
-                  <Loader2 size={12} className="animate-spin text-blue-600" />
-                  <span className="text-blue-700">Saving…</span>
+                  <Loader2 size={12} className="animate-spin text-blue-600 dark:text-blue-400" />
+                  <span className="text-blue-700 dark:text-blue-400">Saving…</span>
                 </>
               ) : saveState === 'pending' ? (
                 <>
-                  <Clock size={12} className="text-amber-600" />
-                  <span className="text-amber-700">Unsaved edits…</span>
+                  <Clock size={12} className="text-amber-600 dark:text-amber-400" />
+                  <span className="text-amber-700 dark:text-amber-400">Unsaved edits…</span>
                 </>
               ) : saveState === 'error' ? (
                 <>
-                  <AlertCircle size={12} className="text-red-600" />
-                  <span className="text-red-700">Sync error</span>
+                  <AlertCircle size={12} className="text-red-600 dark:text-red-400" />
+                  <span className="text-red-700 dark:text-red-400">Sync error</span>
                 </>
               ) : saveState === 'saved' ? (
                 <>
-                  <CheckCircle2 size={12} className="text-emerald-600" />
-                  <span className="text-emerald-700">
+                  <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-emerald-700 dark:text-emerald-400">
                     Saved{lastSavedTime ? ` ${lastSavedTime}` : ''}
                   </span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 size={12} className="text-slate-400" />
+                  <CheckCircle2 size={12} className="text-slate-400 dark:text-zinc-400" />
                   <span>Ready</span>
                 </>
               )}
@@ -232,18 +232,18 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
             onClick={onRefresh}
             disabled={!selectedSupervisorId || isRefreshing}
             title="Refresh records from server"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-blue-600 disabled:opacity-50 transition-colors cursor-pointer"
+            className="p-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-600 dark:text-zinc-300 hover:text-blue-600 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-blue-600' : ''} />
+            <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
           </button>
         </div>
       </div>
 
       {/* Row 2: Supervisor Dropdown + Quick Switch Chips */}
-      <div className="pt-2.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="pt-2.5 border-t border-slate-100 dark:border-obsidian-700 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="flex items-center gap-2 min-w-[260px] lg:max-w-sm">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 shrink-0">
-            <UserCheck size={15} className="text-blue-600" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200 shrink-0">
+            <UserCheck size={15} className="text-blue-600 dark:text-blue-400" />
             <span>Supervisor:</span>
           </div>
           <select
@@ -251,7 +251,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
             value={selectedSupervisorId}
             disabled={loadingSupervisors || supervisors.length === 0}
             onChange={(e) => onSelectSupervisor(e.target.value)}
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 hover:bg-white dark:hover:bg-obsidian-800 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
           >
             {loadingSupervisors ? (
               <option value="">Loading supervisors…</option>
@@ -299,7 +299,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
         {/* Quick 1-Click Supervisor Pills */}
         {supervisors.length > 1 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 scrollbar-none">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400 shrink-0 mr-1">
               Quick Switch:
             </span>
             {supervisors.map((sup) => {
@@ -315,7 +315,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
                     'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap transition-all shrink-0 cursor-pointer',
                     isSelected
                       ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/40',
+                      : 'bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-obsidian-700 hover:border-blue-300 hover:bg-blue-50/40 dark:hover:bg-blue-500/15',
                   ].join(' ')}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />

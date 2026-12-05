@@ -42,14 +42,14 @@ export default function SearchInput({
     <div className="relative">
       <Search
         size={16}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 pointer-events-none"
       />
       <input
         type="text"
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-9 pr-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400"
+        className="w-full pl-9 pr-4 py-2.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-sm text-slate-800 dark:text-zinc-50 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400 dark:placeholder:text-zinc-500"
       />
     </div>
   );

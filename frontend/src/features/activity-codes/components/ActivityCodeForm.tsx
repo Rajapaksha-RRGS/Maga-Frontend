@@ -94,11 +94,11 @@ export default function ActivityCodeForm({ activityCode, onSave, onDelete, onCan
         placeholder="Describe the activity"
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
         <div>
           {activityCode && onDelete && (
             !confirmDelete ? (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={isSaving} className="text-red-700 hover:bg-red-50">
+              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={isSaving} className="text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15">
                 Delete
               </Button>
             ) : (

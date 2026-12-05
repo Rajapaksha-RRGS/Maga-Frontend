@@ -854,7 +854,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
   return (
     <div className="space-y-4">
       {/* ── Resource Sub-Tabs Selector ─────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-2 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Left Sub-tabs (Laborers | Machine Operators | Plant & Equipment) */}
         <div className="flex items-center gap-1.5 overflow-x-auto">
           <button
@@ -863,14 +863,14 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'labor'
                 ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-500/20'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-100 dark:hover:bg-obsidian-800'
             }`}
           >
             <Users size={15} />
             <span>Laborers</span>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                activeTab === 'labor' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'
+                activeTab === 'labor' ? 'bg-blue-700 text-white' : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
               }`}
             >
               {allWorkers.length}
@@ -883,14 +883,14 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'operators'
                 ? 'bg-violet-600 text-white shadow-xs ring-2 ring-violet-500/20'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-100 dark:hover:bg-obsidian-800'
             }`}
           >
             <HardHat size={15} />
             <span>Machine Operators</span>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                activeTab === 'operators' ? 'bg-violet-700 text-white' : 'bg-slate-100 text-slate-600'
+                activeTab === 'operators' ? 'bg-violet-700 text-white' : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
               }`}
             >
               {allOperators.length}
@@ -903,14 +903,14 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'equipment'
                 ? 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-500/20'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-100 dark:hover:bg-obsidian-800'
             }`}
           >
             <Truck size={15} />
             <span>Plant & Equipment</span>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                activeTab === 'equipment' ? 'bg-amber-700 text-white' : 'bg-slate-100 text-slate-600'
+                activeTab === 'equipment' ? 'bg-amber-700 text-white' : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
               }`}
             >
               {allEquipment.length}
@@ -919,9 +919,9 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
         </div>
 
         {/* Status Count Helper & Export Button */}
-        <div className="flex items-center gap-3 text-xs text-slate-500 px-2 flex-wrap">
+        <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400 px-2 flex-wrap">
           <span>
-            Showing <strong className="text-slate-800">{activeDisplayedCount}</strong> of{' '}
+            Showing <strong className="text-slate-800 dark:text-zinc-100">{activeDisplayedCount}</strong> of{' '}
             {activeTotalCount} record(s)
           </span>
 
@@ -929,10 +929,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
             <button
               type="button"
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors shadow-2xs cursor-pointer ml-auto"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 transition-colors shadow-2xs cursor-pointer ml-auto"
               title={exportButtonTitle}
             >
-              <FileSpreadsheet size={14} className="text-emerald-600" />
+              <FileSpreadsheet size={14} className="text-emerald-600 dark:text-emerald-400" />
               <span>Export to Excel</span>
             </button>
           )}
@@ -940,23 +940,23 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
       </div>
 
       {/* ── Supervisor Filter & Action Pills Bar ────────────────────────────── */}
-      <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 shadow-2xs space-y-2">
+      <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200/90 dark:border-obsidian-700 rounded-2xl p-3 shadow-2xs space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-            <Filter size={14} className="text-blue-600" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200">
+            <Filter size={14} className="text-blue-600 dark:text-blue-400" />
             <span>Filter by Supervisor:</span>
             {selectedSupervisorId !== 'all' && (
               <button
                 type="button"
                 onClick={() => setSelectedSupervisorId('all')}
-                className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold underline ml-1 cursor-pointer"
+                className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold underline ml-1 cursor-pointer"
               >
                 Clear filter (Show all)
               </button>
             )}
           </div>
 
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
             {localGroups.length} supervisor{localGroups.length === 1 ? '' : 's'} submitted
           </div>
         </div>
@@ -970,13 +970,13 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex-shrink-0 ${
               selectedSupervisorId === 'all'
                 ? 'bg-slate-900 text-white shadow-2xs ring-2 ring-slate-800/30'
-                : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                : 'bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700'
             }`}
           >
             <span>All Supervisors</span>
             <span
               className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${
-                selectedSupervisorId === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'
+                selectedSupervisorId === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
               }`}
             >
               {activeTab === 'labor'
@@ -1001,8 +1001,8 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                 key={group.supervisorId}
                 className={`inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-xl text-xs font-semibold transition-all border flex-shrink-0 ${
                   isSelected
-                    ? 'bg-blue-50 border-blue-300 text-blue-900 ring-2 ring-blue-500/20'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-300 dark:border-blue-500/40 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/20'
+                    : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:border-slate-300'
                 }`}
               >
                 {/* Supervisor Selector Button */}
@@ -1012,29 +1012,29 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                   className="flex items-center gap-1.5 text-left cursor-pointer"
                   title={`Filter by ${group.supervisorName}`}
                 >
-                  <div className="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+                  <div className="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center font-bold text-[11px] flex-shrink-0">
                     {group.supervisorName ? group.supervisorName.charAt(0).toUpperCase() : 'S'}
                   </div>
-                  <span className="font-bold text-slate-900 truncate max-w-[120px]">
+                  <span className="font-bold text-slate-900 dark:text-zinc-50 truncate max-w-[120px]">
                     {group.supervisorName}
                   </span>
-                  <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono bg-slate-100 text-slate-600">
+                  <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300">
                     {activeItemCount}
                   </span>
                 </button>
 
                 {/* Supervisor Approval Actions (when submitted view and not approved) */}
                 {!isApprovedView && (
-                  <div className="flex items-center gap-1 pl-1 border-l border-slate-200 ml-1">
+                  <div className="flex items-center gap-1 pl-1 border-l border-slate-200 dark:border-obsidian-700 ml-1">
                     <button
                       type="button"
                       disabled={isSupervisorProcessing}
                       onClick={() => onApproveSupervisor(group.supervisorId)}
-                      className="p-1 rounded-md text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer disabled:opacity-50"
+                      className="p-1 rounded-md text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 transition-colors cursor-pointer disabled:opacity-50"
                       title={`Approve all entries for ${group.supervisorName}`}
                     >
                       {isSupervisorProcessing ? (
-                        <Loader2 size={12} className="animate-spin text-emerald-600" />
+                        <Loader2 size={12} className="animate-spin text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <CheckCircle2 size={12} />
                       )}
@@ -1043,7 +1043,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                       type="button"
                       disabled={isSupervisorProcessing}
                       onClick={() => onRejectSupervisor(group.supervisorId)}
-                      className="p-1 rounded-md text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+                      className="p-1 rounded-md text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer disabled:opacity-50"
                       title={`Return ${group.supervisorName} entries to draft`}
                     >
                       <RotateCcw size={12} />
@@ -1058,11 +1058,11 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
       {/* ── 1. UNIFIED LABOR TABLE ─────────────────────────────────────────── */}
       {activeTab === 'labor' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
+                <tr className="border-b border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-slate-700 dark:text-zinc-200 font-semibold">
                   <th className="py-3 px-3.5 min-w-[150px]">Supervisor</th>
                   <th className="py-3 px-3.5 min-w-[150px]">Worker</th>
                   <th className="py-3 px-3 min-w-[140px]">Trade & Partner</th>
@@ -1075,13 +1075,13 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                   {!isApprovedView && <th className="py-3 px-3 text-center min-w-[80px]">Admin Edit</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {displayedWorkers.length === 0 ? (
                   <tr>
-                    <td colSpan={isApprovedView ? 9 : 10} className="py-12 text-center text-slate-400">
+                    <td colSpan={isApprovedView ? 9 : 10} className="py-12 text-center text-slate-400 dark:text-zinc-400">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <Users size={28} className="text-slate-300" />
-                        <span className="font-medium text-slate-600">
+                        <Users size={28} className="text-slate-300 dark:text-zinc-600" />
+                        <span className="font-medium text-slate-600 dark:text-zinc-300">
                           {q || selectedSupervisorId !== 'all'
                             ? 'No laborers match the selected filters.'
                             : 'No laborers submitted.'}
@@ -1100,19 +1100,19 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                     return (
                       <tr
                         key={rowKey}
-                        className={isEditingThis ? 'bg-blue-50/50 relative z-20' : 'hover:bg-slate-50/70 transition-colors'}
+                        className={isEditingThis ? 'bg-blue-50/50 dark:bg-blue-500/10 relative z-20' : 'hover:bg-slate-50/70 dark:hover:bg-obsidian-800/70 transition-colors'}
                       >
                         {/* SUPERVISOR BADGE */}
                         <td className="py-2.5 px-3.5">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-blue-100 border border-blue-200 text-blue-800 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
+                            <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-500/20 border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-300 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
                               {w.supervisorName ? w.supervisorName.charAt(0).toUpperCase() : 'S'}
                             </div>
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 text-xs truncate max-w-[130px]" title={w.supervisorName}>
+                              <div className="font-bold text-slate-900 dark:text-zinc-50 text-xs truncate max-w-[130px]" title={w.supervisorName}>
                                 {w.supervisorName}
                               </div>
-                              <div className="text-[10px] text-slate-500 font-mono truncate max-w-[130px]">
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono truncate max-w-[130px]">
                                 @{w.supervisorUsername}
                               </div>
                             </div>
@@ -1121,25 +1121,25 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
                         {/* WORKER DETAILS */}
                         <td className="py-2.5 px-3.5">
-                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <div className="font-semibold text-slate-900 dark:text-zinc-50 flex items-center gap-1.5">
                             <span>{w.callingName}</span>
                             {!w.isExternal && (w.daysWorked ?? 0) > 0 && (
-                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                                 {w.daysWorked === 1 ? '1.0 Day' : `${w.daysWorked} Day`}
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 font-mono">
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
                             {w.employeeCode}
                           </div>
                         </td>
 
                         {/* TRADE & PARTNER */}
                         <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-800">
+                          <div className="font-medium text-slate-800 dark:text-zinc-100">
                             {w.tradeGroup || '—'}
                           </div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[140px]" title={w.businessPartner}>
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[140px]" title={w.businessPartner}>
                             {w.businessPartner || 'Direct Mäga'}
                           </div>
                         </td>
@@ -1148,20 +1148,20 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                         <td className="py-2.5 px-3">
                           {isEditingThis ? (
                             <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-blue-300 shadow-2xs">
+                              <div className="flex items-center gap-1.5 bg-white dark:bg-obsidian-900 p-1 rounded-lg border border-blue-300 dark:border-blue-500/40 shadow-2xs">
                                 <TimeInput24
                                   value={editInTime}
                                   onChange={(val) => setEditInTime(val)}
-                                  className="w-16 px-1 py-0.5 rounded text-xs font-bold text-slate-900 font-mono border border-slate-200 focus:outline-none focus:border-blue-500"
+                                  className="w-16 px-1 py-0.5 rounded text-xs font-bold text-slate-900 dark:text-zinc-50 font-mono border border-slate-200 dark:border-obsidian-700 focus:outline-none focus:border-blue-500"
                                 />
-                                <span className="text-slate-400 font-bold">–</span>
+                                <span className="text-slate-400 dark:text-zinc-400 font-bold">–</span>
                                 <TimeInput24
                                   value={editOutTime}
                                   onChange={(val) => setEditOutTime(val)}
-                                  className="w-16 px-1 py-0.5 rounded text-xs font-bold text-slate-900 font-mono border border-slate-200 focus:outline-none focus:border-blue-500"
+                                  className="w-16 px-1 py-0.5 rounded text-xs font-bold text-slate-900 dark:text-zinc-50 font-mono border border-slate-200 dark:border-obsidian-700 focus:outline-none focus:border-blue-500"
                                 />
                               </div>
-                              <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                              <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-600 dark:text-zinc-300">
                                 <span>+Add Hrs:</span>
                                 <input
                                   type="number"
@@ -1170,7 +1170,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   max="12"
                                   value={editAdditionalHours}
                                   onChange={(e) => setEditAdditionalHours(e.target.value)}
-                                  className="w-12 px-1 py-0.5 rounded text-[11px] font-bold font-mono border border-slate-200 focus:outline-none focus:border-blue-500 bg-white"
+                                  className="w-12 px-1 py-0.5 rounded text-[11px] font-bold font-mono border border-slate-200 dark:border-obsidian-700 focus:outline-none focus:border-blue-500 bg-white dark:bg-obsidian-900"
                                   placeholder="0.0"
                                 />
                               </div>
@@ -1178,12 +1178,12 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                           ) : hasAttendance ? (
                             <div>
                               <div className="flex items-center gap-1 flex-wrap">
-                                <span className="font-mono text-slate-900 font-medium">
+                                <span className="font-mono text-slate-900 dark:text-zinc-50 font-medium">
                                   {w.inTime} – {w.outTime}
                                 </span>
                                 {(w.additionalHours ?? 0) > 0 && (
                                   <span
-                                    className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200"
+                                    className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30"
                                     title={`Additional Hours: +${w.additionalHours}h`}
                                   >
                                     +{w.additionalHours}h Add
@@ -1192,24 +1192,24 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               </div>
                               {(w.breakHours ?? 0) > 0 && (
                                 <div
-                                  className="text-[10px] text-slate-400 font-mono flex items-center gap-1 mt-0.5"
+                                  className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono flex items-center gap-1 mt-0.5"
                                   title={`Break deducted: ${w.breakHours}h`}
                                 >
                                   <span>Break: -{w.breakHours}h</span>
                                   {w.isLunchDeducted && w.isDinnerDeducted && (
-                                    <span className="text-slate-500 font-semibold">(Lunch+Dinner)</span>
+                                    <span className="text-slate-500 dark:text-zinc-400 font-semibold">(Lunch+Dinner)</span>
                                   )}
                                   {w.isLunchDeducted && !w.isDinnerDeducted && (
-                                    <span className="text-slate-500 font-semibold">(Lunch)</span>
+                                    <span className="text-slate-500 dark:text-zinc-400 font-semibold">(Lunch)</span>
                                   )}
                                   {!w.isLunchDeducted && w.isDinnerDeducted && (
-                                    <span className="text-slate-500 font-semibold">(Dinner)</span>
+                                    <span className="text-slate-500 dark:text-zinc-400 font-semibold">(Dinner)</span>
                                   )}
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <span className="text-amber-600 font-semibold text-[11px]">
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold text-[11px]">
                               Not Recorded
                             </span>
                           )}
@@ -1232,22 +1232,22 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             }
                             return grossVal > 0 ? (
                               <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-obsidian-700 shadow-2xs"
                                 title={`Total Presence (Gross Out - In): ${formatHoursDisplay(grossVal)}`}
                               >
                                 {formatHoursDisplay(grossVal)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 font-mono text-xs">-</span>
+                              <span className="text-slate-400 dark:text-zinc-400 font-mono text-xs">-</span>
                             );
                           })()}
                         </td>
 
                         {/* EFFECTIVE HOURS */}
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-zinc-50">
                           {isEditingThis && preview ? (
                             <span
-                              className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold font-mono"
+                              className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 font-bold font-mono"
                               title={toHhMmTooltip(preview.effectiveHours)}
                             >
                               {formatHoursDisplay(preview.effectiveHours)}
@@ -1267,10 +1267,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             <span
                               className={`px-1.5 py-0.5 rounded font-bold font-mono ${
                                 preview.otHours > 0
-                                  ? 'bg-amber-100 text-amber-800'
+                                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
                                   : preview.otHours < 0
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-slate-100 text-slate-700'
+                                  ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300'
+                                  : 'bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200'
                               }`}
                               title={toHhMmTooltip(preview.otHours)}
                             >
@@ -1279,15 +1279,15 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 : formatHoursDisplay(preview.otHours)}
                             </span>
                           ) : (w.otHours ?? 0) > 0 ? (
-                            <span className="font-bold text-amber-600" title={toHhMmTooltip(w.otHours)}>
+                            <span className="font-bold text-amber-600 dark:text-amber-400" title={toHhMmTooltip(w.otHours)}>
                               +{formatHoursDisplay(w.otHours)}
                             </span>
                           ) : (w.otHours ?? 0) < 0 ? (
-                            <span className="font-bold text-rose-600" title={toHhMmTooltip(w.otHours)}>
+                            <span className="font-bold text-rose-600 dark:text-rose-400" title={toHhMmTooltip(w.otHours)}>
                               {formatHoursDisplay(w.otHours)}
                             </span>
                           ) : (
-                            <span className="text-slate-400">0.0h</span>
+                            <span className="text-slate-400 dark:text-zinc-400">0.0h</span>
                           )}
                         </td>
 
@@ -1304,16 +1304,16 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               const isBalanced = Math.abs(diff) < 0.05;
 
                               return (
-                                <div className="flex flex-col gap-1.5 min-w-[280px] max-w-sm bg-white/95 p-2 rounded-xl border border-blue-200 shadow-sm">
-                                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 pb-1 border-b border-slate-100">
+                                <div className="flex flex-col gap-1.5 min-w-[280px] max-w-sm bg-white/95 dark:bg-obsidian-900/95 p-2 rounded-xl border border-blue-200 dark:border-blue-500/30 shadow-sm">
+                                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-zinc-200 pb-1 border-b border-slate-100 dark:border-obsidian-700">
                                     <span>Activity Allocation</span>
                                     <span
                                       className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold border ${
                                         isBalanced
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
                                           : diff > 0
-                                          ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                                          ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
+                                          : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30'
                                       }`}
                                       title={
                                         isBalanced
@@ -1333,7 +1333,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                         key={split.id}
                                         className={`flex flex-col gap-1 p-1.5 rounded-lg border ${
                                           split.chargedBusinessPartnerId
-                                            ? 'bg-red-50/70 border-red-300'
+                                            ? 'bg-red-50/70 dark:bg-red-500/10 border-red-300 dark:border-red-500/40'
                                             : 'border-transparent p-0'
                                         }`}
                                       >
@@ -1359,17 +1359,17 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                               onChange={(e) =>
                                                 handleUpdateSplitRow(split.id, 'hours', e.target.value)
                                               }
-                                              className="w-14 px-1 py-1 rounded text-xs font-bold font-mono text-center border border-slate-200 bg-white focus:outline-none focus:border-blue-500 shadow-2xs"
+                                              className="w-14 px-1 py-1 rounded text-xs font-bold font-mono text-center border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:outline-none focus:border-blue-500 shadow-2xs"
                                               placeholder="0.0"
                                               title="Hours on this activity"
                                             />
-                                            <span className="text-[10px] text-slate-400 font-bold">h</span>
+                                            <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-bold">h</span>
                                           </div>
                                           {editActivitySplits.length > 1 && (
                                             <button
                                               type="button"
                                               onClick={() => handleRemoveSplitRow(split.id)}
-                                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer flex-shrink-0"
+                                              className="p-1 text-slate-400 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded transition-colors cursor-pointer flex-shrink-0"
                                               title="Remove this activity split"
                                             >
                                               <Trash2 size={13} />
@@ -1383,8 +1383,8 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                           }
                                           className={`w-full px-1.5 py-0.5 rounded border text-[10px] font-semibold focus:outline-none ${
                                             split.chargedBusinessPartnerId
-                                              ? 'border-red-400 bg-white text-red-700'
-                                              : 'border-slate-200 bg-slate-50 text-slate-600'
+                                              ? 'border-red-400 dark:border-red-500/30 bg-white dark:bg-obsidian-900 text-red-700 dark:text-red-400'
+                                              : 'border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300'
                                           }`}
                                         >
                                           <option value="">Company (Normal)</option>
@@ -1398,11 +1398,11 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                     ))}
                                   </div>
 
-                                  <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-obsidian-700">
                                     <button
                                       type="button"
                                       onClick={() => handleAddSplitRow()}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 transition-colors cursor-pointer"
                                     >
                                       <Plus size={11} />
                                       <span>Add Activity</span>
@@ -1412,7 +1412,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                       <button
                                         type="button"
                                         onClick={() => handleAddSplitRow(diff)}
-                                        className="text-[10px] text-amber-600 hover:text-amber-700 font-semibold underline cursor-pointer"
+                                        className="text-[10px] text-amber-600 dark:text-amber-400 hover:text-amber-700 font-semibold underline cursor-pointer"
                                         title="Click to add split with remaining unallocated hours"
                                       >
                                         +{diff.toFixed(1)}h unallocated
@@ -1436,7 +1436,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 : w.idleHours || 0;
 
                             if (acts.length === 0 && fallbackIdle === 0 && !hasAttendance) {
-                              return <span className="text-slate-400 text-[11px]">-</span>;
+                              return <span className="text-slate-400 dark:text-zinc-400 text-[11px]">-</span>;
                             }
 
                             if (acts.length === 0 && (fallbackIdle > 0 || effHours > 0)) {
@@ -1444,10 +1444,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               return (
                                 <div className="flex flex-wrap gap-1 max-w-xs">
                                   <span
-                                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 font-semibold"
+                                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 font-semibold"
                                     title="Idle / Unallocated Shift Hours"
                                   >
-                                    <Tag size={10} className="text-amber-600" />
+                                    <Tag size={10} className="text-amber-600 dark:text-amber-400" />
                                     Idle (ZIDLE): {formatHoursDisplay(idleAmount)}
                                   </span>
                                 </div>
@@ -1464,10 +1464,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                       key={i}
                                       className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium border ${
                                         isSub
-                                          ? 'bg-red-50 text-red-700 border-red-300 font-semibold'
+                                          ? 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/40 font-semibold'
                                           : isIdle
-                                          ? 'bg-amber-50 text-amber-800 border-amber-300 font-semibold'
-                                          : 'bg-blue-50 text-blue-700 border-blue-200'
+                                          ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40 font-semibold'
+                                          : 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
                                       }`}
                                       title={
                                         isSub
@@ -1475,12 +1475,12 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                           : act.description || (isIdle ? 'Idle / Unallocated Hours' : '')
                                       }
                                     >
-                                      <Tag size={10} className={isSub ? 'text-red-600' : isIdle ? 'text-amber-600' : 'text-blue-500'} />
+                                      <Tag size={10} className={isSub ? 'text-red-600 dark:text-red-400' : isIdle ? 'text-amber-600 dark:text-amber-400' : 'text-blue-500'} />
                                       {isIdle
                                         ? `Idle (${act.code}): ${formatHoursDisplay(act.hours)}`
                                         : `${act.code}: ${formatHoursDisplay(act.hours)}`}
                                       {isSub && (
-                                        <span className="ml-0.5 font-bold text-red-700">
+                                        <span className="ml-0.5 font-bold text-red-700 dark:text-red-400">
                                           [SUB: {act.chargedBusinessPartnerName || 'Deduct'}]
                                         </span>
                                       )}
@@ -1489,10 +1489,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 })}
                                 {!hasZidleInActs && fallbackIdle > 0 && (
                                   <span
-                                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 font-semibold"
+                                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 font-semibold"
                                     title="Idle / Unallocated Shift Hours"
                                   >
-                                    <Tag size={10} className="text-amber-600" />
+                                    <Tag size={10} className="text-amber-600 dark:text-amber-400" />
                                     Idle (ZIDLE): {formatHoursDisplay(fallbackIdle)}
                                   </span>
                                 )}
@@ -1507,10 +1507,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               w.status === 'approved' || isApprovedView
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
                                 : hasAttendance
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
+                                : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
                             }`}
                           >
                             {w.status === 'approved' || isApprovedView
@@ -1543,7 +1543,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   type="button"
                                   disabled={isSavingEdit}
                                   onClick={cancelEditing}
-                                  className="p-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 transition-colors cursor-pointer"
+                                  className="p-1 rounded-lg bg-slate-200 dark:bg-obsidian-700 hover:bg-slate-300 dark:hover:bg-obsidian-600 text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer"
                                   title="Cancel"
                                 >
                                   <X size={13} />
@@ -1553,7 +1553,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               <button
                                 type="button"
                                 onClick={() => startEditing(w)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 transition-colors cursor-pointer"
                                 title="Edit In/Out times for this worker"
                               >
                                 <Pencil size={11} />
@@ -1574,11 +1574,11 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
       {/* ── 2. UNIFIED OPERATORS TABLE ─────────────────────────────────────── */}
       {activeTab === 'operators' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
+                <tr className="border-b border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-slate-700 dark:text-zinc-200 font-semibold">
                   <th className="py-3 px-3.5 min-w-[150px]">Supervisor</th>
                   <th className="py-3 px-3.5 min-w-[150px]">Machine Operator</th>
                   <th className="py-3 px-3 min-w-[140px]">Assigned Machine</th>
@@ -1592,13 +1592,13 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {displayedOperators.length === 0 ? (
                   <tr>
-                    <td colSpan={!isApprovedView ? 9 : 8} className="py-12 text-center text-slate-400">
+                    <td colSpan={!isApprovedView ? 9 : 8} className="py-12 text-center text-slate-400 dark:text-zinc-400">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <HardHat size={28} className="text-slate-300" />
-                        <span className="font-medium text-slate-600">
+                        <HardHat size={28} className="text-slate-300 dark:text-zinc-600" />
+                        <span className="font-medium text-slate-600 dark:text-zinc-300">
                           {q || selectedSupervisorId !== 'all'
                             ? 'No machine operators match the selected filters.'
                             : 'No machine operators submitted.'}
@@ -1619,19 +1619,19 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                     return (
                       <tr
                         key={rowKey}
-                        className={isEditingThisOp ? 'bg-blue-50/40 transition-colors' : 'hover:bg-slate-50/70 transition-colors'}
+                        className={isEditingThisOp ? 'bg-blue-50/40 dark:bg-blue-500/10 transition-colors' : 'hover:bg-slate-50/70 dark:hover:bg-obsidian-800/70 transition-colors'}
                       >
                         {/* SUPERVISOR BADGE */}
                         <td className="py-2.5 px-3.5">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-violet-100 border border-violet-200 text-violet-800 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
+                            <div className="w-7 h-7 rounded-lg bg-violet-100 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-500/30 text-violet-800 dark:text-violet-300 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
                               {op.supervisorName ? op.supervisorName.charAt(0).toUpperCase() : 'S'}
                             </div>
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 text-xs truncate max-w-[130px]" title={op.supervisorName}>
+                              <div className="font-bold text-slate-900 dark:text-zinc-50 text-xs truncate max-w-[130px]" title={op.supervisorName}>
                                 {op.supervisorName}
                               </div>
-                              <div className="text-[10px] text-slate-500 font-mono truncate max-w-[130px]">
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono truncate max-w-[130px]">
                                 @{op.supervisorUsername}
                               </div>
                             </div>
@@ -1640,15 +1640,15 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
                         {/* OPERATOR DETAILS */}
                         <td className="py-2.5 px-3.5">
-                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <div className="font-semibold text-slate-900 dark:text-zinc-50 flex items-center gap-1.5">
                             <span>{op.callingName || op.fullName}</span>
                             {!op.isExternal && (op.daysWorked ?? 0) > 0 && (
-                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                                 {op.daysWorked === 1 ? '1.0 Day' : `${op.daysWorked} Day`}
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 font-mono">
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
                             {op.operatorCode}
                           </div>
                         </td>
@@ -1659,23 +1659,23 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             <div
                               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                                 op.assignedEquipmentDisplay.includes('ZXQOPRIDLE')
-                                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                                  : 'bg-blue-50 text-blue-900 border-blue-200'
+                                  ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-500/40'
+                                  : 'bg-blue-50 dark:bg-blue-500/10 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-500/30'
                               }`}
                             >
                               <Truck
                                 size={12}
                                 className={
                                   op.assignedEquipmentDisplay.includes('ZXQOPRIDLE')
-                                    ? 'text-amber-600'
-                                    : 'text-blue-600'
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-blue-600 dark:text-blue-400'
                                 }
                               />
                               <span>{op.assignedEquipmentDisplay}</span>
                             </div>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-slate-400 text-[11px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                            <span className="inline-flex items-center gap-1 text-slate-400 dark:text-zinc-400 text-[11px]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-obsidian-700" />
                               Unassigned Machine
                             </span>
                           )}
@@ -1684,24 +1684,24 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                         {/* IN / OUT TIME */}
                         <td className="py-2.5 px-3 font-mono">
                           {isEditingThisOp ? (
-                            <div className="flex flex-col gap-1.5 p-1 bg-blue-50/50 rounded-lg border border-blue-200/60">
+                            <div className="flex flex-col gap-1.5 p-1 bg-blue-50/50 dark:bg-blue-500/10 rounded-lg border border-blue-200/60 dark:border-blue-500/30">
                               <div className="flex items-center gap-1">
                                 <TimeInput24
                                   value={editOpInTime}
                                   onChange={(val) => setEditOpInTime(val)}
-                                  className="px-1.5 py-0.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 w-[64px]"
+                                  className="px-1.5 py-0.5 text-xs font-mono font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-blue-500 w-[64px]"
                                   title="In Time (24H)"
                                 />
-                                <span className="text-slate-400 font-bold">–</span>
+                                <span className="text-slate-400 dark:text-zinc-400 font-bold">–</span>
                                 <TimeInput24
                                   value={editOpOutTime}
                                   onChange={(val) => setEditOpOutTime(val)}
-                                  className="px-1.5 py-0.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 w-[64px]"
+                                  className="px-1.5 py-0.5 text-xs font-mono font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-blue-500 w-[64px]"
                                   title="Out Time (24H)"
                                 />
                               </div>
-                              <div className="flex items-center gap-1.5 pt-1 border-t border-blue-100">
-                                <span className="text-[10px] text-slate-500 font-semibold whitespace-nowrap">Add Hrs:</span>
+                              <div className="flex items-center gap-1.5 pt-1 border-t border-blue-100 dark:border-blue-500/25">
+                                <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-semibold whitespace-nowrap">Add Hrs:</span>
                                 <input
                                   type="number"
                                   step="0.5"
@@ -1709,19 +1709,19 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   max="24"
                                   value={editOpAdditionalHours}
                                   onChange={(e) => setEditOpAdditionalHours(e.target.value)}
-                                  className="w-16 px-1.5 py-0.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 text-center"
+                                  className="w-16 px-1.5 py-0.5 text-xs font-mono font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-blue-500 text-center"
                                   title="Additional Shift Hours"
                                 />
                               </div>
                             </div>
                           ) : hasAttendance ? (
                             <div>
-                              <span className="text-slate-900 font-medium">
+                              <span className="text-slate-900 dark:text-zinc-50 font-medium">
                                 {op.inTime} – {op.outTime}
                               </span>
                               {(op.breakHours ?? 0) > 0 && (
                                 <div
-                                  className="text-[10px] text-slate-400 font-mono flex items-center gap-1 mt-0.5"
+                                  className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono flex items-center gap-1 mt-0.5"
                                   title={`Break deducted: ${op.breakHours}h`}
                                 >
                                   <span>Break: -{op.breakHours}h</span>
@@ -1729,7 +1729,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               )}
                             </div>
                           ) : (
-                            <span className="text-amber-600 font-semibold text-[11px]">
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold text-[11px]">
                               Not Recorded
                             </span>
                           )}
@@ -1739,7 +1739,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                         <td className="py-2.5 px-3 text-center">
                           {isEditingThisOp && preview ? (
                             <span
-                              className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-blue-100 text-blue-900 border border-blue-300 shadow-2xs"
+                              className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-200 border border-blue-300 dark:border-blue-500/40 shadow-2xs"
                               title={`Total Presence (Gross Out - In): ${formatHoursDisplay(preview.totalHours)}`}
                             >
                               {formatHoursDisplay(preview.totalHours)}
@@ -1757,21 +1757,21 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             }
                             return grossVal > 0 ? (
                               <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-obsidian-700 shadow-2xs"
                                 title={`Total Presence (Gross Out - In): ${formatHoursDisplay(grossVal)}`}
                               >
                                 {formatHoursDisplay(grossVal)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 font-mono text-xs">-</span>
+                              <span className="text-slate-400 dark:text-zinc-400 font-mono text-xs">-</span>
                             );
                           })()}
                         </td>
 
                         {/* EFFECTIVE HOURS */}
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-zinc-50">
                           {isEditingThisOp && preview ? (
-                            <span className="font-bold text-blue-700 font-mono">
+                            <span className="font-bold text-blue-700 dark:text-blue-400 font-mono">
                               {formatHoursDisplay(preview.effectiveHours)}
                             </span>
                           ) : effectiveVal > 0 ? (
@@ -1787,22 +1787,22 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                         <td className="py-2.5 px-3">
                           {isEditingThisOp && preview ? (
                             preview.otHours > 0 ? (
-                              <span className="font-bold text-amber-600 font-mono">
+                              <span className="font-bold text-amber-600 dark:text-amber-400 font-mono">
                                 +{formatHoursDisplay(preview.otHours)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 font-mono">0.0h</span>
+                              <span className="text-slate-400 dark:text-zinc-400 font-mono">0.0h</span>
                             )
                           ) : (op.otHours ?? 0) > 0 ? (
-                            <span className="font-bold text-amber-600" title={toHhMmTooltip(op.otHours)}>
+                            <span className="font-bold text-amber-600 dark:text-amber-400" title={toHhMmTooltip(op.otHours)}>
                               +{formatHoursDisplay(op.otHours)}
                             </span>
                           ) : (op.otHours ?? 0) < 0 ? (
-                            <span className="font-bold text-rose-600" title={toHhMmTooltip(op.otHours)}>
+                            <span className="font-bold text-rose-600 dark:text-rose-400" title={toHhMmTooltip(op.otHours)}>
                               {formatHoursDisplay(op.otHours)}
                             </span>
                           ) : (
-                            <span className="text-slate-400">0.0h</span>
+                            <span className="text-slate-400 dark:text-zinc-400">0.0h</span>
                           )}
                         </td>
 
@@ -1811,10 +1811,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               op.status === 'approved' || isApprovedView
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
                                 : hasAttendance
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
+                                : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
                             }`}
                           >
                             {op.status === 'approved' || isApprovedView
@@ -1843,7 +1843,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   type="button"
                                   onClick={cancelEditingOperator}
                                   disabled={isSavingOpEdit}
-                                  className="p-1 rounded bg-slate-200 text-slate-700 hover:bg-slate-300 shadow-2xs transition-colors disabled:opacity-50"
+                                  className="p-1 rounded bg-slate-200 dark:bg-obsidian-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-300 dark:hover:bg-obsidian-600 shadow-2xs transition-colors disabled:opacity-50"
                                   title="Cancel"
                                 >
                                   <X size={13} />
@@ -1854,7 +1854,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 type="button"
                                 onClick={() => startEditingOperator(op)}
                                 disabled={op.status === 'approved'}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Admin edit operator hours"
                               >
                                 <Pencil size={11} />
@@ -1875,11 +1875,11 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
       {/* ── 3. UNIFIED PLANT & EQUIPMENT TABLE ─────────────────────────────── */}
       {activeTab === 'equipment' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
+                <tr className="border-b border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-slate-700 dark:text-zinc-200 font-semibold">
                   <th className="py-3 px-3.5 min-w-[150px]">Supervisor</th>
                   <th className="py-3 px-3.5 min-w-[150px]">Equipment / Machine</th>
                   <th className="py-3 px-3">Condition</th>
@@ -1893,13 +1893,13 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {displayedEquipment.length === 0 ? (
                   <tr>
-                    <td colSpan={!isApprovedView ? 9 : 8} className="py-12 text-center text-slate-400">
+                    <td colSpan={!isApprovedView ? 9 : 8} className="py-12 text-center text-slate-400 dark:text-zinc-400">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <Truck size={28} className="text-slate-300" />
-                        <span className="font-medium text-slate-600">
+                        <Truck size={28} className="text-slate-300 dark:text-zinc-600" />
+                        <span className="font-medium text-slate-600 dark:text-zinc-300">
                           {q || selectedSupervisorId !== 'all'
                             ? 'No plant & equipment match the selected filters.'
                             : 'No plant & equipment logged.'}
@@ -1917,19 +1917,19 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                     return (
                       <tr
                         key={rowKey}
-                        className={isEditingThisEq ? 'bg-amber-50/40 transition-colors' : 'hover:bg-slate-50/70 transition-colors'}
+                        className={isEditingThisEq ? 'bg-amber-50/40 dark:bg-amber-500/10 transition-colors' : 'hover:bg-slate-50/70 dark:hover:bg-obsidian-800/70 transition-colors'}
                       >
                         {/* SUPERVISOR BADGE */}
                         <td className="py-2.5 px-3.5">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
+                            <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
                               {eq.supervisorName ? eq.supervisorName.charAt(0).toUpperCase() : 'S'}
                             </div>
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 text-xs truncate max-w-[130px]" title={eq.supervisorName}>
+                              <div className="font-bold text-slate-900 dark:text-zinc-50 text-xs truncate max-w-[130px]" title={eq.supervisorName}>
                                 {eq.supervisorName}
                               </div>
-                              <div className="text-[10px] text-slate-500 font-mono truncate max-w-[130px]">
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono truncate max-w-[130px]">
                                 @{eq.supervisorUsername}
                               </div>
                             </div>
@@ -1938,10 +1938,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
 
                         {/* EQUIPMENT DETAILS */}
                         <td className="py-2.5 px-3.5">
-                          <div className="font-semibold text-slate-900">
+                          <div className="font-semibold text-slate-900 dark:text-zinc-50">
                             {eq.equipmentName}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
                             <span>{eq.equipmentCode}</span>
                             {eq.magaNo && <span>• {eq.magaNo}</span>}
                           </div>
@@ -1953,7 +1953,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             <select
                               value={editEqCondition}
                               onChange={(e) => setEditEqCondition(e.target.value)}
-                              className="px-2 py-1 text-[11px] font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                              className="px-2 py-1 text-[11px] font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 shadow-2xs"
                             >
                               <option value="WORKING">WORKING</option>
                               <option value="BREAKDOWN">BREAKDOWN</option>
@@ -1965,10 +1965,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                                 isWorking
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
                                   : isBreakdown
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  ? 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30'
+                                  : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
                               }`}
                             >
                               {eq.condition || 'DRY'}
@@ -1986,10 +1986,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 min="0"
                                 value={editEqNetHours}
                                 onChange={(e) => setEditEqNetHours(e.target.value)}
-                                className="w-20 px-1.5 py-0.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 text-center"
+                                className="w-20 px-1.5 py-0.5 text-xs font-mono font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 text-center"
                                 title={`Logged Usage (${formatEqUnitLabel(eq.primaryUnit)})`}
                               />
-                              <span className="text-[11px] font-semibold text-slate-600">
+                              <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
                                 {formatEqUnitLabel(eq.primaryUnit)}
                               </span>
                             </div>
@@ -2003,31 +2003,31 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               const hrs = effectiveQty > 0 ? effectiveQty : roundEq5(eq.netHours || eq.workingHours || 0);
                               return (
                                 <>
-                                  <div className="font-semibold text-slate-900">{formatEqDecimal(hrs)} Hrs</div>
-                                  <span className="text-[10px] text-slate-400 font-mono">Unit: HRS</span>
+                                  <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(hrs)} Hrs</div>
+                                  <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">Unit: HRS</span>
                                 </>
                               );
                             }
                             if (unitUpper === 'MTH') {
                               return (
                                 <>
-                                  <div className="font-semibold text-slate-900">{formatEqDecimal(effectiveQty)} mth</div>
-                                  <span className="text-[10px] text-violet-600 font-medium">Monthly Hire (mth)</span>
+                                  <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} mth</div>
+                                  <span className="text-[10px] text-violet-600 dark:text-violet-400 font-medium">Monthly Hire (mth)</span>
                                 </>
                               );
                             }
                             if (unitUpper === 'DAYS' || unitUpper === 'DAY') {
                               return (
                                 <>
-                                  <div className="font-semibold text-slate-900">{formatEqDecimal(effectiveQty)} Day{effectiveQty === 1 ? '' : 's'}</div>
-                                  <span className="text-[10px] text-slate-400 font-mono">Unit: DAY</span>
+                                  <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} Day{effectiveQty === 1 ? '' : 's'}</div>
+                                  <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">Unit: DAY</span>
                                 </>
                               );
                             }
                             return (
                               <>
-                                <div className="font-semibold text-slate-900">{formatEqDecimal(effectiveQty)} {formatEqUnitLabel(eq.primaryUnit)}</div>
-                                <span className="text-[10px] text-slate-400 font-mono">Unit: {unitUpper}</span>
+                                <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} {formatEqUnitLabel(eq.primaryUnit)}</div>
+                                <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">Unit: {unitUpper}</span>
                               </>
                             );
                           })()}
@@ -2051,10 +2051,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   }
                                 }}
                                 placeholder="Init"
-                                className="w-14 px-1 py-0.5 text-xs font-mono bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 text-center"
+                                className="w-14 px-1 py-0.5 text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 text-center"
                                 title="Initial Meter"
                               />
-                              <span className="text-slate-400">–</span>
+                              <span className="text-slate-400 dark:text-zinc-400">–</span>
                               <input
                                 type="number"
                                 step="1"
@@ -2069,22 +2069,22 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   }
                                 }}
                                 placeholder="Final"
-                                className="w-14 px-1 py-0.5 text-xs font-mono bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 text-center"
+                                className="w-14 px-1 py-0.5 text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 text-center"
                                 title="Final Meter"
                               />
                             </div>
                           ) : eq.initialMeter > 0 || eq.finalMeter > 0 ? (
-                            <div className="flex items-center gap-1 text-slate-700">
-                              <Gauge size={12} className="text-slate-400" />
+                            <div className="flex items-center gap-1 text-slate-700 dark:text-zinc-200">
+                              <Gauge size={12} className="text-slate-400 dark:text-zinc-400" />
                               <span>{eq.initialMeter} – {eq.finalMeter}</span>
                             </div>
                           ) : (
-                            <span className="text-slate-400">-</span>
+                            <span className="text-slate-400 dark:text-zinc-400">-</span>
                           )}
                         </td>
 
                         {/* FUEL */}
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-zinc-50">
                           {isEditingThisEq ? (
                             <div className="flex items-center gap-1 font-mono text-[11px]">
                               <input
@@ -2093,18 +2093,18 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 min="0"
                                 value={editEqFuelLiters}
                                 onChange={(e) => setEditEqFuelLiters(e.target.value)}
-                                className="w-14 px-1 py-0.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 text-center"
+                                className="w-14 px-1 py-0.5 text-xs font-mono font-bold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 text-center"
                                 title="Fuel Liters"
                               />
-                              <span className="text-[11px] font-semibold text-amber-700">L</span>
+                              <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">L</span>
                             </div>
                           ) : eq.fuelLiters > 0 ? (
-                            <span className="inline-flex items-center gap-1 text-amber-700">
+                            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
                               <Fuel size={12} />
                               <span>{eq.fuelLiters} L</span>
                             </span>
                           ) : (
-                            <span className="text-slate-400">0 L</span>
+                            <span className="text-slate-400 dark:text-zinc-400">0 L</span>
                           )}
                         </td>
 
@@ -2129,25 +2129,25 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                     min="0"
                                     value={sp.hours}
                                     onChange={(e) => handleUpdateEqSplitRow(sp.id, 'hours', e.target.value)}
-                                    className="w-20 px-1 py-1 text-xs font-mono font-semibold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-amber-500 text-center"
+                                    className="w-20 px-1 py-1 text-xs font-mono font-semibold bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded focus:ring-1 focus:ring-amber-500 text-center"
                                     placeholder={formatEqUnitLabel(eq.primaryUnit)}
                                     title={`Utilization (${formatEqUnitLabel(eq.primaryUnit)}) — up to 5 decimals`}
                                   />
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveEqSplitRow(sp.id)}
-                                    className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                                    className="p-1 text-slate-400 dark:text-zinc-400 hover:text-rose-600 rounded transition-colors"
                                     title="Remove activity row"
                                   >
                                     <Trash2 size={13} />
                                   </button>
                                 </div>
                               ))}
-                              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                              <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-obsidian-700">
                                 <button
                                   type="button"
                                   onClick={() => handleAddEqSplitRow()}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:text-amber-900 transition-colors"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-900 transition-colors"
                                 >
                                   <Plus size={12} />
                                   <span>Add Split</span>
@@ -2160,7 +2160,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   return (
                                     <span
                                       className={`text-[10px] font-mono font-bold ${
-                                        isMismatch ? 'text-amber-600' : 'text-emerald-600'
+                                        isMismatch ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
                                       }`}
                                       title={isMismatch ? `Split total (${formatEqDecimal(sum)} ${unitLbl}) differs from logged usage (${formatEqDecimal(netVal)} ${unitLbl})` : `Split sum matches logged usage (${formatEqDecimal(sum)} ${unitLbl})`}
                                     >
@@ -2175,7 +2175,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               {eq.splits.map((act, i) => (
                                 <span
                                   key={i}
-                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
                                   title={act.activityDesc}
                                 >
                                   <Tag size={10} />
@@ -2184,7 +2184,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                               ))}
                             </div>
                           ) : (
-                            <span className="text-slate-400 text-[11px]">-</span>
+                            <span className="text-slate-400 dark:text-zinc-400 text-[11px]">-</span>
                           )}
                         </td>
 
@@ -2193,10 +2193,10 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               eq.status === 'approved' || isApprovedView
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
                                 : isLogged
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
+                                : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
                             }`}
                           >
                             {eq.status === 'approved' || isApprovedView ? 'Approved' : 'Logged'}
@@ -2221,7 +2221,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                   type="button"
                                   onClick={cancelEditingEquipment}
                                   disabled={isSavingEqEdit}
-                                  className="p-1 rounded bg-slate-200 text-slate-700 hover:bg-slate-300 shadow-2xs transition-colors disabled:opacity-50"
+                                  className="p-1 rounded bg-slate-200 dark:bg-obsidian-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-300 dark:hover:bg-obsidian-600 shadow-2xs transition-colors disabled:opacity-50"
                                   title="Cancel"
                                 >
                                   <X size={13} />
@@ -2232,7 +2232,7 @@ export const ConsolidatedApprovalView: React.FC<ConsolidatedApprovalViewProps> =
                                 type="button"
                                 onClick={() => startEditingEquipment(eq)}
                                 disabled={eq.status === 'approved'}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Admin edit equipment log"
                               >
                                 <Pencil size={11} />

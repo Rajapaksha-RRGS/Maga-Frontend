@@ -42,9 +42,9 @@ export default function Select({
   return (
     <div className={['flex flex-col gap-1', wrapperClassName].filter(Boolean).join(' ')}>
       {label && (
-        <label htmlFor={selectId} className="text-xs font-medium text-slate-700">
+        <label htmlFor={selectId} className="text-xs font-medium text-slate-700 dark:text-zinc-300">
           {label}
-          {required && <span className="text-red-600 ml-0.5">*</span>}
+          {required && <span className="text-red-600 dark:text-red-400 ml-0.5">*</span>}
         </label>
       )}
       <div className="relative">
@@ -54,10 +54,12 @@ export default function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : hint ? hintId : undefined}
           className={[
-            'appearance-none w-full rounded-lg border bg-white font-medium text-slate-800 transition-colors cursor-pointer',
+            'appearance-none w-full rounded-lg border bg-white dark:bg-obsidian-850 font-medium text-slate-800 dark:text-zinc-50 transition-colors cursor-pointer',
             'focus:outline-hidden focus:ring-2 focus:border-transparent',
-            'disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed',
-            error ? 'border-red-400 focus:ring-red-600 bg-red-50/20' : 'border-slate-300 hover:border-slate-400 focus:ring-blue-600',
+            'disabled:bg-slate-50 dark:disabled:bg-obsidian-900 disabled:text-slate-400 dark:disabled:text-zinc-500 disabled:cursor-not-allowed',
+            error
+              ? 'border-red-400 dark:border-red-500/60 focus:ring-red-600 bg-red-50/20 dark:bg-red-500/10'
+              : 'border-slate-300 dark:border-obsidian-700 hover:border-slate-400 dark:hover:border-obsidian-600 focus:ring-blue-600',
             SIZE_CLASSES[size],
             className,
           ]
@@ -70,16 +72,16 @@ export default function Select({
         <ChevronDown
           size={size === 'sm' ? 14 : 16}
           aria-hidden="true"
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-zinc-400"
         />
       </div>
       {hint && !error && (
-        <p id={hintId} className="text-[11px] text-slate-500">
+        <p id={hintId} className="text-[11px] text-slate-500 dark:text-zinc-400">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-xs text-red-700 font-medium flex items-center gap-1">
+        <p id={errorId} className="text-xs text-red-700 dark:text-red-400 font-medium flex items-center gap-1">
           <AlertCircle size={12} className="flex-shrink-0" />
           <span>{error}</span>
         </p>

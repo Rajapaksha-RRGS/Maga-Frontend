@@ -597,11 +597,8 @@ export default function SACsvImportModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150 sa-modal"
-      style={{ colorScheme: 'light' }}
-    >
-      <div className="bg-white rounded-2xl shadow-2xl border border-violet-100 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden text-slate-800 animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-xs p-4 animate-in fade-in duration-150 sa-modal">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl shadow-2xl border border-violet-100 dark:border-obsidian-700 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden text-slate-800 dark:text-zinc-100 animate-in zoom-in-95 duration-150">
         {/* ── Modal Header ────────────────────────────────────────────────── */}
         <div className="px-6 py-4 bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -628,20 +625,20 @@ export default function SACsvImportModal({
         </div>
 
         {/* ── Modal Body (Scrollable) ─────────────────────────────────────── */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-5 bg-white text-slate-900">
+        <div className="p-6 overflow-y-auto flex-1 space-y-5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-100">
           {/* Top Info Banner & Sample Download */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-violet-50/70 border border-violet-100 rounded-xl p-3.5">
-            <div className="text-xs text-slate-600 space-y-0.5">
-              <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                <Info size={14} className="text-violet-600" />
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-violet-50/70 dark:bg-obsidian-850 border border-violet-100 dark:border-obsidian-700 rounded-xl p-3.5">
+            <div className="text-xs text-slate-600 dark:text-zinc-300 space-y-0.5">
+              <div className="font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+                <Info size={14} className="text-violet-600 dark:text-violet-400" />
                 <span>Standard CSV Template & Column Aliases:</span>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Required columns:{' '}
-                <span className="font-mono font-medium text-violet-700">
+                <span className="font-mono font-medium text-violet-700 dark:text-violet-300">
                   {requiredFields.join(', ')}
                 </span>
-                <span className="text-slate-400 ml-1.5">
+                <span className="text-slate-400 dark:text-zinc-500 ml-1.5">
                   (Smart mapping supports ERP Code, Full Name, Trade Group, etc.)
                 </span>
               </p>
@@ -649,7 +646,7 @@ export default function SACsvImportModal({
             <button
               type="button"
               onClick={handleDownloadSample}
-              className="inline-flex items-center gap-1.5 bg-white border border-violet-200 hover:border-violet-300 hover:bg-violet-50 text-violet-700 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-obsidian-800 border border-violet-200 dark:border-obsidian-700 hover:border-violet-300 dark:hover:border-obsidian-600 hover:bg-violet-50 dark:hover:bg-obsidian-700 text-violet-700 dark:text-zinc-100 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0"
             >
               <Download size={13} className="text-[#C9A84C]" />
               <span>Download Sample (.csv)</span>
@@ -658,8 +655,8 @@ export default function SACsvImportModal({
 
           {/* ── Parse / Upload Error Banner ─────────────────────────────────── */}
           {parseError && (
-            <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl p-3.5 text-xs">
-              <XCircle size={16} className="shrink-0 mt-0.5 text-red-600" />
+            <div className="flex items-start gap-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-xl p-3.5 text-xs">
+              <XCircle size={16} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
               <div>
                 <div className="font-semibold">Import Issue</div>
                 <div>{parseError}</div>
@@ -681,8 +678,8 @@ export default function SACsvImportModal({
                   onClick={() => fileInputRef.current?.click()}
                   className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                     isDragging
-                      ? 'border-violet-600 bg-violet-50/80'
-                      : 'border-slate-300 hover:border-violet-400 bg-slate-50/50 hover:bg-violet-50/30'
+                      ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-500/10'
+                      : 'border-slate-300 dark:border-obsidian-700 hover:border-violet-400 dark:hover:border-violet-500/60 bg-slate-50/50 dark:bg-obsidian-850 hover:bg-violet-50/30 dark:hover:bg-obsidian-800'
                   }`}
                 >
                   <input
@@ -693,14 +690,14 @@ export default function SACsvImportModal({
                     onChange={handleFileChange}
                     className="hidden"
                   />
-                  <div className="w-12 h-12 mx-auto rounded-full bg-violet-100/70 text-violet-700 flex items-center justify-center mb-3">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-violet-100/70 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400 flex items-center justify-center mb-3">
                     <UploadCloud size={24} />
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-800">
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
                     Click to browse or drag & drop your data file here
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Supports .csv, .txt, or .tsv files (Auto-detects Comma <span className="font-mono text-violet-600 font-bold">,</span> or Pipe <span className="font-mono text-violet-600 font-bold">|</span> or Semicolon <span className="font-mono text-violet-600 font-bold">;</span>)
+                  <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
+                    Supports .csv, .txt, or .tsv files (Auto-detects Comma <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">,</span> or Pipe <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">|</span> or Semicolon <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">;</span>)
                   </p>
                 </div>
               ) : (
@@ -759,24 +756,24 @@ export default function SACsvImportModal({
 
                   <div className={`flex flex-wrap items-center justify-between gap-2 ${isSubmitting ? 'opacity-50 pointer-events-none' : ''}`}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                        <CheckCircle2 size={12} className="text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full">
+                        <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
                         {parsedRows.length} total rows detected
                       </span>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full font-mono">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-800 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 rounded-full font-mono">
                         Format: {detectedDelimiter === '|' ? 'Pipe (|)' : detectedDelimiter === ';' ? 'Semicolon (;)' : detectedDelimiter === '\t' ? 'Tab (\\t)' : 'Comma (,)'}
                       </span>
 
                       {validationSummary.missingCount > 0 && (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
-                          <AlertTriangle size={12} className="text-amber-600" />
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 rounded-full">
+                          <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400" />
                           {validationSummary.missingCount} row{validationSummary.missingCount !== 1 ? 's' : ''} missing required fields
                         </span>
                       )}
 
                       {selectedFile && (
-                        <span className="text-xs text-slate-400 truncate max-w-xs font-mono">
+                        <span className="text-xs text-slate-400 dark:text-zinc-400 truncate max-w-xs font-mono">
                           {selectedFile.name}
                         </span>
                       )}
@@ -784,17 +781,17 @@ export default function SACsvImportModal({
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-800 transition-colors cursor-pointer"
                     >
                       <RefreshCw size={12} /> Choose another file
                     </button>
                   </div>
 
                   {/* Preview Table (First 10 rows) */}
-                  <div className={`border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs ${isSubmitting ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <div className={`border border-slate-200 dark:border-obsidian-700 rounded-xl overflow-hidden bg-white dark:bg-obsidian-900 shadow-2xs ${isSubmitting ? 'opacity-50 pointer-events-none' : ''}`}>
                     <div className="overflow-x-auto max-h-60">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-slate-600">
+                        <thead className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 sticky top-0 z-10 text-slate-600 dark:text-zinc-300">
                           <tr>
                             <th className="px-3 py-2 font-semibold w-12 text-center">#</th>
                             {parsedHeaders.map((header) => (
@@ -807,17 +804,17 @@ export default function SACsvImportModal({
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                           {parsedRows.slice(0, 10).map((row, idx) => {
                             const isMissingReq = requiredFields.some((f) => !row[f]?.trim());
                             return (
                               <tr
                                 key={idx}
                                 className={
-                                  isMissingReq ? 'bg-amber-50/50' : 'hover:bg-slate-50/50'
+                                  isMissingReq ? 'bg-amber-50/50 dark:bg-amber-500/10' : 'hover:bg-slate-50/50 dark:hover:bg-obsidian-800/60'
                                 }
                               >
-                                <td className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">
+                                <td className="px-3 py-2 text-center text-slate-400 dark:text-zinc-500 font-mono text-[11px]">
                                   {idx + 1}
                                 </td>
                                 {parsedHeaders.map((header) => (
@@ -825,12 +822,12 @@ export default function SACsvImportModal({
                                     key={header}
                                     className={`px-3 py-2 font-mono text-[11px] truncate max-w-[160px] ${
                                       !row[header]?.trim() && requiredFields.includes(header)
-                                        ? 'text-red-500 italic'
-                                        : 'text-slate-700'
+                                        ? 'text-red-500 dark:text-red-400 italic'
+                                        : 'text-slate-700 dark:text-zinc-200'
                                     }`}
                                   >
                                     {row[header]?.trim() || (
-                                      <span className="text-slate-300 italic">empty</span>
+                                      <span className="text-slate-300 dark:text-zinc-600 italic">empty</span>
                                     )}
                                   </td>
                                 ))}
@@ -841,7 +838,7 @@ export default function SACsvImportModal({
                       </table>
                     </div>
                     {parsedRows.length > 10 && (
-                      <div className="px-3 py-1.5 bg-slate-50/80 border-t border-slate-100 text-[11px] text-slate-400 text-center">
+                      <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-obsidian-850 border-t border-slate-100 dark:border-obsidian-700 text-[11px] text-slate-400 dark:text-zinc-500 text-center">
                         Showing first 10 of {parsedRows.length} records…
                       </div>
                     )}
@@ -858,24 +855,24 @@ export default function SACsvImportModal({
               <div
                 className={`p-4 rounded-xl border flex items-start gap-3 ${
                   importResult.failedCount === 0
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                    : 'bg-red-50 border-red-300 text-red-950'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-red-50 dark:bg-red-500/10 border-red-300 dark:border-red-500/30 text-red-950 dark:text-red-200'
                 }`}
               >
                 {importResult.failedCount === 0 ? (
-                  <CheckCircle2 size={24} className="text-emerald-600 shrink-0 mt-0.5" />
+                  <CheckCircle2 size={24} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 ) : (
-                  <XCircle size={24} className="text-red-600 shrink-0 mt-0.5" />
+                  <XCircle size={24} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 )}
 
                 <div className="flex-1">
-                  <h4 className="text-sm text-black font-bold">
+                  <h4 className="text-sm text-black dark:text-zinc-50 font-bold">
                     {importResult.failedCount === 0
                       ? 'Import Completed Successfully!'
                       : `⚠️ Import Incomplete: ${importResult.failedCount} Records Were REJECTED and NOT Saved!`}
                   </h4>
                   <div className="text-xs mt-1 flex items-center gap-3 font-semibold flex-wrap">
-                    <span className="text-emerald-700">
+                    <span className="text-emerald-700 dark:text-emerald-400">
                       ✓ {importResult.importedCount} Valid Records Saved
                       {importResult.insertedCount !== undefined &&
                         importResult.updatedCount !== undefined && (
@@ -885,11 +882,11 @@ export default function SACsvImportModal({
                         )}
                     </span>
                     {importResult.failedCount > 0 && (
-                      <span className="text-red-700 font-bold bg-red-100/80 border border-red-300 px-2 py-0.5 rounded">
+                      <span className="text-red-700 dark:text-red-300 font-bold bg-red-100/80 dark:bg-red-500/20 border border-red-300 dark:border-red-500/40 px-2 py-0.5 rounded">
                         ✕ {importResult.failedCount} Invalid Records REJECTED (Missing BP / Trade)
                       </span>
                     )}
-                    <span className="text-slate-500 font-normal">
+                    <span className="text-slate-500 dark:text-zinc-400 font-normal">
                       Total: {importResult.total}
                     </span>
                   </div>
@@ -913,23 +910,23 @@ export default function SACsvImportModal({
               {importResult.errors.length > 0 && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <AlertTriangle size={13} className="text-amber-600" />
+                    <div className="text-xs font-bold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+                      <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400" />
                       <span>Failed Records Diagnosis ({importResult.errors.length} rows):</span>
                     </div>
                     <button
                       type="button"
                       onClick={handleDownloadFailedRows}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
                     >
                       <Download size={13} />
                       <span>Download Failed Rows Only (.csv)</span>
                     </button>
                   </div>
 
-                  <div className="border border-red-200/80 rounded-xl overflow-hidden bg-white max-h-72 overflow-y-auto shadow-2xs">
+                  <div className="border border-red-200/80 dark:border-red-500/30 rounded-xl overflow-hidden bg-white dark:bg-obsidian-900 max-h-72 overflow-y-auto shadow-2xs">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-red-50/80 border-b border-red-100 text-slate-700 sticky top-0 z-10">
+                      <thead className="bg-red-50/80 dark:bg-obsidian-850 border-b border-red-100 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 sticky top-0 z-10">
                         <tr>
                           <th className="px-3 py-2 w-16 text-center font-bold">Row #</th>
                           <th className="px-3 py-2 font-bold w-40">Identifier / Name</th>
@@ -937,27 +934,27 @@ export default function SACsvImportModal({
                           <th className="px-3 py-2 font-bold">Failure Reason & Suggested Fix</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-red-100/60">
+                      <tbody className="divide-y divide-red-100/60 dark:divide-obsidian-700">
                         {importResult.errors.map((err, idx) => (
-                          <tr key={idx} className="hover:bg-red-50/30 transition-colors">
-                            <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-slate-600">
-                              <span className="bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+                          <tr key={idx} className="hover:bg-red-50/30 dark:hover:bg-red-500/5 transition-colors">
+                            <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                              <span className="bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded">
                                 {err.row}
                               </span>
                             </td>
-                            <td className="px-3 py-2.5 font-medium text-slate-800">
-                              <div className="font-mono text-xs font-bold text-violet-700">
+                            <td className="px-3 py-2.5 font-medium text-slate-800 dark:text-zinc-100">
+                              <div className="font-mono text-xs font-bold text-violet-700 dark:text-violet-400">
                                 {err.code || '—'}
                               </div>
                               {err.name && (
-                                <div className="text-[11px] text-slate-500 truncate max-w-[150px]">
+                                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[150px]">
                                   {err.name}
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
+                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-zinc-300">
                               {err.field ? (
-                                <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded font-semibold text-[10px]">
+                                <span className="bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded font-semibold text-[10px]">
                                   {err.field}
                                 </span>
                               ) : (
@@ -965,11 +962,11 @@ export default function SACsvImportModal({
                               )}
                             </td>
                             <td className="px-3 py-2.5 text-[11px]">
-                              <div className="text-red-700 font-semibold mb-0.5">
+                              <div className="text-red-700 dark:text-red-400 font-semibold mb-0.5">
                                 {err.reason}
                               </div>
                               {err.suggestion && (
-                                <div className="text-slate-600 flex items-start gap-1 text-[10px] mt-0.5 bg-slate-50 border border-slate-200 rounded px-2 py-1">
+                                <div className="text-slate-600 dark:text-zinc-300 flex items-start gap-1 text-[10px] mt-0.5 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded px-2 py-1">
                                   <HelpCircle size={11} className="text-amber-500 shrink-0 mt-0.5" />
                                   <span>{err.suggestion}</span>
                                 </div>
@@ -987,13 +984,13 @@ export default function SACsvImportModal({
         </div>
 
         {/* ── Modal Footer ────────────────────────────────────────────────── */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-slate-50 dark:bg-obsidian-850 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between gap-3 shrink-0">
           <div>
             {importResult && (
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-xs font-medium text-violet-700 hover:text-violet-900 underline transition-colors cursor-pointer"
+                className="text-xs font-medium text-violet-700 dark:text-violet-400 hover:text-violet-900 dark:hover:text-violet-300 underline transition-colors cursor-pointer"
               >
                 Upload another file
               </button>
@@ -1007,8 +1004,8 @@ export default function SACsvImportModal({
               onClick={onClose}
               className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
                 isSubmitting
-                  ? 'text-slate-400 cursor-not-allowed opacity-50'
-                  : 'text-slate-600 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer'
+                  ? 'text-slate-400 dark:text-zinc-500 cursor-not-allowed opacity-50'
+                  : 'text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 cursor-pointer'
               }`}
             >
               {importResult ? 'Close' : 'Cancel'}

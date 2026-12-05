@@ -261,21 +261,21 @@ export default function DirectSiteRegisterModal({
       icon={<UserPlus size={18} />}
       size="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-5 text-slate-900">
+      <form onSubmit={handleSubmit} className="space-y-5 text-slate-900 dark:text-zinc-50">
         <FormErrorBanner message={errorMessage} />
 
         {/* 1. Trade Group Classification Banner */}
-        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between flex-wrap gap-2">
+        <div className="p-3.5 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl flex items-center justify-between flex-wrap gap-2">
           <div>
-            <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
               1. Classification (Auto-derived from Trade Group)
             </span>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
               Select the worker&apos;s Master Trade Group below to determine origin and rate policy.
             </p>
           </div>
           {selectedTg && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
               {formatEmployeeTypeLabel(derivedType)} · {derivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
             </span>
           )}
@@ -283,15 +283,15 @@ export default function DirectSiteRegisterModal({
 
         {/* Subcontractor / Business Partner Section (If Supply) */}
         {isExtTrade && (
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+          <div className="p-4 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-1">
-              <span className="text-xs font-semibold text-slate-800 flex items-center gap-2">
-                <Building2 size={15} className="text-blue-700" />
+              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-2">
+                <Building2 size={15} className="text-blue-700 dark:text-blue-400" />
                 <span>Subcontractor Details</span>
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Register new subcontractors in{' '}
-                <span className="font-semibold text-slate-700">Master Data &gt; Business Partners</span>
+                <span className="font-semibold text-slate-700 dark:text-zinc-200">Master Data &gt; Business Partners</span>
               </span>
             </div>
 
@@ -310,8 +310,8 @@ export default function DirectSiteRegisterModal({
                 ))}
               </Select>
               {existingPartners.find((p) => p.id === selectedPartnerId)?.status === 'pending_approval' && (
-                <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-[11px] flex items-start gap-1.5">
-                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700" />
+                <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-1.5">
+                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                   <div>
                     <strong>Subcontractor Pending HO Approval:</strong> This partner is awaiting Super Admin verification. You can enroll this worker now, but payroll disbursement will be held until both the worker and subcontractor are approved.
                   </div>
@@ -323,7 +323,7 @@ export default function DirectSiteRegisterModal({
 
         {/* Personnel Information Section */}
         <div className="space-y-3.5">
-          <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+          <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
             2. Personnel Information
           </p>
 
@@ -394,7 +394,7 @@ export default function DirectSiteRegisterModal({
               onChange={(e) => {
                 if (!usesPriceModel) setDailyRate(e.target.value);
               }}
-              className={usesPriceModel ? 'font-mono font-semibold bg-slate-50 text-slate-600 cursor-not-allowed' : 'font-mono font-semibold'}
+              className={usesPriceModel ? 'font-mono font-semibold bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 cursor-not-allowed' : 'font-mono font-semibold'}
             />
           </div>
 
@@ -404,27 +404,27 @@ export default function DirectSiteRegisterModal({
               id="site-op-checkbox"
               checked={isOperator}
               onChange={(e) => setIsOperator(e.target.checked)}
-              className="w-4 h-4 rounded text-blue-700 border-slate-300 focus:ring-blue-600 cursor-pointer"
+              className="w-4 h-4 rounded text-blue-700 dark:text-blue-400 border-slate-300 dark:border-obsidian-700 focus:ring-blue-600 cursor-pointer"
             />
-            <label htmlFor="site-op-checkbox" className="text-xs font-medium text-slate-700 cursor-pointer">
+            <label htmlFor="site-op-checkbox" className="text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer">
               This worker is an Equipment Operator / Heavy Machinery Driver
             </label>
           </div>
         </div>
 
         {/* Combined Dossier Upload Section */}
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+        <div className="p-4 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <FileText size={15} className="text-blue-700" />
+            <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+              <FileText size={15} className="text-blue-700 dark:text-blue-400" />
               <span>3. Worker Identity Dossier (Single Combined PDF)</span>
             </span>
           </div>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] text-slate-600 dark:text-zinc-300">
             Upload the field scan combining worker NIC (front/back) and Birth Certificate into 1 PDF document.
           </p>
 
-          <label className="flex items-center justify-center gap-2.5 p-3.5 border-2 border-dashed border-slate-300 rounded-xl hover:bg-blue-50/50 hover:border-blue-400 cursor-pointer transition-colors text-xs text-blue-800 font-medium bg-white">
+          <label className="flex items-center justify-center gap-2.5 p-3.5 border-2 border-dashed border-slate-300 dark:border-obsidian-700 rounded-xl hover:bg-blue-50/50 dark:hover:bg-blue-500/15 hover:border-blue-400 cursor-pointer transition-colors text-xs text-blue-800 dark:text-blue-300 font-medium bg-white dark:bg-obsidian-900">
             <Upload size={16} />
             <span>{empDocumentFile ? empDocumentFile.name : 'Choose Combined Identity PDF Scan'}</span>
             <input
@@ -436,12 +436,12 @@ export default function DirectSiteRegisterModal({
           </label>
 
           {isUploadingEmpDoc && (
-            <p className="text-[11px] text-blue-700 font-medium">Uploading worker dossier scan...</p>
+            <p className="text-[11px] text-blue-700 dark:text-blue-400 font-medium">Uploading worker dossier scan...</p>
           )}
           {empDocumentUrl && (
-            <div className="flex items-center justify-between text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl mt-1">
+            <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 rounded-xl mt-1">
               <div className="flex items-center gap-1.5 truncate">
-                <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span className="truncate font-semibold">{empDocumentFile?.name || 'Worker Identity Dossier PDF Attached'}</span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -449,7 +449,7 @@ export default function DirectSiteRegisterModal({
                   href={getFileUrl(empDocumentUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 hover:underline font-semibold text-[11px] bg-blue-100/60 px-2.5 py-1 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:text-blue-900 hover:underline font-semibold text-[11px] bg-blue-100/60 dark:bg-blue-500/20 px-2.5 py-1 rounded-md transition-colors"
                 >
                   <FileText size={12} />
                   <span>View</span>
@@ -462,7 +462,7 @@ export default function DirectSiteRegisterModal({
                     setEmpDocumentFile(null);
                     setEmpDocumentUrl(null);
                   }}
-                  className="text-slate-500 hover:text-red-600 p-1 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
+                  className="text-slate-500 dark:text-zinc-400 hover:text-red-600 p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                   title="Remove dossier"
                 >
                   <X size={13} />
@@ -473,7 +473,7 @@ export default function DirectSiteRegisterModal({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+        <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

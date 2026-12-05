@@ -62,7 +62,7 @@ export default function EmployeeFilters({
         <button
           type="button"
           onClick={onClearFilters}
-          className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg min-h-[44px] transition-colors"
+          className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 rounded-lg min-h-[44px] transition-colors"
           title="Reset filters"
         >
           <X size={14} />

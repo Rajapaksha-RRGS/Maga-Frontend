@@ -395,22 +395,22 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
   return (
     <div className="space-y-3">
       {/* Filter & Search Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code, name, trade, NIC…"
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer"
               >
                 <X size={13} />
               </button>
@@ -436,7 +436,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   'px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer',
                   statusFilter === chip.key
                     ? chip.active
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                    : 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                 ].join(' ')}
               >
                 {chip.label}
@@ -449,7 +449,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
               aria-label="Filter by trade group"
               value={tradeFilter}
               onChange={(e) => setTradeFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
             >
               <option value="all">All Trades ({laborers.length})</option>
               {tradeGroups.map((t) => (
@@ -462,7 +462,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <span className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+          <span className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2.5 py-1 rounded-lg">
             <span>Enter ↓ Next Row</span>
             <span>·</span>
             <span>Ctrl+D Copy Above</span>
@@ -484,26 +484,26 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
       </div>
 
       {/* Spreadsheet Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
         {filteredLaborers.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-2">
-            <Users size={32} className="mx-auto text-slate-300" />
-            <p className="text-sm font-semibold text-slate-700">
+            <Users size={32} className="mx-auto text-slate-300 dark:text-zinc-600" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">
               {laborers.length === 0 ? 'No laborers in this supervisor sheet' : 'No matching laborers'}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               {laborers.length === 0
                 ? 'Use "Load Previous Roster" above or click "+ Add Labor" to pick from the site pool.'
                 : 'Clear search or switch status filter chips to see all workers.'}
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto min-h-[320px] max-h-[68vh] overflow-y-auto">
+          <div className="overflow-x-auto min-h-[180px] max-h-[62vh] overflow-y-auto">
             <table className="w-full text-xs text-left border-collapse min-w-[1020px]">
-              <thead className="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <thead className="sticky top-0 z-20 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-xs border-b border-slate-200 dark:border-obsidian-700 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
                 <tr>
                   <th className="px-2.5 py-2.5 w-10 text-center">#</th>
-                  <th className="px-3 py-2.5 min-w-[220px] sticky left-0 z-30 bg-slate-100/95 border-r border-slate-200">
+                  <th className="px-3 py-2.5 min-w-[220px] sticky left-0 z-30 bg-slate-100/95 dark:bg-obsidian-800/95 border-r border-slate-200 dark:border-obsidian-700">
                     Worker / Trade / Partner
                   </th>
                   <th className="px-2 py-2.5 w-24 text-center">In (24H)</th>
@@ -514,7 +514,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   <th className="px-2.5 py-2.5 w-28 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {filteredLaborers.map((worker, rowIdx) => {
                   const isDone = !worker.isAbsent && Boolean(worker.inTime && worker.outTime);
                   const isPartial = !worker.isAbsent && Boolean(worker.inTime && !worker.outTime);
@@ -538,54 +538,65 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   const overMinutes = Math.max(0, hhmmToMinutes(actSum) - hhmmToMinutes(effectiveShift));
                   const isOver = overMinutes > 0 && effectiveShift > 0;
                   const hasConflict = Boolean(worker.claimedBySupervisor && !worker.claimedByMe);
+                  const isRowLocked = isDayLocked || hasConflict;
 
                   const rowStripe = worker.isAbsent
-                    ? 'border-l-4 border-l-rose-400 bg-rose-50/25'
+                    ? 'border-l-4 border-l-rose-400 bg-rose-50/25 dark:bg-rose-500/10'
                     : hasConflict
-                    ? 'border-l-4 border-l-red-500 bg-red-50/20'
+                    ? 'border-l-4 border-l-red-500 bg-red-50/20 dark:bg-red-500/10'
                     : isDone
-                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10'
+                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
                     : isPartial
-                    ? 'border-l-4 border-l-amber-400 bg-amber-50/15'
-                    : 'border-l-4 border-l-transparent bg-white';
+                    ? 'border-l-4 border-l-amber-400 bg-amber-50/15 dark:bg-amber-500/10'
+                    : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900';
 
                   return (
-                    <tr key={worker.id} className={`${rowStripe} hover:bg-blue-50/25 transition-colors align-top`}>
+                    <tr key={worker.id} className={`${rowStripe} hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top`}>
                       {/* # */}
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 tabular-nums">
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400 tabular-nums">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Worker Column */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 backdrop-blur-xs border-r border-slate-100">
+                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-slate-900 truncate max-w-[155px]">
+                              <span className="font-bold text-slate-900 dark:text-zinc-50 truncate max-w-[155px]">
                                 {worker.callingName || worker.fullName}
                               </span>
                               {isDone && (
-                                <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
+                                <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 flex-wrap">
-                              <span className="font-mono font-semibold text-slate-700">
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex-wrap">
+                              <span className="font-mono font-semibold text-slate-700 dark:text-zinc-200">
                                 {worker.employeeCode}
                               </span>
                               <span>·</span>
                               <span className="truncate">{worker.tradeGroup}</span>
                               {isExternal && (
-                                <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-semibold">
+                                <span className="px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30 text-[9px] font-semibold">
                                   {worker.businessPartner}
                                 </span>
                               )}
                             </div>
                             {hasConflict && (
-                              <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-semibold text-amber-900">
-                                <Lock size={10} className="text-amber-600 shrink-0" />
+                              <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-[10px] font-semibold text-red-800 dark:text-red-300 flex-wrap">
+                                <Lock size={10} className="text-red-600 dark:text-red-400 shrink-0" />
                                 <span>
                                   Claimed by {worker.claimedBySupervisor} ({worker.claimedInTime || '--'}–{worker.claimedOutTime || '--'})
                                 </span>
+                                {!isDayLocked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveLaborer(worker.id)}
+                                    className="px-1 py-0.2 rounded bg-red-600 hover:bg-red-700 text-white text-[9px] font-bold cursor-pointer"
+                                    title="Remove conflicted worker from this sheet"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -595,15 +606,15 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                       {worker.isAbsent ? (
                         <td colSpan={5} className="px-3 py-2.5">
                           <div className="flex items-center justify-between gap-3">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-[11px] font-bold">
                               <UserX size={12} />
                               Marked Absent (0.00h)
                             </span>
-                            {!isDayLocked && (
+                            {!isRowLocked && (
                               <button
                                 type="button"
                                 onClick={() => toggleAbsent(worker.id)}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 cursor-pointer"
                               >
                                 <Undo2 size={12} />
                                 <span>Undo Absent</span>
@@ -617,20 +628,20 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                           <td className="px-1.5 py-1.5 text-center">
                             <div className="flex flex-col items-center gap-0.5">
                               <TimeInput24
-                                disabled={isDayLocked}
+                                disabled={isRowLocked}
                                 value={worker.inTime || ''}
                                 onChange={(val) => updateWorkerTime(worker.id, val, worker.outTime || '')}
                                 data-grid-cell={`${TABLE_ID}:${rowIdx}:in`}
                                 onKeyDown={(e) => handleCtrlD(e, rowIdx, 'in')}
                                 aria-label={`In time for ${worker.callingName}`}
-                                className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-mono font-bold text-center text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
+                                className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                               />
-                              {!worker.inTime && !worker.outTime && !isDayLocked && (
+                              {!worker.inTime && !worker.outTime && !isRowLocked && (
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() => updateWorkerTime(worker.id, '07:00', '17:00')}
-                                    className="px-1 py-0 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] leading-4 font-bold border border-blue-200 cursor-pointer"
+                                    className="px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer"
                                     title="Quick fill 07:00 - 17:00"
                                   >
                                     07–17
@@ -638,7 +649,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => updateWorkerTime(worker.id, '08:00', '17:00')}
-                                    className="px-1 py-0 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] leading-4 font-bold border border-slate-200 cursor-pointer"
+                                    className="px-1 py-0 rounded bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 text-[9px] leading-4 font-bold border border-slate-200 dark:border-obsidian-700 cursor-pointer"
                                     title="Quick fill 08:00 - 17:00"
                                   >
                                     08–17
@@ -651,13 +662,13 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                           {/* Out Time */}
                           <td className="px-1.5 py-1.5 text-center">
                             <TimeInput24
-                              disabled={isDayLocked}
+                              disabled={isRowLocked}
                               value={worker.outTime || ''}
                               onChange={(val) => updateWorkerTime(worker.id, worker.inTime || '', val)}
                               data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
                               onKeyDown={(e) => handleCtrlD(e, rowIdx, 'out')}
                               aria-label={`Out time for ${worker.callingName}`}
-                              className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs font-mono font-bold text-center text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
+                              className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                             />
                           </td>
 
@@ -668,7 +679,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               step="0.5"
                               min="0"
                               max="24"
-                              disabled={isDayLocked}
+                              disabled={isRowLocked}
                               data-grid-cell={`${TABLE_ID}:${rowIdx}:add`}
                               value={worker.additionalHours ?? ''}
                               onChange={(e) =>
@@ -682,7 +693,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               onKeyDown={(e) => handleCtrlD(e, rowIdx, 'add')}
                               placeholder="0"
                               aria-label={`Additional hours for ${worker.callingName}`}
-                              className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-xs font-mono font-bold text-center text-amber-900 disabled:bg-slate-100 disabled:text-slate-500"
+                              className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-xs font-mono font-bold text-center text-amber-900 dark:text-amber-200 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                             />
                           </td>
 
@@ -691,7 +702,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                             {worker.inTime && worker.outTime ? (
                               <div className="inline-flex flex-col items-center gap-0.5">
                                 <span
-                                  className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-mono font-bold text-xs tabular-nums"
+                                  className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 font-mono font-bold text-xs tabular-nums"
                                   title={
                                     liveShift
                                       ? `Gross ${liveShift.grossHours}h - Break ${liveShift.breakHours}h + Add ${liveShift.additionalHours}h = ${liveShift.shiftHours}h`
@@ -704,21 +715,21 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                   {effectiveOt !== 0 && (
                                     <span
                                       className={`font-bold ${
-                                        effectiveOt > 0 ? 'text-emerald-700' : 'text-rose-600'
+                                        effectiveOt > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                                       }`}
                                     >
                                       {effectiveOt > 0 ? `+${effectiveOt}h OT` : `${effectiveOt}h OT`}
                                     </span>
                                   )}
                                   {liveShift?.isLunchDeducted && (
-                                    <span className="text-slate-400" title="Lunch break deducted">
+                                    <span className="text-slate-400 dark:text-zinc-400" title="Lunch break deducted">
                                       (-L)
                                     </span>
                                   )}
                                 </div>
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-300 font-mono">—</span>
+                              <span className="text-[11px] text-slate-300 dark:text-zinc-600 font-mono">—</span>
                             )}
                           </td>
 
@@ -737,7 +748,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                       <InlineCombobox
                                         compact
                                         codeOnlyTrigger
-                                        disabled={isDayLocked}
+                                        disabled={isRowLocked}
                                         value={act.activityCode}
                                         onChange={(code) =>
                                           updateActivityRow(worker.id, act.id, { activityCode: code })
@@ -757,7 +768,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                           step="0.5"
                                           min="0"
                                           max={effectiveShift || 24}
-                                          disabled={isDayLocked}
+                                          disabled={isRowLocked}
                                           data-grid-cell={`${TABLE_ID}:${rowIdx}:act-hrs-${splitIdx}`}
                                           value={act.hours}
                                           onChange={(e) =>
@@ -774,24 +785,24 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                               filteredLaborers.length
                                             )
                                           }
-                                          className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                          className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                                           title={hint || `Clock: ${formatClockMinutes(act.hours)}`}
                                         />
                                         {hint && (
                                           <span
-                                            className="text-[10px] text-amber-600 font-bold"
+                                            className="text-[10px] text-amber-600 dark:text-amber-400 font-bold"
                                             title={hint}
                                           >
                                             ⚠
                                           </span>
                                         )}
-                                        {!isDayLocked && remHours > 0 && act.hours === 0 && (
+                                        {!isRowLocked && remHours > 0 && act.hours === 0 && (
                                           <button
                                             type="button"
                                             onClick={() =>
                                               updateActivityRow(worker.id, act.id, { hours: remHours })
                                             }
-                                            className="px-1.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold whitespace-nowrap cursor-pointer"
+                                            className="px-1.5 py-1 rounded-md bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-[10px] font-bold whitespace-nowrap cursor-pointer"
                                             title={`Fill remaining ${remHours}h`}
                                           >
                                             Fill {remHours}h
@@ -800,7 +811,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                       </div>
 
                                       {/* Back-Charge Toggle */}
-                                      {!isDayLocked && subcontractors.length > 0 && (
+                                      {!isRowLocked && subcontractors.length > 0 && (
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -815,20 +826,20 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                           className={[
                                             'px-1.5 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer shrink-0',
                                             act.chargedBusinessPartnerId
-                                              ? 'bg-red-100 text-red-700 border-red-300'
-                                              : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50',
+                                              ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/40'
+                                              : 'bg-white dark:bg-obsidian-900 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
                                           ].join(' ')}
                                         >
                                           <Building2 size={12} />
                                         </button>
                                       )}
 
-                                      {!isDayLocked && (
+                                      {!isRowLocked && (
                                         <button
                                           type="button"
                                           onClick={() => removeActivityRow(worker.id, act.id)}
                                           title="Remove split"
-                                          className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                                          className="p-1 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
                                         >
                                           <X size={13} />
                                         </button>
@@ -836,14 +847,14 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                     </div>
 
                                     {isBackChargeOpen && (
-                                      <div className="flex items-center gap-1.5 pl-2 border-l-2 border-red-300">
-                                        <span className="text-[10px] font-bold text-red-700 shrink-0">
+                                      <div className="flex items-center gap-1.5 pl-2 border-l-2 border-red-300 dark:border-red-500/40">
+                                        <span className="text-[10px] font-bold text-red-700 dark:text-red-400 shrink-0">
                                           Charge BP:
                                         </span>
                                         <InlineCombobox
                                           compact
                                           accentTone="red"
-                                          disabled={isDayLocked}
+                                          disabled={isRowLocked}
                                           value={act.chargedBusinessPartnerId || ''}
                                           onChange={(bpId) =>
                                             updateActivityRow(worker.id, act.id, {
@@ -863,30 +874,30 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   {effectiveShift > 0 && remMinutes > 0 && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
-                                      <PauseCircle size={11} className="text-amber-600" />
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                                      <PauseCircle size={11} className="text-amber-600 dark:text-amber-400" />
                                       <span>ZIDLE: {formatHourWithClockText(remHours)}</span>
                                     </span>
                                   )}
                                   {effectiveShift > 0 && remMinutes === 0 && !isOver && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold">
                                       <CheckCircle2 size={11} />
                                       <span>100% Active</span>
                                     </span>
                                   )}
                                   {isOver && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-400 text-[10px] font-bold">
                                       <AlertTriangle size={11} />
                                       <span>+{minutesToHhmm(overMinutes)}h Over Shift</span>
                                     </span>
                                   )}
                                 </div>
 
-                                {!isDayLocked && (
+                                {!isRowLocked && (
                                   <button
                                     type="button"
                                     onClick={() => addActivityRow(worker.id)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-500/15 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <Plus size={12} />
                                     <span>{worker.activities.length === 0 ? 'Add Activity' : 'Split'}</span>
@@ -902,22 +913,22 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                       <td className="px-2 py-2 text-right">
                         {!isDayLocked && (
                           <div className="inline-flex items-center gap-1">
-                            {rowIdx > 0 && !worker.isAbsent && (
+                            {rowIdx > 0 && !worker.isAbsent && !isRowLocked && (
                               <button
                                 type="button"
                                 onClick={() => copyFromPreviousRow(rowIdx)}
                                 title="Copy shift & activities from row above"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/15 transition-colors cursor-pointer"
                               >
                                 <Copy size={13} />
                               </button>
                             )}
-                            {!worker.isAbsent && (
+                            {!worker.isAbsent && !isRowLocked && (
                               <button
                                 type="button"
                                 onClick={() => toggleAbsent(worker.id)}
                                 title="Mark Absent"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
                               >
                                 <UserX size={13} />
                               </button>
@@ -926,7 +937,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               type="button"
                               onClick={() => requestRemoveWorker(worker)}
                               title="Remove from today's sheet"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                             >
                               <Trash2 size={13} />
                             </button>

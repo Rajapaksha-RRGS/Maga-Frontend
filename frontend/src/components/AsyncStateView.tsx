@@ -85,11 +85,11 @@ export function AsyncStateView({
       <div
         role="status"
         aria-live="polite"
-        className={`bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 shadow-xs ${className}`}
+        className={`bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-10 text-center space-y-2 shadow-xs ${className}`}
       >
-        <Loader2 size={24} className="animate-spin text-blue-600 mx-auto" />
-        <p className="text-xs font-semibold text-slate-700">{loadingText}</p>
-        {loadingSubtext && <p className="text-xs text-slate-500">{loadingSubtext}</p>}
+        <Loader2 size={24} className="animate-spin text-blue-600 dark:text-blue-400 mx-auto" />
+        <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200">{loadingText}</p>
+        {loadingSubtext && <p className="text-xs text-slate-500 dark:text-zinc-400">{loadingSubtext}</p>}
       </div>
     );
   }
@@ -98,14 +98,14 @@ export function AsyncStateView({
     return (
       <div
         role="alert"
-        className={`bg-white rounded-2xl border border-red-200 p-8 text-center space-y-3 shadow-xs ${className}`}
+        className={`bg-white dark:bg-obsidian-900 rounded-2xl border border-red-200 dark:border-red-500/30 p-8 text-center space-y-3 shadow-xs ${className}`}
       >
-        <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto">
+        <div className="w-11 h-11 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
           <AlertTriangle size={20} />
         </div>
         <div className="space-y-1 max-w-md mx-auto">
-          <h3 className="text-sm font-bold text-slate-900">{errorTitle}</h3>
-          <p className="text-xs text-red-700 break-words">{errorMessage}</p>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">{errorTitle}</h3>
+          <p className="text-xs text-red-700 dark:text-red-400 break-words">{errorMessage}</p>
         </div>
         {onRetry && (
           <div className="pt-1">
@@ -128,7 +128,7 @@ export function AsyncStateView({
   if (isEmpty && !errorMessage) {
     return (
       <div
-        className={`bg-white rounded-2xl border border-dashed border-slate-200 px-6 py-4 text-center ${className}`}
+        className={`bg-white dark:bg-obsidian-900 rounded-2xl border border-dashed border-slate-200 dark:border-obsidian-700 px-6 py-4 text-center ${className}`}
       >
         <EmptyState message={emptyMessage} icon={emptyIcon} />
         {emptyAction && <div className="pb-4 flex justify-center">{emptyAction}</div>}

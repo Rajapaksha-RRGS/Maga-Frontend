@@ -150,15 +150,15 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
   const isAllExpanded = allExpandableCount > 0 && groups.filter((g) => g.subActivities.length > 0).every((g) => expandedIds.has(g.master.id));
 
   return (
-    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
+    <div className="hidden md:block bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden flex flex-col">
       {/* ── Top Tree Toolbar ────────────────────────────────────────────── */}
-      <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between text-xs text-slate-500">
+      <div className="px-4 py-2 bg-slate-50/80 dark:bg-obsidian-850/80 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
         <div className="flex items-center gap-2">
-          <span className="font-medium text-slate-700">
+          <span className="font-medium text-slate-700 dark:text-zinc-200">
             {groups.length} Work Package{groups.length !== 1 ? 's' : ''}
           </span>
-          <span className="text-slate-300">•</span>
-          <span className="text-slate-500 font-mono">
+          <span className="text-slate-300 dark:text-zinc-600">•</span>
+          <span className="text-slate-500 dark:text-zinc-400 font-mono">
             {totalSubActivitiesCount} Derived Sub-activit{totalSubActivitiesCount !== 1 ? 'ies' : 'y'}
           </span>
         </div>
@@ -167,17 +167,17 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
           <button
             type="button"
             onClick={isAllExpanded ? collapseAll : expandAll}
-            className="flex items-center gap-1.5 font-semibold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-50/50 border border-indigo-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 bg-white dark:bg-obsidian-900 hover:bg-indigo-50/50 dark:hover:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
             title={isAllExpanded ? 'Collapse all sub-activities' : 'Expand all sub-activities'}
           >
             {isAllExpanded ? (
               <>
-                <ChevronsUp size={14} className="text-indigo-600" />
+                <ChevronsUp size={14} className="text-indigo-600 dark:text-indigo-400" />
                 <span>Collapse All</span>
               </>
             ) : (
               <>
-                <ChevronsDown size={14} className="text-indigo-600" />
+                <ChevronsDown size={14} className="text-indigo-600 dark:text-indigo-400" />
                 <span>Expand All ({allExpandableCount})</span>
               </>
             )}
@@ -188,10 +188,10 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
       {/* ── Table with Accordion Rows ─────────────────────────────────── */}
       <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-310px)] min-h-[360px]">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="sticky top-0 bg-slate-100/95 backdrop-blur-xs z-10 border-b border-slate-200">
-            <tr className="text-slate-600 font-semibold uppercase tracking-wide text-[11px]">
+          <thead className="sticky top-0 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-xs z-10 border-b border-slate-200 dark:border-obsidian-700">
+            <tr className="text-slate-600 dark:text-zinc-300 font-semibold uppercase tracking-wide text-[11px]">
               <th className="w-10 px-2 py-3 text-center" title="Expand / Collapse">
-                <ChevronsUpDown size={13} className="mx-auto text-slate-400" />
+                <ChevronsUpDown size={13} className="mx-auto text-slate-400 dark:text-zinc-400" />
               </th>
               <th className="px-4 py-3 w-[180px] whitespace-nowrap">Activity Code</th>
               <th className="px-4 py-3 min-w-[260px]">Description</th>
@@ -202,7 +202,7 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
             {groups.map(({ master, subActivities, isStandalone }) => {
               const hasChildren = subActivities.length > 0;
               const isExpanded = expandedIds.has(master.id);
@@ -214,8 +214,8 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                     onClick={() => onRowClick(master)}
                     className={`transition-colors cursor-pointer select-none ${
                       isExpanded
-                        ? 'bg-indigo-50/30 hover:bg-indigo-50/50'
-                        : 'hover:bg-slate-50/80 bg-white'
+                        ? 'bg-indigo-50/30 dark:bg-indigo-500/10 hover:bg-indigo-50/50 dark:hover:bg-indigo-500/15'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 bg-white dark:bg-obsidian-900'
                     }`}
                   >
                     {/* Expand Chevron Column */}
@@ -229,29 +229,29 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                       {hasChildren ? (
                         <button
                           type="button"
-                          className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-indigo-700 hover:bg-indigo-100/70 transition-colors cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 dark:text-zinc-400 hover:text-indigo-700 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer"
                           title={isExpanded ? 'Collapse sub-activities' : `Expand ${subActivities.length} sub-activity(ies)`}
                         >
                           <ChevronRight
                             size={15}
                             className={`transition-transform duration-200 ${
-                              isExpanded ? 'rotate-90 text-indigo-700' : ''
+                              isExpanded ? 'rotate-90 text-indigo-700 dark:text-indigo-400' : ''
                             }`}
                           />
                         </button>
                       ) : (
-                        <span className="inline-block w-2 h-2 rounded-full bg-slate-200 mx-auto" />
+                        <span className="inline-block w-2 h-2 rounded-full bg-slate-200 dark:bg-obsidian-700 mx-auto" />
                       )}
                     </td>
 
                     {/* Activity Code */}
                     <td className="px-4 py-3 font-mono font-bold whitespace-nowrap">
                       {isStandalone ? (
-                        <span className="bg-amber-50 border border-amber-200 text-amber-900 px-2 py-0.5 rounded shadow-2xs">
+                        <span className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded shadow-2xs">
                           {master.code}
                         </span>
                       ) : (
-                        <span className="bg-slate-100 border border-slate-300 text-slate-900 px-2 py-0.5 rounded shadow-2xs">
+                        <span className="bg-slate-100 dark:bg-obsidian-800 border border-slate-300 dark:border-obsidian-700 text-slate-900 dark:text-zinc-50 px-2 py-0.5 rounded shadow-2xs">
                           {master.code}
                         </span>
                       )}
@@ -259,7 +259,7 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
 
                     {/* Description */}
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800 text-xs">
+                      <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs">
                         {master.description}
                       </div>
                     </td>
@@ -268,14 +268,14 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                     <td className="px-4 py-3 whitespace-nowrap">
                       {isStandalone ? (
                         <span
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-0.5 rounded-full"
                           title="Standalone Overhead/Idle Activity (Non-divisible)"
                         >
                           <Tag size={11} className="shrink-0" />
                           <span>Standalone</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-full">
                           <Layers size={11} className="shrink-0" />
                           <span>Master Code</span>
                         </span>
@@ -283,7 +283,7 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                     </td>
 
                     {/* Unit */}
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                       {master.unit || '—'}
                     </td>
 
@@ -298,10 +298,10 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                           <button
                             type="button"
                             onClick={() => onDerive(master)}
-                            className="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 rounded-lg transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
                             title={`Derive site-specific sub-activity from ${master.code}`}
                           >
-                            <Split size={12} className="text-blue-600 shrink-0" />
+                            <Split size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
                             <span>Sub task</span>
                           </button>
                         )}
@@ -314,7 +314,7 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                             className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0 ${
                               isExpanded
                                 ? 'bg-indigo-600 text-white border border-indigo-700 hover:bg-indigo-700'
-                                : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
+                                : 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25'
                             }`}
                             title={isExpanded ? 'Click to collapse' : 'Click to view sub-activities'}
                           >
@@ -334,43 +334,43 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
 
                   {/* ── Expandable Nested Sub-Activities Panel ── */}
                   {isExpanded && hasChildren && (
-                    <tr className="bg-slate-50/70 border-b border-indigo-100">
+                    <tr className="bg-slate-50/70 dark:bg-obsidian-850/70 border-b border-indigo-100 dark:border-indigo-500/30">
                       <td colSpan={6} className="p-0">
-                        <div className="py-3 px-6 pl-12 bg-gradient-to-r from-indigo-50/50 via-slate-50/30 to-transparent border-l-4 border-indigo-500 flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                            <span className="flex items-center gap-1.5 text-indigo-900 font-bold">
-                              <FolderGit2 size={13} className="text-indigo-600" />
+                        <div className="py-3 px-6 pl-12 bg-gradient-to-r from-indigo-50/50 dark:from-obsidian-850 via-slate-50/30 dark:via-obsidian-900 to-transparent border-l-4 border-indigo-500 flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+                            <span className="flex items-center gap-1.5 text-indigo-900 dark:text-indigo-200 font-bold">
+                              <FolderGit2 size={13} className="text-indigo-600 dark:text-indigo-400" />
                               <span>
                                 Derived Sub-Activities under {master.code} ({subActivities.length})
                               </span>
                             </span>
-                            <span className="text-[11px] text-slate-400 font-normal">
+                            <span className="text-[11px] text-slate-400 dark:text-zinc-400 font-normal">
                               Rolls up to Master BOQ: {master.code} ({master.description})
                             </span>
                           </div>
 
-                          <div className="rounded-lg border border-indigo-100 bg-white overflow-hidden shadow-2xs divide-y divide-slate-100">
+                          <div className="rounded-lg border border-indigo-100 dark:border-indigo-500/30 bg-white dark:bg-obsidian-900 overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-obsidian-700">
                             {subActivities.map((sub) => (
                               <div
                                 key={sub.id}
                                 onClick={() => onRowClick(sub)}
-                                className="flex items-center justify-between px-3.5 py-2.5 hover:bg-indigo-50/30 transition-colors cursor-pointer group text-xs"
+                                className="flex items-center justify-between px-3.5 py-2.5 hover:bg-indigo-50/30 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer group text-xs"
                               >
                                 <div className="flex items-center gap-3">
                                   <CornerDownRight size={14} className="text-blue-500 shrink-0" />
-                                  <span className="font-mono text-xs font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded shrink-0 shadow-2xs">
+                                  <span className="font-mono text-xs font-bold text-blue-900 dark:text-blue-200 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded shrink-0 shadow-2xs">
                                     {sub.code}
                                   </span>
-                                  <span className="font-semibold text-slate-800">
+                                  <span className="font-semibold text-slate-800 dark:text-zinc-100">
                                     {sub.description}
                                   </span>
                                 </div>
 
                                 <div className="flex items-center gap-4 shrink-0">
-                                  <span className="font-mono text-xs text-slate-600 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">
+                                  <span className="font-mono text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
                                     {sub.unit ? `Unit: ${sub.unit}` : '—'}
                                   </span>
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
                                     <Split size={10} />
                                     <span>Site Sub-Activity</span>
                                   </span>
@@ -380,7 +380,7 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                                       e.stopPropagation();
                                       onRowClick(sub);
                                     }}
-                                    className="p-1.5 rounded text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded text-slate-400 dark:text-zinc-400 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer"
                                     title="Edit Sub-Activity"
                                   >
                                     <Pencil size={13} />

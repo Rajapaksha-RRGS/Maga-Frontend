@@ -102,13 +102,13 @@ export default function ActivityCodeImportView({
       return {
         type: 'IN_SITE' as const,
         label: 'in site',
-        badgeClass: 'text-slate-600 bg-slate-100 border-slate-200',
+        badgeClass: 'text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700',
       };
     }
     return {
       type: 'AVAILABLE' as const,
       label: 'available',
-      badgeClass: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      badgeClass: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30',
     };
   };
 
@@ -227,28 +227,28 @@ export default function ActivityCodeImportView({
   const hasActiveFilters = filterType !== 'ALL' || filterProject !== 'ALL' || filterStatus !== 'ALL';
 
   return (
-    <div className="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden flex flex-col flex-1 min-h-0 font-sans transition-colors animate-in fade-in duration-150">
+    <div className="bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-sm overflow-hidden flex flex-col flex-1 min-h-0 font-sans transition-colors animate-in fade-in duration-150">
       {/* ── 1. Tab Bar (Clean Light) ────────────────────────────────────────── */}
-      <div className="bg-slate-50/80 border-b border-slate-300 px-2 pt-1.5 flex items-center justify-between select-none">
+      <div className="bg-slate-50/80 dark:bg-obsidian-850/80 border-b border-slate-300 dark:border-obsidian-700 px-2 pt-1.5 flex items-center justify-between select-none">
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={onBack}
             title="Back to Activity Codes"
             aria-label="Back to Activity Codes"
-            className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded transition-colors mr-1 cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 rounded transition-colors mr-1 cursor-pointer"
           >
             <ArrowLeft size={14} />
           </button>
 
-          <div className="bg-white text-slate-800 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 flex items-center gap-2 rounded-t-md shadow-xs">
-            <Database size={13} className="text-blue-600" />
+          <div className="bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 dark:border-obsidian-700 flex items-center gap-2 rounded-t-md shadow-xs">
+            <Database size={13} className="text-blue-600 dark:text-blue-400" />
             <span>Activity &amp; BOQ Codes (ERP Master)</span>
             <button
               type="button"
               onClick={onBack}
               aria-label="Close ERP Master view"
-              className="text-slate-500 hover:text-slate-700 rounded p-0.5 transition-colors cursor-pointer"
+              className="text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 rounded p-0.5 transition-colors cursor-pointer"
               title="Close tab"
             >
               <X size={12} />
@@ -256,12 +256,12 @@ export default function ActivityCodeImportView({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-slate-500 pb-1">
+        <div className="flex items-center gap-1 text-slate-500 dark:text-zinc-400 pb-1">
           <button
             type="button"
             onClick={onBack}
             title="Close ERP view"
-            className="text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded hover:bg-slate-200/60 border border-slate-300 bg-white transition-colors mr-1 cursor-pointer font-medium"
+            className="text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 px-2.5 py-1 rounded hover:bg-slate-200/60 dark:hover:bg-obsidian-800 border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 transition-colors mr-1 cursor-pointer font-medium"
           >
             Exit view
           </button>
@@ -269,16 +269,16 @@ export default function ActivityCodeImportView({
       </div>
 
       {/* ── 2. Control Toolbar ─────────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="bg-white dark:bg-obsidian-900 border-b border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => loadCatalog(true)}
             title="Refresh ERP Records"
             aria-label="Refresh ERP Records"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 active:scale-95 shadow-xs transition-all cursor-pointer"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 active:scale-95 shadow-xs transition-all cursor-pointer"
           >
-            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600' : ''} />
+            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
           </button>
 
           {/* Filters Popover */}
@@ -286,19 +286,19 @@ export default function ActivityCodeImportView({
             <button
               type="button"
               onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors cursor-pointer shadow-xs"
             >
-              <SlidersHorizontal size={12} className="text-slate-500" />
+              <SlidersHorizontal size={12} className="text-slate-500 dark:text-zinc-400" />
               <span>Filters</span>
-              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200">
+              <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200 dark:border-obsidian-700">
                 {hasActiveFilters ? 'Active' : 'None'}
               </span>
             </button>
 
             {showFilterDropdown && (
-              <div className="absolute left-0 mt-1 w-64 bg-white border border-slate-300 rounded-lg shadow-lg z-30 p-2.5 space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+              <div className="absolute left-0 mt-1 w-64 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-lg z-30 p-2.5 space-y-2">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-obsidian-700 pb-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">
                     Activity Filters
                   </span>
                   {hasActiveFilters && (
@@ -309,14 +309,14 @@ export default function ActivityCodeImportView({
                         setFilterProject('ALL');
                         setFilterStatus('ALL');
                       }}
-                      className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                     >
                       Clear all
                     </button>
                   )}
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Status</label>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-zinc-300 mb-1">Status</label>
                   <Select
                     size="sm"
                     aria-label="Filter by status"
@@ -329,7 +329,7 @@ export default function ActivityCodeImportView({
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Activity Type</label>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-zinc-300 mb-1">Activity Type</label>
                   <Select
                     size="sm"
                     aria-label="Filter by activity type"
@@ -345,7 +345,7 @@ export default function ActivityCodeImportView({
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Project Code</label>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-zinc-300 mb-1">Project Code</label>
                   <Select
                     size="sm"
                     aria-label="Filter by project code"
@@ -366,20 +366,20 @@ export default function ActivityCodeImportView({
 
           {/* Search */}
           <div className="relative min-w-[220px] sm:min-w-[280px]">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               placeholder="Search code, description, search key…"
-              className="w-full pl-8 pr-7 py-1 rounded border border-slate-300 bg-white text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+              className="w-full pl-8 pr-7 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
             />
             {globalSearch && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setGlobalSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
               >
                 <X size={12} />
               </button>
@@ -388,9 +388,9 @@ export default function ActivityCodeImportView({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-[11px] text-slate-600 font-medium">
-            Showing <strong className="text-slate-900">{filteredCatalog.length}</strong> of{' '}
-            <strong className="text-slate-900">{catalog.length}</strong>
+          <span className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium">
+            Showing <strong className="text-slate-900 dark:text-zinc-50">{filteredCatalog.length}</strong> of{' '}
+            <strong className="text-slate-900 dark:text-zinc-50">{catalog.length}</strong>
           </span>
 
           <button
@@ -412,69 +412,69 @@ export default function ActivityCodeImportView({
       {/* ── 3. Data Grid ───────────────────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-auto">
         {isLoadingCatalog ? (
-          <div className="py-16 text-center text-xs text-slate-600">Loading Corporate Activity Codes…</div>
+          <div className="py-16 text-center text-xs text-slate-600 dark:text-zinc-300">Loading Corporate Activity Codes…</div>
         ) : paginatedData.length === 0 ? (
-          <div className="py-16 text-center text-xs text-slate-600">
+          <div className="py-16 text-center text-xs text-slate-600 dark:text-zinc-300">
             No corporate activity codes match your search or filters.
           </div>
         ) : (
           <table className="w-full border-collapse text-xs text-left">
-            <thead className="sticky top-0 bg-slate-50 border-b border-slate-300 z-10 text-slate-700 font-semibold">
+            <thead className="sticky top-0 bg-slate-50 dark:bg-obsidian-850 border-b border-slate-300 dark:border-obsidian-700 z-10 text-slate-700 dark:text-zinc-200 font-semibold">
               <tr>
-                <th className="w-10 px-3 py-2 border-r border-slate-200 text-center">
+                <th className="w-10 px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 text-center">
                   <input
                     type="checkbox"
                     aria-label="Select all available codes"
                     checked={availableFiltered.length > 0 && selectedCodes.size === availableFiltered.length}
                     onChange={toggleSelectAll}
-                    className="rounded border-slate-300 cursor-pointer"
+                    className="rounded border-slate-300 dark:border-obsidian-700 cursor-pointer"
                   />
                 </th>
                 <th
                   onClick={() => handleSort('code')}
-                  className="px-3 py-2 border-r border-slate-200 cursor-pointer hover:bg-slate-100 whitespace-nowrap"
+                  className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-obsidian-800 whitespace-nowrap"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Code <ArrowUpDown size={11} className="text-slate-400" />
+                    Code <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                   </span>
                 </th>
                 <th
                   onClick={() => handleSort('description')}
-                  className="px-3 py-2 border-r border-slate-200 cursor-pointer hover:bg-slate-100 min-w-[220px]"
+                  className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-obsidian-800 min-w-[220px]"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Description <ArrowUpDown size={11} className="text-slate-400" />
+                    Description <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                   </span>
                 </th>
                 <th
                   onClick={() => handleSort('projectCode')}
-                  className="px-3 py-2 border-r border-slate-200 cursor-pointer hover:bg-slate-100 whitespace-nowrap"
+                  className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-obsidian-800 whitespace-nowrap"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Project Code <ArrowUpDown size={11} className="text-slate-400" />
+                    Project Code <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                   </span>
                 </th>
                 <th
                   onClick={() => handleSort('activityType')}
-                  className="px-3 py-2 border-r border-slate-200 cursor-pointer hover:bg-slate-100 whitespace-nowrap"
+                  className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-obsidian-800 whitespace-nowrap"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Activity Type <ArrowUpDown size={11} className="text-slate-400" />
+                    Activity Type <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                   </span>
                 </th>
                 <th
                   onClick={() => handleSort('unit')}
-                  className="px-3 py-2 border-r border-slate-200 cursor-pointer hover:bg-slate-100 whitespace-nowrap"
+                  className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-obsidian-800 whitespace-nowrap"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Unit / Time <ArrowUpDown size={11} className="text-slate-400" />
+                    Unit / Time <ArrowUpDown size={11} className="text-slate-400 dark:text-zinc-400" />
                   </span>
                 </th>
-                <th className="px-3 py-2 border-r border-slate-200 whitespace-nowrap">Status</th>
+                <th className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">Status</th>
                 <th className="px-3 py-2 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
+            <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700 bg-white dark:bg-obsidian-900">
               {paginatedData.map((item) => {
                 const status = getItemStatus(item);
                 const isSelected = selectedCodes.has(item.code);
@@ -484,60 +484,60 @@ export default function ActivityCodeImportView({
                     key={`${item.code}-${item.id || ''}`}
                     className={
                       inSite
-                        ? 'bg-slate-50/70 text-slate-500'
+                        ? 'bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-500 dark:text-zinc-400'
                         : isSelected
-                        ? 'bg-blue-50/60'
-                        : 'hover:bg-slate-50'
+                        ? 'bg-blue-50/60 dark:bg-blue-500/10'
+                        : 'hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     }
                   >
-                    <td className="px-3 py-2 border-r border-slate-200 text-center">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 text-center">
                       <input
                         type="checkbox"
                         disabled={inSite}
                         checked={isSelected}
                         onChange={() => toggleSelect(item.code)}
                         aria-label={`Select ${item.code}`}
-                        className="rounded border-slate-300 cursor-pointer disabled:opacity-40"
+                        className="rounded border-slate-300 dark:border-obsidian-700 cursor-pointer disabled:opacity-40"
                       />
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 font-mono font-semibold text-slate-800 whitespace-nowrap">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 font-mono font-semibold text-slate-800 dark:text-zinc-100 whitespace-nowrap">
                       {item.code}
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 text-slate-800">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 text-slate-800 dark:text-zinc-100">
                       <div className="font-medium">{item.description}</div>
                       {item.searchKey && (
-                        <span className="inline-block mt-0.5 font-mono text-[10px] px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                        <span className="inline-block mt-0.5 font-mono text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                           {item.searchKey}
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 whitespace-nowrap">
-                      <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
+                      <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30">
                         {item.projectCode || item.currentWorkingProject || item.sourceProject || 'Global'}
                       </span>
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 whitespace-nowrap">
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-500/25">
                         {item.activityType || item.tradeGroup || 'Work Package'}
                       </span>
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 whitespace-nowrap font-mono text-[11px] text-slate-700">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap font-mono text-[11px] text-slate-700 dark:text-zinc-200">
                       {item.unit || '—'} {item.timeUnit ? `(${item.timeUnit})` : ''}
                     </td>
-                    <td className="px-3 py-2 border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded border ${status.badgeClass}`}>
                         {status.label}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       {inSite ? (
-                        <span className="text-[11px] text-slate-500 font-medium">Enrolled</span>
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Enrolled</span>
                       ) : (
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleSingleImport(item)}
-                          className="px-2.5 py-1 rounded border border-blue-600 text-blue-700 hover:bg-blue-50 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40"
+                          className="px-2.5 py-1 rounded border border-blue-600 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40"
                         >
                           + Add
                         </button>
@@ -552,7 +552,7 @@ export default function ActivityCodeImportView({
       </div>
 
       {/* ── 4. Footer Pagination Bar ───────────────────────────────────────────── */}
-      <div className="bg-slate-50 border-t border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="bg-slate-50 dark:bg-obsidian-850 border-t border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-zinc-300">
         <div className="flex items-center gap-2">
           <span>Rows per page:</span>
           <Select
@@ -581,7 +581,7 @@ export default function ActivityCodeImportView({
             disabled={currentPage === 1}
             onClick={() => setCurrentPage(1)}
             aria-label="First page"
-            className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 cursor-pointer"
           >
             <ChevronsLeft size={14} />
           </button>
@@ -590,7 +590,7 @@ export default function ActivityCodeImportView({
             disabled={currentPage === 1}
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             aria-label="Previous page"
-            className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 cursor-pointer"
           >
             <ChevronLeft size={14} />
           </button>
@@ -599,7 +599,7 @@ export default function ActivityCodeImportView({
             disabled={currentPage === totalPages}
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             aria-label="Next page"
-            className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 cursor-pointer"
           >
             <ChevronRight size={14} />
           </button>
@@ -608,7 +608,7 @@ export default function ActivityCodeImportView({
             disabled={currentPage === totalPages}
             onClick={() => setCurrentPage(totalPages)}
             aria-label="Last page"
-            className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 cursor-pointer"
           >
             <ChevronsRight size={14} />
           </button>

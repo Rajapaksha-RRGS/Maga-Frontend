@@ -126,18 +126,18 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
   return (
     <>
       {approvalBlockError && (
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900 shadow-xs">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900 dark:text-red-200 shadow-xs">
           <div className="flex items-start gap-2.5">
-            <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
+            <AlertTriangle size={16} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">Approval Blocked</p>
-              <p className="text-red-800 mt-0.5">{approvalBlockError}</p>
+              <p className="text-red-800 dark:text-red-300 mt-0.5">{approvalBlockError}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/admin/employees"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-red-300 text-red-800 hover:bg-red-100 font-semibold"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-obsidian-900 border border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-500/25 font-semibold"
             >
               <span>Check Employee Rates</span>
               <ExternalLink size={12} />
@@ -145,7 +145,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
             <button
               type="button"
               onClick={onDismissApprovalError}
-              className="px-2.5 py-1.5 rounded-xl text-red-700 hover:bg-red-100 font-semibold cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 font-semibold cursor-pointer"
             >
               Dismiss
             </button>
@@ -153,40 +153,40 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
         {/* Live Totals Strip */}
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-4 text-xs">
           <div className="flex items-center gap-1.5">
-            <Users size={14} className="text-blue-600" />
-            <span className="text-slate-500 font-medium">Labor:</span>
-            <strong className="font-mono text-slate-900">
+            <Users size={14} className="text-blue-600 dark:text-blue-400" />
+            <span className="text-slate-500 dark:text-zinc-400 font-medium">Labor:</span>
+            <strong className="font-mono text-slate-900 dark:text-zinc-50">
               {doneLabor}/{activeLabor.length}
             </strong>
-            <span className="font-mono text-blue-700 font-semibold">
+            <span className="font-mono text-blue-700 dark:text-blue-400 font-semibold">
               ({formatHhmm(totalLaborHours)}h
               {totalLaborOt > 0 ? ` · +${formatHhmm(totalLaborOt)}h OT` : ''})
             </span>
           </div>
 
-          <span className="text-slate-300 hidden sm:inline">|</span>
+          <span className="text-slate-300 dark:text-zinc-600 hidden sm:inline">|</span>
 
           <div className="flex items-center gap-1.5">
-            <HardHat size={14} className="text-indigo-600" />
-            <span className="text-slate-500 font-medium">Operators:</span>
-            <strong className="font-mono text-slate-900">
+            <HardHat size={14} className="text-indigo-600 dark:text-indigo-400" />
+            <span className="text-slate-500 dark:text-zinc-400 font-medium">Operators:</span>
+            <strong className="font-mono text-slate-900 dark:text-zinc-50">
               {doneOperators}/{operators.length}
             </strong>
-            <span className="font-mono text-indigo-700 font-semibold">
+            <span className="font-mono text-indigo-700 dark:text-indigo-400 font-semibold">
               ({formatHhmm(totalOperatorHours)}h)
             </span>
           </div>
 
-          <span className="text-slate-300 hidden sm:inline">|</span>
+          <span className="text-slate-300 dark:text-zinc-600 hidden sm:inline">|</span>
 
           <div className="flex items-center gap-1.5">
-            <Tractor size={14} className="text-amber-600" />
-            <span className="text-slate-500 font-medium">Equipment:</span>
-            <strong className="font-mono text-slate-900">
+            <Tractor size={14} className="text-amber-600 dark:text-amber-400" />
+            <span className="text-slate-500 dark:text-zinc-400 font-medium">Equipment:</span>
+            <strong className="font-mono text-slate-900 dark:text-zinc-50">
               {loggedEquipment}/{equipment.length}
             </strong>
           </div>
@@ -199,8 +199,8 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border ${
                   isActiveTabApproved
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-blue-50 text-blue-800 border-blue-200'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                    : 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-500/30'
                 }`}
               >
                 {isActiveTabApproved ? <ShieldCheck size={14} /> : <Lock size={14} />}
@@ -225,7 +225,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                 type="button"
                 onClick={() => setConfirmMode('reopen')}
                 disabled={isReopening || isApproving}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Unlock size={14} />
                 <span>Re-Open {activeTabLabel}</span>
@@ -237,7 +237,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
                 type="button"
                 onClick={onSaveDraft}
                 disabled={saveState === 'saving' || isSubmitting || isApproving}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Save size={14} />
                 <span>{saveState === 'saving' ? 'Saving…' : 'Save Draft'}</span>

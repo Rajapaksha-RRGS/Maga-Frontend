@@ -27,10 +27,10 @@ interface Props {
 }
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400';
+  'w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-sm text-slate-800 dark:text-zinc-100 min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-colors placeholder:text-slate-400';
 
 const LABEL_CLASS =
-  'text-xs font-medium text-slate-700';
+  'text-xs font-medium text-slate-700 dark:text-zinc-200';
 
 export default function ReportFiltersBar({
   activeTab,
@@ -58,7 +58,7 @@ export default function ReportFiltersBar({
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white rounded-xl border border-slate-300 p-4 shadow-2xs"
+      className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-300 dark:border-obsidian-700 p-4 shadow-2xs"
     >
       <div
         className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${
@@ -101,7 +101,7 @@ export default function ReportFiltersBar({
           <div className="relative">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none"
             />
             <input
               id="filter-employee"

@@ -499,64 +499,64 @@ export default function SABusinessPartnersPage() {
 
       {/* ── Metric KPI Cards ──────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-violet-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-violet-50 text-[#1A0A2E] flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-violet-100 dark:border-obsidian-700 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-[#1A0A2E] flex items-center justify-center shrink-0">
             <Building2 size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-slate-800 tabular-nums">
+            <div className="text-xl font-bold text-slate-800 dark:text-zinc-100 tabular-nums">
               {isLoading ? '—' : totalCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Total Partners</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Total Partners</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-emerald-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-emerald-100 dark:border-emerald-500/25 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-emerald-700 tabular-nums">
+            <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {isLoading ? '—' : activeCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Active Partners</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Active Partners</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-blue-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-blue-100 dark:border-blue-500/25 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Briefcase size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-blue-700 tabular-nums">
+            <div className="text-xl font-bold text-blue-700 dark:text-blue-400 tabular-nums">
               {isLoading ? '—' : subcontractorCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Subcontractors</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Subcontractors</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-amber-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-amber-100 dark:border-amber-500/30 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
             <Users size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-amber-700 tabular-nums">
+            <div className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums">
               {isLoading ? '—' : totalEmployeesAttached}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Attached Workforce</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Attached Workforce</div>
           </div>
         </div>
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-violet-100 pb-2">
+      <div className="flex items-center gap-2 border-b border-violet-100 dark:border-obsidian-700 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab('partners')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             activeTab === 'partners'
               ? 'bg-[#1A0A2E] text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-violet-50'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-violet-50 dark:hover:bg-violet-500/15'
           }`}
         >
           <Building2 size={14} />
@@ -572,7 +572,7 @@ export default function SABusinessPartnersPage() {
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer relative ${
             activeTab === 'pending'
               ? 'bg-amber-600 text-white shadow-xs'
-              : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
+              : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30'
           }`}
         >
           <Clock size={14} />
@@ -593,38 +593,38 @@ export default function SABusinessPartnersPage() {
             </div>
           </div> */}
 
-          <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
             <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)] min-h-[380px]">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-                  <tr className="border-b border-violet-100 bg-violet-50/90">
-                    <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">Provisional Code</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">Company / Partner Name</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">BR Number</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">Owner NIC / ID</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">Contact Person & Phone</th>
-                    <th className="px-4 py-3 text-center font-semibold text-slate-500 uppercase tracking-wide">Dossier (BR + NIC)</th>
-                    <th className="px-4 py-3 text-center font-semibold text-slate-500 uppercase tracking-wide">Payroll Status</th>
-                    <th className="px-4 py-3 text-right font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+                <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+                  <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Provisional Code</th>
+                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Company / Partner Name</th>
+                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">BR Number</th>
+                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Owner NIC / ID</th>
+                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Contact Person & Phone</th>
+                    <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Dossier (BR + NIC)</th>
+                    <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Payroll Status</th>
+                    <th className="px-4 py-3 text-right font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-violet-50">
                   {isLoadingPending ? (
                     [...Array(4)].map((_, i) => (
                       <tr key={i} className="animate-pulse">
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-36" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-32" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-36" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-32" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
                         <td className="px-4 py-3" />
                       </tr>
                     ))
                   ) : pendingPartners.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">
+                      <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
                         <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-2 opacity-80" />
                         No pending subcontractor approvals. All registered business partners are verified.
                       </td>
@@ -635,31 +635,31 @@ export default function SABusinessPartnersPage() {
                         ? (bp.documentUrl.startsWith('http') ? bp.documentUrl : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${bp.documentUrl.startsWith('/') ? '' : '/'}${bp.documentUrl}`)
                         : null;
                       return (
-                        <tr key={bp.id} className="hover:bg-amber-50/40 transition-colors">
+                        <tr key={bp.id} className="hover:bg-amber-50/40 dark:hover:bg-amber-500/15 transition-colors">
                           <td className="px-4 py-3">
-                            <span className="font-mono font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
+                            <span className="font-mono font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded">
                               {bp.code}
                             </span>
                           </td>
                           <td className="px-4 py-3">
-                            <div className="font-semibold text-slate-800 text-xs">{bp.name}</div>
-                            {bp.city && <div className="text-[10px] text-slate-400 mt-0.5">{bp.city}, {bp.country || 'Sri Lanka'}</div>}
+                            <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs">{bp.name}</div>
+                            {bp.city && <div className="text-[10px] text-slate-400 dark:text-zinc-400 mt-0.5">{bp.city}, {bp.country || 'Sri Lanka'}</div>}
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-700">
+                          <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-200">
                             {bp.brNumber ? (
-                              <span className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-semibold text-[11px] border border-slate-200">
+                              <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-100 px-1.5 py-0.5 rounded font-semibold text-[11px] border border-slate-200 dark:border-obsidian-700">
                                 {bp.brNumber}
                               </span>
                             ) : (
-                              <span className="text-slate-400 italic">Not specified</span>
+                              <span className="text-slate-400 dark:text-zinc-400 italic">Not specified</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-700">
+                          <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-200">
                             {bp.nicNo || bp.businessEntityIdentifier || '—'}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="px-4 py-3 text-slate-600 dark:text-zinc-300">
                             <div className="font-medium">{bp.contactPerson || '—'}</div>
-                            {bp.phone && <div className="text-[10px] text-slate-400">{bp.phone}</div>}
+                            {bp.phone && <div className="text-[10px] text-slate-400 dark:text-zinc-400">{bp.phone}</div>}
                           </td>
                           <td className="px-4 py-3 text-center">
                             {docUrl ? (
@@ -667,19 +667,19 @@ export default function SABusinessPartnersPage() {
                                 href={docUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition-colors"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-2.5 py-1 rounded-lg transition-colors"
                               >
-                                <FileText size={12} className="text-rose-600" />
+                                <FileText size={12} className="text-rose-600 dark:text-rose-400" />
                                 <span>PDF Dossier</span>
                                 <ExternalLink size={10} className="text-rose-400" />
                               </a>
                             ) : (
-                              <span className="text-[11px] text-slate-400 italic">No PDF file</span>
+                              <span className="text-[11px] text-slate-400 dark:text-zinc-400 italic">No PDF file</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
-                              <Lock size={10} className="text-amber-600" /> Billing Held
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
+                              <Lock size={10} className="text-amber-600 dark:text-amber-400" /> Billing Held
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -687,7 +687,7 @@ export default function SABusinessPartnersPage() {
                               <button
                                 type="button"
                                 onClick={() => openApprovePartnerModal(bp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                               >
                                 <ShieldCheck size={12} />
                                 <span>Review & Approve</span>
@@ -695,7 +695,7 @@ export default function SABusinessPartnersPage() {
                               <button
                                 type="button"
                                 onClick={() => handleRejectPartner(bp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                               >
                                 <XCircle size={12} />
                               </button>
@@ -718,7 +718,7 @@ export default function SABusinessPartnersPage() {
             <div className="relative flex-1 max-w-sm">
               <Search
                 size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none"
               />
               <input
                 type="text"
@@ -726,20 +726,20 @@ export default function SABusinessPartnersPage() {
                 placeholder="Search by code, company, contact person, phone…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
+                className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
               />
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
               {/* Status Filter */}
-              <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
+              <div className="flex items-center bg-slate-100 dark:bg-obsidian-800 p-1 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs">
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
                   className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'all'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50'
                   }`}
                 >
                   All
@@ -749,8 +749,8 @@ export default function SABusinessPartnersPage() {
                   onClick={() => setStatusFilter('active')}
                   className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'active'
-                      ? 'bg-white text-emerald-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-obsidian-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50'
                   }`}
                 >
                   Active
@@ -760,8 +760,8 @@ export default function SABusinessPartnersPage() {
                   onClick={() => setStatusFilter('inactive')}
                   className={`px-3 min-h-[34px] rounded-md font-medium transition-colors cursor-pointer ${
                     statusFilter === 'inactive'
-                      ? 'bg-white text-slate-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50'
                   }`}
                 >
                   Inactive
@@ -785,33 +785,33 @@ export default function SABusinessPartnersPage() {
           </div>
 
           {/* ── Business Partner Data Table ───────────────────────────────── */}
-          <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
             <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-340px)] min-h-[380px]">
               <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-              <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+            <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+              <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   BP Code
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Partner / Company Name
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Type
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Contact Person & Phone
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Workforce
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Rating
                 </th>
-                <th className="px-4 py-3 text-center font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Status
                 </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 text-right font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Actions
                 </th>
               </tr>
@@ -821,37 +821,37 @@ export default function SABusinessPartnersPage() {
                 [...Array(6)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-20" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-40" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-40" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-24" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-32" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-32" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-16" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-16" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-16 mx-auto" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16 mx-auto" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-12 ml-auto" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-12 ml-auto" />
                     </td>
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    <Building2 size={32} className="mx-auto text-slate-300 mb-2" />
-                    <p className="font-medium text-slate-600">No Business Partners Found</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400 dark:text-zinc-400">
+                    <Building2 size={32} className="mx-auto text-slate-300 dark:text-zinc-600 mb-2" />
+                    <p className="font-medium text-slate-600 dark:text-zinc-300">No Business Partners Found</p>
+                    <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">
                       {search
                         ? 'Try clearing your search query'
                         : 'Click "Add BP" above to register your first corporate business partner.'}
@@ -860,17 +860,17 @@ export default function SABusinessPartnersPage() {
                 </tr>
               ) : (
                 filtered.map((bp) => (
-                  <tr key={bp.id} className="hover:bg-violet-50/30 transition-colors">
+                  <tr key={bp.id} className="hover:bg-violet-50/30 dark:hover:bg-violet-500/15 transition-colors">
                     {/* Code */}
-                    <td className="px-4 py-3 font-mono font-bold text-violet-700">
-                      <span className="bg-violet-50 border border-violet-200 px-2 py-0.5 rounded">
+                    <td className="px-4 py-3 font-mono font-bold text-violet-700 dark:text-violet-400">
+                      <span className="bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded">
                         {bp.code}
                       </span>
                     </td>
 
                     {/* Name */}
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800">{bp.name}</div>
+                      <div className="font-semibold text-slate-800 dark:text-zinc-100">{bp.name}</div>
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                         
                         {bp.documentUrl && (
@@ -884,7 +884,7 @@ export default function SABusinessPartnersPage() {
                             }
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded hover:bg-rose-100"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 px-1.5 py-0.2 rounded hover:bg-rose-100 dark:hover:bg-rose-500/25"
                             title="View Scanned Dossier (BR / Owner NIC)"
                           >
                             <FileText size={10} />
@@ -894,7 +894,7 @@ export default function SABusinessPartnersPage() {
                         )}
                       </div>
                       {bp.email && (
-                        <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                        <div className="text-[11px] text-slate-400 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
                           <Mail size={11} /> {bp.email}
                         </div>
                       )}
@@ -903,33 +903,33 @@ export default function SABusinessPartnersPage() {
                     {/* Type (Optional) */}
                     <td className="px-4 py-3">
                       {bp.type ? (
-                        <span className="inline-flex items-center text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full capitalize">
+                        <span className="inline-flex items-center text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full capitalize">
                           {bp.type.replace(/_/g, ' ')}
                         </span>
                       ) : (
-                        <span className="text-slate-400 italic text-[11px]">Optional</span>
+                        <span className="text-slate-400 dark:text-zinc-400 italic text-[11px]">Optional</span>
                       )}
                     </td>
 
                     {/* Contact Person */}
                     <td className="px-4 py-3">
                       {bp.contactPerson ? (
-                        <div className="font-medium text-slate-700 flex items-center gap-1">
-                          <User size={11} className="text-slate-400" />
+                        <div className="font-medium text-slate-700 dark:text-zinc-200 flex items-center gap-1">
+                          <User size={11} className="text-slate-400 dark:text-zinc-400" />
                           {bp.contactPerson}
                         </div>
                       ) : (
-                        <div className="text-slate-400">—</div>
+                        <div className="text-slate-400 dark:text-zinc-400">—</div>
                       )}
                       {bp.phone && (
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 font-mono">
-                          <Phone size={10} className="text-slate-400" />
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 font-mono">
+                          <Phone size={10} className="text-slate-400 dark:text-zinc-400" />
                           {bp.phone}
                         </div>
                       )}
                       {(bp.city || bp.address) && (
                         <div
-                          className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5 truncate max-w-[200px]"
+                          className="text-[10px] text-slate-400 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate max-w-[200px]"
                           title={[bp.address, bp.city, bp.country].filter(Boolean).join(', ')}
                         >
                           <MapPin size={10} className="text-[#C9A84C] shrink-0" />
@@ -940,8 +940,8 @@ export default function SABusinessPartnersPage() {
 
                     {/* Workforce Count */}
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 font-semibold text-slate-700 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">
-                        <Users size={11} className="text-slate-400" />
+                      <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-zinc-200 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
+                        <Users size={11} className="text-slate-400 dark:text-zinc-400" />
                         {bp._count?.corporateEmployees ?? 0}
                       </span>
                     </td>
@@ -949,12 +949,12 @@ export default function SABusinessPartnersPage() {
                     {/* Rating */}
                     <td className="px-4 py-3">
                       {bp.rating ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded">
                           <Star size={11} className="fill-amber-400 text-amber-400" />
                           {bp.rating}
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px]">Standard</span>
+                        <span className="text-slate-400 dark:text-zinc-400 text-[11px]">Standard</span>
                       )}
                     </td>
 
@@ -967,11 +967,11 @@ export default function SABusinessPartnersPage() {
                         className="cursor-pointer"
                       >
                         {bp.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full hover:bg-emerald-100 transition-colors">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors">
                             <CheckCircle2 size={10} /> Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full hover:bg-slate-200 transition-colors">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors">
                             <XCircle size={10} /> Inactive
                           </span>
                         )}
@@ -985,7 +985,7 @@ export default function SABusinessPartnersPage() {
                           type="button"
                           onClick={() => openEditModal(bp)}
                           title="Edit Partner"
-                          className="p-1 rounded text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15 transition-colors cursor-pointer"
                         >
                           <Pencil size={13} />
                         </button>
@@ -993,7 +993,7 @@ export default function SABusinessPartnersPage() {
                           type="button"
                           onClick={() => handleDeletePartner(bp)}
                           title="Delete Partner"
-                          className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1006,8 +1006,8 @@ export default function SABusinessPartnersPage() {
           </table>
         </div>
         {!isLoading && filtered.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-violet-50 bg-violet-50/30 shrink-0">
-            <p className="text-xs text-slate-400">
+          <div className="px-4 py-2.5 border-t border-violet-50 dark:border-obsidian-700 bg-violet-50/30 dark:bg-violet-500/10 shrink-0">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               {filtered.length} business partner{filtered.length !== 1 ? 's' : ''} in directory
             </p>
           </div>
@@ -1020,36 +1020,34 @@ export default function SABusinessPartnersPage() {
   {approvalPartnerTarget && (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-      style={{ colorScheme: 'light' }}
     >
       <div
-        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-        style={{ colorScheme: 'light' }}
+        className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
       >
         <div className="flex items-center gap-2 mb-1">
-          <ShieldCheck className="text-emerald-600" size={20} />
-          <h2 className="text-base font-bold text-slate-900">Approve Business Partner & Issue Official Code</h2>
+          <ShieldCheck className="text-emerald-600 dark:text-emerald-400" size={20} />
+          <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">Approve Business Partner & Issue Official Code</h2>
         </div>
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
           Verify legal Business Registration (BR) and Owner NIC dossier, and assign an official permanent code (BP102xxxx series).
         </p>
 
         {approvalPartnerError && (
-          <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
+          <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
             {approvalPartnerError}
           </div>
         )}
 
         {/* Subcontractor Summary Card */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 space-y-2 text-xs">
-          <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+        <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-3 mb-4 space-y-2 text-xs">
+          <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-obsidian-700">
             <div>
-              <span className="text-slate-400 text-[10px] uppercase font-semibold">Provisional Code</span>
-              <div className="font-mono font-bold text-amber-800">{approvalPartnerTarget.code}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Provisional Code</span>
+              <div className="font-mono font-bold text-amber-800 dark:text-amber-300">{approvalPartnerTarget.code}</div>
             </div>
             <div className="text-right">
-              <span className="text-slate-400 text-[10px] uppercase font-semibold">Status</span>
-              <div className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px]">
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Status</span>
+              <div className="font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded text-[11px]">
                 Pending Approval
               </div>
             </div>
@@ -1057,27 +1055,27 @@ export default function SABusinessPartnersPage() {
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <span className="text-slate-400 text-[10px]">Company / Entity Name</span>
-              <div className="font-semibold text-slate-800">{approvalPartnerTarget.name}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Company / Entity Name</span>
+              <div className="font-semibold text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.name}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">BR Number</span>
-              <div className="font-mono font-bold text-slate-800">{approvalPartnerTarget.brNumber || 'Not provided'}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">BR Number</span>
+              <div className="font-mono font-bold text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.brNumber || 'Not provided'}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">Owner NIC / Identifier</span>
-              <div className="font-mono text-slate-800">{approvalPartnerTarget.nicNo || approvalPartnerTarget.businessEntityIdentifier || 'Not provided'}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Owner NIC / Identifier</span>
+              <div className="font-mono text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.nicNo || approvalPartnerTarget.businessEntityIdentifier || 'Not provided'}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">Contact Person</span>
-              <div className="font-medium text-slate-700">{approvalPartnerTarget.contactPerson || '—'} ({approvalPartnerTarget.phone || 'No phone'})</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Contact Person</span>
+              <div className="font-medium text-slate-700 dark:text-zinc-200">{approvalPartnerTarget.contactPerson || '—'} ({approvalPartnerTarget.phone || 'No phone'})</div>
             </div>
           </div>
 
           {/* PDF Scanned Document View Button */}
           {approvalPartnerTarget.documentUrl ? (
-            <div className="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 font-medium">Scanned Partner Dossier (BR + Owner NIC):</span>
+            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Scanned Partner Dossier (BR + Owner NIC):</span>
               <a
                 href={
                   approvalPartnerTarget.documentUrl.startsWith('http')
@@ -1088,22 +1086,22 @@ export default function SABusinessPartnersPage() {
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-3 py-1 rounded-lg transition-colors"
               >
-                <FileText size={13} className="text-rose-600" />
+                <FileText size={13} className="text-rose-600 dark:text-rose-400" />
                 <span>Open Scanned PDF</span>
                 <ExternalLink size={11} className="text-rose-400" />
               </a>
             </div>
           ) : (
-            <div className="mt-2 pt-2 border-t border-slate-200 text-[11px] text-slate-400 italic">
+            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 text-[11px] text-slate-400 dark:text-zinc-400 italic">
               No scanned document attached to this business partner.
             </div>
           )}
         </div>
 
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 mb-4 text-xs text-emerald-800 flex items-start gap-2">
-          <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-3 mb-4 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+          <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <div>
             <strong>Automatic Payroll Unlock:</strong> Approving this subcontractor will immediately unlock payment billing and payroll disbursement for all attached employees whose individual registrations are approved.
           </div>
@@ -1111,7 +1109,7 @@ export default function SABusinessPartnersPage() {
 
         {/* Official Code Assignment */}
         <div className="mb-4">
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
             Official Corporate Partner Code <span className="text-red-500">*</span>
           </label>
           <input
@@ -1119,19 +1117,19 @@ export default function SABusinessPartnersPage() {
             value={suggestedBpCode}
             onChange={(e) => setSuggestedBpCode(e.target.value.toUpperCase())}
             placeholder="e.g. BP1020470"
-            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
+            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
             required
           />
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
             Replacing provisional code ({approvalPartnerTarget.code}) will automatically sync across all sites and attach to corporate directory.
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
           <button
             type="button"
             onClick={() => setApprovalPartnerTarget(null)}
-            className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
           >
             Cancel
           </button>
@@ -1153,11 +1151,9 @@ export default function SABusinessPartnersPage() {
       {isAddModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 sa-modal"
-          style={{ colorScheme: 'light' }}
         >
           <div
-            className="bg-white rounded-2xl shadow-xl border border-violet-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-slate-900"
-            style={{ colorScheme: 'light' }}
+            className="bg-white dark:bg-obsidian-900 rounded-2xl shadow-xl border border-violet-100 dark:border-obsidian-700 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-slate-900 dark:text-zinc-50"
           >
             {/* Modal Header */}
             <div className="bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] px-5 py-4 text-white flex items-center justify-between">
@@ -1177,9 +1173,9 @@ export default function SABusinessPartnersPage() {
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSavePartner} className="p-5 flex flex-col gap-4 bg-white text-slate-900">
+            <form onSubmit={handleSavePartner} className="p-5 flex flex-col gap-4 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
               {formError && (
-                <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 flex items-center gap-1.5">
+                <div className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg p-2.5 flex items-center gap-1.5">
                   <AlertCircle size={14} className="shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -1188,7 +1184,7 @@ export default function SABusinessPartnersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Code */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
                     Partner Code <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1198,7 +1194,7 @@ export default function SABusinessPartnersPage() {
                     placeholder="e.g. BP-001 or MAGA-SUB"
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono disabled:bg-slate-100 disabled:text-slate-500"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                   />
                 </div>
 
@@ -1221,7 +1217,7 @@ export default function SABusinessPartnersPage() {
 
               {/* Company / Partner Name */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
                   Company / Subcontractor Name <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -1230,7 +1226,7 @@ export default function SABusinessPartnersPage() {
                   placeholder="e.g. Colombo Piling & Foundations Ltd"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
               </div>
 
@@ -1238,43 +1234,43 @@ export default function SABusinessPartnersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Business Registration (BR) No
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. PV-12345 or BR-88214"
                     value={formBrNumber}
                     onChange={(e) => setFormBrNumber(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
                   />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Owner NIC / Identifier
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. 198512345678 or 851234567V"
                     value={formNicNo}
                     onChange={(e) => setFormNicNo(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
                   />
                 </div>
               </div>
 
               {/* Scanned Dossier PDF Upload */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
                   Scanned Verification Dossier (Combined PDF)
                 </label>
                 <div className="flex items-center gap-2">
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100 transition-colors">
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 hover:bg-violet-100 dark:hover:bg-violet-500/25 transition-colors">
                     <Upload size={13} />
                     <span>{isUploadingDoc ? 'Uploading…' : formDocumentUrl ? 'Replace PDF' : 'Upload PDF Dossier'}</span>
                     <input
@@ -1286,8 +1282,8 @@ export default function SABusinessPartnersPage() {
                     />
                   </label>
                   {formDocumentUrl && (
-                    <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg flex-1 min-w-0">
-                      <FileText size={13} className="shrink-0 text-emerald-600" />
+                    <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1.5 rounded-lg flex-1 min-w-0">
+                      <FileText size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span className="truncate flex-1">Dossier PDF Attached</span>
                       <a
                         href={
@@ -1299,14 +1295,14 @@ export default function SABusinessPartnersPage() {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-violet-700 hover:underline inline-flex items-center gap-0.5 shrink-0"
+                        className="text-violet-700 dark:text-violet-400 hover:underline inline-flex items-center gap-0.5 shrink-0"
                       >
                         <ExternalLink size={11} />
                       </a>
                     </div>
                   )}
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-400 dark:text-zinc-400 mt-1">
                   Single combined PDF scan containing Business Registration (BR) certificate and Owner NIC copy.
                 </p>
               </div>
@@ -1314,17 +1310,17 @@ export default function SABusinessPartnersPage() {
               {/* Physical Address */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                     Office / Street Address
                   </label>
-                  <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                 </div>
                 <input
                   type="text"
                   placeholder="e.g. No. 45/A, Nawala Road, Narahenpita"
                   value={formAddress}
                   onChange={(e) => setFormAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
               </div>
 
@@ -1332,32 +1328,32 @@ export default function SABusinessPartnersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       City / Town
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. Colombo, Kandy, Gampaha"
                     value={formCity}
                     onChange={(e) => setFormCity(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Country
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. Sri Lanka"
                     value={formCountry}
                     onChange={(e) => setFormCountry(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   />
                 </div>
               </div>
@@ -1366,34 +1362,34 @@ export default function SABusinessPartnersPage() {
                 {/* Contact Person */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Contact Person
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. Mr. K. Silva"
                     value={formContactPerson}
                     onChange={(e) => setFormContactPerson(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   />
                 </div>
 
                 {/* Phone */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Phone Number
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. 077-1234567"
                     value={formPhone}
                     onChange={(e) => setFormPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
                   />
                 </div>
               </div>
@@ -1402,44 +1398,44 @@ export default function SABusinessPartnersPage() {
                 {/* Email */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Email Address
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="email"
                     placeholder="e.g. info@partner.lk"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   />
                 </div>
 
                 {/* Rating / Grade */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
                       Grade / Rating
                     </label>
-                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. Grade A, Class 1, ★★★★★"
                     value={formRating}
                     onChange={(e) => setFormRating(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
                   />
                 </div>
               </div>
 
               {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-50">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-50 dark:border-obsidian-700">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 transition-colors cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>

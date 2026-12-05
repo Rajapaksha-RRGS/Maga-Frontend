@@ -410,14 +410,14 @@ export const ConstructionLoader = ({
       {/* Text overlay below the 3D scene */}
       <div className="flex flex-col items-center mt-4 gap-1.5">
         <div className="flex items-center gap-1.5">
-          <h2 className="text-lg font-bold text-gray-800 tracking-tight">{text}</h2>
+          <h2 className="text-lg font-bold text-gray-800 dark:text-zinc-100 tracking-tight">{text}</h2>
           <span className="inline-flex gap-[3px] mt-0.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#6d00a8] animate-bounce" style={{ animationDelay: '0ms' }} />
             <span className="w-1.5 h-1.5 rounded-full bg-[#880d83] animate-bounce" style={{ animationDelay: '150ms' }} />
             <span className="w-1.5 h-1.5 rounded-full bg-[#a31562] animate-bounce" style={{ animationDelay: '300ms' }} />
           </span>
         </div>
-        <p className="text-sm text-gray-500 font-normal">{subtext}</p>
+        <p className="text-sm text-gray-500 dark:text-zinc-400 font-normal">{subtext}</p>
       </div>
     </div>
   );

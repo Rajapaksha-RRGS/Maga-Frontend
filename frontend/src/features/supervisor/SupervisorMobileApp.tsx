@@ -623,7 +623,7 @@ export default function SupervisorMobileApp() {
   const unreadNotificationsCount = reminders.filter((r) => !readReminderIds.has(r.id)).length;
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors">
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-obsidian-950 text-slate-900 dark:text-slate-100 font-sans transition-colors">
       {/* ── Top Bar ─────────────────────────────────────────────────────────── */}
       <SupervisorTopBar
         currentSite={currentSite}
@@ -686,7 +686,7 @@ export default function SupervisorMobileApp() {
       {/* ── Main Viewport Content ────────────────────────────────────────────── */}
       <main className="flex-1 w-full max-w-md mx-auto px-3.5 pt-3">
         {isAdminActing && !effectiveSupervisorId ? (
-          <div className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center shadow-xs space-y-3">
+          <div className="mt-6 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-6 text-center shadow-xs space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
               <UserCheck size={24} />
             </div>

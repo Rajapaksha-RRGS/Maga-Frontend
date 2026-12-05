@@ -819,25 +819,25 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-      <div className="bg-white w-full max-w-4xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-obsidian-900 w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between bg-slate-50/80 dark:bg-obsidian-850/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Sparkles size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
                   Import Timesheet Photo
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-blue-100 text-blue-700">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400">
                   {activeTab}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Upload, drag &amp; drop, or press{' '}
-                <kbd className="px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded text-[10px] font-mono">
+                <kbd className="px-1.5 py-0.2 bg-slate-200 dark:bg-obsidian-700 text-slate-700 dark:text-zinc-200 rounded text-[10px] font-mono">
                   Ctrl+V
                 </kbd>{' '}
                 — AI matches directly against this site&apos;s {activeTab} database
@@ -849,7 +849,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
             type="button"
             disabled={isScanning || isApplying}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 disabled:opacity-40 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 disabled:opacity-40 cursor-pointer"
             aria-label="Close modal"
           >
             <X size={18} />
@@ -887,31 +887,31 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                 isDragging
-                  ? 'border-blue-500 bg-blue-50/70'
-                  : 'border-slate-300 hover:border-blue-400 bg-slate-50/60 hover:bg-slate-50'
+                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
+                  : 'border-slate-300 dark:border-obsidian-700 hover:border-blue-400 bg-slate-50/60 dark:bg-obsidian-850/60 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
               }`}
             >
-              <div className="flex flex-col items-center gap-2.5 text-slate-500">
-                <div className="flex items-center gap-3 text-blue-600 bg-blue-50 border border-blue-100 px-4 py-2.5 rounded-xl">
+              <div className="flex flex-col items-center gap-2.5 text-slate-500 dark:text-zinc-400">
+                <div className="flex items-center gap-3 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 px-4 py-2.5 rounded-xl">
                   <Upload size={19} />
                   <Camera size={19} />
                   <ClipboardPaste size={19} />
                 </div>
-                <p className="text-xs sm:text-sm font-semibold text-slate-700">
+                <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200">
                   Click to upload / take photo, drag &amp; drop, or Ctrl+V paste
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 dark:text-zinc-400">
                   Supports JPG, PNG, WebP (max 10 MB)
                 </p>
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
+            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-700 bg-slate-50/60 dark:bg-obsidian-850/60 p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs text-slate-600 truncate">
-                  <span className="font-semibold text-slate-800">{imageFile?.name || 'Pasted image'}</span>
+                <div className="text-xs text-slate-600 dark:text-zinc-300 truncate">
+                  <span className="font-semibold text-slate-800 dark:text-zinc-100">{imageFile?.name || 'Pasted image'}</span>
                   {imageFile && (
-                    <span className="ml-2 text-[11px] text-slate-400">
+                    <span className="ml-2 text-[11px] text-slate-400 dark:text-zinc-400">
                       ({(imageFile.size / 1024).toFixed(0)} KB)
                     </span>
                   )}
@@ -921,7 +921,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     type="button"
                     disabled={isScanning || isApplying}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
                   >
                     <RotateCcw size={12} />
                     <span>Replace</span>
@@ -930,7 +930,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     type="button"
                     disabled={isScanning || isApplying}
                     onClick={clearImage}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-[11px] font-semibold text-red-600 cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-obsidian-900 hover:bg-red-50 dark:hover:bg-red-500/15 text-[11px] font-semibold text-red-600 dark:text-red-400 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 size={12} />
                     <span>Clear</span>
@@ -938,7 +938,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-2 flex items-center justify-center">
+              <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-2 flex items-center justify-center">
                 <img
                   src={previewUrl}
                   alt="Timesheet preview"
@@ -980,7 +980,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                       rowFilter === 'all'
                         ? 'bg-slate-800 text-white border-slate-800'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     }`}
                   >
                     All ({summary.total})
@@ -991,7 +991,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                       rowFilter === 'ready'
                         ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                        : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
                     }`}
                   >
                     Ready ({summary.ready})
@@ -1003,7 +1003,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                         rowFilter === 'warnings'
                           ? 'bg-amber-600 text-white border-amber-600'
-                          : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                          : 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25'
                       }`}
                     >
                       Warnings ({summary.warnings})
@@ -1016,14 +1016,14 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                         rowFilter === 'skipped'
                           ? 'bg-rose-600 text-white border-rose-600'
-                          : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                          : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/25'
                       }`}
                     >
                       Skipped ({summary.skipped})
                     </button>
                   )}
                   {summary.fromDb > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300">
                       <Database size={10} />
                       {summary.fromDb} from Site DB
                     </span>
@@ -1031,12 +1031,12 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={overwriteExisting}
                       onChange={(e) => setOverwriteExisting(e.target.checked)}
-                      className="rounded border-slate-300 text-blue-600"
+                      className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400"
                     />
                     Overwrite existing cells
                   </label>
@@ -1045,7 +1045,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     type="button"
                     disabled={isScanning || isApplying}
                     onClick={handleScanPhoto}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-[11px] font-bold text-blue-700 dark:text-blue-400 cursor-pointer disabled:opacity-50"
                   >
                     <RotateCcw size={12} />
                     <span>Re-Scan</span>
@@ -1054,11 +1054,11 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
               </div>
 
               {(summary.warnings > 0 || summary.skipped > 0) && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 space-y-1 text-[11px] text-amber-950">
+                <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-2.5 space-y-1 text-[11px] text-amber-950 dark:text-amber-200">
                   {summary.warnings > 0 && (
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                        <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
                           <strong>{summary.warnings}</strong> row(s) have a warning (not an exact match, low photo clarity, or unusual time). Please verify before ticking.
                         </span>
@@ -1067,7 +1067,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                         <button
                           type="button"
                           onClick={() => setRowFilter('warnings')}
-                          className="shrink-0 font-bold underline text-amber-800 hover:text-amber-950 cursor-pointer"
+                          className="shrink-0 font-bold underline text-amber-800 dark:text-amber-300 hover:text-amber-950 cursor-pointer"
                         >
                           Review Warnings
                         </button>
@@ -1075,9 +1075,9 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     </div>
                   )}
                   {summary.skipped > 0 && (
-                    <div className="flex items-center justify-between gap-2 text-rose-900">
+                    <div className="flex items-center justify-between gap-2 text-rose-900 dark:text-rose-300">
                       <div className="flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-rose-600 shrink-0" />
+                        <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
                         <span>
                           <strong>{summary.skipped}</strong> row(s) will be <strong>skipped</strong> (unmatched or unchecked) unless you match &amp; tick them.
                         </span>
@@ -1086,7 +1086,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                         <button
                           type="button"
                           onClick={() => setRowFilter('skipped')}
-                          className="shrink-0 font-bold underline text-rose-800 hover:text-rose-950 cursor-pointer"
+                          className="shrink-0 font-bold underline text-rose-800 dark:text-rose-300 hover:text-rose-950 cursor-pointer"
                         >
                           Show Skipped
                         </button>
@@ -1097,14 +1097,14 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
               )}
 
               {reviewRows.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-obsidian-700 rounded-xl bg-slate-50/50 dark:bg-obsidian-850/50">
                   No rows could be extracted from this image. Try a clearer or closer photo.
                 </div>
               ) : (
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-obsidian-700 rounded-xl overflow-hidden">
                   <div className="max-h-72 overflow-y-auto">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                      <thead className="bg-slate-50 dark:bg-obsidian-850 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-obsidian-700 sticky top-0 z-10">
                         <tr>
                           <th className="px-2.5 py-2 w-8 text-center">Use</th>
                           <th className="px-2.5 py-2">Read from Photo</th>
@@ -1128,7 +1128,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                           )}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                         {reviewRows
                           .filter((r) => {
                             if (rowFilter === 'warnings') return getRowWarnings(r, activeTab).length > 0;
@@ -1146,10 +1146,10 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                               key={row.rowKey}
                               className={
                                 isSkipped
-                                  ? 'bg-rose-50/40'
+                                  ? 'bg-rose-50/40 dark:bg-rose-500/10'
                                   : rowWarnings.length > 0
-                                  ? 'bg-amber-50/60'
-                                  : 'bg-white'
+                                  ? 'bg-amber-50/60 dark:bg-amber-500/10'
+                                  : 'bg-white dark:bg-obsidian-900'
                               }
                             >
                               <td className="px-2.5 py-2 text-center">
@@ -1160,37 +1160,37 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                   onChange={(e) =>
                                     updateReviewRow(row.rowKey, { include: e.target.checked })
                                   }
-                                  className="rounded border-slate-300 text-blue-600 cursor-pointer disabled:opacity-40"
+                                  className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 cursor-pointer disabled:opacity-40"
                                 />
                               </td>
 
                               <td className="px-2.5 py-2">
                                 <div className="flex items-start gap-1.5">
                                   {rowWarnings.length > 0 ? (
-                                    <AlertTriangle size={13} className="text-amber-600 shrink-0 mt-0.5" />
+                                    <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                                   ) : isAlreadyInGrid ? (
-                                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0 mt-0.5" />
+                                    <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                                   ) : isMatched ? (
-                                    <Database size={13} className="text-blue-600 shrink-0 mt-0.5" />
+                                    <Database size={13} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                                   ) : (
-                                    <AlertTriangle size={13} className="text-rose-600 shrink-0 mt-0.5" />
+                                    <AlertTriangle size={13} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                                   )}
                                   <div className="min-w-0 space-y-0.5">
-                                    <div className="font-mono text-[11px] font-semibold text-slate-800 truncate">
+                                    <div className="font-mono text-[11px] font-semibold text-slate-800 dark:text-zinc-100 truncate">
                                       {row.identifier || 'No Code'}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 truncate max-w-[160px]">
+                                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[160px]">
                                       {row.name || '—'}
                                     </div>
                                     {isSkipped && (
-                                      <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 text-rose-700">
+                                      <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
                                         {isMatched ? 'Skipped (unchecked)' : 'Skipped (unmatched)'}
                                       </span>
                                     )}
                                     {rowWarnings.map((w, wi) => (
                                       <div
                                         key={wi}
-                                        className="text-[10px] font-medium text-amber-800 leading-tight max-w-[190px]"
+                                        className="text-[10px] font-medium text-amber-800 dark:text-amber-300 leading-tight max-w-[190px]"
                                       >
                                         ⚠ {w}
                                       </div>
@@ -1230,7 +1230,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         })
                                       }
                                       placeholder="0"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:border-blue-500"
+                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
                                     />
                                   </td>
                                   <td className="px-2.5 py-2">
@@ -1244,7 +1244,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         })
                                       }
                                       placeholder="—"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:border-blue-500"
+                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
                                     />
                                   </td>
                                   <td className="px-2.5 py-2">
@@ -1258,7 +1258,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         })
                                       }
                                       placeholder="—"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:border-blue-500"
+                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
                                     />
                                   </td>
                                   <td className="px-2.5 py-2">
@@ -1287,7 +1287,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                           outTime: e.target.checked ? '' : row.outTime,
                                         })
                                       }
-                                      className="rounded border-slate-300 text-red-600 cursor-pointer"
+                                      className="rounded border-slate-300 dark:border-obsidian-700 text-red-600 dark:text-red-400 cursor-pointer"
                                     />
                                   </td>
                                   <td className="px-2.5 py-2">
@@ -1299,7 +1299,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         updateReviewRow(row.rowKey, { inTime: e.target.value })
                                       }
                                       placeholder="HH:mm"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100"
+                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
                                     />
                                   </td>
                                   <td className="px-2.5 py-2">
@@ -1311,7 +1311,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         updateReviewRow(row.rowKey, { outTime: e.target.value })
                                       }
                                       placeholder="HH:mm"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100"
+                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
                                     />
                                   </td>
                                   {activeTab === 'labor' && (
@@ -1343,8 +1343,8 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-400">
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-slate-400 dark:text-zinc-400">
             Review extracted values before applying to the grid
           </span>
           <div className="flex items-center gap-2">
@@ -1352,7 +1352,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
               type="button"
               disabled={isScanning || isApplying}
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>

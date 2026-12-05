@@ -33,10 +33,10 @@ type DashboardTab = 'operations' | 'cost';
 /* ── Skeleton loader for initial load ─────────────────────────────────── */
 function SkeletonCard({ className = '' }: { className?: string }) {
   return (
-    <div className={`bg-white rounded-xl border border-slate-200/80 shadow-sm animate-pulse ${className}`}>
+    <div className={`bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm animate-pulse ${className}`}>
       <div className="p-5 space-y-3">
-        <div className="h-3 bg-slate-100 rounded w-1/3" />
-        <div className="h-8 bg-slate-100 rounded w-1/2" />
+        <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-1/3" />
+        <div className="h-8 bg-slate-100 dark:bg-obsidian-800 rounded w-1/2" />
       </div>
     </div>
   );
@@ -98,8 +98,8 @@ function TabButton({
       className={`
         inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-200
         ${active
-          ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
-          : 'text-slate-500 hover:text-slate-700 hover:bg-white/60 border border-transparent'
+          ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-sm border border-slate-200/80 dark:border-obsidian-700'
+          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-white/60 dark:hover:bg-obsidian-800/60 border border-transparent'
         }
       `}
     >
@@ -121,14 +121,13 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className="px-4 md:px-6 py-5 min-h-0 flex flex-col gap-5"
-      style={{ background: '#F7F8FA' }}
+      className="px-4 md:px-6 py-5 min-h-0 flex-1 flex flex-col gap-5 bg-[#F7F8FA] dark:bg-obsidian-950"
     >
       {/* ── Header: Title + Tabs + Refresh ──────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {/* Tab Switcher */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-slate-100/80 dark:bg-obsidian-800/80 rounded-xl">
             <TabButton
               active={activeTab === 'operations'}
               label="Operations"
@@ -147,16 +146,16 @@ export default function AdminDashboardPage() {
         {activeTab === 'operations' && (
           <div className="flex items-center gap-3">
             <div className="hidden sm:block">
-              <p className="text-xs text-slate-500">Click Refresh to pull the latest supervisor & attendance updates.</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">Click Refresh to pull the latest supervisor & attendance updates.</p>
             </div>
             <button
               type="button"
               onClick={stats.refresh}
               disabled={stats.isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-obsidian-800/70 hover:text-blue-600 transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
               title="Refresh dashboard stats"
             >
-              <RotateCw size={14} className={stats.isRefreshing ? 'animate-spin text-blue-600' : ''} />
+              <RotateCw size={14} className={stats.isRefreshing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
               <span>{stats.isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
             </button>
           </div>
@@ -206,12 +205,12 @@ export default function AdminDashboardPage() {
           {costDash.isLoading ? (
             <CostSkeleton />
           ) : costDash.error ? (
-            <div className="bg-white rounded-2xl border border-rose-200 shadow-sm p-8 flex flex-col items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center">
+            <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-rose-200 dark:border-rose-500/30 shadow-sm p-8 flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center">
                 <BarChart3 size={24} className="text-rose-400" />
               </div>
-              <p className="text-sm font-semibold text-slate-700">Failed to load cost data</p>
-              <p className="text-xs text-slate-400 text-center max-w-sm">{costDash.error}</p>
+              <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Failed to load cost data</p>
+              <p className="text-xs text-slate-400 dark:text-zinc-400 text-center max-w-sm">{costDash.error}</p>
               <button
                 type="button"
                 onClick={costDash.refresh}

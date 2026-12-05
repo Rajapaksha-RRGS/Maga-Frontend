@@ -13,9 +13,7 @@ import {
   HardHat,
   Tractor,
   UserCheck,
-  Lock,
   Loader2,
-  ShieldCheck,
   ChevronRight,
   Sparkles,
 } from 'lucide-react';
@@ -86,14 +84,6 @@ export function AdminTimeEntryPage() {
   ).length;
 
   const supervisorName = ws.selectedSupervisor?.fullName || 'Supervisor';
-  const activeTabLabel =
-    activeTab === 'labor' ? 'Labor' : activeTab === 'operators' ? 'Operators' : 'Equipment';
-  const activeTabStatus =
-    activeTab === 'labor'
-      ? ws.laborStatus
-      : activeTab === 'operators'
-      ? ws.operatorStatus
-      : ws.equipmentStatus;
   const isActiveTabLocked =
     activeTab === 'labor'
       ? ws.isLaborLocked
@@ -104,14 +94,14 @@ export function AdminTimeEntryPage() {
   const renderTabStatusBadge = (tabStatus: 'draft' | 'submitted' | 'approved') => {
     if (tabStatus === 'approved') {
       return (
-        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">
           Approved
         </span>
       );
     }
     if (tabStatus === 'submitted') {
       return (
-        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300">
           Submitted
         </span>
       );
@@ -120,7 +110,7 @@ export function AdminTimeEntryPage() {
   };
 
   return (
-    <div className="px-4 md:px-6 py-3.5 w-full space-y-3 bg-[#F7F8FA]">
+    <div className="px-4 md:px-6 pt-3.5 pb-0 w-full flex-1 min-h-full flex flex-col gap-3 bg-[#F7F8FA] dark:bg-obsidian-950">
       {/* Command Context Bar (Date + Day Type + Quick Roster + Supervisor + Sync) */}
       <SupervisorCommandBar
         selectedDate={ws.selectedDate}
@@ -162,29 +152,29 @@ export function AdminTimeEntryPage() {
 
       {/* No Supervisor Selected State — Fast Clickable Supervisor Cards */}
       {!ws.selectedSupervisorId ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+        <div className="mb-3.5 bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs p-6 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <UserCheck size={22} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
                 Select a Supervisor to Load or Enter Time Entries
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                 Choose a supervisor below to automatically load their assigned laborers, operators, and equipment for{' '}
-                <strong className="font-mono text-slate-700">{ws.selectedDate}</strong>.
+                <strong className="font-mono text-slate-700 dark:text-zinc-200">{ws.selectedDate}</strong>.
               </p>
             </div>
           </div>
 
           {ws.loadingSupervisors ? (
-            <div className="py-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-              <Loader2 size={16} className="animate-spin text-blue-600" />
+            <div className="py-10 text-center text-xs text-slate-500 dark:text-zinc-400 flex items-center justify-center gap-2">
+              <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-400" />
               <span>Loading project supervisors…</span>
             </div>
           ) : ws.supervisors.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+            <div className="py-10 text-center text-xs text-slate-400 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-obsidian-700 rounded-xl">
               No active supervisors found in this project.
             </div>
           ) : (
@@ -193,25 +183,25 @@ export function AdminTimeEntryPage() {
                 const st = ws.sheetStatuses[sup.id]?.status;
                 const statusBadge =
                   st === 'approved'
-                    ? { label: 'Approved', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                    ? { label: 'Approved', cls: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30' }
                     : st === 'submitted'
-                    ? { label: 'Submitted', cls: 'bg-blue-50 text-blue-700 border-blue-200' }
+                    ? { label: 'Submitted', cls: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30' }
                     : st === 'draft'
-                    ? { label: 'Draft In Progress', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
-                    : { label: 'Not Started', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+                    ? { label: 'Draft In Progress', cls: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30' }
+                    : { label: 'Not Started', cls: 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700' };
 
                 return (
                   <button
                     key={sup.id}
                     type="button"
                     onClick={() => ws.setSelectedSupervisorId(sup.id)}
-                    className="group text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-sm bg-slate-50/40 hover:bg-white transition-all flex items-center justify-between gap-3 cursor-pointer"
+                    className="group text-left p-4 rounded-xl border border-slate-200 dark:border-obsidian-700 hover:border-blue-400 hover:shadow-sm bg-slate-50/40 dark:bg-obsidian-850/40 hover:bg-white dark:hover:bg-obsidian-800 transition-all flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-sm text-slate-900 truncate">
+                      <div className="font-bold text-sm text-slate-900 dark:text-zinc-50 truncate">
                         {sup.fullName}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                      <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
                         @{sup.username}
                       </div>
                       <span
@@ -222,7 +212,7 @@ export function AdminTimeEntryPage() {
                     </div>
                     <ChevronRight
                       size={16}
-                      className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0"
+                      className="text-slate-400 dark:text-zinc-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0"
                     />
                   </button>
                 );
@@ -231,59 +221,30 @@ export function AdminTimeEntryPage() {
           )}
         </div>
       ) : ws.loadingRecords ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2 shadow-xs">
-          <Loader2 size={24} className="animate-spin text-blue-600 mx-auto" />
-          <p className="text-xs font-semibold text-slate-600">
+        <div className="mb-3.5 bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-12 text-center space-y-2 shadow-xs">
+          <Loader2 size={24} className="animate-spin text-blue-600 dark:text-blue-400 mx-auto" />
+          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
             Loading {supervisorName}&apos;s roster &amp; entries for {ws.selectedDate}…
           </p>
         </div>
       ) : (
         <>
-          {/* Locked Banner if Active Tab is Submitted or Approved */}
-          {isActiveTabLocked && (
-            <div
-              className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs ${
-                activeTabStatus === 'approved'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-blue-50 border-blue-200 text-blue-900'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                {activeTabStatus === 'approved' ? (
-                  <ShieldCheck size={17} className="text-emerald-600 shrink-0" />
-                ) : (
-                  <Lock size={17} className="text-blue-600 shrink-0" />
-                )}
-                <div>
-                  <span className="font-bold">
-                    {activeTabStatus === 'approved'
-                      ? `${activeTabLabel} Tab Approved & Finalized (Read-Only)`
-                      : `${activeTabLabel} Tab Submitted & Locked (Read-Only)`}
-                  </span>
-                  <span className="ml-2 opacity-80">
-                    Other unsubmitted tabs remain editable. Use &ldquo;Re-Open {activeTabLabel}&rdquo; below if you need to edit this tab.
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Resource Tabs: Labor | Operators | Equipment */}
-          <div className="flex items-center gap-2 border-b border-slate-200">
+          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-obsidian-700">
             <button
               type="button"
               onClick={() => setActiveTab('labor')}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'labor'
-                  ? 'border-blue-600 text-blue-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                  : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100'
               }`}
             >
               <Users size={15} />
               <span>Labor ({ws.laborers.length})</span>
               {renderTabStatusBadge(ws.laborStatus)}
               {!ws.isLaborLocked && laborPendingCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                   {laborPendingCount} pending
                 </span>
               )}
@@ -294,15 +255,15 @@ export function AdminTimeEntryPage() {
               onClick={() => setActiveTab('operators')}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'operators'
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-indigo-600 text-indigo-700 dark:text-indigo-400'
+                  : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100'
               }`}
             >
               <HardHat size={15} />
               <span>Operators ({ws.operators.length})</span>
               {renderTabStatusBadge(ws.operatorStatus)}
               {!ws.isOperatorLocked && operatorPendingCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                   {operatorPendingCount} pending
                 </span>
               )}
@@ -315,15 +276,15 @@ export function AdminTimeEntryPage() {
               onClick={() => setActiveTab('equipment')}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'equipment'
-                  ? 'border-amber-600 text-amber-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-amber-600 text-amber-700 dark:text-amber-400'
+                  : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100'
               }`}
             >
               <Tractor size={15} />
               <span>Equipment ({ws.equipment.length})</span>
               {renderTabStatusBadge(ws.equipmentStatus)}
               {!ws.isEquipmentLocked && equipmentPendingCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                   {equipmentPendingCount} pending
                 </span>
               )}
@@ -332,7 +293,7 @@ export function AdminTimeEntryPage() {
                type = "button"
               disabled={isActiveTabLocked}
               onClick={()=>{setIsPhotoImportOpen(true)}}
-              className='inline-flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold disabled:opacity-40 cursor-pointer ml-auto'
+              className='inline-flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-xs font-bold disabled:opacity-40 cursor-pointer ml-auto'
               >
                 <Sparkles size={14}/>
                 <span>Import Photo</span>
@@ -342,7 +303,7 @@ export function AdminTimeEntryPage() {
 
 
           {/* Active Workspace Body (Sheet Grid) */}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {activeTab === 'labor' && (
               <AdminLaborGrid
                 laborers={ws.laborers}
@@ -387,30 +348,32 @@ export function AdminTimeEntryPage() {
             )}
           </div>
 
-          {/* Sticky Finalization & Totals Dock */}
-          <AdminFinalizeDock
-            supervisorName={supervisorName}
-            selectedDate={ws.selectedDate}
-            activeTab={activeTab}
-            laborers={ws.laborers}
-            operators={ws.operators}
-            equipment={ws.equipment}
-            dayStatus={ws.dayStatus}
-            laborStatus={ws.laborStatus}
-            operatorStatus={ws.operatorStatus}
-            equipmentStatus={ws.equipmentStatus}
-            isDayLocked={ws.isDayLocked}
-            saveState={ws.saveState}
-            isSubmitting={ws.isSubmitting}
-            isApproving={ws.isApproving}
-            isReopening={ws.isReopening}
-            approvalBlockError={ws.approvalBlockError}
-            onDismissApprovalError={() => ws.setApprovalBlockError(null)}
-            onSaveDraft={ws.handleSaveDraft}
-            onSubmitAndLock={ws.handleSubmitAndLock}
-            onSubmitAndApprove={ws.handleSubmitAndApprove}
-            onReopenToDraft={ws.handleReopenToDraft}
-          />
+          {/* Sticky Finalization & Totals Dock — pinned to bottom on all screen sizes */}
+          <div className="sticky bottom-0 z-30 mt-auto -mx-4 md:-mx-6 px-4 md:px-6 pt-2 pb-3 bg-[#F7F8FA] dark:bg-obsidian-950 border-t border-slate-200/70 dark:border-obsidian-700/70 space-y-2">
+            <AdminFinalizeDock
+              supervisorName={supervisorName}
+              selectedDate={ws.selectedDate}
+              activeTab={activeTab}
+              laborers={ws.laborers}
+              operators={ws.operators}
+              equipment={ws.equipment}
+              dayStatus={ws.dayStatus}
+              laborStatus={ws.laborStatus}
+              operatorStatus={ws.operatorStatus}
+              equipmentStatus={ws.equipmentStatus}
+              isDayLocked={ws.isDayLocked}
+              saveState={ws.saveState}
+              isSubmitting={ws.isSubmitting}
+              isApproving={ws.isApproving}
+              isReopening={ws.isReopening}
+              approvalBlockError={ws.approvalBlockError}
+              onDismissApprovalError={() => ws.setApprovalBlockError(null)}
+              onSaveDraft={ws.handleSaveDraft}
+              onSubmitAndLock={ws.handleSubmitAndLock}
+              onSubmitAndApprove={ws.handleSubmitAndApprove}
+              onReopenToDraft={ws.handleReopenToDraft}
+            />
+          </div>
         </>
       )}
 

@@ -186,16 +186,16 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
       />
 
       {/* ── Primary Unit Selector ── */}
-      <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+      <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <label className="text-xs font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
             ⚙️ Primary Rating Unit
           </label>
-          <span className="text-[10px] text-slate-500 font-medium">
+          <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
             Card opens on this unit
           </span>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
           The supervisor's card will pre-select this unit when it opens.
         </p>
         <div className="grid grid-cols-1 gap-1.5">
@@ -206,7 +206,7 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
                 'flex items-center gap-2.5 cursor-pointer px-3 py-2 rounded-lg border transition-all text-sm',
                 primaryUnit === unit.code
                   ? 'bg-emerald-600 border-emerald-600 text-white font-semibold shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50',
+                  : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
               ].join(' ')}
             >
               <input
@@ -229,16 +229,16 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
       </div>
 
       {/* ── Additional Available Units ── */}
-      <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+      <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <label className="text-xs font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider">
             ➕ Additional Units
           </label>
-          <span className="text-[10px] text-slate-500 font-medium">
+          <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium">
             Supervisor can switch to these
           </span>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
           Tick units the supervisor is allowed to also log this machine under. Primary unit is always available.
           {availableUnits.length === 0 && ' (None ticked = all 5 units shown)'}
         </p>
@@ -251,8 +251,8 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
                 className={[
                   'flex items-center gap-2.5 cursor-pointer px-3 py-2 rounded-lg border transition-all text-sm',
                   checked
-                    ? 'bg-blue-50 border-blue-300 text-blue-800'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50',
+                    ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-300 dark:border-blue-500/40 text-blue-800 dark:text-blue-300'
+                    : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
                 ].join(' ')}
               >
                 <input
@@ -269,17 +269,17 @@ export default function EquipmentForm({ equipment, onSave, onDeactivate, onCance
           })}
         </div>
         {availableUnits.length > 0 && (
-          <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-            Allowed in supervisor view: <strong className="text-emerald-700">{primaryUnit}</strong>
+          <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200 dark:border-obsidian-700">
+            Allowed in supervisor view: <strong className="text-emerald-700 dark:text-emerald-400">{primaryUnit}</strong>
             {availableUnits.map((u) => (
-              <strong key={u} className="text-blue-700">, {u}</strong>
+              <strong key={u} className="text-blue-700 dark:text-blue-400">, {u}</strong>
             ))}
           </div>
         )}
       </div>
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
         <div>
           {equipment && equipment.status === 'active' && onDeactivate && (
             <Button

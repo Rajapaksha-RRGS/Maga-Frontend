@@ -24,10 +24,10 @@ export const ApprovalDayBanner: React.FC<ApprovalDayBannerProps> = ({ date, dayT
     <div
       className={`rounded-2xl p-4 border transition-all ${
         isHolidayOrSunday
-          ? 'bg-amber-50 border-amber-200 text-amber-950'
+          ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-950 dark:text-amber-200'
           : isSaturday
-          ? 'bg-blue-50 border-blue-200 text-blue-950'
-          : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+          ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30 text-blue-950 dark:text-blue-300'
+          : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-950 dark:text-emerald-200'
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -35,10 +35,10 @@ export const ApprovalDayBanner: React.FC<ApprovalDayBannerProps> = ({ date, dayT
           <div
             className={`p-2 rounded-xl mt-0.5 sm:mt-0 ${
               isHolidayOrSunday
-                ? 'bg-amber-100 text-amber-700'
+                ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
                 : isSaturday
-                ? 'bg-blue-100 text-blue-700'
-                : 'bg-emerald-100 text-emerald-700'
+                ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400'
+                : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {isHolidayOrSunday ? <AlertCircle size={15} /> : <Calendar size={15} />}
@@ -49,10 +49,10 @@ export const ApprovalDayBanner: React.FC<ApprovalDayBannerProps> = ({ date, dayT
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                   isHolidayOrSunday
-                    ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                    ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40'
                     : isSaturday
-                    ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                    : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/40'
+                    : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40'
                 }`}
               >
                 Day Type: {dayType.name}

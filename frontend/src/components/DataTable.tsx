@@ -37,15 +37,15 @@ export default function DataTable<T>({
   const hasColumnFilters = columns.some((col) => Boolean(col.filterRender));
 
   return (
-    <div className="hidden md:block bg-white rounded-lg border border-slate-200 overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)]">
+    <div className="hidden md:block bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)]">
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10">
-          <tr className="bg-slate-50/90 border-b border-slate-200">
+        <thead className="sticky top-0 bg-slate-50/95 dark:bg-obsidian-850/95 backdrop-blur-xs z-10">
+          <tr className="bg-slate-50/90 dark:bg-obsidian-850/90 border-b border-slate-200 dark:border-obsidian-700">
             {columns.map((col) => (
               <th
                 key={String(col.accessor)}
                 className={[
-                  'px-4 py-2.5 text-left text-xs font-medium text-slate-500 uppercase tracking-wide',
+                  'px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide',
                   col.className ?? '',
                 ].join(' ')}
               >
@@ -54,7 +54,7 @@ export default function DataTable<T>({
             ))}
           </tr>
           {hasColumnFilters && (
-            <tr className="bg-slate-50/95 border-b border-slate-200">
+            <tr className="bg-slate-50/95 dark:bg-obsidian-850/95 border-b border-slate-200 dark:border-obsidian-700">
               {columns.map((col) => (
                 <th
                   key={`filter-${String(col.accessor)}`}
@@ -79,14 +79,14 @@ export default function DataTable<T>({
               key={String(row[keyField])}
               onClick={() => onRowClick?.(row)}
               className={[
-                'border-b border-slate-100 last:border-b-0 transition-colors',
-                onRowClick ? 'cursor-pointer hover:bg-slate-50' : '',
+                'border-b border-slate-100 dark:border-obsidian-700/70 last:border-b-0 transition-colors',
+                onRowClick ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-obsidian-800/70' : '',
               ].join(' ')}
             >
               {columns.map((col) => (
                 <td
                   key={String(col.accessor)}
-                  className={['px-4 py-3 text-slate-800', col.className ?? ''].join(' ')}
+                  className={['px-4 py-3 text-slate-800 dark:text-zinc-200', col.className ?? ''].join(' ')}
                 >
                   {col.render
                     ? col.render(row)

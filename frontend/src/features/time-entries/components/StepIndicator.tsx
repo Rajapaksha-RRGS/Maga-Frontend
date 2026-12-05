@@ -42,7 +42,7 @@ export function StepIndicator({ currentStep, onStepClick }: StepIndicatorProps) 
                   'text-sm font-medium transition-all',
                   isCompleted || isCurrent
                     ? 'bg-blue-700 text-white shadow-xs'
-                    : 'bg-white border-2 border-slate-300 text-slate-400 group-hover:border-slate-400',
+                    : 'bg-white dark:bg-obsidian-900 border-2 border-slate-300 dark:border-obsidian-700 text-slate-400 dark:text-zinc-400 group-hover:border-slate-400',
                   onStepClick ? 'group-hover:scale-105 cursor-pointer' : '',
                 ].join(' ')}
               >
@@ -55,10 +55,10 @@ export function StepIndicator({ currentStep, onStepClick }: StepIndicatorProps) 
               <span
                 className={`text-xs font-medium whitespace-nowrap transition-colors ${
                   isCurrent
-                    ? 'text-blue-700 font-semibold'
+                    ? 'text-blue-700 dark:text-blue-400 font-semibold'
                     : isCompleted
-                    ? 'text-slate-600 group-hover:text-slate-900'
-                    : 'text-slate-400 group-hover:text-slate-600'
+                    ? 'text-slate-600 dark:text-zinc-300 group-hover:text-slate-900'
+                    : 'text-slate-400 dark:text-zinc-400 group-hover:text-slate-600'
                 }`}
               >
                 {step.label}
@@ -89,7 +89,7 @@ export function StepIndicator({ currentStep, onStepClick }: StepIndicatorProps) 
                 <div
                   aria-hidden="true"
                   className={`flex-1 h-px mx-2 mb-5 ${
-                    isCompleted ? 'bg-blue-700' : 'bg-slate-200'
+                    isCompleted ? 'bg-blue-700' : 'bg-slate-200 dark:bg-obsidian-700'
                   }`}
                 />
               )}

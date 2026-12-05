@@ -32,20 +32,20 @@ interface Transfer {
 function StatusBadge({ status }: { status: string }) {
   if (status === 'active') {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
         <Clock size={9} /> Active
       </span>
     );
   }
   if (status === 'transferred') {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
         <CheckCircle2 size={9} /> Transferred
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full">
       {status}
     </span>
   );
@@ -165,7 +165,7 @@ export default function SATransfersPage() {
       />
 
       {error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg px-4 py-3">
           <XCircle size={16} /> {error}
         </div>
       )}
@@ -173,14 +173,14 @@ export default function SATransfersPage() {
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none" />
           <input
             type="text"
             aria-label="Search employee"
             placeholder="Search employee…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
           />
         </div>
         <Select
@@ -199,46 +199,46 @@ export default function SATransfersPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-white rounded-xl border border-violet-100 p-4 animate-pulse">
-              <div className="h-4 bg-violet-50 rounded w-40 mb-2" />
-              <div className="h-3 bg-violet-50 rounded w-24" />
+            <div key={i} className="bg-white dark:bg-obsidian-900 rounded-xl border border-violet-100 dark:border-obsidian-700 p-4 animate-pulse">
+              <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-40 mb-2" />
+              <div className="h-3 bg-violet-50 dark:bg-violet-500/10 rounded w-24" />
             </div>
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-violet-100 py-16 flex flex-col items-center gap-2">
+        <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 py-16 flex flex-col items-center gap-2">
           <GitMerge size={32} className="text-violet-200" />
-          <p className="text-sm text-slate-400">No transfers found.</p>
+          <p className="text-sm text-slate-400 dark:text-zinc-400">No transfers found.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-6">
           {filtered.map((t) => (
-            <div key={t.id} className="bg-white rounded-xl border border-violet-100 px-4 py-3.5 shadow-sm hover:shadow-md hover:border-violet-200 transition-all">
+            <div key={t.id} className="bg-white dark:bg-obsidian-900 rounded-xl border border-violet-100 dark:border-obsidian-700 px-4 py-3.5 shadow-sm hover:shadow-md hover:border-violet-200 transition-all">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div>
-                  <p className="text-sm font-semibold text-slate-800">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
                     {t.corporateEmployee?.fullName ?? '—'}
                   </p>
-                  <p className="text-xs text-slate-500 font-mono">{t.corporateEmployee?.employeeCode}</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">{t.corporateEmployee?.employeeCode}</p>
                 </div>
                 <StatusBadge status={t.status} />
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <span className="bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 font-mono">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                <span className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded px-1.5 py-0.5 font-mono">
                   {t.fromProject?.projectCode ?? 'HQ'}
                 </span>
                 <ArrowRight size={12} className="text-[#C9A84C]" />
-                <span className="bg-violet-50 border border-violet-200 text-violet-700 rounded px-1.5 py-0.5 font-mono">
+                <span className="bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-400 rounded px-1.5 py-0.5 font-mono">
                   {t.toProject?.projectCode}
                 </span>
               </div>
-              <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-50">
-                <p className="text-[11px] text-slate-400">
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-50 dark:border-obsidian-700">
+                <p className="text-[11px] text-slate-400 dark:text-zinc-400">
                   From {formatDate(t.startDate)}
                   {t.endDate ? ` → ${formatDate(t.endDate)}` : ' (ongoing)'}
                 </p>
                 {t.remarks && (
-                  <p className="text-[10px] text-slate-400 italic truncate max-w-[120px]">{t.remarks}</p>
+                  <p className="text-[10px] text-slate-400 dark:text-zinc-400 italic truncate max-w-[120px]">{t.remarks}</p>
                 )}
               </div>
             </div>
@@ -302,7 +302,7 @@ export default function SATransfersPage() {
             onChange={(e) => setRemarks(e.target.value)}
           />
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
             <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>

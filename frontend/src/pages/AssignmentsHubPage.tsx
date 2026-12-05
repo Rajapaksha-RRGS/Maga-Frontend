@@ -55,21 +55,21 @@ const TABS: Array<{
     label: 'Labour assign',
     icon: HardHat,
     path: '/admin/assignments/labour',
-    activeColor: 'text-emerald-600',
+    activeColor: 'text-emerald-600 dark:text-emerald-400',
   },
   {
     key: 'operator',
     label: 'Operator assign',
     icon: Cog,
     path: '/admin/assignments/operator',
-    activeColor: 'text-blue-600',
+    activeColor: 'text-blue-600 dark:text-blue-400',
   },
   {
     key: 'equipment',
     label: 'Equipment assign',
     icon: Truck,
     path: '/admin/assignments/equipment',
-    activeColor: 'text-amber-600',
+    activeColor: 'text-amber-600 dark:text-amber-400',
   },
 ];
 
@@ -132,19 +132,19 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
   const currentTabMeta = TABS.find((t) => t.key === activeTab) || TABS[0];
 
   return (
-    <div className="bg-[#F7F8FA] min-h-full px-4 md:px-6 py-5">
+    <div className="bg-[#F7F8FA] dark:bg-obsidian-950 min-h-full px-4 md:px-6 py-5">
       {/* ── Top Header: Title, Breadcrumbs & Common Date Controller ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0 text-blue-700 shadow-2xs">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center flex-shrink-0 text-blue-700 dark:text-blue-400 shadow-2xs">
             <ClipboardList size={20} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold text-slate-900 tracking-tight">
+              <h1 className="text-lg font-semibold text-slate-900 dark:text-zinc-50 tracking-tight">
                 Resource Assignments
               </h1>
-              <span className="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">
+              <span className="text-[11px] font-semibold bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 px-2 py-0.5 rounded-full border border-slate-200 dark:border-obsidian-700">
                 {currentTabMeta.label}
               </span>
             </div>
@@ -159,29 +159,29 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
         </div>
 
         {/* ── Crisp, Clean Date Selector (Matches Site Style) ── */}
-        <div className="flex items-center gap-1.5 bg-white border border-slate-200 p-1.5 rounded-xl shadow-xs self-start sm:self-auto">
+        <div className="flex items-center gap-1.5 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-1.5 rounded-xl shadow-xs self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
             title="Previous Day"
           >
             <ChevronLeft size={17} />
           </button>
 
-          <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200">
-            <Calendar size={15} className="text-blue-600 flex-shrink-0" />
+          <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 dark:bg-obsidian-850 rounded-lg border border-slate-200 dark:border-obsidian-700">
+            <Calendar size={15} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-              className="text-xs font-semibold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer font-mono"
+              className="text-xs font-semibold text-slate-800 dark:text-zinc-100 bg-transparent border-none focus:outline-none cursor-pointer font-mono"
             />
-            <span className="text-[11px] font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded">
               {getDayName(selectedDate)}
             </span>
             {isToday && (
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                 Today
               </span>
             )}
@@ -190,7 +190,7 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
           <button
             type="button"
             onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
             title="Next Day"
           >
             <ChevronRight size={17} />
@@ -200,7 +200,7 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
             <button
               type="button"
               onClick={() => setSelectedDate(getTodayStr())}
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer border border-slate-200"
+              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer border border-slate-200 dark:border-obsidian-700"
               title="Jump to Today"
             >
               Today
@@ -210,7 +210,7 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
       </div>
 
       {/* ── Modern Tabs Navigation ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-slate-200 dark:border-obsidian-700">
         <div className="flex items-center gap-2">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
@@ -222,11 +222,11 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
                 onClick={() => handleTabClick(tab.key)}
                 className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px cursor-pointer ${
                   isActive
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+                    ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                    : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:border-slate-300'
                 }`}
               >
-                <Icon size={16} className={isActive ? tab.activeColor : 'text-slate-400'} />
+                <Icon size={16} className={isActive ? tab.activeColor : 'text-slate-400 dark:text-zinc-400'} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -236,20 +236,20 @@ export default function AssignmentsHubPage({ defaultTab: _defaultTab = 'labour' 
         {(isLabourPoolMode || isOperatorPoolMode || isEquipmentPoolMode) && (
           <div className="flex items-center gap-2 flex-wrap mb-2 sm:mb-0 text-xs font-semibold">
             {isLabourPoolMode && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
-                <HardHat size={13} className="text-emerald-600" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
+                <HardHat size={13} className="text-emerald-600 dark:text-emerald-400" />
                 Labour Pool Active
               </span>
             )}
             {isOperatorPoolMode && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800">
-                <Cog size={13} className="text-blue-600" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-300">
+                <Cog size={13} className="text-blue-600 dark:text-blue-400" />
                 Operator Pool Active
               </span>
             )}
             {isEquipmentPoolMode && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
-                <Tractor size={13} className="text-amber-600" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300">
+                <Tractor size={13} className="text-amber-600 dark:text-amber-400" />
                 Equipment Pool Active
               </span>
             )}

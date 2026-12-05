@@ -643,14 +643,14 @@ export function OperatorEntryView({
     <div className="space-y-3 pb-16 animate-in fade-in duration-150 w-full max-w-full overflow-x-hidden">
       {/* ── 0. Locked State Banner ────────────────────────────────────────── */}
       {isDayLocked && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2.5 text-amber-800 text-xs font-medium">
-          <Lock size={16} className="text-amber-600 shrink-0" />
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3 flex items-center gap-2.5 text-amber-800 dark:text-amber-300 text-xs font-medium">
+          <Lock size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
           <span>Daily records have been submitted and locked. Operator entries are view-only.</span>
         </div>
       )}
 
       {/* ── 1. Shift Metrics & Status Filter Chips (Unified View) ────────────────── */}
-      <div className="p-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+      <div className="p-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-2.5">
        
 
         {/* Status Filter Chips */}
@@ -662,7 +662,7 @@ export function OperatorEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'all'
                 ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs font-bold'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
             ].join(' ')}
           >
             All ({operators.length})
@@ -675,7 +675,7 @@ export function OperatorEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'in_site'
                 ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-800/60'
             ].join(' ')}
           >
             🟢 In-Site ({inSiteCount})
@@ -688,7 +688,7 @@ export function OperatorEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'done'
                 ? 'bg-blue-600 text-white shadow-xs font-bold'
-                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 border border-blue-200 dark:border-blue-800/60'
+                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-800/60'
             ].join(' ')}
           >
             ⭐ Done ({completedCount})
@@ -701,7 +701,7 @@ export function OperatorEntryView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer',
               statusFilterChip === 'pending_in'
                 ? 'bg-amber-600 text-white shadow-xs font-bold'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 border border-amber-200 dark:border-amber-800/60'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-800/60'
             ].join(' ')}
           >
             🕒 Pending In ({pendingInCount})
@@ -712,19 +712,19 @@ export function OperatorEntryView({
       {/* ── 2. Search Bar & Add from Pool ───────────────────────────────────── */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" size={16} />
           <input
             type="text"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Search operator, machine code, license..."
-            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-blue-600 focus:outline-none shadow-2xs transition-colors"
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-blue-600 focus:outline-none shadow-2xs transition-colors"
           />
           {localSearch && (
             <button
               type="button"
               onClick={() => setLocalSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               <X size={14} />
             </button>
@@ -748,7 +748,7 @@ export function OperatorEntryView({
       </div>
 
       {/* ── 3. Role & Status Filter Chips ─────────────────────────────────── */}
-      <div className="py-2 px-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3.5">
+      <div className="py-2 px-2.5 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-obsidian-700 shadow-2xs space-y-3.5">
         <div>
           <div className="flex items-center justify-between mb-1 px-0.5">
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -765,7 +765,7 @@ export function OperatorEntryView({
                 'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0',
                 selectedRole === 'all'
                   ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                  : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
               ].join(' ')}
             >
               All Operators ({operators.length})
@@ -781,7 +781,7 @@ export function OperatorEntryView({
                     'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0',
                     selectedRole === role
                       ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                      : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
                   ].join(' ')}
                 >
                   {role} ({count})
@@ -804,7 +804,7 @@ export function OperatorEntryView({
                 'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 border',
                 localStatusFilter === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-900 shadow-2xs font-bold'
-                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750'
+                  : 'bg-slate-50 dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750'
               ].join(' ')}
             >
               <span>All</span>
@@ -851,7 +851,7 @@ export function OperatorEntryView({
       </div>
 
       {/* ── 4. Unified Batch Action Bar (Collapsible) ───────────────────────────────────── */}
-      <div className="rounded-2xl bg-slate-900/5 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden transition-all">
+      <div className="rounded-2xl bg-slate-900/5 dark:bg-obsidian-900/60 border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden transition-all">
         {/* Header Toggle Row */}
         <div
           role="button"
@@ -902,7 +902,7 @@ export function OperatorEntryView({
 
         {/* Collapsible Body */}
         {isBatchOpen && (
-          <div className="p-3.5 pt-1 space-y-3 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="p-3.5 pt-1 space-y-3 border-t border-slate-200/80 dark:border-obsidian-700">
             {/* Header & Presets */}
             <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
               <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
@@ -912,28 +912,28 @@ export function OperatorEntryView({
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '17:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer"
                 >
                   Std Day (07-17)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetPreset('08:00', '17:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                 >
                   Std (08-17)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '12:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                 >
                   Half Day (07-12)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetPreset('07:00', '19:00')}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-200 dark:hover:bg-obsidian-700 transition-colors cursor-pointer"
                 >
                   OT (07-19)
                 </button>
@@ -986,16 +986,16 @@ export function OperatorEntryView({
             </div>
 
             {/* Selection Controls & Unified Actions */}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 flex-wrap">
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-obsidian-700 flex-wrap">
               <button
                 type="button"
                 onClick={handleToggleSelectAll}
                 className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
               >
                 {isAllFilteredSelected ? (
-                  <CheckSquare size={16} className="text-blue-600" />
+                  <CheckSquare size={16} className="text-blue-600 dark:text-blue-400" />
                 ) : (
-                  <Square size={16} className="text-slate-400" />
+                  <Square size={16} className="text-slate-400 dark:text-zinc-400" />
                 )}
                 <span>{isAllFilteredSelected ? 'Deselect All' : `Select All (${filteredOperators.length})`}</span>
               </button>
@@ -1005,7 +1005,7 @@ export function OperatorEntryView({
                   <button
                     type="button"
                     onClick={handleBatchRemoveOperators}
-                    className="flex items-center gap-1 py-1.5 px-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-red-600 dark:text-red-400 font-semibold text-xs transition-colors cursor-pointer"
+                    className="flex items-center gap-1 py-1.5 px-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-600 dark:text-red-400 font-semibold text-xs transition-colors cursor-pointer"
                     title={`Remove ${selectedOperatorIds.length} selected operator(s) from today`}
                   >
                     <Trash2 size={12} />
@@ -1054,7 +1054,7 @@ export function OperatorEntryView({
       {/* ── 5. Operator Cards List ────────────────────────────────────────── */}
       <div className="space-y-2.5">
         {filteredOperators.length === 0 ? (
-          <div className="py-12 px-4 text-center bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 space-y-3">
+          <div className="py-12 px-4 text-center bg-white dark:bg-obsidian-850 rounded-2xl border border-dashed border-slate-300 dark:border-obsidian-700 space-y-3">
             <HardHat className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-1" />
             <div>
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
@@ -1064,7 +1064,7 @@ export function OperatorEntryView({
                     : 'No operators assigned'
                   : 'No operators found'}
               </p>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+              <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
                 {operators.length === 0
                   ? isPoolMode
                     ? 'Add operators from the site pool or copy from your previous shift.'
@@ -1096,7 +1096,7 @@ export function OperatorEntryView({
             )}
             {operators.length === 0 && !isPoolMode && (
               <div className="pt-1 flex items-center justify-center">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-obsidian-700">
                   <Info size={14} className="text-blue-500 shrink-0" />
                   <span>Admin Assignment Mode Active</span>
                 </span>
@@ -1121,11 +1121,11 @@ export function OperatorEntryView({
                     ? 'border-blue-500 bg-blue-50/20 dark:bg-blue-950/40 ring-1 ring-blue-500/20'
                     : isDone
                     ? 'border-emerald-500 dark:border-emerald-500 bg-emerald-50/15 dark:bg-emerald-950/20 ring-1 ring-emerald-500/30 shadow-emerald-500/5'
-                    : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                    : 'border-slate-200 dark:border-obsidian-700/80 bg-white dark:bg-obsidian-850 hover:border-slate-300 dark:hover:border-slate-600'
                 ].join(' ')}
               >
                 {/* ── 1. Card Top Row: Checkbox, Operator Identity & Quick Done / Chevron ── */}
-                <div className="p-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800/80">
+                <div className="p-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-obsidian-700/80">
                   {/* Selection Checkbox */}
                   <button
                     type="button"
@@ -1133,13 +1133,13 @@ export function OperatorEntryView({
                       e.stopPropagation();
                       handleToggleOperatorSelect(operator.id, e);
                     }}
-                    className="p-1 -ml-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none flex-shrink-0 cursor-pointer"
+                    className="p-1 -ml-1 text-slate-400 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none flex-shrink-0 cursor-pointer"
                     aria-label={`Select ${operator.employeeNumber}`}
                   >
                     {isSelected ? (
                       <CheckSquare size={20} className="text-blue-600 dark:text-blue-400" />
                     ) : (
-                      <Square size={20} className="text-slate-400" />
+                      <Square size={20} className="text-slate-400 dark:text-zinc-400" />
                     )}
                   </button>
 
@@ -1167,7 +1167,7 @@ export function OperatorEntryView({
 
                     {operator.claimedBySupervisor && !operator.claimedByMe && (
                       <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
-                        <Lock size={10} className="text-amber-600 shrink-0" />
+                        <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>Logged by Sup. {operator.claimedBySupervisor} ({operator.claimedInTime || '--:--'} - {operator.claimedOutTime || '--:--'}{operator.claimedMachineCodes && operator.claimedMachineCodes.length > 0 ? ` on ${operator.claimedMachineCodes.join(', ')}` : ''})</span>
                       </div>
                     )}
@@ -1180,7 +1180,7 @@ export function OperatorEntryView({
                       <button
                         type="button"
                         onClick={() => handleRemoveOperator(operator.id)}
-                        className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
                         title={`Remove ${operator.callingName || operator.employeeNumber} from today's list`}
                       >
                         <Trash2 size={14} />
@@ -1191,7 +1191,7 @@ export function OperatorEntryView({
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : operator.id)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer focus:outline-none"
+                      className="p-1.5 text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-xl transition-colors cursor-pointer focus:outline-none"
                       aria-label={isExpanded ? "Collapse operator details" : "Expand operator details"}
                       title={isExpanded ? "Collapse details" : "Expand details"}
                     >
@@ -1201,10 +1201,10 @@ export function OperatorEntryView({
                 </div>
 
                 {/* ── 2. Card Time & Shift Action Bar (Responsive Mobile Row) ── */}
-                <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900/30">
+                <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-obsidian-900/30">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {/* IN TIME INPUT */}
-                    <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                       <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase flex items-center gap-0.5">
                         <LogIn size={11} /> In:
                       </span>
@@ -1233,7 +1233,7 @@ export function OperatorEntryView({
                     </div>
 
                     {/* OUT TIME INPUT */}
-                    <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                       <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase flex items-center gap-0.5">
                         <LogOut size={11} /> Out:
                       </span>
@@ -1262,7 +1262,7 @@ export function OperatorEntryView({
                     </div>
 
                     {/* ADDITIONAL HOURS INPUT */}
-                    <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
                       <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase flex items-center gap-0.5" title="Additional Hours added directly to effective shift">
                         +Add:
                       </span>
@@ -1278,7 +1278,7 @@ export function OperatorEntryView({
                         className="w-[42px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-amber-500 bg-transparent cursor-pointer font-mono text-amber-800 dark:text-amber-200"
                         title="Additional Hours (Added directly to effective shift)"
                       />
-                      <span className="text-[10px] text-slate-400 font-mono">h</span>
+                      <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">h</span>
                     </div>
                   </div>
 
@@ -1295,7 +1295,7 @@ export function OperatorEntryView({
 
                 {/* Machine Summary Badges in Card Footer (Collapsed View) */}
                 {!isExpanded && (
-                  <div className="px-3.5 pb-2.5 pt-0.5 flex items-center justify-between gap-2 flex-wrap text-xs bg-slate-50/50 dark:bg-slate-900/30 border-t border-slate-100 dark:border-slate-800">
+                  <div className="px-3.5 pb-2.5 pt-0.5 flex items-center justify-between gap-2 flex-wrap text-xs bg-slate-50/50 dark:bg-obsidian-900/30 border-t border-slate-100 dark:border-obsidian-700">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {splits.length > 0 ? (
                         splits.map((s, idx) => {
@@ -1321,13 +1321,13 @@ export function OperatorEntryView({
                       {/* Idle Badge (ZXQOPRIDLE) */}
                       {idleHours > 0 && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                          <PauseCircle size={11} className="text-amber-600" />
+                          <PauseCircle size={11} className="text-amber-600 dark:text-amber-400" />
                           <span>Idle (ZXQOPRIDLE): {idleHours}h</span>
                         </span>
                       )}
 
                       {splits.length === 0 && idleHours === 0 && (
-                        <span className="text-[10px] text-slate-400 font-medium">
+                        <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium">
                           No machine logged
                         </span>
                       )}
@@ -1345,12 +1345,12 @@ export function OperatorEntryView({
 
                 {/* ── Expanded Content: Multi-Vehicle Management & Machine Splits ── */}
                 {isExpanded && (
-                  <div className="px-3.5 pb-4 pt-3 border-t border-slate-100 dark:border-slate-700/80 space-y-3.5 bg-slate-50/60 dark:bg-slate-900/50">
+                  <div className="px-3.5 pb-4 pt-3 border-t border-slate-100 dark:border-obsidian-700/80 space-y-3.5 bg-slate-50/60 dark:bg-obsidian-900/50">
                     {/* Multi-Vehicle Allocation Section */}
-                    <div className="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-2xs space-y-3">
+                    <div className="p-3 rounded-2xl bg-white dark:bg-obsidian-850 border border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <Tractor size={14} className="text-blue-600" />
+                          <Tractor size={14} className="text-blue-600 dark:text-blue-400" />
                           <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
                             Assigned Vehicles / Machines
                           </h4>
@@ -1358,7 +1358,7 @@ export function OperatorEntryView({
                         <button
                           type="button"
                           onClick={() => handleAddEquipmentSplit(operator.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-bold transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:hover:bg-blue-500/25 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-bold transition-colors"
                         >
                           <Plus size={12} />
                           <span>Add Vehicle</span>
@@ -1369,7 +1369,7 @@ export function OperatorEntryView({
                       {splits.length === 0 ? (
                         <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs space-y-1">
                           <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-200 font-bold">
-                            <PauseCircle size={14} className="text-amber-600" />
+                            <PauseCircle size={14} className="text-amber-600 dark:text-amber-400" />
                             <span>100% Idle Shift ({shift}h)</span>
                           </div>
                           <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
@@ -1384,7 +1384,7 @@ export function OperatorEntryView({
                             return (
                               <div 
                                 key={split.id || sIdx}
-                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 flex flex-col gap-2 max-w-full"
+                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-900/70 border border-slate-200/80 dark:border-obsidian-700 flex flex-col gap-2 max-w-full"
                               >
                                 {/* Row 1: Equipment Select & Hours Input */}
                                 <div className="flex items-center gap-1.5 w-full min-w-0">
@@ -1396,7 +1396,7 @@ export function OperatorEntryView({
                                     placeholder="Search & choose vehicle..."
                                   />
 
-                                  <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
+                                  <div className="flex items-center gap-1 bg-white dark:bg-obsidian-850 px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 shrink-0">
                                     <input
                                       type="number"
                                       min="0"
@@ -1407,7 +1407,7 @@ export function OperatorEntryView({
                                       className="w-12 text-center text-xs font-bold text-slate-800 dark:text-slate-100 bg-transparent focus:outline-none"
                                       placeholder="0.0"
                                     />
-                                    <span className="text-[10px] text-slate-400 font-medium">hrs</span>
+                                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium">hrs</span>
                                   </div>
 
                                   <button
@@ -1436,7 +1436,7 @@ export function OperatorEntryView({
                       )}
 
                       {/* ── Auto-Balanced Idle Calculation Summary ── */}
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-xs flex-wrap gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-obsidian-700/80 flex items-center justify-between text-xs flex-wrap gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             Shift: <strong className="text-slate-800 dark:text-slate-200 font-mono">{formatHourWithClockText(shift)}</strong>
@@ -1449,7 +1449,7 @@ export function OperatorEntryView({
 
                         {idleHours > 0 ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100/70 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800">
-                            <PauseCircle size={11} className="text-amber-600" />
+                            <PauseCircle size={11} className="text-amber-600 dark:text-amber-400" />
                             <span>Auto-Idle (ZXQOPRIDLE): {formatHourWithClockText(idleHours)}</span>
                           </span>
                         ) : (
@@ -1462,7 +1462,7 @@ export function OperatorEntryView({
                     </div>
 
                     {/* ── Auto-save Status ── */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400 dark:text-slate-500">
+                    <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700/80 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400 dark:text-slate-500">
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
                           <Check size={13} className="text-emerald-500" />
@@ -1472,7 +1472,7 @@ export function OperatorEntryView({
                           <button
                             type="button"
                             onClick={() => handleRemoveOperator(operator.id)}
-                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                             title="Remove this operator from today's shift"
                           >
                             <Trash2 size={12} />

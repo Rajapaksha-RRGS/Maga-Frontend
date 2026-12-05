@@ -84,7 +84,7 @@ export default function UserForm({ user, onSave, onCancel, onDeactivate }: Props
         error={errors.role}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
         <div>
           {user && onDeactivate && (
             <Button

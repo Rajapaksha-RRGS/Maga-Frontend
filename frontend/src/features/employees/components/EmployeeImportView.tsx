@@ -138,7 +138,7 @@ export default function EmployeeImportView({
       return {
         type: 'IN_SITE' as const,
         label: 'in site',
-        badgeClass: 'text-slate-500 bg-slate-100 border-slate-200',
+        badgeClass: 'text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700',
         siteName: '',
       };
     }
@@ -147,14 +147,14 @@ export default function EmployeeImportView({
       return {
         type: 'AT_OTHER_SITE' as const,
         label: 'other site',
-        badgeClass: 'text-amber-800 bg-amber-50 border-amber-200',
+        badgeClass: 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
         siteName: crossStatus.currentSiteName || 'Another Project Site',
       };
     }
     return {
       type: 'AVAILABLE' as const,
       label: 'available',
-      badgeClass: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      badgeClass: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30',
       siteName: '',
     };
   };
@@ -321,37 +321,37 @@ export default function EmployeeImportView({
   const hasActiveFilters = filterTrade !== 'ALL' || filterBP !== 'ALL' || filterStatus !== 'ALL';
 
   return (
-    <div className="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden flex flex-col font-sans transition-colors animate-in fade-in duration-150">
+    <div className="bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-sm overflow-hidden flex flex-col font-sans transition-colors animate-in fade-in duration-150">
       {/* ── 1. Tab Bar (Clean Light) ────────────────────────────────────────── */}
       {transferSuccessMessage && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 flex items-center justify-between text-xs text-emerald-800 animate-in fade-in">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border-b border-emerald-200 dark:border-emerald-500/30 px-4 py-2 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 animate-in fade-in">
           <span className="flex items-center gap-2">
-            <CheckCircle2 size={14} className="text-emerald-600 flex-shrink-0" />
+            <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
             <span>{transferSuccessMessage}</span>
           </span>
-          <button onClick={() => setTransferSuccessMessage(null)} className="text-emerald-600 hover:text-emerald-900 font-bold ml-2">×</button>
+          <button onClick={() => setTransferSuccessMessage(null)} className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-900 font-bold ml-2">×</button>
         </div>
       )}
-      <div className="bg-slate-50/80 border-b border-slate-300 px-2 pt-1.5 flex items-center justify-between select-none">
+      <div className="bg-slate-50/80 dark:bg-obsidian-850/80 border-b border-slate-300 dark:border-obsidian-700 px-2 pt-1.5 flex items-center justify-between select-none">
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
           {/* Back button */}
           <button
             type="button"
             onClick={onBack}
             title="Back to Site Employees"
-            className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded transition-colors mr-1 cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 rounded transition-colors mr-1 cursor-pointer"
           >
             <ArrowLeft size={14} />
           </button>
 
           {/* Active Tab: Corporate Personnel Directory */}
-          <div className="bg-white text-slate-800 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 flex items-center gap-2 rounded-t-md shadow-xs">
-            <HardHat size={13} className="text-blue-600" />
+          <div className="bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 font-semibold text-xs px-3 py-1.5 border-t-2 border-t-blue-600 border-x border-slate-300 dark:border-obsidian-700 flex items-center gap-2 rounded-t-md shadow-xs">
+            <HardHat size={13} className="text-blue-600 dark:text-blue-400" />
             <span>Corporate Personnel Directory</span>
             <button
               type="button"
               onClick={onBack}
-              className="text-slate-400 hover:text-slate-700 rounded p-0.5 transition-colors cursor-pointer"
+              className="text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 rounded p-0.5 transition-colors cursor-pointer"
               title="Close Employees tab"
             >
               <X size={12} />
@@ -360,12 +360,12 @@ export default function EmployeeImportView({
         </div>
 
         {/* Right Exit View Button */}
-        <div className="flex items-center gap-1 text-slate-500 pb-1">
+        <div className="flex items-center gap-1 text-slate-500 dark:text-zinc-400 pb-1">
           <button
             type="button"
             onClick={onBack}
             title="Close ERP view"
-            className="text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded hover:bg-slate-200/60 border border-slate-300 bg-white transition-colors mr-1 cursor-pointer font-medium"
+            className="text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 px-2.5 py-1 rounded hover:bg-slate-200/60 dark:hover:bg-obsidian-800 border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 transition-colors mr-1 cursor-pointer font-medium"
           >
             Exit view
           </button>
@@ -373,16 +373,16 @@ export default function EmployeeImportView({
       </div>
 
       {/* ── 2. Control Toolbar ─────────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="bg-white dark:bg-obsidian-900 border-b border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Refresh button */}
           <button
             type="button"
             onClick={handleRefresh}
             title="Refresh ERP Records"
-            className="w-7 h-7 rounded border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-100 active:scale-95 shadow-xs transition-all cursor-pointer"
+            className="w-7 h-7 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-obsidian-800 active:scale-95 shadow-xs transition-all cursor-pointer"
           >
-            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600' : ''} />
+            <RotateCw size={13} className={isRefreshing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
           </button>
 
           {/* Quick Operators Only Toggle */}
@@ -394,8 +394,8 @@ export default function EmployeeImportView({
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium transition-colors cursor-pointer shadow-xs ${
               filterTrade === 'OPERATORS_ALL'
-                ? 'bg-amber-50 border-amber-300 text-amber-900 ring-1 ring-amber-400 font-semibold'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 ring-1 ring-amber-400 font-semibold'
+                : 'border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
             }`}
           >
             <span>🚜 Operators ({catalog.filter(c => c.isOperator || ['operator', 'driver'].some(t => (c.tradeGroup || '').toLowerCase().includes(t))).length})</span>
@@ -406,20 +406,20 @@ export default function EmployeeImportView({
             <button
               type="button"
               onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors cursor-pointer shadow-xs"
             >
-              <SlidersHorizontal size={12} className="text-slate-500" />
+              <SlidersHorizontal size={12} className="text-slate-500 dark:text-zinc-400" />
               <span>Filters</span>
-              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200">
+              <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-1.5 py-0.2 rounded text-[11px] font-normal capitalize border border-slate-200 dark:border-obsidian-700">
                 {hasActiveFilters ? 'Active' : 'None'}
               </span>
             </button>
 
             {/* Filter Dropdown Popover */}
             {showFilterDropdown && (
-              <div className="absolute left-0 mt-1 w-64 bg-white border border-slate-300 rounded-lg shadow-lg z-30 p-2.5 space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+              <div className="absolute left-0 mt-1 w-64 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg shadow-lg z-30 p-2.5 space-y-2">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-obsidian-700 pb-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">
                     Employee Filters
                   </span>
                   {hasActiveFilters && (
@@ -431,7 +431,7 @@ export default function EmployeeImportView({
                         setFilterStatus('ALL');
                         setCurrentPage(1);
                       }}
-                      className="text-[10px] text-blue-600 hover:text-blue-800 font-medium"
+                      className="text-[10px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-medium"
                     >
                       Reset All
                     </button>
@@ -440,14 +440,14 @@ export default function EmployeeImportView({
 
                 {/* Status filter */}
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-slate-600">Status</label>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">Status</label>
                   <select
                     value={filterStatus}
                     onChange={(e) => {
                       setFilterStatus(e.target.value as any);
                       setCurrentPage(1);
                     }}
-                    className="w-full text-xs rounded border border-slate-300 bg-white px-2 py-1 text-slate-700 outline-none focus:border-blue-500"
+                    className="w-full text-xs rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 px-2 py-1 text-slate-700 dark:text-zinc-200 outline-none focus:border-blue-500"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="AVAILABLE">Available (Central Pool)</option>
@@ -458,14 +458,14 @@ export default function EmployeeImportView({
 
                 {/* Trade Group filter */}
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-slate-600">Trade Group</label>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">Trade Group</label>
                   <select
                     value={filterTrade}
                     onChange={(e) => {
                       setFilterTrade(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="w-full text-xs rounded border border-slate-300 bg-white px-2 py-1 text-slate-700 outline-none focus:border-blue-500"
+                    className="w-full text-xs rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 px-2 py-1 text-slate-700 dark:text-zinc-200 outline-none focus:border-blue-500"
                   >
                     <option value="ALL">All Trades ({tradeGroups.length})</option>
                     <option value="OPERATORS_ALL">🚜 All Operators & Drivers (14)</option>
@@ -477,14 +477,14 @@ export default function EmployeeImportView({
 
                 {/* Partner filter */}
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-slate-600">Business Partner</label>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">Business Partner</label>
                   <select
                     value={filterBP}
                     onChange={(e) => {
                       setFilterBP(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="w-full text-xs rounded border border-slate-300 bg-white px-2 py-1 text-slate-700 outline-none focus:border-blue-500"
+                    className="w-full text-xs rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 px-2 py-1 text-slate-700 dark:text-zinc-200 outline-none focus:border-blue-500"
                   >
                     <option value="ALL">All Partners ({businessPartners.length})</option>
                     {businessPartners.map((bp) => (
@@ -498,7 +498,7 @@ export default function EmployeeImportView({
 
           {/* Quick Search */}
           <div className="relative">
-            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none" />
             <input
               type="text"
               value={globalSearch}
@@ -507,22 +507,22 @@ export default function EmployeeImportView({
                 setCurrentPage(1);
               }}
               placeholder="Search employee, trade, NIC..."
-              className="pl-7 pr-2.5 py-1 text-xs rounded border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 w-52 transition-all shadow-xs"
+              className="pl-7 pr-2.5 py-1 text-xs rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 w-52 transition-all shadow-xs"
             />
           </div>
 
           {/* Fields Pill */}
-          <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium shadow-xs">
+          <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium shadow-xs">
             <span>Fields</span>
-            <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded text-[11px] font-normal border border-slate-200">
+            <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 px-1.5 py-0.2 rounded text-[11px] font-normal border border-slate-200 dark:border-obsidian-700">
               All 7
             </span>
           </div>
 
           {/* Showing Count Badge */}
-          <div className="flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium shadow-xs">
+          <div className="flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200 font-medium shadow-xs">
             <span>Showing</span>
-            <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-normal tabular-nums border border-slate-200">
+            <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-1.5 py-0.2 rounded text-[11px] font-normal tabular-nums border border-slate-200 dark:border-obsidian-700">
               {filteredCatalog.length} of {catalog.length}
             </span>
           </div>
@@ -531,7 +531,7 @@ export default function EmployeeImportView({
         {/* Right Action: Button ("Add record" / "Import Selected") */}
         <div className="flex items-center gap-2">
           {selectedCodes.size > 0 && (
-            <span className="text-xs text-blue-700 font-semibold">
+            <span className="text-xs text-blue-700 dark:text-blue-400 font-semibold">
               {selectedCodes.size} selected
             </span>
           )}
@@ -545,7 +545,7 @@ export default function EmployeeImportView({
               'px-3.5 py-1.5 rounded font-medium text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer',
               selectedCodes.size > 0
                 ? 'bg-slate-800 hover:bg-slate-900 text-white active:scale-98'
-                : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                : 'bg-slate-100 dark:bg-obsidian-800 text-slate-400 dark:text-zinc-400 border border-slate-200 dark:border-obsidian-700 cursor-not-allowed'
             ].join(' ')}
           >
             {isSubmitting ? (
@@ -568,110 +568,110 @@ export default function EmployeeImportView({
       </div>
 
       {/* ── 3. White Data Grid Table with Crisp Visible Borders ───────────────── */}
-      <div className="overflow-x-auto scrollbar-none flex-1 max-h-[calc(100vh-280px)] min-h-[380px] bg-white">
-        <table className="w-full border-collapse text-left text-xs bg-white">
+      <div className="overflow-x-auto scrollbar-none flex-1 max-h-[calc(100vh-280px)] min-h-[380px] bg-white dark:bg-obsidian-900">
+        <table className="w-full border-collapse text-left text-xs bg-white dark:bg-obsidian-900">
           <thead>
-            <tr className="bg-slate-50 text-slate-800 border-b-2 border-slate-300 select-none sticky top-0 z-10 shadow-xs">
+            <tr className="bg-slate-50 dark:bg-obsidian-850 text-slate-800 dark:text-zinc-100 border-b-2 border-slate-300 dark:border-obsidian-700 select-none sticky top-0 z-10 shadow-xs">
               {/* Checkbox column */}
-              <th className="w-10 px-2.5 py-2.5 border-r border-slate-300 text-center font-normal bg-slate-50">
+              <th className="w-10 px-2.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 text-center font-normal bg-slate-50 dark:bg-obsidian-850">
                 <input
                   type="checkbox"
                   checked={allPageSelectableChecked}
                   onChange={toggleSelectAll}
                   aria-label="Select all rows"
-                  className="rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                  className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-1 focus:ring-blue-500 cursor-pointer"
                 />
               </th>
 
               {/* Code */}
               <th
                 onClick={() => handleSort('employeeCode')}
-                className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[110px] bg-slate-50 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[110px] bg-slate-50 dark:bg-obsidian-850 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-obsidian-800 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">Employee Code</span>
-                  <ArrowUpDown size={11} className={sortField === 'employeeCode' ? 'text-blue-600' : 'text-slate-400'} />
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">Employee Code</span>
+                  <ArrowUpDown size={11} className={sortField === 'employeeCode' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-zinc-400'} />
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* Employee Name */}
               <th
                 onClick={() => handleSort('callingName')}
-                className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[220px] bg-slate-50 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[220px] bg-slate-50 dark:bg-obsidian-850 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-obsidian-800 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">Calling Name</span>
-                  <ArrowUpDown size={11} className={sortField === 'callingName' ? 'text-blue-600' : 'text-slate-400'} />
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">Calling Name</span>
+                  <ArrowUpDown size={11} className={sortField === 'callingName' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-zinc-400'} />
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* Trade Group */}
               <th
                 onClick={() => handleSort('tradeGroup')}
-                className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[150px] bg-slate-50 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[150px] bg-slate-50 dark:bg-obsidian-850 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-obsidian-800 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">Trade Group</span>
-                  <ArrowUpDown size={11} className={sortField === 'tradeGroup' ? 'text-blue-600' : 'text-slate-400'} />
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">Trade Group</span>
+                  <ArrowUpDown size={11} className={sortField === 'tradeGroup' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-zinc-400'} />
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* NIC & EPF */}
-              <th className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[140px] bg-slate-50">
+              <th className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[140px] bg-slate-50 dark:bg-obsidian-850">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">NIC & EPF</span>
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A?</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">NIC & EPF</span>
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A?</span>
                 </div>
               </th>
 
               {/* BP Code */}
-              <th className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[100px] bg-slate-50">
+              <th className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[100px] bg-slate-50 dark:bg-obsidian-850">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">BP Code</span>
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">BP Code</span>
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* Business Partner */}
-              <th className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[190px] bg-slate-50">
+              <th className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[190px] bg-slate-50 dark:bg-obsidian-850">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">Business Partner</span>
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">Business Partner</span>
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* Status */}
-              <th className="px-3.5 py-2.5 border-r border-slate-300 font-semibold whitespace-nowrap min-w-[100px] bg-slate-50">
+              <th className="px-3.5 py-2.5 border-r border-slate-300 dark:border-obsidian-700 font-semibold whitespace-nowrap min-w-[100px] bg-slate-50 dark:bg-obsidian-850">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-800 font-semibold">Status</span>
-                  <span className="text-slate-400 font-mono text-[11px] font-normal">A</span>
+                  <span className="text-slate-800 dark:text-zinc-100 font-semibold">Status</span>
+                  <span className="text-slate-400 dark:text-zinc-400 font-mono text-[11px] font-normal">A</span>
                 </div>
               </th>
 
               {/* Action */}
-              <th className="px-3 py-2.5 font-semibold whitespace-nowrap min-w-[110px] text-right bg-slate-50">
-                <span className="text-slate-600">Action</span>
+              <th className="px-3 py-2.5 font-semibold whitespace-nowrap min-w-[110px] text-right bg-slate-50 dark:bg-obsidian-850">
+                <span className="text-slate-600 dark:text-zinc-300">Action</span>
               </th>
             </tr>
           </thead>
 
           {/* Table Body (Clean White with distinct cell borders) */}
-          <tbody className="divide-y divide-slate-200 bg-white">
+          <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700 bg-white dark:bg-obsidian-900">
             {isLoadingCatalog ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-400 text-xs bg-white">
+                <td colSpan={9} className="py-12 text-center text-slate-400 dark:text-zinc-400 text-xs bg-white dark:bg-obsidian-900">
                   <div className="flex items-center justify-center gap-2">
-                    <Loader2 size={16} className="animate-spin text-blue-600" />
+                    <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-400" />
                     <span>Loading corporate employee catalog...</span>
                   </div>
                 </td>
               </tr>
             ) : paginatedCatalog.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-400 text-xs bg-white">
+                <td colSpan={9} className="py-12 text-center text-slate-400 dark:text-zinc-400 text-xs bg-white dark:bg-obsidian-900">
                   {globalSearch.trim()
                     ? `No employees found matching "${globalSearch}".`
                     : 'No corporate employees found in master catalog.'}
@@ -692,17 +692,17 @@ export default function EmployeeImportView({
                       if (!isExisting) toggleSelectRow(item.employeeCode);
                     }}
                     className={[
-                      'transition-colors border-b border-slate-200',
+                      'transition-colors border-b border-slate-200 dark:border-obsidian-700',
                       isExisting
-                        ? 'bg-slate-50 text-slate-400 cursor-default'
+                        ? 'bg-slate-50 dark:bg-obsidian-850 text-slate-400 dark:text-zinc-400 cursor-default'
                         : isChecked
-                        ? 'bg-blue-50/70 hover:bg-blue-100/60 cursor-pointer'
-                        : 'bg-white hover:bg-blue-50/40 cursor-pointer'
+                        ? 'bg-blue-50/70 dark:bg-blue-500/10 hover:bg-blue-100/60 dark:hover:bg-blue-500/25 cursor-pointer'
+                        : 'bg-white dark:bg-obsidian-900 hover:bg-blue-50/40 dark:hover:bg-blue-500/15 cursor-pointer'
                     ].join(' ')}
                   >
                     {/* Checkbox column */}
                     <td
-                      className="px-2.5 py-2 text-center border-r border-slate-200"
+                      className="px-2.5 py-2 text-center border-r border-slate-200 dark:border-obsidian-700"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <input
@@ -711,35 +711,35 @@ export default function EmployeeImportView({
                         checked={isChecked}
                         onChange={() => toggleSelectRow(item.employeeCode)}
                         aria-label={`Select ${item.employeeCode}`}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-40"
+                        className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-40"
                       />
                     </td>
 
                     {/* Code (Monospace font) */}
-                    <td className="px-3.5 py-2 font-mono text-xs text-slate-900 font-semibold border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3.5 py-2 font-mono text-xs text-slate-900 dark:text-zinc-50 font-semibold border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       {item.employeeCode}
                     </td>
 
                     {/* Name */}
-                    <td className="px-3.5 py-2 border-r border-slate-200">
+                    <td className="px-3.5 py-2 border-r border-slate-200 dark:border-obsidian-700">
                       <div className="flex flex-col">
-                        <span className="font-semibold text-slate-800 leading-tight">
+                        <span className="font-semibold text-slate-800 dark:text-zinc-100 leading-tight">
                           {item.callingName}
                         </span>
-                        <span className="text-[11px] text-slate-500 leading-tight truncate max-w-[210px] mt-0.5">
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400 leading-tight truncate max-w-[210px] mt-0.5">
                           {item.fullName}
                         </span>
                       </div>
                     </td>
 
                     {/* Trade Group */}
-                    <td className="px-3.5 py-2 border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3.5 py-2 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <span className="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded text-[11px] font-medium text-slate-700">
+                        <span className="bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.2 rounded text-[11px] font-medium text-slate-700 dark:text-zinc-200">
                           {item.tradeGroup}
                         </span>
                         {(item.isOperator || ['operator', 'driver'].some(t => (item.tradeGroup || '').toLowerCase().includes(t))) && (
-                          <span className="bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold px-1.5 py-0.2 rounded">
+                          <span className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-semibold px-1.5 py-0.2 rounded">
                             Operator
                           </span>
                         )}
@@ -747,18 +747,18 @@ export default function EmployeeImportView({
                     </td>
 
                     {/* NIC & EPF */}
-                    <td className="px-3.5 py-2 font-mono text-xs border-r border-slate-200 whitespace-nowrap">
-                      <div className="text-slate-700 font-medium">{item.nicNo}</div>
-                      {item.epfNo && <div className="text-[10px] text-slate-400 font-sans">EPF: {item.epfNo}</div>}
+                    <td className="px-3.5 py-2 font-mono text-xs border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
+                      <div className="text-slate-700 dark:text-zinc-200 font-medium">{item.nicNo}</div>
+                      {item.epfNo && <div className="text-[10px] text-slate-400 dark:text-zinc-400 font-sans">EPF: {item.epfNo}</div>}
                     </td>
 
                     {/* BP Code */}
-                    <td className="px-3.5 py-2 font-mono text-xs text-slate-700 font-medium border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3.5 py-2 font-mono text-xs text-slate-700 dark:text-zinc-200 font-medium border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       {bpCode}
                     </td>
 
                     {/* Business Partner */}
-                    <td className="px-3.5 py-2 text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3.5 py-2 text-slate-700 dark:text-zinc-200 border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       <span
                         className="truncate max-w-[190px] block"
                         title={item.businessPartner || item.businessPartnerName || (item.employeeType === 'internal' ? 'Mäga Engineering (Internal)' : '—')}
@@ -768,7 +768,7 @@ export default function EmployeeImportView({
                     </td>
 
                     {/* Status */}
-                    <td className="px-3.5 py-2 font-mono text-xs border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3.5 py-2 font-mono text-xs border-r border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                       <span className={['font-medium border px-1.5 py-0.5 rounded text-[11px]', statusInfo.badgeClass].join(' ')}>
                         {statusInfo.label}
                       </span>
@@ -777,7 +777,7 @@ export default function EmployeeImportView({
                     {/* Action column */}
                     <td className="px-3 py-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       {isExisting ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
                           <Check size={11} /> In Site
                         </span>
                       ) : isAtOtherSite ? (
@@ -785,7 +785,7 @@ export default function EmployeeImportView({
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleSingleImport(item)}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-amber-600 text-amber-700 bg-amber-50/50 hover:bg-amber-100/70 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-amber-600 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-500/10 hover:bg-amber-100/70 dark:hover:bg-amber-500/25 transition-colors cursor-pointer"
                         >
                           Transfer
                         </button>
@@ -794,7 +794,7 @@ export default function EmployeeImportView({
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleSingleImport(item)}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-blue-600 text-blue-700 bg-white hover:bg-blue-50 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-obsidian-900 hover:bg-blue-50 dark:hover:bg-blue-500/15 transition-colors cursor-pointer"
                         >
                           + Add
                         </button>
@@ -809,26 +809,26 @@ export default function EmployeeImportView({
       </div>
 
       {/* ── 4. Clean Light Footer Bar ─────────────────────────────────────────── */}
-      <div className="bg-slate-50 border-t border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-600">
+      <div className="bg-slate-50 dark:bg-obsidian-850 border-t border-slate-300 dark:border-obsidian-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-600 dark:text-zinc-300">
         <div className="flex items-center gap-2">
-          <span>Total records: <strong className="text-slate-800 font-mono">{catalog.length}</strong></span>
+          <span>Total records: <strong className="text-slate-800 dark:text-zinc-100 font-mono">{catalog.length}</strong></span>
           <span>•</span>
-          <span>In Site: <strong className="text-slate-800 font-mono">{existingCodes.size}</strong></span>
+          <span>In Site: <strong className="text-slate-800 dark:text-zinc-100 font-mono">{existingCodes.size}</strong></span>
           <span>•</span>
-          <span>Matching: <strong className="text-slate-800 font-mono">{totalItems}</strong></span>
+          <span>Matching: <strong className="text-slate-800 dark:text-zinc-100 font-mono">{totalItems}</strong></span>
         </div>
 
         {/* Pagination controls in footer */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1">
-            <span className="text-slate-500">Rows:</span>
+            <span className="text-slate-500 dark:text-zinc-400">Rows:</span>
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="text-xs bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 outline-none"
+              className="text-xs bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded px-1.5 py-0.5 text-slate-700 dark:text-zinc-200 outline-none"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -842,7 +842,7 @@ export default function EmployeeImportView({
               type="button"
               onClick={() => setCurrentPage(1)}
               disabled={safeCurrentPage <= 1}
-              className="p-1 rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed"
               title="First Page"
             >
               <ChevronsLeft size={13} />
@@ -851,13 +851,13 @@ export default function EmployeeImportView({
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={safeCurrentPage <= 1}
-              className="p-1 rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed"
               title="Previous Page"
             >
               <ChevronLeft size={13} />
             </button>
 
-            <span className="px-2 py-0.5 text-slate-700 font-mono font-medium">
+            <span className="px-2 py-0.5 text-slate-700 dark:text-zinc-200 font-mono font-medium">
               {safeCurrentPage} / {totalPages}
             </span>
 
@@ -865,7 +865,7 @@ export default function EmployeeImportView({
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={safeCurrentPage >= totalPages}
-              className="p-1 rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed"
               title="Next Page"
             >
               <ChevronRight size={13} />
@@ -874,7 +874,7 @@ export default function EmployeeImportView({
               type="button"
               onClick={() => setCurrentPage(totalPages)}
               disabled={safeCurrentPage >= totalPages}
-              className="p-1 rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="p-1 rounded border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-40 disabled:cursor-not-allowed"
               title="Last Page"
             >
               <ChevronsRight size={13} />
@@ -884,7 +884,7 @@ export default function EmployeeImportView({
           <button
             type="button"
             onClick={onBack}
-            className="text-xs text-slate-600 hover:text-slate-900 font-medium underline-offset-2 hover:underline cursor-pointer ml-2"
+            className="text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 font-medium underline-offset-2 hover:underline cursor-pointer ml-2"
           >
             ← Return to Site Employees
           </button>
@@ -894,43 +894,43 @@ export default function EmployeeImportView({
       {/* ── 2-Way Handshake Site Transfer Request Modal ── */}
       {transferTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-300 space-y-4">
-            <div className="flex items-center gap-3 text-amber-600">
-              <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center">
+          <div className="bg-white dark:bg-obsidian-900 rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-300 dark:border-obsidian-700 space-y-4">
+            <div className="flex items-center gap-3 text-amber-600 dark:text-amber-400">
+              <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center">
                 <AlertTriangle size={18} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Request Employee Transfer</h3>
-                <p className="text-[11px] text-slate-500">2-Way Inter-Site Handshake Approval</p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">Request Employee Transfer</h3>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400">2-Way Inter-Site Handshake Approval</p>
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2 text-xs">
-              <p className="text-slate-800">
+            <div className="p-3 bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg space-y-2 text-xs">
+              <p className="text-slate-800 dark:text-zinc-100">
                 Employee <span className="font-bold">{transferTarget.item.callingName}</span> (
                 <span className="font-mono font-medium">{transferTarget.item.employeeCode}</span>) is currently stationed at:
               </p>
-              <p className="font-semibold text-amber-900 bg-white px-2.5 py-1.5 rounded border border-amber-200 flex items-center gap-1.5">
-                <Building2 size={13} className="text-amber-600 flex-shrink-0" />
+              <p className="font-semibold text-amber-900 dark:text-amber-200 bg-white dark:bg-obsidian-900 px-2.5 py-1.5 rounded border border-amber-200 dark:border-amber-500/30 flex items-center gap-1.5">
+                <Building2 size={13} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
                 <span>{transferTarget.currentSiteName}</span>
               </p>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 mb-1">
                   Required From Date (අවශ්‍ය දිනය):
                 </label>
                 <input
                   type="date"
                   value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
-                  className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-1 focus:ring-blue-600 bg-white"
+                  className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-1 focus:ring-blue-600 bg-white dark:bg-obsidian-900"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 mb-1">
                   Justification / Remarks (හේතුව):
                 </label>
                 <input
@@ -938,21 +938,21 @@ export default function EmployeeImportView({
                   placeholder="e.g. Needed for urgent casting works"
                   value={transferRemarks}
                   onChange={(e) => setTransferRemarks(e.target.value)}
-                  className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-1 focus:ring-blue-600 bg-white"
+                  className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-obsidian-700 focus:outline-hidden focus:ring-1 focus:ring-blue-600 bg-white dark:bg-obsidian-900"
                 />
               </div>
 
-              <p className="text-[11px] text-slate-500 italic">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 italic">
                 * Releasing project admin will review and release this employee before they are enrolled into your site active roster.
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-obsidian-700">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setTransferTarget(null)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors cursor-pointer"
               >
                 Cancel
               </button>

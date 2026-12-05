@@ -17,7 +17,7 @@ const userColumns: Column<User>[]=[
     {
         header: 'Role',
         accessor: 'role',
-        render: (user:User) => <span className="px-2 py-1 bg-blue-100 text-blue-600 rounded font-semibold">{user.role}</span>        
+        render: (user:User) => <span className="px-2 py-1 bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 rounded font-semibold">{user.role}</span>        
     },
 ];
 

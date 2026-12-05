@@ -88,8 +88,8 @@ export default function TenantsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2">
-            <Building2 size={20} className="text-blue-700" />
-            <h1 className="text-base font-medium text-slate-800">
+            <Building2 size={20} className="text-blue-700 dark:text-blue-400" />
+            <h1 className="text-base font-medium text-slate-800 dark:text-zinc-100">
               Projects & Site Admins
             </h1>
           </div>
@@ -108,22 +108,22 @@ export default function TenantsPage() {
 
       {/* ── Temporary Password Notification Banner ─────────────── */}
       {tempPasswordResult && (
-        <div className="flex items-start sm:items-center gap-3 bg-green-50 border border-green-200 rounded-lg px-4 py-3 mb-5">
-          <CheckCircle2 size={20} className="text-green-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+        <div className="flex items-start sm:items-center gap-3 bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/30 rounded-lg px-4 py-3 mb-5">
+          <CheckCircle2 size={20} className="text-green-600 dark:text-emerald-400 flex-shrink-0 mt-0.5 sm:mt-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-green-900">
+            <p className="text-sm font-medium text-green-900 dark:text-emerald-200">
               Initial credentials generated for {tempPasswordResult.name}:
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               {tempPasswordResult.username && (
-                <span className="text-xs font-mono text-slate-700 bg-white/80 px-2 py-0.5 rounded border border-green-200">
+                <span className="text-xs font-mono text-slate-700 dark:text-zinc-200 bg-white/80 dark:bg-obsidian-900/80 px-2 py-0.5 rounded border border-green-200 dark:border-emerald-500/30">
                   User: <strong>{tempPasswordResult.username}</strong>
                 </span>
               )}
-              <span className="text-xs font-mono text-green-800 bg-white/80 px-2 py-0.5 rounded border border-green-200 font-medium">
+              <span className="text-xs font-mono text-green-800 dark:text-emerald-300 bg-white/80 dark:bg-obsidian-900/80 px-2 py-0.5 rounded border border-green-200 dark:border-emerald-500/30 font-medium">
                 Pass: <strong>{tempPasswordResult.password}</strong>
               </span>
-              <span className="text-[11px] text-green-700">
+              <span className="text-[11px] text-green-700 dark:text-emerald-400">
                 (Copy and share securely with the organization admin)
               </span>
             </div>
@@ -132,11 +132,11 @@ export default function TenantsPage() {
             <button
               onClick={handleCopyPassword}
               title="Copy password to clipboard"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-green-300 text-xs font-medium text-green-700 hover:bg-green-100 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 min-h-[36px]"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-obsidian-900 border border-green-300 dark:border-emerald-500/40 text-xs font-medium text-green-700 dark:text-emerald-400 hover:bg-green-100 dark:hover:bg-emerald-500/25 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 min-h-[36px]"
             >
               {copied ? (
                 <>
-                  <CheckCircle2 size={14} className="text-green-600" />
+                  <CheckCircle2 size={14} className="text-green-600 dark:text-emerald-400" />
                   <span>Copied!</span>
                 </>
               ) : (
@@ -148,7 +148,7 @@ export default function TenantsPage() {
             </button>
             <button
               onClick={clearTempPassword}
-              className="text-xs text-green-700 hover:text-green-900 hover:underline px-1 py-1"
+              className="text-xs text-green-700 dark:text-emerald-400 hover:text-green-900 hover:underline px-1 py-1"
             >
               Dismiss
             </button>
@@ -158,7 +158,7 @@ export default function TenantsPage() {
 
       {/* ── Error Banner ────────────────────────────────────────── */}
       {error && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-5 text-sm text-amber-800">
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg px-4 py-3 mb-5 text-sm text-amber-800 dark:text-amber-300">
           {error}
         </div>
       )}
@@ -177,15 +177,15 @@ export default function TenantsPage() {
         </div>
 
         {/* Status Filter Buttons */}
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 self-start sm:self-auto">
+        <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 p-1 self-start sm:self-auto">
           {(['all', 'active', 'suspended'] as const).map((filterKey) => (
             <button
               key={filterKey}
               onClick={() => setStatusFilter(filterKey)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors min-h-[32px] ${
                 statusFilter === filterKey
-                  ? 'bg-blue-50 text-blue-700 font-semibold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 font-semibold'
+                  : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
               }`}
             >
               {filterKey}
@@ -196,7 +196,7 @@ export default function TenantsPage() {
 
       {/* ── Data Views (Table for desktop, Cards for mobile) ───── */}
       {isLoading ? (
-        <div className="py-16 text-center text-slate-400 text-sm">
+        <div className="py-16 text-center text-slate-400 dark:text-zinc-400 text-sm">
           Loading project records…
         </div>
       ) : filtered.length === 0 ? (

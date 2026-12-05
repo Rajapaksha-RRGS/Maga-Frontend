@@ -22,17 +22,17 @@ function formatDate(y: number, m: number, d: number): string {
 }
 
 const BADGE_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  'dt-normal':      { bg: 'bg-slate-100',   text: 'text-slate-600',   border: 'border-slate-200/80' },
-  'normal':         { bg: 'bg-slate-100',   text: 'text-slate-600',   border: 'border-slate-200/80' },
-  'dt-saturday':    { bg: 'bg-blue-50',     text: 'text-blue-700',    border: 'border-blue-200' },
-  'saturday':       { bg: 'bg-blue-50',     text: 'text-blue-700',    border: 'border-blue-200' },
-  'dt-sunday':      { bg: 'bg-emerald-50',  text: 'text-emerald-700', border: 'border-emerald-200' },
-  'sunday':         { bg: 'bg-emerald-50',  text: 'text-emerald-700', border: 'border-emerald-200' },
-  'dt-shutdown':    { bg: 'bg-rose-50',     text: 'text-rose-700',    border: 'border-rose-200' },
-  'shutdown':       { bg: 'bg-rose-50',     text: 'text-rose-700',    border: 'border-rose-200' },
-  'dt-holiday':     { bg: 'bg-amber-50',    text: 'text-amber-700',   border: 'border-amber-200' },
-  'public_holiday': { bg: 'bg-amber-50',    text: 'text-amber-700',   border: 'border-amber-200' },
-  'dt-poya':        { bg: 'bg-amber-50',    text: 'text-amber-700',   border: 'border-amber-200' },
+  'dt-normal':      { bg: 'bg-slate-100 dark:bg-obsidian-800',   text: 'text-slate-600 dark:text-zinc-300',   border: 'border-slate-200/80 dark:border-obsidian-700' },
+  'normal':         { bg: 'bg-slate-100 dark:bg-obsidian-800',   text: 'text-slate-600 dark:text-zinc-300',   border: 'border-slate-200/80 dark:border-obsidian-700' },
+  'dt-saturday':    { bg: 'bg-blue-50 dark:bg-blue-500/10',     text: 'text-blue-700 dark:text-blue-400',    border: 'border-blue-200 dark:border-blue-500/30' },
+  'saturday':       { bg: 'bg-blue-50 dark:bg-blue-500/10',     text: 'text-blue-700 dark:text-blue-400',    border: 'border-blue-200 dark:border-blue-500/30' },
+  'dt-sunday':      { bg: 'bg-emerald-50 dark:bg-emerald-500/10',  text: 'text-emerald-700 dark:text-emerald-400', border: 'border-emerald-200 dark:border-emerald-500/30' },
+  'sunday':         { bg: 'bg-emerald-50 dark:bg-emerald-500/10',  text: 'text-emerald-700 dark:text-emerald-400', border: 'border-emerald-200 dark:border-emerald-500/30' },
+  'dt-shutdown':    { bg: 'bg-rose-50 dark:bg-rose-500/10',     text: 'text-rose-700 dark:text-rose-400',    border: 'border-rose-200 dark:border-rose-500/30' },
+  'shutdown':       { bg: 'bg-rose-50 dark:bg-rose-500/10',     text: 'text-rose-700 dark:text-rose-400',    border: 'border-rose-200 dark:border-rose-500/30' },
+  'dt-holiday':     { bg: 'bg-amber-50 dark:bg-amber-500/10',    text: 'text-amber-700 dark:text-amber-400',   border: 'border-amber-200 dark:border-amber-500/30' },
+  'public_holiday': { bg: 'bg-amber-50 dark:bg-amber-500/10',    text: 'text-amber-700 dark:text-amber-400',   border: 'border-amber-200 dark:border-amber-500/30' },
+  'dt-poya':        { bg: 'bg-amber-50 dark:bg-amber-500/10',    text: 'text-amber-700 dark:text-amber-400',   border: 'border-amber-200 dark:border-amber-500/30' },
 };
 
 export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, onSetDayType }: Props) {
@@ -102,15 +102,15 @@ export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, on
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-visible">
+    <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-sm overflow-visible">
       {/* Weekday headers */}
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 rounded-t-xl">
+      <div className="grid grid-cols-7 border-b border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850/80 rounded-t-xl">
         {WEEKDAYS.map((w, index) => (
           <div
             key={w}
             className={[
               'px-2 py-3 text-center text-xs font-semibold uppercase tracking-wider',
-              index === 0 ? 'text-emerald-700' : index === 6 ? 'text-blue-700' : 'text-slate-600',
+              index === 0 ? 'text-emerald-700 dark:text-emerald-400' : index === 6 ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-zinc-300',
             ].join(' ')}
           >
             {w}
@@ -119,10 +119,10 @@ export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, on
       </div>
 
       {/* Day cells */}
-      <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+      <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-obsidian-700">
         {cells.map((day, idx) => {
           if (day === null) {
-            return <div key={`blank-${idx}`} className="min-h-[85px] bg-slate-50/40" />;
+            return <div key={`blank-${idx}`} className="min-h-[85px] bg-slate-50/40 dark:bg-obsidian-850/40" />;
           }
 
           const dateStr = formatDate(year, month, day);
@@ -136,7 +136,7 @@ export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, on
               key={day}
               className={[
                 'relative min-h-[85px] p-2 cursor-pointer transition-all duration-150 flex flex-col justify-between group',
-                isToday ? 'bg-blue-50/30 ring-1 ring-inset ring-blue-400' : 'hover:bg-slate-50/80 bg-white',
+                isToday ? 'bg-blue-50/30 dark:bg-blue-500/10 ring-1 ring-inset ring-blue-400' : 'hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 bg-white dark:bg-obsidian-900',
               ].join(' ')}
               onClick={() => handleDateClick(day)}
             >
@@ -145,13 +145,13 @@ export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, on
                 <span
                   className={[
                     'text-sm font-semibold inline-flex items-center justify-center w-6 h-6 rounded-full',
-                    isToday ? 'bg-blue-600 text-white font-bold' : 'text-slate-800',
+                    isToday ? 'bg-blue-600 text-white font-bold' : 'text-slate-800 dark:text-zinc-100',
                   ].join(' ')}
                 >
                   {day}
                 </span>
                 {isToday && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100/60 px-1.5 py-0.2 rounded">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-500/20 px-1.5 py-0.2 rounded">
                     Today
                   </span>
                 )}
@@ -172,7 +172,7 @@ export default function MonthGrid({ year, month, getDayTypeForDate, dayTypes, on
                     <span className="truncate">{dt.name}</span>
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-300 italic group-hover:text-slate-400">Click to set</span>
+                  <span className="text-xs text-slate-300 dark:text-zinc-600 italic group-hover:text-slate-400">Click to set</span>
                 )}
               </div>
 

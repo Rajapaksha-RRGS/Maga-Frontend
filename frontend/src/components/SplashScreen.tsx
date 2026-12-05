@@ -11,21 +11,26 @@ export interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({
-  theme = 'light',
+  theme,
   indicatorType = 'dots',
   showSubtitle = true,
   className = '',
   isStandaloneMobile = true,
 }) => {
-  const isDark = theme === 'dark';
+  const resolvedTheme =
+    theme ??
+    (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      ? 'dark'
+      : 'light');
+  const isDark = resolvedTheme === 'dark';
 
   return (
     <div
       className={`relative flex flex-col items-center justify-between w-full h-full select-none overflow-hidden ${
-        isDark ? 'bg-[#0a1416] text-slate-100' : 'bg-[#f8fafc] text-slate-800'
+        isDark ? 'bg-[#09090B] text-zinc-50' : 'bg-[#f8fafc] text-slate-800 dark:text-zinc-100'
       } ${isStandaloneMobile ? 'min-h-screen min-h-[100svh]' : ''} ${className}`}
       style={{
-        backgroundColor: isDark ? '#091618' : '#f8fafc',
+        backgroundColor: isDark ? '#09090B' : '#f8fafc',
       }}
     >
       {/* Top spacer for balanced vertical optical centering in 9:19.5 ratio */}
@@ -55,7 +60,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           <div className="mt-5 text-center animate-splash-fade-in delay-200">
             <h1
               className={`text-[12px] font-medium tracking-[0.18em] uppercase ${
-                isDark ? 'text-slate-400' : 'text-slate-500'
+                isDark ? 'text-slate-400 dark:text-zinc-400' : 'text-slate-500 dark:text-zinc-400'
               }`}
               style={{
                 fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
@@ -101,7 +106,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         {(indicatorType === 'progress' || indicatorType === 'both') && (
           <div
             className={`relative w-28 h-[2.5px] rounded-full overflow-hidden ${
-              isDark ? 'bg-slate-800' : 'bg-slate-200'
+              isDark ? 'bg-slate-800' : 'bg-slate-200 dark:bg-obsidian-700'
             }`}
           >
             <div
@@ -116,7 +121,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         {/* Optional subtle version tag */}
         <span
           className={`text-[10px] tracking-wider uppercase font-medium mt-1 ${
-            isDark ? 'text-slate-600' : 'text-slate-400'
+            isDark ? 'text-slate-600 dark:text-zinc-300' : 'text-slate-400 dark:text-zinc-400'
           }`}
         >
           v1.0 • Field Ready

@@ -246,22 +246,22 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 p-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search operator code, name, license…"
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer"
               >
                 <X size={13} />
               </button>
@@ -283,7 +283,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                   'px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer',
                   statusFilter === chip.key
                     ? chip.active
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                    : 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                 ].join(' ')}
               >
                 {chip.label}
@@ -305,24 +305,24 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-xs overflow-hidden">
         {filteredOperators.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-2">
-            <HardHat size={32} className="mx-auto text-slate-300" />
-            <p className="text-sm font-semibold text-slate-700">
+            <HardHat size={32} className="mx-auto text-slate-300 dark:text-zinc-600" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">
               {operators.length === 0 ? 'No operators assigned for this sheet' : 'No matching operators'}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               Load the previous roster or click &ldquo;+ Add Operator&rdquo; to assign operators.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto min-h-[320px] max-h-[68vh] overflow-y-auto">
+          <div className="overflow-x-auto min-h-[180px] max-h-[62vh] overflow-y-auto">
             <table className="w-full text-xs text-left border-collapse min-w-[1060px]">
-              <thead className="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <thead className="sticky top-0 z-20 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-xs border-b border-slate-200 dark:border-obsidian-700 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
                 <tr>
                   <th className="px-2.5 py-2.5 w-10 text-center">#</th>
-                  <th className="px-3 py-2.5 min-w-[200px] sticky left-0 z-30 bg-slate-100/95 border-r border-slate-200">
+                  <th className="px-3 py-2.5 min-w-[200px] sticky left-0 z-30 bg-slate-100/95 dark:bg-obsidian-800/95 border-r border-slate-200 dark:border-obsidian-700">
                     Operator
                   </th>
                   <th className="px-2 py-2.5 w-24 text-center">In (24H)</th>
@@ -335,7 +335,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                   <th className="px-2.5 py-2.5 w-20 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                 {filteredOperators.map((op, rowIdx) => {
                   const isDone = Boolean(op.inTime && op.outTime);
                   const liveShift =
@@ -359,42 +359,53 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                   );
                   const idleHours = minutesToHhmm(idleMins);
                   const hasConflict = Boolean(op.claimedBySupervisor && !op.claimedByMe);
+                  const isRowLocked = isDayLocked || hasConflict;
 
                   return (
                     <tr
                       key={op.id}
                       className={[
-                        'hover:bg-blue-50/25 transition-colors align-top',
+                        'hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top',
                         hasConflict
-                          ? 'border-l-4 border-l-red-500 bg-red-50/20'
+                          ? 'border-l-4 border-l-red-500 bg-red-50/20 dark:bg-red-500/10'
                           : isDone
-                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10'
-                          : 'border-l-4 border-l-transparent bg-white',
+                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
+                          : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
                       ].join(' ')}
                     >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400">
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Operator Identity */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 backdrop-blur-xs border-r border-slate-100">
+                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-slate-900">{op.callingName}</span>
-                          {isDone && <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />}
+                          <span className="font-bold text-slate-900 dark:text-zinc-50">{op.callingName}</span>
+                          {isDone && <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                          <span className="font-mono font-semibold text-slate-700">
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                          <span className="font-mono font-semibold text-slate-700 dark:text-zinc-200">
                             {op.employeeNumber}
                           </span>
                           <span>·</span>
                           <span className="truncate">{op.designation}</span>
                         </div>
                         {hasConflict && (
-                          <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-semibold text-amber-900">
-                            <Lock size={10} className="text-amber-600" />
+                          <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-[10px] font-semibold text-red-800 dark:text-red-300 flex-wrap">
+                            <Lock size={10} className="text-red-600 dark:text-red-400 shrink-0" />
                             <span>
                               Claimed by {op.claimedBySupervisor} ({op.claimedInTime || '--'}–{op.claimedOutTime || '--'})
                             </span>
+                            {!isDayLocked && (
+                              <button
+                                type="button"
+                                onClick={() => onRemoveOperator(op.id)}
+                                className="px-1 py-0.2 rounded bg-red-600 hover:bg-red-700 text-white text-[9px] font-bold cursor-pointer"
+                                title="Remove conflicted operator from this sheet"
+                              >
+                                Remove
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
@@ -403,12 +414,12 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       <td className="px-1.5 py-1.5 text-center">
                         <div className="flex flex-col items-center gap-0.5">
                           <TimeInput24
-                            disabled={isDayLocked}
+                            disabled={isRowLocked}
                             value={op.inTime || ''}
                             onChange={(val) => updateOperatorTime(op.id, val, op.outTime || '')}
                             data-grid-cell={`${TABLE_ID}:${rowIdx}:in`}
                             onKeyDown={(e) => {
-                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isDayLocked) {
+                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isRowLocked) {
                                 e.preventDefault();
                                 updateOperatorTime(op.id, filteredOperators[rowIdx - 1].inTime || '', op.outTime || '');
                                 return;
@@ -416,14 +427,14 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'in', filteredOperators.length);
                             }}
                             aria-label={`In time for ${op.callingName}`}
-                            className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-center text-slate-900 focus:ring-2 focus:ring-emerald-500/20"
+                            className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                           />
-                          {!op.inTime && !op.outTime && !isDayLocked && (
+                          {!op.inTime && !op.outTime && !isRowLocked && (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => updateOperatorTime(op.id, '07:00', '17:00')}
-                                className="px-1 py-0 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] leading-4 font-bold border border-blue-200 cursor-pointer"
+                                className="px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer"
                                 title="Quick fill 07:00 - 17:00"
                               >
                                 07–17
@@ -431,7 +442,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               <button
                                 type="button"
                                 onClick={() => updateOperatorTime(op.id, '08:00', '17:00')}
-                                className="px-1 py-0 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] leading-4 font-bold border border-slate-200 cursor-pointer"
+                                className="px-1 py-0 rounded bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 text-[9px] leading-4 font-bold border border-slate-200 dark:border-obsidian-700 cursor-pointer"
                                 title="Quick fill 08:00 - 17:00"
                               >
                                 08–17
@@ -444,12 +455,12 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       {/* Out Time */}
                       <td className="px-1.5 py-1.5 text-center">
                         <TimeInput24
-                          disabled={isDayLocked}
+                          disabled={isRowLocked}
                           value={op.outTime || ''}
                           onChange={(val) => updateOperatorTime(op.id, op.inTime || '', val)}
                           data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
                           onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isDayLocked) {
+                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isRowLocked) {
                               e.preventDefault();
                               updateOperatorTime(op.id, op.inTime || '', filteredOperators[rowIdx - 1].outTime || '');
                               return;
@@ -457,7 +468,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'out', filteredOperators.length);
                           }}
                           aria-label={`Out time for ${op.callingName}`}
-                          className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-center text-slate-900 focus:ring-2 focus:ring-blue-500/20"
+                          className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                         />
                       </td>
 
@@ -468,7 +479,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                           step="0.5"
                           min="0"
                           max="24"
-                          disabled={isDayLocked}
+                          disabled={isRowLocked}
                           data-grid-cell={`${TABLE_ID}:${rowIdx}:add`}
                           value={op.additionalHours ?? ''}
                           onChange={(e) =>
@@ -489,7 +500,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             )
                           }
                           placeholder="0"
-                          className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-center text-amber-900"
+                          className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-amber-900 dark:text-amber-200"
                         />
                       </td>
 
@@ -497,13 +508,13 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       <td className="px-2 py-2 text-center">
                         {op.inTime && op.outTime ? (
                           <div className="inline-flex flex-col items-center gap-0.5">
-                            <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-mono font-bold text-xs tabular-nums">
+                            <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 font-mono font-bold text-xs tabular-nums">
                               {formatHourWithClockText(effectiveShift)}
                             </span>
                             {effectiveOt !== 0 && (
                               <span
                                 className={`text-[10px] font-mono font-bold ${
-                                  effectiveOt > 0 ? 'text-emerald-700' : 'text-rose-600'
+                                  effectiveOt > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                                 }`}
                               >
                                 {effectiveOt > 0 ? `+${effectiveOt}h OT` : `${effectiveOt}h OT`}
@@ -511,7 +522,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-300 font-mono">—</span>
+                          <span className="text-[11px] text-slate-300 dark:text-zinc-600 font-mono">—</span>
                         )}
                       </td>
 
@@ -526,7 +537,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                 <div className="flex items-center gap-1.5">
                                   <InlineCombobox
                                     compact
-                                    disabled={isDayLocked}
+                                    disabled={isRowLocked}
                                     value={sp.equipmentId}
                                     onChange={(eqId) =>
                                       updateMachineSplit(op.id, sp.id, { equipmentId: eqId })
@@ -539,16 +550,16 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                     step="0.5"
                                     min="0"
                                     max={effectiveShift || 24}
-                                    disabled={isDayLocked}
+                                    disabled={isRowLocked}
                                     value={sp.hours}
                                     onChange={(e) =>
                                       updateMachineSplit(op.id, sp.id, {
                                         hours: parseFloat(e.target.value) || 0,
                                       })
                                     }
-                                    className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-center text-slate-900"
+                                    className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50"
                                   />
-                                  {eqInLog && !isDayLocked && onSyncHoursToEquipment && sp.hours > 0 && (
+                                  {eqInLog && !isRowLocked && onSyncHoursToEquipment && sp.hours > 0 && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -556,24 +567,24 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                         toast.success(`Synced ${sp.hours}h to Equipment Log.`);
                                       }}
                                       title="Copy operating hours to Equipment Logs tab"
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold shrink-0 cursor-pointer"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-[10px] font-bold shrink-0 cursor-pointer"
                                     >
                                       <ArrowRightLeft size={10} />
                                       <span>Sync</span>
                                     </button>
                                   )}
-                                  {!isDayLocked && (
+                                  {!isRowLocked && (
                                     <button
                                       type="button"
                                       onClick={() => removeMachineSplit(op.id, sp.id)}
-                                      className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                                      className="p-1 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
                                     >
                                       <X size={13} />
                                     </button>
                                   )}
                                 </div>
                                 {sharedWith.length > 0 && (
-                                  <span className="inline-block text-[10px] text-blue-600 font-medium pl-1">
+                                  <span className="inline-block text-[10px] text-blue-600 dark:text-blue-400 font-medium pl-1">
                                     Shared w/ {sharedWith.join(', ')}
                                   </span>
                                 )}
@@ -581,11 +592,11 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             );
                           })}
 
-                          {!isDayLocked && (
+                          {!isRowLocked && (
                             <button
                               type="button"
                               onClick={() => addMachineSplit(op.id)}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                             >
                               <Plus size={12} />
                               <span>{splits.length === 0 ? 'Assign Machine' : 'Split Machine'}</span>
@@ -598,17 +609,17 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       <td className="px-2 py-2 text-center">
                         {effectiveShift > 0 ? (
                           idleMins > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold font-mono">
-                              <PauseCircle size={11} className="text-amber-600" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-bold font-mono">
+                              <PauseCircle size={11} className="text-amber-600 dark:text-amber-400" />
                               <span>{idleHours}h</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold">
                               0h Idle
                             </span>
                           )
                         ) : (
-                          <span className="text-[11px] text-slate-300 font-mono">—</span>
+                          <span className="text-[11px] text-slate-300 dark:text-zinc-600 font-mono">—</span>
                         )}
                       </td>
 
@@ -616,7 +627,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       <td className="px-2 py-1.5">
                         <input
                           type="text"
-                          disabled={isDayLocked}
+                          disabled={isRowLocked}
                           value={op.notes || ''}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -627,7 +638,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             );
                           }}
                           placeholder="Remarks…"
-                          className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </td>
 
@@ -635,12 +646,12 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       <td className="px-2 py-2 text-right">
                         {!isDayLocked && (
                           <div className="inline-flex items-center gap-1">
-                            {rowIdx > 0 && (
+                            {rowIdx > 0 && !isRowLocked && (
                               <button
                                 type="button"
                                 onClick={() => copyFromPreviousRow(rowIdx)}
                                 title="Copy shift times from row above"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/15 cursor-pointer"
                               >
                                 <Copy size={13} />
                               </button>
@@ -649,7 +660,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               type="button"
                               onClick={() => requestRemove(op)}
                               title="Remove operator"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                             >
                               <Trash2 size={13} />
                             </button>

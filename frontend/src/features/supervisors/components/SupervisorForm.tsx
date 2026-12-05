@@ -75,9 +75,9 @@ export default function SupervisorForm({ employees, onSave, onCancel }: Props) {
           type="checkbox"
           checked={linkEmployee}
           onChange={(e) => setLinkEmployee(e.target.checked)}
-          className="w-5 h-5 rounded border-slate-300 text-blue-700 accent-blue-700"
+          className="w-5 h-5 rounded border-slate-300 dark:border-obsidian-700 text-blue-700 dark:text-blue-400 accent-blue-700"
         />
-        <span className="text-sm font-medium text-slate-800">Link to an employee record</span>
+        <span className="text-sm font-medium text-slate-800 dark:text-zinc-100">Link to an employee record</span>
       </label>
 
       {/* Employee picker */}
@@ -90,7 +90,7 @@ export default function SupervisorForm({ employees, onSave, onCancel }: Props) {
             placeholder="Search employees…"
             aria-label="Search employees to link"
           />
-          <div className="max-h-40 overflow-y-auto border border-slate-300 rounded-lg divide-y divide-slate-100">
+          <div className="max-h-40 overflow-y-auto border border-slate-300 dark:border-obsidian-700 rounded-lg divide-y divide-slate-100 dark:divide-obsidian-700">
             {filteredEmployees.map((emp) => (
               <button
                 key={emp.id}
@@ -100,21 +100,21 @@ export default function SupervisorForm({ employees, onSave, onCancel }: Props) {
                   setEmployeeSearch(emp.callingName);
                 }}
                 className={[
-                  'w-full text-left px-3 py-2 text-sm transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer',
-                  linkedEmployeeId === emp.id ? 'bg-blue-50 text-blue-800 font-medium' : 'text-slate-800',
+                  'w-full text-left px-3 py-2 text-sm transition-colors hover:bg-slate-50 dark:hover:bg-obsidian-800/70 focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer',
+                  linkedEmployeeId === emp.id ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 font-medium' : 'text-slate-800 dark:text-zinc-100',
                 ].join(' ')}
               >
-                {emp.callingName} <span className="text-slate-500">— {emp.tradeGroup}</span>
+                {emp.callingName} <span className="text-slate-500 dark:text-zinc-400">— {emp.tradeGroup}</span>
               </button>
             ))}
             {filteredEmployees.length === 0 && (
-              <p className="px-3 py-2 text-xs text-slate-500">No employees found.</p>
+              <p className="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">No employees found.</p>
             )}
           </div>
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+      <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
         <Button variant="outline" onClick={onCancel} disabled={isSaving}>
           Cancel
         </Button>

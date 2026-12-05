@@ -59,7 +59,7 @@ export function SupervisorBottomNav({
   return (
     <nav
       aria-label="Supervisor Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 transition-colors shadow-lg"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-md border-t border-slate-200 dark:border-obsidian-700 transition-colors shadow-lg"
     >
       <div className="max-w-md mx-auto px-1 flex items-center justify-around h-16">
         {tabs.map((tab) => {

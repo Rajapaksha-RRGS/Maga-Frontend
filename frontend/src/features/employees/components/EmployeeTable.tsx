@@ -64,7 +64,7 @@ export default function EmployeeTable({
               <div className="relative min-w-[140px]">
                 <Search
                   size={13}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none"
                 />
                 <input
                   type="text"
@@ -74,15 +74,15 @@ export default function EmployeeTable({
                   onChange={(e) => onSearchChange(e.target.value)}
                   className={`w-full h-8 pl-7 pr-2 text-xs rounded-lg border transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
                     search.trim()
-                      ? 'border-blue-400 bg-blue-50/50 text-blue-950 font-medium'
-                      : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'
+                      ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
+                      : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400'
                   }`}
                 />
               </div>
             )
           : undefined,
         render: (e) => (
-          <span className="font-semibold font-mono text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+          <span className="font-semibold font-mono text-xs text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded">
             {e.employeeCode || e.id}
           </span>
         ),
@@ -91,7 +91,7 @@ export default function EmployeeTable({
         header: 'Calling Name',
         accessor: 'callingName',
         render: (e) => (
-          <span className="font-bold text-xs text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200">
+          <span className="font-bold text-xs text-slate-900 dark:text-zinc-50 bg-slate-100/90 dark:bg-obsidian-800/90 px-2 py-0.5 rounded border border-slate-200 dark:border-obsidian-700">
             {e.callingName || '—'}
           </span>
         ),
@@ -100,7 +100,7 @@ export default function EmployeeTable({
         header: 'Full Name',
         accessor: 'fullName',
         render: (e) => (
-          <span className="font-medium text-xs text-slate-800" title={e.fullName}>
+          <span className="font-medium text-xs text-slate-800 dark:text-zinc-100" title={e.fullName}>
             {e.fullName || '—'}
           </span>
         ),
@@ -108,7 +108,7 @@ export default function EmployeeTable({
        {
         header: 'NIC No.',
         accessor: 'nicNo',
-        render: (e) => <span className="font-mono text-xs text-slate-700">{e.nicNo || '—'}</span>,
+        render: (e) => <span className="font-mono text-xs text-slate-700 dark:text-zinc-200">{e.nicNo || '—'}</span>,
       },
       {
         header: 'Trade Group',
@@ -121,8 +121,8 @@ export default function EmployeeTable({
                 onChange={(e) => onTradeGroupChange(e.target.value)}
                 className={`w-full min-w-[125px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
                   tradeGroupFilter
-                    ? 'border-blue-400 bg-blue-50/50 text-blue-950 font-medium'
-                    : 'border-slate-200 bg-white text-slate-700'
+                    ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
+                    : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200'
                 }`}
               >
                 <option value="">All Trades</option>
@@ -138,12 +138,12 @@ export default function EmployeeTable({
           const isUnskilled = normalizeSkillLevelClient(e.skillLevel) === 'UNSKILLED';
           return (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-medium text-slate-900">{e.tradeGroup}</span>
+              <span className="font-medium text-slate-900 dark:text-zinc-50">{e.tradeGroup}</span>
               <span
                 className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
                   isUnskilled
-                    ? 'text-slate-600 bg-slate-100 border-slate-200'
-                    : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                    ? 'text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700'
+                    : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
                 }`}
               >
                 {isUnskilled ? 'Unskilled' : 'Skilled'}
@@ -158,14 +158,14 @@ export default function EmployeeTable({
         accessor: 'dailyRate',
         render: (e) => (
           <div className="inline-flex items-center gap-1.5">
-            <span className="font-semibold text-slate-800 tabular-nums font-mono text-xs">
+            <span className="font-semibold text-slate-800 dark:text-zinc-100 tabular-nums font-mono text-xs">
               {e.dailyRate != null
                 ? Number(e.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                 : '—'}
             </span>
             {e.hasSpecialRate && (
               <span
-                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30"
                 title="Custom special daily rate"
               >
                 Special
@@ -185,8 +185,8 @@ export default function EmployeeTable({
                 onChange={(e) => onBusinessPartnerChange(e.target.value)}
                 className={`w-full min-w-[130px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
                   businessPartnerFilter
-                    ? 'border-blue-400 bg-blue-50/50 text-blue-950 font-medium'
-                    : 'border-slate-200 bg-white text-slate-700'
+                    ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
+                    : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200'
                 }`}
               >
                 <option value="">All Partners</option>
@@ -206,8 +206,8 @@ export default function EmployeeTable({
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                   typeLabel === 'Foreign'
-                    ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
-                    : 'text-blue-700 bg-blue-50 border-blue-200'
+                    ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30'
+                    : 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30'
                 }`}
               >
                 {typeLabel}
@@ -216,10 +216,10 @@ export default function EmployeeTable({
           }
           return (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-slate-800 font-medium text-xs leading-tight">
+              <span className="text-slate-800 dark:text-zinc-100 font-medium text-xs leading-tight">
                 {e.businessPartnerCode || e.businessPartner}
               </span>
-              <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full border text-amber-700 bg-amber-50 border-amber-200">
+              <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full border text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30">
                 {typeLabel}
               </span>
             </div>
@@ -239,8 +239,8 @@ export default function EmployeeTable({
                 onChange={(e) => onStatusChange(e.target.value)}
                 className={`w-full min-w-[95px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
                   statusFilter
-                    ? 'border-blue-400 bg-blue-50/50 text-blue-950 font-medium'
-                    : 'border-slate-200 bg-white text-slate-700'
+                    ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
+                    : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200'
                 }`}
               >
                 <option value="">All Status</option>
@@ -253,17 +253,17 @@ export default function EmployeeTable({
           <div className="flex flex-col gap-1 items-start" onClick={(evt) => evt.stopPropagation()}>
             {e.status === 'pending_approval' ? (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full"
                 title={e.lockReason || 'Pending Head Office Super Admin Approval — Payout Locked'}
               >
-                <Lock size={11} className="text-amber-600" />
+                <Lock size={11} className="text-amber-600 dark:text-amber-400" />
                 <span>Pending </span>
               </span>
             ) : (
               <StatusBadge status={e.status === 'active' ? 'active' : 'inactive'} />
             )}
             {e.status === 'active' && !e.isPayable && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.2 rounded" title={e.lockReason || 'Subcontractor pending approval'}>
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-1.5 py-0.2 rounded" title={e.lockReason || 'Subcontractor pending approval'}>
                 <Lock size={10} className="text-red-500" />
                 <span>Subcontractor Pending</span>
               </span>
@@ -280,7 +280,7 @@ export default function EmployeeTable({
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <X size={12} />
                   Clear ({activeFilterCount})
@@ -296,7 +296,7 @@ export default function EmployeeTable({
                 rel="noopener noreferrer"
                 onClick={(evt) => evt.stopPropagation()}
                 title="View Combined PDF Dossier"
-                className="inline-flex items-center gap-1 text-xs text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition-colors font-medium"
+                className="inline-flex items-center gap-1 text-xs text-blue-700 dark:text-blue-400 hover:text-blue-900 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded transition-colors font-medium"
               >
                 <FileText size={12} />
                 <span>Dossier</span>
@@ -311,8 +311,8 @@ export default function EmployeeTable({
               title={e.status === 'active' ? 'Deactivate employee' : 'Activate employee'}
               className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
                 e.status === 'active'
-                  ? 'text-slate-500 hover:text-amber-700 hover:bg-amber-50 border border-slate-200'
-                  : 'text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+                  ? 'text-slate-500 dark:text-zinc-400 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-obsidian-700'
+                  : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30'
               }`}
             >
               {e.status === 'active' ? 'Deactivate' : 'Activate'}
@@ -346,13 +346,13 @@ export default function EmployeeTable({
       keyField="id"
       onRowClick={onRowClick}
       emptyState={
-        <div className="py-4 text-sm text-slate-500">
+        <div className="py-4 text-sm text-slate-500 dark:text-zinc-400">
           <p>No employees match your current search or filters.</p>
           {onClearFilters && activeFilterCount > 0 && (
             <button
               type="button"
               onClick={onClearFilters}
-              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 transition-colors cursor-pointer"
             >
               <X size={12} />
               Clear all filters

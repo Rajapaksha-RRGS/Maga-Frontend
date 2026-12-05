@@ -30,16 +30,16 @@ export const LabourDayTypePanel: React.FC<LabourDayTypePanelProps> = ({
     const code = currentDayType?.code;
     const name = currentDayType?.name?.toLowerCase() ?? '';
     if (code === 'poya' || name.includes('poya'))
-      return 'bg-amber-100 text-amber-950 border-amber-400';
+      return 'bg-amber-100 dark:bg-amber-500/20 text-amber-950 dark:text-amber-200 border-amber-400 dark:border-amber-500/30';
     if (code === 'public_holiday' || name.includes('holiday'))
-      return 'bg-purple-100 text-purple-950 border-purple-400';
+      return 'bg-purple-100 dark:bg-purple-500/20 text-purple-950 dark:text-purple-300 border-purple-400 dark:border-purple-500/30';
     if (code === 'sunday')
-      return 'bg-emerald-50 text-emerald-800 border-emerald-300';
+      return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40';
     if (code === 'saturday')
-      return 'bg-blue-50 text-blue-800 border-blue-300';
+      return 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-500/40';
     if (code === 'shutdown')
-      return 'bg-rose-50 text-rose-800 border-rose-300';
-    return 'bg-slate-100 text-slate-700 border-slate-300';
+      return 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-500/30';
+    return 'bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 border-slate-300 dark:border-obsidian-700';
   }, [currentDayType]);
 
   const displayName = React.useMemo(() => {
@@ -54,10 +54,10 @@ export const LabourDayTypePanel: React.FC<LabourDayTypePanelProps> = ({
       {/* Header: Date + Current Badge */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400">
             Selected Date
           </p>
-          <p className="text-sm font-bold text-slate-800 leading-tight">
+          <p className="text-sm font-bold text-slate-800 dark:text-zinc-100 leading-tight">
             {formattedDate}
           </p>
         </div>
@@ -105,16 +105,16 @@ export const LabourDayTypePanel: React.FC<LabourDayTypePanelProps> = ({
                 isActive
                   ? 'bg-slate-900 text-white border-slate-900 shadow-xs ring-1 ring-slate-900'
                   : isPoya
-                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                  ? 'bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-500/40'
                   : isHol
-                  ? 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-300'
+                  ? 'bg-purple-50 dark:bg-purple-500/10 hover:bg-purple-100 dark:hover:bg-purple-500/25 text-purple-900 dark:text-purple-300 border-purple-300 dark:border-purple-500/30'
                   : isSun
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
                   : isSat
-                  ? 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-300'
+                  ? 'bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-500/40'
                   : isShut
-                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'
-                  : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700 border-slate-200/60',
+                  ? 'bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-500/30'
+                  : 'bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200/70 dark:hover:bg-obsidian-800 text-slate-700 dark:text-zinc-200 border-slate-200/60 dark:border-obsidian-700',
               ].join(' ')}
             >
               {dt.name}

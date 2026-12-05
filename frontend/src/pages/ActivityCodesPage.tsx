@@ -84,7 +84,7 @@ export default function ActivityCodesPage() {
       </div>
 
       {isLoading && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm py-6">
           <ConstructionLottieLoader
             text="Loading activity codes"
             subtext="Fetching project BOQ & activity master..."
@@ -107,7 +107,7 @@ export default function ActivityCodesPage() {
             onCardClick={openEdit}
             onDerive={(parent) => setDeriveParent(parent)}
           />
-          <p className="text-xs text-slate-600 mt-3 font-medium">
+          <p className="text-xs text-slate-600 dark:text-zinc-300 mt-3 font-medium">
             {filtered.length} code{filtered.length !== 1 ? 's' : ''}
           </p>
         </>

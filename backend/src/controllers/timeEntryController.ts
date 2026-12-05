@@ -3687,6 +3687,9 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         };
 
         if (primaryExistingTe) {
+          if (primaryExistingTe.status === 'submitted' || primaryExistingTe.status === 'approved') {
+            continue;
+          }
           if (primaryExistingTe.appliedDailyRate !== null) {
             delete teData.appliedDailyRate;
             delete teData.appliedBusinessPartnerId;
@@ -4483,8 +4486,6 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
                 throw err;
               })
           );
-        } else {
-          timeEntryOps.push(Promise.resolve({ parentId: primary.id, splits: workerSplits }));
         }
       } else {
         timeEntryOps.push(createOrFindLaborEntry());

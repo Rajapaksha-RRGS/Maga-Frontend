@@ -80,17 +80,17 @@ export default function EquipmentPage() {
       {importError && (
         <div
           role="alert"
-          className="mb-4 bg-red-50 border border-red-300 text-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs"
+          className="mb-4 bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-red-900 dark:text-red-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+            <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0" />
             <span className="font-semibold">{importError}</span>
           </div>
           <button
             type="button"
             aria-label="Dismiss error"
             onClick={() => setImportError(null)}
-            className="text-red-700 hover:bg-red-100 p-1.5 rounded-lg cursor-pointer"
+            className="text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 p-1.5 rounded-lg cursor-pointer"
           >
             <X size={14} />
           </button>
@@ -101,13 +101,13 @@ export default function EquipmentPage() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search equipment…" />
       </div>
 
-      {isLoading && <p className="text-sm text-slate-400 py-8 text-center">Loading…</p>}
+      {isLoading && <p className="text-sm text-slate-400 dark:text-zinc-400 py-8 text-center">Loading…</p>}
       {!isLoading && filtered.length === 0 && <EmptyState message="No equipment found in this project." />}
       {!isLoading && filtered.length > 0 && (
         <>
           <EquipmentTable data={filtered} />
           <EquipmentCardList data={filtered} />
-          <p className="text-xs text-slate-400 mt-3">{filtered.length} item{filtered.length !== 1 ? 's' : ''}</p>
+          <p className="text-xs text-slate-400 dark:text-zinc-400 mt-3">{filtered.length} item{filtered.length !== 1 ? 's' : ''}</p>
         </>
       )}
     </div>

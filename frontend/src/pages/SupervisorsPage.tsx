@@ -53,24 +53,24 @@ export default function SupervisorsPage() {
 
       {/* Temp password banner */}
       {tempPasswordResult && (
-        <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-lg px-4 py-3 mb-4">
-          <CheckCircle2 size={18} className="text-green-600 flex-shrink-0" />
+        <div className="flex items-center gap-3 bg-green-50 dark:bg-emerald-500/10 border border-green-200 dark:border-emerald-500/30 rounded-lg px-4 py-3 mb-4">
+          <CheckCircle2 size={18} className="text-green-600 dark:text-emerald-400 flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm text-green-800">
+            <p className="text-sm text-green-800 dark:text-emerald-300">
               Temporary password for <span className="font-medium">{tempPasswordResult.name}</span>:
             </p>
-            <p className="font-mono text-sm text-green-700 font-medium mt-0.5">{tempPasswordResult.password}</p>
+            <p className="font-mono text-sm text-green-700 dark:text-emerald-400 font-medium mt-0.5">{tempPasswordResult.password}</p>
           </div>
           <button
             onClick={handleCopyPassword}
             title="Copy password"
-            className="w-9 h-9 rounded-md flex items-center justify-center text-green-600 hover:bg-green-100 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="w-9 h-9 rounded-md flex items-center justify-center text-green-600 dark:text-emerald-400 hover:bg-green-100 dark:hover:bg-emerald-500/25 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {copied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
           </button>
           <button
             onClick={clearTempPassword}
-            className="text-xs text-green-600 hover:text-green-700 transition-colors"
+            className="text-xs text-green-600 dark:text-emerald-400 hover:text-green-700 transition-colors"
           >
             Dismiss
           </button>
@@ -81,7 +81,7 @@ export default function SupervisorsPage() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search supervisors…" />
       </div>
 
-      {isLoading && <p className="text-sm text-slate-400 py-8 text-center">Loading…</p>}
+      {isLoading && <p className="text-sm text-slate-400 dark:text-zinc-400 py-8 text-center">Loading…</p>}
       {!isLoading && filtered.length === 0 && <EmptyState message="No supervisors found." />}
       {!isLoading && filtered.length > 0 && (
         <>
@@ -99,7 +99,7 @@ export default function SupervisorsPage() {
             onDeactivate={deactivateSupervisor}
             onDelete={deleteSupervisor}
           />
-          <p className="text-xs text-slate-400 mt-3">{filtered.length} supervisor{filtered.length !== 1 ? 's' : ''}</p>
+          <p className="text-xs text-slate-400 dark:text-zinc-400 mt-3">{filtered.length} supervisor{filtered.length !== 1 ? 's' : ''}</p>
         </>
       )}
 

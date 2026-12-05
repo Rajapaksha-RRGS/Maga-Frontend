@@ -219,18 +219,18 @@ export default function DirectSitePartnerRegisterModal({
           </div>
 
           {/* Verification Dossier (Single Combined PDF) */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <div className="p-4 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-1">
-              <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                <FileCheck2 size={15} className="text-blue-700" />
+              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+                <FileCheck2 size={15} className="text-blue-700 dark:text-blue-400" />
                 <span>Legal Verification Dossier (Single Combined PDF)</span>
               </span>
-              <span className="text-[11px] text-blue-800 font-medium bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] text-blue-800 dark:text-blue-300 font-medium bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
                 BR Certificate + Owner NIC
               </span>
             </div>
 
-            <label className="flex items-center justify-center gap-2 p-3.5 border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl hover:bg-blue-50/50 cursor-pointer transition-colors text-xs font-medium text-blue-800 bg-white">
+            <label className="flex items-center justify-center gap-2 p-3.5 border-2 border-dashed border-slate-300 dark:border-obsidian-700 hover:border-blue-400 rounded-xl hover:bg-blue-50/50 dark:hover:bg-blue-500/15 cursor-pointer transition-colors text-xs font-medium text-blue-800 dark:text-blue-300 bg-white dark:bg-obsidian-900">
               <Upload size={14} />
               <span>
                 {isUploadingDoc
@@ -249,9 +249,9 @@ export default function DirectSitePartnerRegisterModal({
             </label>
 
             {documentUrl && (
-              <div className="flex items-center justify-between text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl mt-1">
+              <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 rounded-xl mt-1">
                 <div className="flex items-center gap-1.5 truncate">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                  <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="truncate font-semibold">{documentFile?.name || 'Subcontractor Legal Dossier Attached'}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -259,7 +259,7 @@ export default function DirectSitePartnerRegisterModal({
                     href={getFileUrl(documentUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 hover:underline font-semibold text-[11px] bg-blue-100/60 px-2.5 py-1 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:text-blue-900 hover:underline font-semibold text-[11px] bg-blue-100/60 dark:bg-blue-500/20 px-2.5 py-1 rounded-md transition-colors"
                   >
                     <FileText size={12} />
                     <span>View</span>
@@ -272,7 +272,7 @@ export default function DirectSitePartnerRegisterModal({
                       setDocumentFile(null);
                       setDocumentUrl(null);
                     }}
-                    className="text-slate-500 hover:text-red-600 p-1 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
+                    className="text-slate-500 dark:text-zinc-400 hover:text-red-600 p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                     title="Remove dossier"
                   >
                     <X size={13} />
@@ -331,7 +331,7 @@ export default function DirectSitePartnerRegisterModal({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+        <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

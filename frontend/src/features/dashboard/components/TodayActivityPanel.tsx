@@ -76,51 +76,51 @@ function formatHours(val: number): string {
 const COLOR_PALETTES = [
   {
     gradient: 'from-emerald-400 to-teal-400',
-    bgLight: 'bg-emerald-50/70',
-    border: 'border-emerald-200/80',
-    textColor: 'text-emerald-800',
-    badgeBg: 'bg-emerald-100/80 text-emerald-800',
-    otBadge: 'bg-emerald-100/60 text-emerald-800',
+    bgLight: 'bg-emerald-50/70 dark:bg-emerald-500/10',
+    border: 'border-emerald-200/80 dark:border-emerald-500/30',
+    textColor: 'text-emerald-800 dark:text-emerald-300',
+    badgeBg: 'bg-emerald-100/80 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300',
+    otBadge: 'bg-emerald-100/60 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300',
   },
   {
     gradient: 'from-sky-400 to-blue-400',
-    bgLight: 'bg-blue-50/70',
-    border: 'border-blue-200/80',
-    textColor: 'text-blue-800',
-    badgeBg: 'bg-blue-100/80 text-blue-800',
-    otBadge: 'bg-blue-100/60 text-blue-800',
+    bgLight: 'bg-blue-50/70 dark:bg-blue-500/10',
+    border: 'border-blue-200/80 dark:border-blue-500/30',
+    textColor: 'text-blue-800 dark:text-blue-300',
+    badgeBg: 'bg-blue-100/80 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300',
+    otBadge: 'bg-blue-100/60 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300',
   },
   {
     gradient: 'from-purple-400 to-indigo-300',
-    bgLight: 'bg-purple-50/70',
-    border: 'border-purple-200/80',
-    textColor: 'text-purple-800',
-    badgeBg: 'bg-purple-100/80 text-purple-800',
-    otBadge: 'bg-purple-100/60 text-purple-800',
+    bgLight: 'bg-purple-50/70 dark:bg-purple-500/10',
+    border: 'border-purple-200/80 dark:border-purple-500/30',
+    textColor: 'text-purple-800 dark:text-purple-300',
+    badgeBg: 'bg-purple-100/80 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300',
+    otBadge: 'bg-purple-100/60 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300',
   },
   {
     gradient: 'from-amber-400 to-orange-300',
-    bgLight: 'bg-amber-50/70',
-    border: 'border-amber-200/80',
-    textColor: 'text-amber-800',
-    badgeBg: 'bg-amber-100/80 text-amber-800',
-    otBadge: 'bg-amber-100/60 text-amber-800',
+    bgLight: 'bg-amber-50/70 dark:bg-amber-500/10',
+    border: 'border-amber-200/80 dark:border-amber-500/30',
+    textColor: 'text-amber-800 dark:text-amber-300',
+    badgeBg: 'bg-amber-100/80 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
+    otBadge: 'bg-amber-100/60 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
   },
   {
     gradient: 'from-rose-400 to-pink-300',
-    bgLight: 'bg-rose-50/70',
-    border: 'border-rose-200/80',
-    textColor: 'text-rose-800',
-    badgeBg: 'bg-rose-100/80 text-rose-800',
-    otBadge: 'bg-rose-100/60 text-rose-800',
+    bgLight: 'bg-rose-50/70 dark:bg-rose-500/10',
+    border: 'border-rose-200/80 dark:border-rose-500/30',
+    textColor: 'text-rose-800 dark:text-rose-300',
+    badgeBg: 'bg-rose-100/80 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300',
+    otBadge: 'bg-rose-100/60 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300',
   },
   {
     gradient: 'from-cyan-400 to-teal-300',
-    bgLight: 'bg-cyan-50/70',
-    border: 'border-cyan-200/80',
-    textColor: 'text-cyan-800',
-    badgeBg: 'bg-cyan-100/80 text-cyan-800',
-    otBadge: 'bg-cyan-100/60 text-cyan-800',
+    bgLight: 'bg-cyan-50/70 dark:bg-cyan-500/10',
+    border: 'border-cyan-200/80 dark:border-cyan-500/30',
+    textColor: 'text-cyan-800 dark:text-cyan-300',
+    badgeBg: 'bg-cyan-100/80 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-300',
+    otBadge: 'bg-cyan-100/60 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-300',
   },
 ];
 
@@ -383,31 +383,31 @@ export default function TodayActivityPanel({
   }, [entries, activityCodes, activityCodeMap]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col h-[480px] transition-colors">
+    <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/80 dark:border-obsidian-700 shadow-xs p-5 flex flex-col h-[480px] transition-colors">
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-shrink-0 mb-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <Activity size={16} className="text-emerald-600" />
+            <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+              <Activity size={16} className="text-emerald-600 dark:text-emerald-400" />
               Hours by Activity Code
             </h2>
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
               isLive
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                : 'bg-slate-100 text-slate-600 border border-slate-200/80'
+                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30'
+                : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-obsidian-700'
             }`}>
               {isLive ? badgeLabel : `${displayLabel} (0h)`}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">
             Man-hours distribution across site construction tasks
           </p>
         </div>
 
         {/* ── Unified Single Container Filter: [ Day ▾ ] [ Month ▾ ] [ Year ▾ ] ── */}
         <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
-          <div className="inline-flex items-center bg-slate-50 border border-slate-200/90 rounded-xl p-1 shadow-2xs divide-x divide-slate-200/80">
+          <div className="inline-flex items-center bg-slate-50 dark:bg-obsidian-850 border border-slate-200/90 dark:border-obsidian-700 rounded-xl p-1 shadow-2xs divide-x divide-slate-200/80">
             {/* Day Dropdown */}
             <div className="relative px-1">
               <select
@@ -416,10 +416,10 @@ export default function TodayActivityPanel({
                 onChange={(e) => setSelectedDay(e.target.value)}
                 className={`text-xs bg-transparent border-none focus:outline-none cursor-pointer py-1 pr-3 pl-1 transition-colors ${
                   !selectedMonth
-                    ? 'text-slate-300 cursor-not-allowed font-medium'
+                    ? 'text-slate-300 dark:text-zinc-600 cursor-not-allowed font-medium'
                     : selectedDay
-                    ? 'text-slate-800 font-bold'
-                    : 'text-slate-400 font-medium'
+                    ? 'text-slate-800 dark:text-zinc-100 font-bold'
+                    : 'text-slate-400 dark:text-zinc-400 font-medium'
                 }`}
                 title={
                   !selectedMonth
@@ -448,7 +448,7 @@ export default function TodayActivityPanel({
                   }
                 }}
                 className={`text-xs bg-transparent border-none focus:outline-none cursor-pointer py-1 pr-3 pl-1 transition-colors ${
-                  selectedMonth ? 'text-slate-800 font-bold' : 'text-slate-400 font-medium'
+                  selectedMonth ? 'text-slate-800 dark:text-zinc-100 font-bold' : 'text-slate-400 dark:text-zinc-400 font-medium'
                 }`}
                 title='Pick a Month, or select "Month" to view the full year'
               >
@@ -466,7 +466,7 @@ export default function TodayActivityPanel({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="text-xs font-bold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer py-1 pr-3 pl-1"
+                className="text-xs font-bold text-slate-800 dark:text-zinc-100 bg-transparent border-none focus:outline-none cursor-pointer py-1 pr-3 pl-1"
                 title="Select Year"
               >
                 {yearOptions.map((yr) => (
@@ -487,10 +487,10 @@ export default function TodayActivityPanel({
                 setSelectedMonth(currentM);
                 setSelectedDay(currentD);
               }}
-              className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-1.5 rounded-xl transition-all shadow-2xs flex items-center gap-1"
+              className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-1.5 rounded-xl transition-all shadow-2xs flex items-center gap-1"
               title="Reset to Today"
             >
-              <Calendar size={12} className="text-emerald-600" />
+              <Calendar size={12} className="text-emerald-600 dark:text-emerald-400" />
               
             </button>
           )}
@@ -498,40 +498,40 @@ export default function TodayActivityPanel({
       </div>
 
       {/* ── KPI Summary Bar in Soft Pastel Tones ────────────────────────── */}
-      <div className="grid grid-cols-3 gap-2.5 p-2.5 rounded-xl bg-slate-50/70 border border-slate-100 text-xs flex-shrink-0 mb-3">
+      <div className="grid grid-cols-3 gap-2.5 p-2.5 rounded-xl bg-slate-50/70 dark:bg-obsidian-850/70 border border-slate-100 dark:border-obsidian-700 text-xs flex-shrink-0 mb-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/25 flex items-center justify-center flex-shrink-0">
             <Clock size={14} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] text-slate-400 block leading-tight font-medium">Total Hours</span>
-            <span className="font-bold text-slate-800 font-mono text-sm leading-tight truncate block">
+            <span className="text-[10px] text-slate-400 dark:text-zinc-400 block leading-tight font-medium">Total Hours</span>
+            <span className="font-bold text-slate-800 dark:text-zinc-100 font-mono text-sm leading-tight truncate block">
               {formatHours(totalHours)}h
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-500/30 flex items-center justify-center flex-shrink-0">
             <Zap size={14} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] text-slate-400 block leading-tight font-medium">Total OT</span>
-            <span className="font-bold text-amber-700 font-mono text-sm leading-tight truncate block">
+            <span className="text-[10px] text-slate-400 dark:text-zinc-400 block leading-tight font-medium">Total OT</span>
+            <span className="font-bold text-amber-700 dark:text-amber-400 font-mono text-sm leading-tight truncate block">
               +{formatHours(totalOtHours)}h
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center flex-shrink-0">
             <Users size={14} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] text-slate-400 block leading-tight font-medium">
+            <span className="text-[10px] text-slate-400 dark:text-zinc-400 block leading-tight font-medium">
               {isToday ? 'Deployed' : 'Active'}
             </span>
-            <span className="font-bold text-slate-800 font-mono text-sm leading-tight truncate block">
+            <span className="font-bold text-slate-800 dark:text-zinc-100 font-mono text-sm leading-tight truncate block">
               {totalWorkers} workers
             </span>
           </div>
@@ -542,16 +542,16 @@ export default function TodayActivityPanel({
       {isLoading ? (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-10 gap-2">
           <Loader2 size={24} className="text-emerald-500 animate-spin" />
-          <p className="text-xs text-slate-500 font-medium">Loading {displayLabel} data...</p>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Loading {displayLabel} data...</p>
         </div>
       ) : items.length === 0 ? (
         /* Empty State */
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-8 px-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-          <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center mb-2.5 shadow-2xs">
-            <Activity size={18} className="text-slate-400" />
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-8 px-4 text-center border border-dashed border-slate-200 dark:border-obsidian-700 rounded-xl bg-slate-50/50 dark:bg-obsidian-850/50">
+          <div className="w-10 h-10 rounded-xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 flex items-center justify-center mb-2.5 shadow-2xs">
+            <Activity size={18} className="text-slate-400 dark:text-zinc-400" />
           </div>
-          <p className="text-xs font-bold text-slate-700">No Activity Hours Recorded</p>
-          <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+          <p className="text-xs font-bold text-slate-700 dark:text-zinc-200">No Activity Hours Recorded</p>
+          <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-1 max-w-xs">
             No logged hours found for {displayLabel}.
           </p>
           <Link
@@ -572,31 +572,31 @@ export default function TodayActivityPanel({
                 <div key={act.code} className="space-y-1.5 group">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 min-w-0 pr-2">
-                      <span className="w-4 text-[10px] font-bold text-slate-400">#{index + 1}</span>
-                      <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/60">
+                      <span className="w-4 text-[10px] font-bold text-slate-400 dark:text-zinc-400">#{index + 1}</span>
+                      <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 border border-slate-200/60 dark:border-obsidian-700">
                         {act.code}
                       </span>
-                      <span className="font-semibold text-slate-700 truncate text-[11px]" title={act.name}>
+                      <span className="font-semibold text-slate-700 dark:text-zinc-200 truncate text-[11px]" title={act.name}>
                         {act.name}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0 font-mono text-right">
-                      <span className="font-bold text-slate-800 text-xs">
+                      <span className="font-bold text-slate-800 dark:text-zinc-100 text-xs">
                         {formatHours(act.hours)}h
                       </span>
                       {act.otHours > 0 && (
-                        <span className="text-[9px] text-amber-700 bg-amber-50 border border-amber-200/60 px-1.5 py-0.2 rounded-full font-semibold hidden sm:inline">
+                        <span className="text-[9px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/30 px-1.5 py-0.2 rounded-full font-semibold hidden sm:inline">
                           +{formatHours(act.otHours)}h OT
                         </span>
                       )}
-                      <span className="text-[10px] text-slate-400 w-8 text-right font-semibold">
+                      <span className="text-[10px] text-slate-400 dark:text-zinc-400 w-8 text-right font-semibold">
                         {pct}%
                       </span>
                     </div>
                   </div>
 
                   {/* Progress Bar with soft pastel gradient */}
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                  <div className="h-2 w-full bg-slate-100 dark:bg-obsidian-800 rounded-full overflow-hidden flex">
                     <div
                       className={`h-full bg-gradient-to-r ${act.gradient} rounded-full transition-all duration-500`}
                       style={{ width: `${totalHours > 0 ? Math.max(3, pct) : 0}%` }}
@@ -610,8 +610,8 @@ export default function TodayActivityPanel({
       )}
 
       {/* ── Footer Link (Pinned at Bottom) ─────────────────────────────────── */}
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs flex-shrink-0 mt-auto">
-        <span className="text-[11px] text-slate-400">
+      <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-xs flex-shrink-0 mt-auto">
+        <span className="text-[11px] text-slate-400 dark:text-zinc-400">
           {isLive
             ? `Showing ${items.length} active tasks (${displayLabel})`
             : `${items.length} project codes configured`}
@@ -619,14 +619,14 @@ export default function TodayActivityPanel({
         <div className="flex items-center gap-3">
           <Link
             to="/admin/activity-codes"
-            className="text-xs font-semibold text-slate-600 hover:text-slate-800 hover:underline flex items-center gap-1 transition-colors"
+            className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 transition-colors"
           >
             <span>Activity Codes</span>
           </Link>
           <span className="text-slate-200">•</span>
           <Link
             to="/admin/reports"
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 hover:underline flex items-center gap-1 transition-colors"
+            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 hover:underline flex items-center gap-1 transition-colors"
           >
             <span>Full Labor Report</span>
             <ArrowUpRight size={13} />

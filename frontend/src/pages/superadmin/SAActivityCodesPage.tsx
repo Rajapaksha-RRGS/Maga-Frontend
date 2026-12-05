@@ -260,51 +260,51 @@ export default function SAActivityCodesPage() {
 
       {/* ── KPI Summary Cards ────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-violet-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-violet-50 text-[#1A0A2E] flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-violet-100 dark:border-obsidian-700 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-[#1A0A2E] flex items-center justify-center shrink-0">
             <Layers size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-slate-800 tabular-nums">
+            <div className="text-xl font-bold text-slate-800 dark:text-zinc-100 tabular-nums">
               {isLoading ? '—' : totalCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Total Activities</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Total Activities</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-indigo-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-indigo-100 dark:border-indigo-500/30 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <Layers size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-indigo-900 tabular-nums">
+            <div className="text-xl font-bold text-indigo-900 dark:text-indigo-200 tabular-nums">
               {isLoading ? '—' : masterCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Master BOQ (00-00-00-00)</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Master BOQ (00-00-00-00)</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-blue-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-blue-100 dark:border-blue-500/25 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Split size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-blue-700 tabular-nums">
+            <div className="text-xl font-bold text-blue-700 dark:text-blue-400 tabular-nums">
               {isLoading ? '—' : derivedCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Derived Sub-Activities</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Derived Sub-Activities</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-amber-100 p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-amber-100 dark:border-amber-500/30 p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
             <Tag size={18} />
           </div>
           <div>
-            <div className="text-xl font-bold text-amber-800 tabular-nums">
+            <div className="text-xl font-bold text-amber-800 dark:text-amber-300 tabular-nums">
               {isLoading ? '—' : standaloneCount}
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Standalone (ZOTHE / ZIDEL)</div>
+            <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-400">Standalone (ZOTHE / ZIDEL)</div>
           </div>
         </div>
       </div>
@@ -314,7 +314,7 @@ export default function SAActivityCodesPage() {
         <div className="relative flex-1 max-w-sm">
           <Search
             size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none"
           />
           <input
             type="text"
@@ -322,14 +322,14 @@ export default function SAActivityCodesPage() {
             placeholder="Search activity code or description…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
           />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Classification Type Filter */}
           <div className="flex items-center gap-1.5">
-            <Filter size={15} className="text-slate-500" />
+            <Filter size={15} className="text-slate-500 dark:text-zinc-400" />
             <Select
               aria-label="Filter by activity classification"
               value={typeFilter}
@@ -344,7 +344,7 @@ export default function SAActivityCodesPage() {
 
           {/* Unit Filter */}
           <div className="flex items-center gap-1.5">
-            <ListFilter size={15} className="text-slate-500" />
+            <ListFilter size={15} className="text-slate-500 dark:text-zinc-400" />
             <Select
               aria-label="Filter by unit of measure"
               value={unitFilter}
@@ -363,24 +363,24 @@ export default function SAActivityCodesPage() {
       </div>
 
       {/* ── Activity Codes Data Table ─────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-300px)] min-h-[380px]">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-              <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+            <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+              <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Activity Code
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Level / Type
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Task / Work Package Description
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Unit of Measure
                 </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-500 uppercase tracking-wide">
+                <th className="px-4 py-3 text-right font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Actions
                 </th>
               </tr>
@@ -390,28 +390,28 @@ export default function SAActivityCodesPage() {
                 [...Array(6)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-24" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-20" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-56" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-56" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-16" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 rounded w-12 ml-auto" />
+                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-12 ml-auto" />
                     </td>
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
-                    <Layers size={32} className="mx-auto text-slate-300 mb-2" />
-                    <p className="font-medium text-slate-600">No Activity Codes Found</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 dark:text-zinc-400">
+                    <Layers size={32} className="mx-auto text-slate-300 dark:text-zinc-600 mb-2" />
+                    <p className="font-medium text-slate-600 dark:text-zinc-300">No Activity Codes Found</p>
+                    <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">
                       {search
                         ? 'Try clearing your search query'
                         : 'Click "Add Activity Code" above to register your first global activity code.'}
@@ -422,22 +422,22 @@ export default function SAActivityCodesPage() {
                 filtered.map((ac) => {
                   const classification = getActivityClassification(ac.code);
                   return (
-                    <tr key={ac.id} className="hover:bg-violet-50/30 transition-colors">
+                    <tr key={ac.id} className="hover:bg-violet-50/30 dark:hover:bg-violet-500/15 transition-colors">
                       {/* Activity Code */}
-                      <td className="px-4 py-3 font-mono font-bold text-violet-700">
+                      <td className="px-4 py-3 font-mono font-bold text-violet-700 dark:text-violet-400">
                         {classification === 'DERIVED_CHILD' ? (
                           <div className="flex items-center gap-1.5 pl-3">
                             <CornerDownRight size={13} className="text-blue-500 shrink-0" />
-                            <span className="bg-blue-50/80 border border-blue-200 text-blue-900 px-2 py-0.5 rounded">
+                            <span className="bg-blue-50/80 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 px-2 py-0.5 rounded">
                               {ac.code}
                             </span>
                           </div>
                         ) : classification === 'STANDALONE_SPECIAL' ? (
-                          <span className="bg-amber-50 border border-amber-200 text-amber-900 px-2 py-0.5 rounded">
+                          <span className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded">
                             {ac.code}
                           </span>
                         ) : (
-                          <span className="bg-violet-50 border border-violet-200 px-2 py-0.5 rounded">
+                          <span className="bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded">
                             {ac.code}
                           </span>
                         )}
@@ -446,20 +446,20 @@ export default function SAActivityCodesPage() {
                       {/* Level / Type */}
                       <td className="px-4 py-3">
                         {classification === 'DERIVED_CHILD' ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
                             <Split size={10} />
                             <span>Derived Sub</span>
                           </span>
                         ) : classification === 'STANDALONE_SPECIAL' ? (
                           <span
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full"
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded-full"
                             title="Standalone Special/Overhead code (Non-divisible)"
                           >
                             <Tag size={10} />
                             <span>Standalone</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded-full">
                             <Layers size={10} />
                             <span>Master BOQ</span>
                           </span>
@@ -468,7 +468,7 @@ export default function SAActivityCodesPage() {
 
                       {/* Description */}
                       <td className="px-4 py-3">
-                        <div className={`font-semibold ${classification === 'DERIVED_CHILD' ? 'text-slate-700' : 'text-slate-800'}`}>
+                        <div className={`font-semibold ${classification === 'DERIVED_CHILD' ? 'text-slate-700 dark:text-zinc-200' : 'text-slate-800 dark:text-zinc-100'}`}>
                           {ac.description}
                         </div>
                       </td>
@@ -476,11 +476,11 @@ export default function SAActivityCodesPage() {
                       {/* Unit */}
                       <td className="px-4 py-3">
                         {ac.unit ? (
-                          <span className="inline-flex items-center font-mono text-[11px] font-semibold text-violet-700 bg-violet-50 border border-violet-200 px-2 py-0.5 rounded">
+                          <span className="inline-flex items-center font-mono text-[11px] font-semibold text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded">
                             {ac.unit}
                           </span>
                         ) : (
-                          <span className="text-slate-400 italic text-[11px]">—</span>
+                          <span className="text-slate-400 dark:text-zinc-400 italic text-[11px]">—</span>
                         )}
                       </td>
 
@@ -491,7 +491,7 @@ export default function SAActivityCodesPage() {
                             type="button"
                             onClick={() => openEditModal(ac)}
                             title="Edit Activity Code"
-                            className="p-1 rounded text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+                            className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15 transition-colors cursor-pointer"
                           >
                             <Pencil size={13} />
                           </button>
@@ -499,7 +499,7 @@ export default function SAActivityCodesPage() {
                             type="button"
                             onClick={() => handleDeleteActivityCode(ac)}
                             title="Delete Activity Code"
-                            className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                            className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -513,8 +513,8 @@ export default function SAActivityCodesPage() {
           </table>
         </div>
         {!isLoading && filtered.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-violet-50 bg-violet-50/30 shrink-0">
-            <p className="text-xs text-slate-400">
+          <div className="px-4 py-2.5 border-t border-violet-50 dark:border-obsidian-700 bg-violet-50/30 dark:bg-violet-500/10 shrink-0">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               {filtered.length} activity code{filtered.length !== 1 ? 's' : ''} in catalog
             </p>
           </div>
@@ -554,8 +554,8 @@ export default function SAActivityCodesPage() {
 
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">Unit of Measure (UOM)</span>
-              <span className="text-[11px] text-slate-500">Optional</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-zinc-200">Unit of Measure (UOM)</span>
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">Optional</span>
             </div>
             <div className="flex items-center gap-2">
               <Input
@@ -584,7 +584,7 @@ export default function SAActivityCodesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
             <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>

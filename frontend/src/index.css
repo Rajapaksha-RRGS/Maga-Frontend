@@ -12,7 +12,7 @@
   --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-  /* Semantic color tokens (construction / field context) */
+  /* Semantic color tokens (Light Mode — Daylight crisp) */
   --color-accent: #1d4ed8;
   /* blue-700 — primary actions, selected */
   --color-accent-light: #eff6ff;
@@ -25,24 +25,32 @@
   /* amber-600 */
   --color-warning-light: #fffbeb;
   /* amber-50  */
-  --color-neutral: #1e293b;
-  /* slate-800 — body text */
+  --color-neutral: #0f172a;
+  /* slate-900 — body text */
+  --color-neutral-muted: #475569;
+  /* slate-600 */
   --color-surface: #f8fafc;
   /* slate-50  — page background */
+  --color-card: #ffffff;
+  --color-input: #f1f5f9;
   --color-border: #e2e8f0;
   /* slate-200 */
 }
 
 html.dark {
-  --color-accent: #3b82f6;
-  --color-accent-light: #1e293b;
+  --color-accent: #2563eb;
+  --color-accent-hover: #3b82f6;
+  --color-accent-light: rgba(59, 130, 246, 0.12);
   --color-success: #22c55e;
-  --color-success-light: #064e3b;
+  --color-success-light: rgba(34, 197, 94, 0.12);
   --color-warning: #f59e0b;
-  --color-warning-light: #451a03;
-  --color-neutral: #f1f5f9;
-  --color-surface: #0f172a;
-  --color-border: #334155;
+  --color-warning-light: rgba(245, 158, 11, 0.12);
+  --color-neutral: #fafafa;
+  --color-neutral-muted: #a1a1aa;
+  --color-surface: #09090b;
+  --color-card: #121215;
+  --color-input: #18181b;
+  --color-border: #27272a;
 }
 
 *,
@@ -229,45 +237,64 @@ code {
 }
 
 /* ── Global Form Elements, Inputs, Selects & Standard Typography ────────────
-   Guarantees that ALL inputs, selects, textareas, and dropdown options across
-   the entire application maintain crisp, high-contrast text (#0f172a / slate-900)
-   on white backgrounds with standard Inter typography.
-
-   Prevents browser/OS dark-mode heuristics from rendering white text on white
-   dropdowns, options, or faint unreadable letters.
+   Guarantees high-contrast legible form controls in BOTH Light Mode
+   (#0f172a on #ffffff) and Neutral Obsidian Dark Mode (#fafafa on #18181b).
 ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
   color-scheme: light;
 }
 
-/* Universal standard font and dark text color for all form controls */
-input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not([class*="dark:text-"]),
-select:not([class*="dark:text-"]),
-textarea:not([class*="dark:text-"]) {
+html.dark {
+  color-scheme: dark;
+}
+
+/* Light mode universal form controls */
+html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not([class*="dark:text-"]),
+html:not(.dark) select:not([class*="dark:text-"]),
+html:not(.dark) textarea:not([class*="dark:text-"]) {
   color-scheme: light !important;
   font-family: var(--font-sans) !important;
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a;
 }
 
-/* Base backgrounds for text inputs & selects (unless overridden by explicit dark mode classes) */
-input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not([class*="dark:"]):not(.bg-transparent),
-select:not([class*="dark:"]):not(.bg-transparent),
-textarea:not([class*="dark:"]):not(.bg-transparent) {
+html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not([class*="dark:"]):not(.bg-transparent),
+html:not(.dark) select:not([class*="dark:"]):not(.bg-transparent),
+html:not(.dark) textarea:not([class*="dark:"]):not(.bg-transparent) {
   background-color: #ffffff;
 }
 
+/* Dark mode universal form controls (Obsidian #18181b surface, #fafafa text, #27272a border) */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not(.bg-transparent),
+html.dark select:not(.bg-transparent),
+html.dark textarea:not(.bg-transparent) {
+  color-scheme: dark !important;
+  font-family: var(--font-sans) !important;
+  background-color: #18181b;
+  color: #fafafa;
+  -webkit-text-fill-color: #fafafa;
+  border-color: #27272a;
+}
+
+html.dark input.bg-transparent,
+html.dark select.bg-transparent,
+html.dark textarea.bg-transparent {
+  color-scheme: dark !important;
+  color: #fafafa;
+  -webkit-text-fill-color: #fafafa;
+}
+
 /* Select dropdowns and options across all browsers */
-select {
+html:not(.dark) select {
   color-scheme: light !important;
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a;
   background-color: #ffffff;
 }
 
-select option,
-select optgroup {
+html:not(.dark) select option,
+html:not(.dark) select optgroup {
   color-scheme: light !important;
   background-color: #ffffff !important;
   color: #0f172a !important;
@@ -278,11 +305,37 @@ select optgroup {
   padding: 8px 12px !important;
 }
 
-select option:checked,
-select option:hover {
+html:not(.dark) select option:checked,
+html:not(.dark) select option:hover {
   background-color: #eff6ff !important;
   color: #1d4ed8 !important;
   -webkit-text-fill-color: #1d4ed8 !important;
+}
+
+html.dark select {
+  color-scheme: dark !important;
+  color: #fafafa !important;
+  -webkit-text-fill-color: #fafafa;
+  background-color: #18181b;
+}
+
+html.dark select option,
+html.dark select optgroup {
+  color-scheme: dark !important;
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  -webkit-text-fill-color: #fafafa !important;
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  padding: 8px 12px !important;
+}
+
+html.dark select option:checked,
+html.dark select option:hover {
+  background-color: #1e3a8a !important;
+  color: #eff6ff !important;
+  -webkit-text-fill-color: #eff6ff !important;
 }
 
 /* Standardized, legible placeholder text */
@@ -293,6 +346,12 @@ textarea::placeholder {
   font-family: var(--font-sans) !important;
   font-weight: 400;
   opacity: 1 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #71717a !important; /* zinc-500 */
+  -webkit-text-fill-color: #71717a !important;
 }
 
 /* Disabled input state */
@@ -306,7 +365,17 @@ textarea:disabled {
   cursor: not-allowed;
 }
 
-/* Support for intentional supervisor dark mode inputs */
+html.dark input:disabled,
+html.dark select:disabled,
+html.dark textarea:disabled {
+  background-color: #121215 !important;
+  color: #71717a !important;
+  -webkit-text-fill-color: #71717a !important;
+  border-color: #27272a !important;
+  cursor: not-allowed;
+}
+
+/* Explicit dark text color overrides (e.g. supervisor emerald/blue readouts) */
 .dark input[class*="dark:text-"],
 .dark select[class*="dark:text-"],
 .dark textarea[class*="dark:text-"] {
@@ -314,9 +383,10 @@ textarea:disabled {
   -webkit-text-fill-color: currentColor !important;
 }
 .dark input[class*="dark:text-slate-100"],
-.dark input[class*="dark:text-white"] {
-  color: #f1f5f9 !important;
-  -webkit-text-fill-color: #f1f5f9 !important;
+.dark input[class*="dark:text-white"],
+.dark input[class*="dark:text-zinc-50"] {
+  color: #fafafa !important;
+  -webkit-text-fill-color: #fafafa !important;
 }
 .dark input[class*="dark:text-emerald-100"],
 .dark input[class*="dark:text-emerald-200"],
@@ -329,23 +399,6 @@ textarea:disabled {
 .dark input[class*="dark:text-blue-300"] {
   color: #bfdbfe !important;
   -webkit-text-fill-color: #bfdbfe !important;
-}
-.dark select[class*="dark:text-slate-100"] option {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-  -webkit-text-fill-color: #f1f5f9 !important;
-}
-
-/* Super Admin & Modal legacy class compatibility */
-.sa-portal,
-.sa-portal input,
-.sa-portal select,
-.sa-portal textarea,
-.sa-modal,
-.sa-modal input,
-.sa-modal select,
-.sa-modal textarea {
-  color-scheme: light !important;
 }
 
 @media print {

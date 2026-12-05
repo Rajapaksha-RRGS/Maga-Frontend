@@ -44,18 +44,18 @@ export const ReportsHubOverview: React.FC<Props> = ({
       {/* ── Top Header Section (Matching Design Inspiration) ── */}
       <div className="flex flex-col items-start gap-2.5 max-w-3xl">
         {/* Pill Badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200/80 shadow-2xs">
-          <Sparkles size={13} className="text-orange-600" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-200/80 dark:border-orange-500/30 shadow-2xs">
+          <Sparkles size={13} className="text-orange-600 dark:text-orange-400" />
           <span>Operational Overview</span>
         </div>
 
         {/* Main Headline */}
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-          Build a <span className="text-orange-600">Studio</span> That Actually Works
+        <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-zinc-50 tracking-tight leading-tight">
+          Build a <span className="text-orange-600 dark:text-orange-400">Studio</span> That Actually Works
         </h1>
 
         {/* Subtitle */}
-        <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed">
+        <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 font-normal leading-relaxed">
           Three specialized operational reporting systems engineered to streamline site attendance, heavy plant utilization, and official Maga Engineering payroll exports.
         </p>
       </div>
@@ -270,23 +270,23 @@ export const ReportsHubOverview: React.FC<Props> = ({
       </div>
 
       {/* ── Summary Quick Bar (Subtle & Clean) ── */}
-      <div className="bg-slate-50/90 rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-slate-50/90 dark:bg-obsidian-850/90 rounded-2xl border border-slate-200/80 dark:border-obsidian-700 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 flex items-center justify-center text-blue-700">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-400">
             <FileSpreadsheet size={20} />
           </div>
           <div>
-            <h4 className="text-sm font-semibold text-slate-800">
+            <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
               Audit-Ready Maga ERP Integration
             </h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
               Approved records sync directly to Excel spreadsheets matching Maga SAP/ERP column specifications.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100/80 text-emerald-800 border border-emerald-200">
-            <CheckCircle2 size={12} className="text-emerald-700" /> Auto-Saved & Verified
+          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100/80 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+            <CheckCircle2 size={12} className="text-emerald-700 dark:text-emerald-400" /> Auto-Saved & Verified
           </span>
         </div>
       </div>

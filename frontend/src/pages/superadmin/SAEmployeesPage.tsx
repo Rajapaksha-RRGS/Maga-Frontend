@@ -616,14 +616,14 @@ export default function SAEmployeesPage() {
       
 
       {/* Tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-violet-100 pb-2">
+      <div className="flex items-center gap-2 border-b border-violet-100 dark:border-obsidian-700 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab('workforce')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             activeTab === 'workforce'
               ? 'bg-[#1A0A2E] text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-violet-50'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-violet-50 dark:hover:bg-violet-500/15'
           }`}
         >
           <Users size={14} />
@@ -639,7 +639,7 @@ export default function SAEmployeesPage() {
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer relative ${
             activeTab === 'pending'
               ? 'bg-amber-600 text-white shadow-xs'
-              : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
+              : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30'
           }`}
         >
           <Clock size={14} />
@@ -647,7 +647,7 @@ export default function SAEmployeesPage() {
           {pendingEmployees.length > 0 && (
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                activeTab === 'pending' ? 'bg-white text-amber-700' : 'bg-amber-600 text-white'
+                activeTab === 'pending' ? 'bg-white dark:bg-obsidian-900 text-amber-700 dark:text-amber-400' : 'bg-amber-600 text-white'
               }`}
             >
               {pendingEmployees.length}
@@ -669,36 +669,36 @@ export default function SAEmployeesPage() {
             </div>
           </div> */}
 
-          <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
             <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-280px)] min-h-[380px]">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-                  <tr className="border-b border-violet-100 bg-violet-50/90">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Provisional Code / Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Project Site</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">NIC / Trade</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type & Business Partner</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Verification Dossier</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Payment Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
+                <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+                  <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Provisional Code / Name</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Project Site</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">NIC / Trade</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type & Business Partner</th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Verification Dossier</th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Payment Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-violet-50">
                   {isLoadingPending ? (
                     [...Array(4)].map((_, i) => (
                       <tr key={i} className="animate-pulse">
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-28" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-16" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-28" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" /></td>
+                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
                         <td className="px-4 py-3" />
                       </tr>
                     ))
                   ) : pendingEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400">
+                      <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
                         <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-2 opacity-80" />
                         No pending walk-in employee approvals. All site registrations have been verified.
                       </td>
@@ -709,46 +709,46 @@ export default function SAEmployeesPage() {
                         ? (emp.documentUrl.startsWith('http') ? emp.documentUrl : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${emp.documentUrl.startsWith('/') ? '' : '/'}${emp.documentUrl}`)
                         : null;
                       return (
-                        <tr key={emp.id} className="hover:bg-amber-50/40 transition-colors">
+                        <tr key={emp.id} className="hover:bg-amber-50/40 dark:hover:bg-amber-500/15 transition-colors">
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5 font-bold text-amber-800 text-xs font-mono">
-                              <span className="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded border border-amber-300">
+                            <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 text-xs font-mono">
+                              <span className="bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-500/40">
                                 {emp.employeeCode}
                               </span>
                             </div>
-                            <div className="font-semibold text-slate-800 text-xs mt-1">{emp.fullName}</div>
+                            <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs mt-1">{emp.fullName}</div>
                           </td>
                           <td className="px-4 py-3 text-xs">
-                            <span className="inline-flex items-center gap-1 bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-semibold text-[11px]">
+                            <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold text-[11px]">
                               <Building2 size={11} /> {emp.projectCode || 'Site'}
                             </span>
-                            <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]">{emp.projectName}</div>
+                            <div className="text-[10px] text-slate-400 dark:text-zinc-400 mt-0.5 truncate max-w-[140px]">{emp.projectName}</div>
                           </td>
                           <td className="px-4 py-3 text-xs">
-                            <div className="font-mono text-slate-700">{emp.nicNo}</div>
-                            <div className="inline-block mt-0.5 bg-slate-100 text-slate-700 text-[10px] px-1.5 py-0.5 rounded font-medium">
+                            <div className="font-mono text-slate-700 dark:text-zinc-200">{emp.nicNo}</div>
+                            <div className="inline-block mt-0.5 bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 text-[10px] px-1.5 py-0.5 rounded font-medium">
                               {emp.tradeGroup}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-xs">
                             {!isExternalEmployeeTypeClient(emp.employeeType) ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
                                 <Building2 size={11} className="text-blue-500" />
                                 {formatEmployeeTypeLabel(emp.employeeType)}
                               </span>
                             ) : (
                               <div>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-full">
                                   <Users size={11} className="text-purple-500" />
                                   <span className="max-w-[120px] truncate">{emp.businessPartnerName}</span>
                                 </span>
                                 <div className="mt-1">
                                   {emp.businessPartnerStatus === 'pending_approval' ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
+                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.2 rounded">
                                       <Clock size={9} /> BP Pending HO
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
+                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-1.5 py-0.2 rounded">
                                       <CheckCircle2 size={9} /> BP Approved
                                     </span>
                                   )}
@@ -762,19 +762,19 @@ export default function SAEmployeesPage() {
                                 href={docUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition-colors"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-2.5 py-1 rounded-lg transition-colors"
                               >
-                                <FileText size={12} className="text-rose-600" />
+                                <FileText size={12} className="text-rose-600 dark:text-rose-400" />
                                 <span>PDF Dossier</span>
                                 <ExternalLink size={10} className="text-rose-400" />
                               </a>
                             ) : (
-                              <span className="text-[11px] text-slate-400 italic">No PDF file</span>
+                              <span className="text-[11px] text-slate-400 dark:text-zinc-400 italic">No PDF file</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
-                              <Lock size={10} className="text-amber-600" /> Payment Held
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
+                              <Lock size={10} className="text-amber-600 dark:text-amber-400" /> Payment Held
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -782,7 +782,7 @@ export default function SAEmployeesPage() {
                               <button
                                 type="button"
                                 onClick={() => openApproveModal(emp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                               >
                                 <ShieldCheck size={12} />
                                 <span>Review & Approve</span>
@@ -790,7 +790,7 @@ export default function SAEmployeesPage() {
                               <button
                                 type="button"
                                 onClick={() => handleReject(emp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                               >
                                 <XCircle size={12} />
                               </button>
@@ -809,24 +809,24 @@ export default function SAEmployeesPage() {
         /* ── Active Workforce Master Tab ─────────────────────────────── */
         <>
           {/* Table with In-Header Column Filters */}
-          <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
             <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-230px)] min-h-[380px]">
               <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-              <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Code / Name</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">NIC / EPF</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type / Partner</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Trade Group</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Daily Rate</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Current Site</th>
-                <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+            <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+              <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Code / Name</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">NIC / EPF</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type / Partner</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Trade Group</th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Daily Rate</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Current Site</th>
+                <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Status</th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Actions</th>
               </tr>
-              <tr className="border-b border-violet-200/80 bg-white/95">
+              <tr className="border-b border-violet-200/80 dark:border-obsidian-700 bg-white/95 dark:bg-obsidian-900/95">
                 <th className="px-3 py-2 text-left font-normal">
                   <div className="relative min-w-[155px]">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none" />
                     <input
                       type="text"
                       aria-label="Filter by code or name"
@@ -835,8 +835,8 @@ export default function SAEmployeesPage() {
                       onChange={(e) => setSearch(e.target.value)}
                       className={`w-full h-8 pl-7 pr-2 text-xs rounded-lg border transition-colors focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                         search.trim()
-                          ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                          : 'border-slate-200 bg-slate-50/70 text-slate-800 placeholder:text-slate-400'
+                          ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                          : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400'
                       }`}
                     />
                   </div>
@@ -850,8 +850,8 @@ export default function SAEmployeesPage() {
                     onChange={(e) => setNicFilter(e.target.value)}
                     className={`w-full min-w-[115px] h-8 px-2.5 text-xs rounded-lg border transition-colors focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                       nicFilter.trim()
-                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-800 placeholder:text-slate-400'
+                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400'
                     }`}
                   />
                 </th>
@@ -862,8 +862,8 @@ export default function SAEmployeesPage() {
                     onChange={(e) => setTypeFilter(e.target.value)}
                     className={`w-full min-w-[130px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                       typeFilter !== 'all'
-                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-700 dark:text-zinc-200'
                     }`}
                   >
                     <option value="all">All Types</option>
@@ -879,8 +879,8 @@ export default function SAEmployeesPage() {
                     onChange={(e) => setTradeGroupFilter(e.target.value)}
                     className={`w-full min-w-[140px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                       tradeGroupFilter !== 'all'
-                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-700 dark:text-zinc-200'
                     }`}
                   >
                     <option value="all">All Trade Groups</option>
@@ -891,7 +891,7 @@ export default function SAEmployeesPage() {
                     ))}
                   </select>
                 </th>
-                <th className="px-3 py-2 text-right font-normal text-[11px] text-slate-400 select-none">
+                <th className="px-3 py-2 text-right font-normal text-[11px] text-slate-400 dark:text-zinc-400 select-none">
                   —
                 </th>
                 <th className="px-3 py-2 text-left font-normal">
@@ -901,8 +901,8 @@ export default function SAEmployeesPage() {
                     onChange={(e) => setSiteFilter(e.target.value)}
                     className={`w-full min-w-[135px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                       siteFilter !== 'all'
-                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-700 dark:text-zinc-200'
                     }`}
                   >
                     <option value="all">All Sites</option>
@@ -921,8 +921,8 @@ export default function SAEmployeesPage() {
                     onChange={(e) => setStatusFilter(e.target.value)}
                     className={`w-full min-w-[95px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
                       statusFilter !== 'all'
-                        ? 'border-violet-400 bg-violet-50/50 text-violet-950 font-medium'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
+                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-700 dark:text-zinc-200'
                     }`}
                   >
                     <option value="all">All Status</option>
@@ -935,7 +935,7 @@ export default function SAEmployeesPage() {
                     <button
                       type="button"
                       onClick={clearAllFilters}
-                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition-colors cursor-pointer whitespace-nowrap"
                       title="Clear all column filters"
                     >
                       <X size={12} />
@@ -949,24 +949,24 @@ export default function SAEmployeesPage() {
               {isLoading ? (
                 [...Array(6)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-28" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-24" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-16" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-12" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-28" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-12" /></td>
                     <td className="px-4 py-3" />
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
                     <p>No corporate employees match the current filters.</p>
                     {activeFilterCount > 0 && (
                       <button
                         type="button"
                         onClick={clearAllFilters}
-                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors cursor-pointer"
+                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 transition-colors cursor-pointer"
                       >
                         <X size={12} />
                         Clear all filters
@@ -976,51 +976,51 @@ export default function SAEmployeesPage() {
                 </tr>
               ) : (
                 filtered.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-violet-50/30 transition-colors">
+                  <tr key={emp.id} className="hover:bg-violet-50/30 dark:hover:bg-violet-500/15 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-semibold">
+                        <span className="font-mono text-xs bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold">
                           {emp.employeeCode}
                         </span>
-                        <span className="font-medium text-slate-800">{emp.fullName}</span>
+                        <span className="font-medium text-slate-800 dark:text-zinc-100">{emp.fullName}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-zinc-400">
                       <div>{emp.nicNo}</div>
-                      {emp.epfNo && <div className="text-[10px] text-slate-400">EPF: {emp.epfNo}</div>}
+                      {emp.epfNo && <div className="text-[10px] text-slate-400 dark:text-zinc-400">EPF: {emp.epfNo}</div>}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {!isExternalEmployeeTypeClient(emp.employeeType) ? (
                         <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                           normalizeEmployeeTypeClient(emp.employeeType) === 'FOREIGN'
-                            ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
-                            : 'text-blue-700 bg-blue-50 border-blue-200'
+                            ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30'
+                            : 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30'
                         }`}>
                           <Building2 size={11} />
                           {normalizeEmployeeTypeClient(emp.employeeType) === 'FOREIGN' ? 'Foreign Worker' : 'Mäga Direct'}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full" title={emp.businessPartner}>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-full" title={emp.businessPartner}>
                           <Users size={11} className="text-purple-500" />
                           <span className="max-w-[130px] truncate">{emp.businessPartner}</span>
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <span className="bg-slate-50  px-2 py-0.5 rounded text-slate-700">
+                      <span className="bg-slate-50 dark:bg-obsidian-850  px-2 py-0.5 rounded text-slate-700 dark:text-zinc-200">
                         {emp.tradeGroup}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right text-xs font-medium text-slate-700 tabular-nums">
+                    <td className="px-4 py-3 text-right text-xs font-medium text-slate-700 dark:text-zinc-200 tabular-nums">
                       {emp.dailyRate.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {emp.activeProject || emp.currentProject ? (
-                        <span className="inline-flex items-center gap-1 bg-violet-50 text-black-700 border-2px px-2 py-0.5 rounded font-semibold text-[11px]" title={emp.activeProject?.projectName || emp.currentProject?.projectName}>
+                        <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-500/10 text-black-700 border-2px px-2 py-0.5 rounded font-semibold text-[11px]" title={emp.activeProject?.projectName || emp.currentProject?.projectName}>
                           <Building2 size={11} /> {emp.activeProject?.projectCode || emp.currentProject?.projectCode}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Central Pool
                         </span>
@@ -1028,11 +1028,11 @@ export default function SAEmployeesPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       {emp.status === 'active' ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                           <CheckCircle2 size={10} /> Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full">
                           Inactive
                         </span>
                       )}
@@ -1042,7 +1042,7 @@ export default function SAEmployeesPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(emp)}
-                          className="p-1 rounded text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15 transition-colors cursor-pointer"
                           title="Edit Employee Details"
                         >
                           <Pencil size={13} />
@@ -1054,7 +1054,7 @@ export default function SAEmployeesPage() {
                             setTransferError('');
                             if (projects.length > 0) setTransferProject(projects[0].id);
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-400 hover:text-violet-900 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                           title="Transfer to another project"
                         >
                           <GitMerge size={12} className="text-[#C9A84C]" />
@@ -1069,8 +1069,8 @@ export default function SAEmployeesPage() {
           </table>
         </div>
         {!isLoading && filtered.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-violet-50 bg-violet-50/30 shrink-0">
-            <p className="text-xs text-slate-400">
+          <div className="px-4 py-2.5 border-t border-violet-50 dark:border-obsidian-700 bg-violet-50/30 dark:bg-violet-500/10 shrink-0">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               {filtered.length} corporate employee{filtered.length !== 1 ? 's' : ''} in pool
             </p>
           </div>
@@ -1083,72 +1083,70 @@ export default function SAEmployeesPage() {
   {approvalTarget && (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-      style={{ colorScheme: 'light' }}
     >
       <div
-        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-        style={{ colorScheme: 'light' }}
+        className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
       >
         <div className="flex items-center gap-2 mb-1">
-          <ShieldCheck className="text-emerald-600" size={20} />
-          <h2 className="text-base font-bold text-slate-900">Approve Gate Walk-In & Issue Official ID</h2>
+          <ShieldCheck className="text-emerald-600 dark:text-emerald-400" size={20} />
+          <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">Approve Gate Walk-In & Issue Official ID</h2>
         </div>
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
           Verify submitted identity and assign a permanent corporate identifier (HI series for direct, HK/R series for subcontractors).
         </p>
 
         {approvalError && (
-          <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
+          <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
             {approvalError}
           </div>
         )}
 
         {/* Candidate Summary Card */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 space-y-2 text-xs">
-          <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+        <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-3 mb-4 space-y-2 text-xs">
+          <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-obsidian-700">
             <div>
-              <span className="text-slate-400 text-[10px] uppercase font-semibold">Provisional Code</span>
-              <div className="font-mono font-bold text-amber-800">{approvalTarget.employeeCode}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Provisional Code</span>
+              <div className="font-mono font-bold text-amber-800 dark:text-amber-300">{approvalTarget.employeeCode}</div>
             </div>
             <div className="text-right">
-              <span className="text-slate-400 text-[10px] uppercase font-semibold">Site Project</span>
-              <div className="font-semibold text-violet-800">{approvalTarget.projectCode} ({approvalTarget.projectName})</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Site Project</span>
+              <div className="font-semibold text-violet-800 dark:text-violet-300">{approvalTarget.projectCode} ({approvalTarget.projectName})</div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <span className="text-slate-400 text-[10px]">Candidate Name</span>
-              <div className="font-semibold text-slate-800">{approvalTarget.fullName}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Candidate Name</span>
+              <div className="font-semibold text-slate-800 dark:text-zinc-100">{approvalTarget.fullName}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">NIC / ID Card</span>
-              <div className="font-mono text-slate-800">{approvalTarget.nicNo}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">NIC / ID Card</span>
+              <div className="font-mono text-slate-800 dark:text-zinc-100">{approvalTarget.nicNo}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">Trade Group</span>
-              <div className="font-medium text-slate-700">{approvalTarget.tradeGroup}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Trade Group</span>
+              <div className="font-medium text-slate-700 dark:text-zinc-200">{approvalTarget.tradeGroup}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px]">Daily Rate</span>
-              <div className="font-medium text-slate-700">LKR {approvalTarget.dailyRate.toLocaleString()}</div>
+              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Daily Rate</span>
+              <div className="font-medium text-slate-700 dark:text-zinc-200">LKR {approvalTarget.dailyRate.toLocaleString()}</div>
             </div>
           </div>
 
           {isExternalEmployeeTypeClient(approvalTarget.employeeType) && (
-            <div className="mt-2 pt-2 border-t border-slate-200">
+            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-slate-400 text-[10px]">Business Partner / Subcontractor</span>
-                  <div className="font-semibold text-purple-800">{approvalTarget.businessPartnerName} ({approvalTarget.businessPartnerCode})</div>
+                  <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Business Partner / Subcontractor</span>
+                  <div className="font-semibold text-purple-800 dark:text-purple-300">{approvalTarget.businessPartnerName} ({approvalTarget.businessPartnerCode})</div>
                 </div>
                 <div>
                   {approvalTarget.businessPartnerStatus === 'pending_approval' ? (
-                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                       <Clock size={10} /> BP Pending HO
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                       <CheckCircle2 size={10} /> BP Approved
                     </span>
                   )}
@@ -1156,8 +1154,8 @@ export default function SAEmployeesPage() {
               </div>
 
               {approvalTarget.businessPartnerStatus === 'pending_approval' && (
-                <div className="mt-2 text-[11px] text-amber-800 bg-amber-100/70 border border-amber-300/80 rounded-lg p-2 flex items-start gap-1.5">
-                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700" />
+                <div className="mt-2 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-500/20 border border-amber-300/80 dark:border-amber-500/30 rounded-lg p-2 flex items-start gap-1.5">
+                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                   <div>
                     <strong>Notice:</strong> This subcontractor is also awaiting HO approval. 
                   </div>
@@ -1168,8 +1166,8 @@ export default function SAEmployeesPage() {
 
           {/* PDF Scanned Document View Button */}
           {approvalTarget.documentUrl ? (
-            <div className="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 font-medium">Scanned Worker Dossier (NIC + Birth Cert):</span>
+            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Scanned Worker Dossier (NIC + Birth Cert):</span>
               <a
                 href={
                   approvalTarget.documentUrl.startsWith('http')
@@ -1180,15 +1178,15 @@ export default function SAEmployeesPage() {
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-3 py-1 rounded-lg transition-colors"
               >
-                <FileText size={13} className="text-rose-600" />
+                <FileText size={13} className="text-rose-600 dark:text-rose-400" />
                 <span>Open Scanned PDF</span>
                 <ExternalLink size={11} className="text-rose-400" />
               </a>
             </div>
           ) : (
-            <div className="mt-2 pt-2 border-t border-slate-200 text-[11px] text-slate-400 italic">
+            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 text-[11px] text-slate-400 dark:text-zinc-400 italic">
               No scanned document attached to this registration.
             </div>
           )}
@@ -1196,7 +1194,7 @@ export default function SAEmployeesPage() {
 
         {/* Official Code Assignment */}
         <div className="mb-4">
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
             Official Corporate Permanent Code <span className="text-red-500">*</span>
           </label>
           <input
@@ -1204,19 +1202,19 @@ export default function SAEmployeesPage() {
             value={suggestedCode}
             onChange={(e) => setSuggestedCode(e.target.value.toUpperCase())}
             placeholder={!isExternalEmployeeTypeClient(approvalTarget.employeeType) ? 'e.g. HI501' : 'e.g. HK501'}
-            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
+            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
             required
           />
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
             Suggested next available corporate code. Replacing provisional code ({approvalTarget.employeeCode}) will sync across HO master and site roster.
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
           <button
             type="button"
             onClick={() => setApprovalTarget(null)}
-            className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
           >
             Cancel
           </button>
@@ -1236,74 +1234,72 @@ export default function SAEmployeesPage() {
       {isAddModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-            style={{ colorScheme: 'light' }}
+            className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
           >
-            <h2 className="text-base font-bold text-slate-900 mb-1">Add Global Employee (MF_G_EMPLOYEE)</h2>
-            <p className="text-xs text-slate-500 mb-4">
+            <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50 mb-1">Add Global Employee (MF_G_EMPLOYEE)</h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
               Register an employee in the central Head Office pool. Site Admins can then import them into their project.
             </p>
 
             {addError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
+              <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
                 {addError}
               </div>
             )}
 
-            <form onSubmit={handleAddEmployee} className="space-y-3.5 bg-white text-slate-900">
+            <form onSubmit={handleAddEmployee} className="space-y-3.5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Employee Code *</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code *</label>
                   <input
                     type="text"
                     placeholder="e.g. EMP1029"
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">NIC No *</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">NIC No *</label>
                   <input
                     type="text"
                     placeholder="e.g. 199014502891"
                     value={formNic}
                     onChange={(e) => setFormNic(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Full Name *</label>
                 <input
                   type="text"
                   placeholder="e.g. K.M. Sunil Bandara"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">EPF No (Optional)</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">EPF No (Optional)</label>
                   <input
                     type="text"
                     placeholder="e.g. EPF-89211"
                     value={formEpf}
                     onChange={(e) => setFormEpf(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     Trade Group <span className="text-red-500">*</span>
                   </label>
                   <SearchableTradeGroupSelect
@@ -1322,9 +1318,9 @@ export default function SAEmployeesPage() {
 
               {/* Derived Classification from Master Trade Group */}
               {selectedAddTradeGroup && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 border border-violet-200 text-xs">
-                  <span className="text-slate-600 font-medium">Trade Group Classification</span>
-                  <span className="font-semibold text-violet-900">
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 text-xs">
+                  <span className="text-slate-600 dark:text-zinc-300 font-medium">Trade Group Classification</span>
+                  <span className="font-semibold text-violet-900 dark:text-violet-200">
                     {formatEmployeeTypeLabel(addDerivedType)} · {addDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
                   </span>
                 </div>
@@ -1332,11 +1328,11 @@ export default function SAEmployeesPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     {isAddPriceModel ? 'Daily Rate (From Project Price Model)' : 'Corporate Daily Rate (LKR)'}
                   </label>
                   {isAddPriceModel ? (
-                    <div className="w-full px-3 py-2 text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
+                    <div className="w-full px-3 py-2 text-xs font-medium border border-amber-200 dark:border-amber-500/30 rounded-lg bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
                       Auto-resolved per project ({formatEmployeeTypeLabel(addDerivedType)} · {addDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})
                     </div>
                   ) : (
@@ -1345,7 +1341,7 @@ export default function SAEmployeesPage() {
                       step="0.01"
                       value={formDailyRate}
                       onChange={(e) => setFormDailyRate(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     />
                   )}
                 </div>
@@ -1366,9 +1362,9 @@ export default function SAEmployeesPage() {
                     </Select>
                   ) : (
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Employer / Entity</label>
-                      <div className="w-full px-3 min-h-[44px] text-xs font-medium border border-blue-200 rounded-lg bg-blue-50/70 text-blue-800 flex items-center gap-1.5">
-                        <Building2 size={13} className="text-blue-600" />
+                      <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employer / Entity</label>
+                      <div className="w-full px-3 min-h-[44px] text-xs font-medium border border-blue-200 dark:border-blue-500/30 rounded-lg bg-blue-50/70 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+                        <Building2 size={13} className="text-blue-600 dark:text-blue-400" />
                         <span>{addDerivedType === 'FOREIGN' ? 'Foreign Worker Pool' : 'Mäga Engineering (Direct Payroll)'}</span>
                       </div>
                     </div>
@@ -1395,18 +1391,18 @@ export default function SAEmployeesPage() {
                   id="isOperator"
                   checked={formIsOperator}
                   onChange={(e) => setFormIsOperator(e.target.checked)}
-                  className="rounded text-violet-600 focus:ring-violet-400"
+                  className="rounded text-violet-600 dark:text-violet-400 focus:ring-violet-400"
                 />
-                <label htmlFor="isOperator" className="text-xs text-slate-700 font-medium cursor-pointer">
+                <label htmlFor="isOperator" className="text-xs text-slate-700 dark:text-zinc-200 font-medium cursor-pointer">
                   Certified Heavy Equipment Operator
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1427,75 +1423,73 @@ export default function SAEmployeesPage() {
       {isEditModalOpen && editingEmployee && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 max-h-[90vh] overflow-y-auto text-slate-900"
-            style={{ colorScheme: 'light' }}
+            className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
           >
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-bold text-slate-900">Edit Corporate Employee</h2>
-              <span className="font-mono text-xs bg-violet-50 text-violet-700 px-2 py-0.5 rounded font-semibold border border-violet-200">
+              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">Edit Corporate Employee</h2>
+              <span className="font-mono text-xs bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 px-2 py-0.5 rounded font-semibold border border-violet-200 dark:border-violet-500/30">
                 {editingEmployee.employeeCode}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
               Update worker profile, employment classification, and pay rates.
             </p>
 
             {editError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
+              <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
                 {editError}
               </div>
             )}
 
-            <form onSubmit={handleUpdateEmployee} className="space-y-3.5 bg-white text-slate-900">
+            <form onSubmit={handleUpdateEmployee} className="space-y-3.5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Employee Code</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code</label>
                   <input
                     type="text"
                     value={editingEmployee.employeeCode}
                     disabled
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-500 cursor-not-allowed font-mono font-bold"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-obsidian-700 rounded-lg bg-slate-100 dark:bg-obsidian-800 text-slate-500 dark:text-zinc-400 cursor-not-allowed font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">NIC No *</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">NIC No *</label>
                   <input
                     type="text"
                     value={editNic}
                     onChange={(e) => setEditNic(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Full Name *</label>
                 <input
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">EPF No (Internal Only)</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">EPF No (Internal Only)</label>
                   <input
                     type="text"
                     placeholder="e.g. EPF-89211"
                     value={editEpf}
                     onChange={(e) => setEditEpf(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     Trade Group <span className="text-red-500">*</span>
                   </label>
                   <SearchableTradeGroupSelect
@@ -1514,9 +1508,9 @@ export default function SAEmployeesPage() {
 
               {/* Derived Classification from Master Trade Group */}
               {selectedEditTradeGroup && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 border border-violet-200 text-xs">
-                  <span className="text-slate-600 font-medium">Trade Group Classification</span>
-                  <span className="font-semibold text-violet-900">
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-violet-50/70 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 text-xs">
+                  <span className="text-slate-600 dark:text-zinc-300 font-medium">Trade Group Classification</span>
+                  <span className="font-semibold text-violet-900 dark:text-violet-200">
                     {formatEmployeeTypeLabel(editDerivedType)} · {editDerivedSkill === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
                   </span>
                 </div>
@@ -1524,7 +1518,7 @@ export default function SAEmployeesPage() {
 
               {/* Business Partner (conditional if Supply) */}
               {isEditExternal && (
-                <div className="bg-purple-50/50 p-3 rounded-lg border border-purple-100">
+                <div className="bg-purple-50/50 dark:bg-purple-500/10 p-3 rounded-lg border border-purple-100 dark:border-purple-500/30">
                   <Select
                     label="Select Subcontractor / Partner"
                     required={isEditExternal}
@@ -1543,11 +1537,11 @@ export default function SAEmployeesPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     {isEditPriceModel ? 'Daily Rate (From Project Price Model)' : 'Daily Wage Rate (LKR)'}
                   </label>
                   {isEditPriceModel ? (
-                    <div className="w-full px-3 min-h-[44px] flex items-center text-xs font-medium border border-amber-200 rounded-lg bg-amber-50/70 text-amber-800">
+                    <div className="w-full px-3 min-h-[44px] flex items-center text-xs font-medium border border-amber-200 dark:border-amber-500/30 rounded-lg bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
                       Controlled by Project Price Model
                     </div>
                   ) : (
@@ -1556,7 +1550,7 @@ export default function SAEmployeesPage() {
                       step="0.01"
                       value={editDailyRate}
                       onChange={(e) => setEditDailyRate(e.target.value)}
-                      className="w-full px-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600 focus:border-transparent focus:outline-hidden"
+                      className="w-full px-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600 focus:border-transparent focus:outline-hidden"
                     />
                   )}
                 </div>
@@ -1576,18 +1570,18 @@ export default function SAEmployeesPage() {
                   id="editIsOperator"
                   checked={editIsOperator}
                   onChange={(e) => setEditIsOperator(e.target.checked)}
-                  className="rounded text-violet-600 focus:ring-violet-400"
+                  className="rounded text-violet-600 dark:text-violet-400 focus:ring-violet-400"
                 />
-                <label htmlFor="editIsOperator" className="text-xs text-slate-700 font-medium cursor-pointer">
+                <label htmlFor="editIsOperator" className="text-xs text-slate-700 dark:text-zinc-200 font-medium cursor-pointer">
                   Certified Heavy Equipment Operator
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1608,24 +1602,22 @@ export default function SAEmployeesPage() {
       {transferTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-          style={{ colorScheme: 'light' }}
         >
           <div
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-violet-100 text-slate-900"
-            style={{ colorScheme: 'light' }}
+            className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 text-slate-900 dark:text-zinc-50"
           >
-            <h2 className="text-base font-bold text-slate-900 mb-1">Transfer Employee</h2>
-            <p className="text-xs text-slate-500 mb-4">
-              Reassign <span className="font-semibold text-slate-800">{transferTarget.fullName}</span> ({transferTarget.employeeCode}) to a new project site.
+            <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50 mb-1">Transfer Employee</h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
+              Reassign <span className="font-semibold text-slate-800 dark:text-zinc-100">{transferTarget.fullName}</span> ({transferTarget.employeeCode}) to a new project site.
             </p>
 
             {transferError && (
-              <div className="mb-4 text-xs text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200">
+              <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
                 {transferError}
               </div>
             )}
 
-            <form onSubmit={handleExecuteTransfer} className="space-y-3.5 bg-white text-slate-900">
+            <form onSubmit={handleExecuteTransfer} className="space-y-3.5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
               <Select
                 label="Target Project Site"
                 required
@@ -1641,24 +1633,24 @@ export default function SAEmployeesPage() {
               </Select>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Effective Transfer Date *</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Effective Transfer Date *</label>
                 <input
                   type="date"
                   value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Remarks (Optional)</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Remarks (Optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. Transferred for civil works Phase 2"
                   value={transferRemarks}
                   onChange={(e) => setTransferRemarks(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                 />
               </div>
 
@@ -1666,7 +1658,7 @@ export default function SAEmployeesPage() {
                 <button
                   type="button"
                   onClick={() => setTransferTarget(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>

@@ -73,7 +73,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Date" align="center" />,
         meta: {
           thClass: 'px-3.5 py-3 text-center whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 text-center font-mono text-slate-600 whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 text-center font-mono text-slate-600 dark:text-zinc-300 whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -82,7 +82,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Equipment Code" />,
         meta: {
           thClass: 'px-3.5 py-3 whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 font-semibold text-slate-800 font-mono whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 font-semibold text-slate-800 dark:text-zinc-100 font-mono whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -91,7 +91,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Name & Description" />,
         meta: {
           thClass: 'px-3.5 py-3 whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 text-slate-700 whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 text-slate-700 dark:text-zinc-200 whitespace-nowrap',
         },
         cell: ({ row }) => {
           const item = row.original;
@@ -99,7 +99,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
             <div>
               <div className="font-medium">{item.equipmentName}</div>
               {item.vehicleNo !== '—' && (
-                <div className="text-[11px] text-slate-400">Vehicle: {item.vehicleNo}</div>
+                <div className="text-[11px] text-slate-400 dark:text-zinc-400">Vehicle: {item.vehicleNo}</div>
               )}
             </div>
           );
@@ -119,8 +119,8 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
               className={[
                 'px-2 py-0.5 rounded text-[11px] font-semibold',
                 cond.toUpperCase() === 'DRY'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                  : 'bg-blue-50 text-blue-800 border border-blue-200',
+                  ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30'
+                  : 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30',
               ].join(' ')}
             >
               {cond}
@@ -133,7 +133,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Supervisor" />,
         meta: {
           thClass: 'px-3.5 py-3 whitespace-nowrap',
-          tdClass: 'px-3.5 py-2.5 text-slate-600 whitespace-nowrap',
+          tdClass: 'px-3.5 py-2.5 text-slate-600 dark:text-zinc-300 whitespace-nowrap',
         },
         cell: ({ getValue }) => getValue<string>(),
       },
@@ -142,7 +142,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Initial Meter" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-600 tabular-nums',
+          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-600 dark:text-zinc-300 tabular-nums',
         },
         cell: ({ getValue }) => {
           const val = getValue<number>();
@@ -154,7 +154,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Final Meter" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-600 tabular-nums',
+          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-600 dark:text-zinc-300 tabular-nums',
         },
         cell: ({ getValue }) => {
           const val = getValue<number>();
@@ -166,7 +166,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Net Running" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums bg-slate-50/50',
+          tdClass: 'px-3 py-2.5 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums bg-slate-50/50 dark:bg-obsidian-850/50',
         },
         cell: ({ row }) => {
           const item = row.original;
@@ -175,7 +175,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
             return (
               <div className="flex flex-col items-end">
                 <span>{item.netRunningHours.toFixed(1)} Day</span>
-                <span className="text-[10px] text-violet-600 font-sans font-medium">
+                <span className="text-[10px] text-violet-600 dark:text-violet-400 font-sans font-medium">
                   Monthly Contract
                 </span>
               </div>
@@ -195,7 +195,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Working" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono text-emerald-700 tabular-nums',
+          tdClass: 'px-3 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400 tabular-nums',
         },
         cell: ({ row }) => {
           const item = row.original;
@@ -214,7 +214,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Idle" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono text-amber-700 tabular-nums',
+          tdClass: 'px-3 py-2.5 text-right font-mono text-amber-700 dark:text-amber-400 tabular-nums',
         },
         cell: ({ getValue }) => {
           const val = getValue<number>();
@@ -226,7 +226,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
         header: ({ column }) => <SortableHeader column={column} label="Fuel (L)" align="right" />,
         meta: {
           thClass: 'px-3 py-3 text-right whitespace-nowrap',
-          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-800 tabular-nums',
+          tdClass: 'px-3 py-2.5 text-right font-mono text-slate-800 dark:text-zinc-100 tabular-nums',
         },
         cell: ({ getValue }) => {
           const val = getValue<number>();
@@ -241,8 +241,8 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
           tdClass: 'px-3.5 py-2.5 text-center whitespace-nowrap',
         },
         cell: ({ getValue }) => (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            <CheckCircle size={11} className="text-emerald-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+            <CheckCircle size={11} className="text-emerald-600 dark:text-emerald-400" />
             {getValue<string>()}
           </span>
         ),
@@ -276,55 +276,55 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
     <div className="flex flex-col gap-4">
       {/* ── KPI Metrics Cards (Clean, Neutral Tone) ── */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
-            <Truck size={14} className="text-slate-400" /> Plant Units Logged
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Truck size={14} className="text-slate-400 dark:text-zinc-400" /> Plant Units Logged
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
+          <span className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {totals.totalRecords.toLocaleString()}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
             <Clock size={14} className="text-blue-500" /> Net Running Hrs
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
+          <span className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {totals.totalNetHours.toFixed(1)}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
             <Layers size={14} className="text-emerald-500" /> Working Hrs
           </span>
-          <span className="text-xl font-semibold text-emerald-900 tabular-nums">
+          <span className="text-xl font-semibold text-emerald-900 dark:text-emerald-200 tabular-nums">
             {totals.totalWorkingHours.toFixed(1)}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-amber-200/90 bg-amber-50/30 p-3.5 flex flex-col gap-1 shadow-2xs">
-          <span className="text-xs font-medium text-amber-700 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/30 p-3.5 flex flex-col gap-1 shadow-2xs">
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
             <AlertTriangle size={14} className="text-amber-500" /> Idle Hours
           </span>
-          <span className="text-xl font-semibold text-amber-900 tabular-nums">
+          <span className="text-xl font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
             {totals.totalIdleHours.toFixed(1)}
           </span>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1.5">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
             <Fuel size={14} className="text-orange-500" /> Fuel Consumed
           </span>
-          <span className="text-xl font-semibold text-slate-800 tabular-nums">
+          <span className="text-xl font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {totals.totalFuelLiters.toFixed(1)}{' '}
-            <span className="text-xs font-normal text-slate-400">Liters</span>
+            <span className="text-xs font-normal text-slate-400 dark:text-zinc-400">Liters</span>
           </span>
         </div>
       </div>
 
       {/* ── Main Data Table ── */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+      <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 overflow-hidden shadow-2xs">
         <ReportTableToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
@@ -343,7 +343,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
-                  className="bg-slate-50/90 border-b border-slate-200 text-slate-600 font-medium"
+                  className="bg-slate-50/90 dark:bg-obsidian-850/90 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-medium"
                 >
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as { thClass?: string } | undefined;
@@ -358,13 +358,13 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={columns.length} className="px-4 py-10 text-center text-slate-400 dark:text-zinc-400">
                     {items.length === 0 ? (
                       <>
-                        <Truck size={32} className="mx-auto text-slate-300 mb-2 stroke-1" />
+                        <Truck size={32} className="mx-auto text-slate-300 dark:text-zinc-600 mb-2 stroke-1" />
                         No equipment running chart records found for this period.
                       </>
                     ) : (
@@ -373,7 +373,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
                         <button
                           type="button"
                           onClick={() => handleSearchChange('')}
-                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                         >
                           Clear search
                         </button>
@@ -383,7 +383,7 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
                 </tr>
               ) : (
                 pageRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 transition-colors">
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as { tdClass?: string } | undefined;
                       return (

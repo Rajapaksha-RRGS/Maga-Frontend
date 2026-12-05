@@ -208,7 +208,7 @@ export function SupervisorDashboardView({
         <button
           type="button"
           onClick={() => onNavigateTab('labor')}
-          className="text-left p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs hover:border-blue-500 dark:hover:border-blue-500 transition-all group"
+          className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700/80 shadow-2xs hover:border-blue-500 dark:hover:border-blue-500 transition-all group"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center">
@@ -219,7 +219,7 @@ export function SupervisorDashboardView({
             </span>
           </div>
           <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-            {doneLaborers}<span className="text-xs font-normal text-slate-400">/{totalLaborers}</span>
+            {doneLaborers}<span className="text-xs font-normal text-slate-400 dark:text-zinc-400">/{totalLaborers}</span>
           </p>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
             Laborers Checked-In
@@ -230,7 +230,7 @@ export function SupervisorDashboardView({
         <button
           type="button"
           onClick={() => onNavigateTab('operators')}
-          className="text-left p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs hover:border-amber-500 dark:hover:border-amber-500 transition-all group"
+          className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700/80 shadow-2xs hover:border-amber-500 dark:hover:border-amber-500 transition-all group"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
@@ -241,7 +241,7 @@ export function SupervisorDashboardView({
             </span>
           </div>
           <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-            {mappedOperators}<span className="text-xs font-normal text-slate-400">/{totalOperators}</span>
+            {mappedOperators}<span className="text-xs font-normal text-slate-400 dark:text-zinc-400">/{totalOperators}</span>
           </p>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
             Operators Mapped
@@ -252,7 +252,7 @@ export function SupervisorDashboardView({
         <button
           type="button"
           onClick={() => onNavigateTab('equipment')}
-          className="text-left p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs hover:border-emerald-500 dark:hover:border-emerald-500 transition-all group"
+          className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700/80 shadow-2xs hover:border-emerald-500 dark:hover:border-emerald-500 transition-all group"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
@@ -263,7 +263,7 @@ export function SupervisorDashboardView({
             </span>
           </div>
           <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-            {runningEquipment}<span className="text-xs font-normal text-slate-400">/{totalEquipment}</span>
+            {runningEquipment}<span className="text-xs font-normal text-slate-400 dark:text-zinc-400">/{totalEquipment}</span>
           </p>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
             Equipment Running
@@ -274,7 +274,7 @@ export function SupervisorDashboardView({
         <button
           type="button"
           onClick={onQuickSync}
-          className="text-left p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs hover:border-indigo-500 dark:hover:border-indigo-500 transition-all group"
+          className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700/80 shadow-2xs hover:border-indigo-500 dark:hover:border-indigo-500 transition-all group"
         >
           <div className="flex items-center justify-between mb-2">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
@@ -302,7 +302,7 @@ export function SupervisorDashboardView({
           <button
             type="button"
             onClick={() => onNavigateTab('labor')}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-blue-200 font-semibold text-xs hover:bg-blue-100 transition-colors"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-blue-200 font-semibold text-xs hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
           >
             <div className="w-7 h-7 rounded-lg bg-blue-700 text-white flex items-center justify-center flex-shrink-0">
               <Users size={15} />
@@ -316,7 +316,7 @@ export function SupervisorDashboardView({
           <button
             type="button"
             onClick={() => onNavigateTab('operators')}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 font-semibold text-xs hover:bg-amber-100 transition-colors"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 font-semibold text-xs hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-colors"
           >
             <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center flex-shrink-0">
               <HardHat size={15} />
@@ -330,7 +330,7 @@ export function SupervisorDashboardView({
           <button
             type="button"
             onClick={() => onNavigateTab('equipment')}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-semibold text-xs hover:bg-emerald-100 transition-colors"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-semibold text-xs hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors"
           >
             <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
               <Tractor size={15} />
@@ -344,7 +344,7 @@ export function SupervisorDashboardView({
           <button
             type="button"
             onClick={() => onNavigateTab('summary')}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-slate-900 dark:text-slate-100 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
           >
             <div className="w-7 h-7 rounded-lg bg-slate-700 dark:bg-slate-600 text-white flex items-center justify-center flex-shrink-0">
               <CheckCircle2 size={15} />
@@ -378,7 +378,7 @@ export function SupervisorDashboardView({
               <div 
                 key={l.id}
                 onClick={() => onNavigateTab('labor')}
-                className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-amber-200/60 dark:border-slate-700 text-xs cursor-pointer hover:border-amber-400 transition-colors"
+                className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-obsidian-850 border border-amber-200/60 dark:border-obsidian-700 text-xs cursor-pointer hover:border-amber-400 transition-colors"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold text-[10px] flex items-center justify-center">
@@ -386,7 +386,7 @@ export function SupervisorDashboardView({
                   </span>
                   <div>
                     <p className="font-semibold text-slate-800 dark:text-slate-200">{l.callingName}</p>
-                    <p className="text-[10px] text-slate-400">In: {l.inTime || '—'} · Out: {l.outTime || 'Pending'}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-zinc-400">In: {l.inTime || '—'} · Out: {l.outTime || 'Pending'}</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
@@ -398,7 +398,7 @@ export function SupervisorDashboardView({
               <div 
                 key={e.id}
                 onClick={() => onNavigateTab('equipment')}
-                className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-amber-200/60 dark:border-slate-700 text-xs cursor-pointer hover:border-amber-400 transition-colors"
+                className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-obsidian-850 border border-amber-200/60 dark:border-obsidian-700 text-xs cursor-pointer hover:border-amber-400 transition-colors"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px] flex items-center justify-center">
@@ -406,7 +406,7 @@ export function SupervisorDashboardView({
                   </span>
                   <div>
                     <p className="font-semibold text-slate-800 dark:text-slate-200">{e.name}</p>
-                    <p className="text-[10px] text-slate-400">Start: {e.startMeter} · End: {e.endMeter || 'Pending'}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-zinc-400">Start: {e.startMeter} · End: {e.endMeter || 'Pending'}</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">

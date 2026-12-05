@@ -20,6 +20,7 @@ import {
 import {
   supervisorStorage,
   DayLockedError,
+  TimeConflictError,
   normalizeRatingUnit,
   type ActivityCodeItem,
   type LaborerEntry,
@@ -555,6 +556,8 @@ export function useAdminTimeEntryWorkspace() {
             if (err instanceof DayLockedError) {
               toast.warning(err.message, { title: 'Sheet Locked' });
               void loadSupervisorData(supId, dateSnap, false);
+            } else if (err instanceof TimeConflictError) {
+              toast.error(err.message, { title: 'Time Conflict' });
             }
             setSaveState('error');
           }
@@ -601,6 +604,8 @@ export function useAdminTimeEntryWorkspace() {
             if (err instanceof DayLockedError) {
               toast.warning(err.message, { title: 'Sheet Locked' });
               void loadSupervisorData(supId, dateSnap, false);
+            } else if (err instanceof TimeConflictError) {
+              toast.error(err.message, { title: 'Time Conflict' });
             }
             setSaveState('error');
           }
@@ -647,6 +652,8 @@ export function useAdminTimeEntryWorkspace() {
             if (err instanceof DayLockedError) {
               toast.warning(err.message, { title: 'Sheet Locked' });
               void loadSupervisorData(supId, dateSnap, false);
+            } else if (err instanceof TimeConflictError) {
+              toast.error(err.message, { title: 'Time Conflict' });
             }
             setSaveState('error');
           }

@@ -120,7 +120,7 @@ export default function ReportsPage() {
               <div
                 role="group"
                 aria-label="Report category"
-                className="flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs"
+                className="flex items-center p-1 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs"
               >
                 <button
                   type="button"
@@ -129,11 +129,11 @@ export default function ReportsPage() {
                   className={[
                     'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                     selectedCategory === 'labor'
-                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
-                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 border border-transparent',
                   ].join(' ')}
                 >
-                  <Users size={14} className={selectedCategory === 'labor' ? 'text-blue-700' : 'text-slate-500'} />
+                  <Users size={14} className={selectedCategory === 'labor' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'} />
                   <span>Labor</span>
                 </button>
 
@@ -144,11 +144,11 @@ export default function ReportsPage() {
                   className={[
                     'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                     selectedCategory === 'operator'
-                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
-                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 border border-transparent',
                   ].join(' ')}
                 >
-                  <HardHat size={14} className={selectedCategory === 'operator' ? 'text-blue-700' : 'text-slate-500'} />
+                  <HardHat size={14} className={selectedCategory === 'operator' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'} />
                   <span>Operator</span>
                 </button>
 
@@ -159,11 +159,11 @@ export default function ReportsPage() {
                   className={[
                     'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                     selectedCategory === 'equipment'
-                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-300'
-                      : 'text-slate-600 hover:text-slate-900 border border-transparent',
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 border border-transparent',
                   ].join(' ')}
                 >
-                  <Truck size={14} className={selectedCategory === 'equipment' ? 'text-blue-700' : 'text-slate-500'} />
+                  <Truck size={14} className={selectedCategory === 'equipment' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'} />
                   <span>Equipment</span>
                 </button>
               </div>
@@ -172,7 +172,7 @@ export default function ReportsPage() {
               {!hasDedicatedExportControl && (
                 <Button
                   variant="outline"
-                  icon={<Download size={15} className="text-emerald-700" />}
+                  icon={<Download size={15} className="text-emerald-700 dark:text-emerald-400" />}
                   disabled={!hasResults || isLoading}
                   isLoading={isExporting}
                   loadingText="Exporting…"
@@ -192,17 +192,17 @@ export default function ReportsPage() {
       {error && (
         <div
           role="alert"
-          className="bg-red-50 border border-red-300 text-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs print:hidden"
+          className="bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-red-900 dark:text-red-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs print:hidden"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
+            <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0" />
             <span className="font-semibold">{error}</span>
           </div>
           <button
             type="button"
             aria-label="Dismiss error"
             onClick={clearError}
-            className="text-red-700 hover:bg-red-100 p-1.5 rounded-lg cursor-pointer"
+            className="text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 p-1.5 rounded-lg cursor-pointer"
           >
             <X size={14} />
           </button>
@@ -241,13 +241,13 @@ export default function ReportsPage() {
 
           {/* Results State Area */}
           {!hasQueried && !isLoading && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
               <EmptyState message="Set your filters and click 'Run / Filter' to generate verified records." />
             </div>
           )}
 
           {isLoading && (
-            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm py-6">
+            <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm py-6">
               <ConstructionLottieLoader
                 text="Compiling report data"
                 subtext="Aggregating records and telemetry calculations..."
@@ -258,7 +258,7 @@ export default function ReportsPage() {
           )}
 
           {hasQueried && !isLoading && !hasResults && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
               <EmptyState message="No records found matching your specified filter criteria." />
             </div>
           )}

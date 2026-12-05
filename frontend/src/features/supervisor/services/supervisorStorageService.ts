@@ -28,6 +28,13 @@ export class DayLockedError extends Error {
   }
 }
 
+export class TimeConflictError extends Error {
+  constructor(message: string = 'Time conflict with another supervisor.') {
+    super(message);
+    this.name = 'TimeConflictError';
+  }
+}
+
 export type TimeSheetScope = 'labor' | 'operators' | 'equipment' | 'all';
 
 export interface SupervisorDayStatus {
@@ -952,10 +959,14 @@ export const supervisorStorage = {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
       }
+      if (res.status === 409) {
+        const errData = await res.json().catch(() => null);
+        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+      }
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
       console.warn('Backend sync failed for laborers:', err);
       return false;
     }
@@ -1012,10 +1023,14 @@ export const supervisorStorage = {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
       }
+      if (res.status === 409) {
+        const errData = await res.json().catch(() => null);
+        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+      }
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
       console.warn('Backend sync failed for operators:', err);
       return false;
     }
@@ -1105,10 +1120,14 @@ export const supervisorStorage = {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
       }
+      if (res.status === 409) {
+        const errData = await res.json().catch(() => null);
+        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+      }
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
       console.warn('Backend sync failed for equipment:', err);
       return false;
     }

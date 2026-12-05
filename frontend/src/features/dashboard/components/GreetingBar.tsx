@@ -34,15 +34,15 @@ export default function GreetingBar() {
       <div>
         <div className="flex items-center gap-2 mb-0.5">
           <Icon size={18} className="text-emerald-500 flex-shrink-0" />
-          <h1 className="text-lg font-semibold text-slate-800">
+          <h1 className="text-lg font-semibold text-slate-800 dark:text-zinc-100">
             {text}, {displayName}!
           </h1>
         </div>
-        <p className="text-sm text-slate-500 ml-0">
+        <p className="text-sm text-slate-500 dark:text-zinc-400 ml-0">
           Here's what's happening on-site today.
         </p>
       </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm self-start sm:self-auto">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 px-3 py-1.5 rounded-lg shadow-sm self-start sm:self-auto">
         <CalendarDays size={13} className="text-blue-500" />
         <span>{todayFormatted}</span>
       </div>

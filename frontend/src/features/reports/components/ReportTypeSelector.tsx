@@ -52,7 +52,7 @@ export default function ReportTypeSelector({ activeTab, onTabChange, category }:
     <div
       role="tablist"
       aria-label="Report type selection"
-      className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-300 rounded-xl shadow-2xs"
+      className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-xl shadow-2xs"
     >
       {visibleTabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -68,11 +68,11 @@ export default function ReportTypeSelector({ activeTab, onTabChange, category }:
               'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all min-h-[44px] cursor-pointer',
               'focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none select-none',
               isActive
-                ? 'bg-slate-100 text-slate-900 border border-slate-400 shadow-2xs'
-                : 'bg-white text-slate-600 border border-transparent hover:border-slate-300 hover:text-slate-900',
+                ? 'bg-slate-100 dark:bg-obsidian-800 text-slate-900 dark:text-zinc-50 border border-slate-400 shadow-2xs'
+                : 'bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 border border-transparent hover:border-slate-300 hover:text-slate-900 dark:hover:text-zinc-50',
             ].join(' ')}
           >
-            <span className={isActive ? 'text-blue-700' : 'text-slate-500'}>
+            <span className={isActive ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'}>
               {tab.icon}
             </span>
             <span>{tab.label}</span>

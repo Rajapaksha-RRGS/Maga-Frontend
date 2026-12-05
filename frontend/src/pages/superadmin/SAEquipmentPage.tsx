@@ -323,14 +323,14 @@ export default function SAEquipmentPage() {
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 pointer-events-none" />
           <input
             type="text"
             aria-label="Search equipment by code, name, or vehicle number"
             placeholder="Search by Code, Name, or Vehicle No…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+            className="w-full pl-9 pr-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
           />
         </div>
         {types.length > 0 && (
@@ -350,18 +350,18 @@ export default function SAEquipmentPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-violet-100 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-280px)] min-h-[380px]">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-violet-50/95 backdrop-blur-xs z-10">
-              <tr className="border-b border-violet-100 bg-violet-50/90">
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Equip Code / Reg</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Description</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type / Condition</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Unit</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Cost Rate (LKR)</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Current Location</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+            <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
+              <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Equip Code / Reg</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Description</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type / Condition</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Unit</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Cost Rate (LKR)</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Current Location</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Status</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -369,57 +369,57 @@ export default function SAEquipmentPage() {
               {isLoading ? (
                 [...Array(6)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-28" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-36" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-12" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-16" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-20" /></td>
-                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 rounded w-12" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-28" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-36" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-12" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
+                    <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-12" /></td>
                     <td className="px-4 py-3" />
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
                     No corporate equipment found.
                   </td>
                 </tr>
               ) : (
                 filtered.map((eq) => (
-                  <tr key={eq.id} className="hover:bg-violet-50/30 transition-colors">
+                  <tr key={eq.id} className="hover:bg-violet-50/30 dark:hover:bg-violet-500/15 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-semibold">
+                        <span className="font-mono text-xs bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold">
                           {eq.standardEquipmentNumber}
                         </span>
                         {eq.vehicleNo && (
-                          <span className="font-mono text-[11px] text-slate-400">
+                          <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-400">
                             {eq.vehicleNo}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{eq.equipmentName}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-100">{eq.equipmentName}</td>
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-zinc-400">
                       <span>{eq.type || 'General Plant'}</span>
-                      <span className="ml-2 font-mono text-[10px] bg-slate-100 border border-slate-200 px-1 py-0.2 rounded text-slate-600">
+                      <span className="ml-2 font-mono text-[10px] bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-1 py-0.2 rounded text-slate-600 dark:text-zinc-300">
                         {eq.condition}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center text-xs font-mono text-slate-600">
+                    <td className="px-4 py-3 text-center text-xs font-mono text-slate-600 dark:text-zinc-300">
                       {eq.unit}
                     </td>
-                    <td className="px-4 py-3 text-right text-xs font-medium text-slate-700 tabular-nums">
+                    <td className="px-4 py-3 text-right text-xs font-medium text-slate-700 dark:text-zinc-200 tabular-nums">
                       {eq.costRate != null ? Number(eq.costRate).toLocaleString('en-LK', { minimumFractionDigits: 2 }) : '—'}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {eq.currentProject ? (
-                        <span className="inline-flex items-center gap-1 bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-semibold text-[11px]" title={eq.currentProject.projectName}>
+                        <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold text-[11px]" title={eq.currentProject.projectName}>
                           <Building2 size={11} /> {eq.currentProject.projectCode}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Central Yard
                         </span>
@@ -427,11 +427,11 @@ export default function SAEquipmentPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       {eq.status === 'active' ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                           <CheckCircle2 size={10} /> Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full">
                           Inactive
                         </span>
                       )}
@@ -441,7 +441,7 @@ export default function SAEquipmentPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(eq)}
-                          className="p-1 rounded text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-slate-400 dark:text-zinc-400 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15 transition-colors cursor-pointer"
                           title="Edit Equipment Details"
                         >
                           <Pencil size={13} />
@@ -453,7 +453,7 @@ export default function SAEquipmentPage() {
                             setTransferError('');
                             setTransferProject(eq.currentProjectId ? '' : (projects[0]?.id || ''));
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-400 hover:text-violet-900 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                           title="Transfer to another project or yard"
                         >
                           <GitMerge size={12} className="text-[#C9A84C]" />
@@ -468,8 +468,8 @@ export default function SAEquipmentPage() {
           </table>
         </div>
         {!isLoading && filtered.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-violet-50 bg-violet-50/30 shrink-0">
-            <p className="text-xs text-slate-400">
+          <div className="px-4 py-2.5 border-t border-violet-50 dark:border-obsidian-700 bg-violet-50/30 dark:bg-violet-500/10 shrink-0">
+            <p className="text-xs text-slate-400 dark:text-zinc-400">
               {filtered.length} equipment unit{filtered.length !== 1 ? 's' : ''} in fleet
             </p>
           </div>
@@ -586,7 +586,7 @@ export default function SAEquipmentPage() {
             ))}
           </Select>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
             <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>
@@ -705,7 +705,7 @@ export default function SAEquipmentPage() {
             <option value="inactive">Inactive / Decommissioned</option>
           </Select>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
             <Button variant="outline" onClick={() => setIsEditModalOpen(false)} disabled={isUpdating}>
               Cancel
             </Button>
@@ -765,10 +765,10 @@ export default function SAEquipmentPage() {
             <FormErrorBanner message={transferError} />
 
             {/* Current Location Info */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
-              <span className="text-slate-600 font-medium">Current Deployment:</span>
-              <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                <Building2 size={13} className="text-violet-700" />
+            <div className="p-3 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl text-xs space-y-1">
+              <span className="text-slate-600 dark:text-zinc-300 font-medium">Current Deployment:</span>
+              <div className="font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+                <Building2 size={13} className="text-violet-700 dark:text-violet-400" />
                 {transferTarget.currentProject
                   ? `${transferTarget.currentProject.projectCode} - ${transferTarget.currentProject.projectName}`
                   : 'Central Equipment Yard / Depot'}
@@ -813,7 +813,7 @@ export default function SAEquipmentPage() {
               onChange={(e) => setTransferRemarks(e.target.value)}
             />
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
               <Button variant="outline" onClick={() => setTransferTarget(null)} disabled={isTransferring}>
                 Cancel
               </Button>

@@ -93,28 +93,25 @@ export default function ProjectTradeRatesModal({
   const currency = project.currency || 'LKR';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sa-modal"
-      style={{ colorScheme: 'light' }}
-    >
-      <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-violet-100 text-slate-900 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/75 backdrop-blur-xs p-4 sa-modal">
+      <div className="bg-white dark:bg-obsidian-900 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-violet-100 dark:border-obsidian-700 text-slate-900 dark:text-zinc-50 overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-violet-100 flex items-center justify-between gap-4 bg-violet-50/40 shrink-0">
+        <div className="px-6 py-4 border-b border-violet-100 dark:border-obsidian-700 flex items-center justify-between gap-4 bg-violet-50/40 dark:bg-obsidian-850 shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <DollarSign size={18} className="text-[#C9A84C]" />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">
                 Project Price Model — {project.projectCode} ({project.projectName})
               </h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
               Configure daily rates ({currency}) for Supply &amp; Foreign trade groups
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -122,8 +119,8 @@ export default function ProjectTradeRatesModal({
 
         {/* Body */}
         <div className="flex-1 overflow-auto p-6 space-y-4">
-          <div className="flex items-start gap-2.5 bg-violet-50/60 border border-violet-200 rounded-xl p-3 text-xs text-slate-700">
-            <Info size={15} className="text-violet-700 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 bg-violet-50/60 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 rounded-xl p-3 text-xs text-slate-700 dark:text-zinc-300">
+            <Info size={15} className="text-violet-700 dark:text-violet-400 shrink-0 mt-0.5" />
             <span>
               <strong>Supply</strong> &amp; <strong>Foreign</strong> trade group workers automatically use these 4 project rates.{' '}
               <strong>Internal</strong> workers retain their corporate/individual daily rate.
@@ -131,82 +128,82 @@ export default function ProjectTradeRatesModal({
           </div>
 
           {error && (
-            <div className="flex items-center gap-1.5 text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+            <div className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-3 py-2 rounded-lg">
               <AlertCircle size={14} /> {error}
             </div>
           )}
           {savedMsg && (
-            <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+            <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 rounded-lg">
               <CheckCircle2 size={14} /> {savedMsg}
             </div>
           )}
 
           {loading ? (
-            <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-500">
-              <Loader2 size={18} className="animate-spin text-violet-600" />
+            <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-zinc-400">
+              <Loader2 size={18} className="animate-spin text-violet-600 dark:text-violet-400" />
               Loading project price model...
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Supply Rates */}
-              <div className="border border-amber-200 rounded-xl overflow-hidden bg-white">
-                <div className="px-4 py-2.5 bg-amber-50/80 border-b border-amber-200 flex items-center gap-2">
-                  <Users size={15} className="text-amber-700" />
-                  <span className="text-xs font-bold text-amber-950">Supply Labor ({currency})</span>
+              <div className="border border-amber-200 dark:border-amber-500/30 rounded-xl overflow-hidden bg-white dark:bg-obsidian-850">
+                <div className="px-4 py-2.5 bg-amber-50/80 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 flex items-center gap-2">
+                  <Users size={15} className="text-amber-700 dark:text-amber-400" />
+                  <span className="text-xs font-bold text-amber-950 dark:text-amber-200">Supply Labor ({currency})</span>
                 </div>
                 <div className="p-4 space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Supply Skilled Rate</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">Supply Skilled Rate</label>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       value={rates.supplySkilledRate}
                       onChange={(e) => handleChange('supplySkilledRate', e.target.value)}
-                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Supply Unskilled Rate</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">Supply Unskilled Rate</label>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       value={rates.supplyUnskilledRate}
                       onChange={(e) => handleChange('supplyUnskilledRate', e.target.value)}
-                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Foreign Rates */}
-              <div className="border border-indigo-200 rounded-xl overflow-hidden bg-white">
-                <div className="px-4 py-2.5 bg-indigo-50/80 border-b border-indigo-200 flex items-center gap-2">
-                  <Globe size={15} className="text-indigo-700" />
-                  <span className="text-xs font-bold text-indigo-950">Foreign Workers ({currency})</span>
+              <div className="border border-indigo-200 dark:border-indigo-500/30 rounded-xl overflow-hidden bg-white dark:bg-obsidian-850">
+                <div className="px-4 py-2.5 bg-indigo-50/80 dark:bg-indigo-500/10 border-b border-indigo-200 dark:border-indigo-500/30 flex items-center gap-2">
+                  <Globe size={15} className="text-indigo-700 dark:text-indigo-400" />
+                  <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200">Foreign Workers ({currency})</span>
                 </div>
                 <div className="p-4 space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Foreign Skilled Rate</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">Foreign Skilled Rate</label>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       value={rates.foreignSkilledRate}
                       onChange={(e) => handleChange('foreignSkilledRate', e.target.value)}
-                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Foreign Unskilled Rate</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">Foreign Unskilled Rate</label>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       value={rates.foreignUnskilledRate}
                       onChange={(e) => handleChange('foreignUnskilledRate', e.target.value)}
-                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full px-3 py-2 text-right text-sm font-mono font-semibold border border-slate-200 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
                 </div>
@@ -216,11 +213,11 @@ export default function ProjectTradeRatesModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-6 py-3.5 border-t border-slate-100 dark:border-obsidian-700 bg-slate-50/60 dark:bg-obsidian-850 flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-200/60 rounded-lg cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-200/60 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
           >
             Close
           </button>

@@ -111,11 +111,9 @@ export default function DeriveSubActivityModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150"
-      style={{ colorScheme: 'light' }}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg my-auto overflow-hidden text-slate-900 font-sans"
-        style={{ colorScheme: 'light' }}
+        className="bg-white dark:bg-obsidian-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-obsidian-700 w-full max-w-lg my-auto overflow-hidden text-slate-900 dark:text-zinc-50 font-sans"
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-5 text-white flex items-start justify-between">
@@ -126,7 +124,7 @@ export default function DeriveSubActivityModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white">Derive Site Sub-Activity</h2>
-                <span className="text-[10px] font-semibold bg-blue-500/30 text-blue-200 border border-blue-400/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="text-[10px] font-semibold bg-blue-500/30 text-blue-200 border border-blue-400/30 dark:border-blue-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
                   Site-Only
                 </span>
               </div>
@@ -146,42 +144,42 @@ export default function DeriveSubActivityModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-start gap-2.5 animate-shake">
+            <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-red-700 dark:text-red-400 text-xs flex items-start gap-2.5 animate-shake">
               <AlertCircle size={15} className="shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Parent Master Activity Banner */}
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+          <div className="p-3.5 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                <FolderGit2 size={13} className="text-indigo-600" />
+              <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                <FolderGit2 size={13} className="text-indigo-600 dark:text-indigo-400" />
                 <span>Parent Master Activity (BOQ Level)</span>
               </span>
-              <span className="text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.2 rounded-md">
+              <span className="text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.2 rounded-md">
                 Master Code
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="font-mono text-sm font-bold text-indigo-900 bg-white border border-indigo-200 px-2 py-0.5 rounded">
+              <span className="font-mono text-sm font-bold text-indigo-900 dark:text-indigo-200 bg-white dark:bg-obsidian-900 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded">
                 {parentActivity.code}
               </span>
-              <span className="text-xs font-semibold text-slate-800">
+              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
                 {parentActivity.description}
               </span>
             </div>
             {parentActivity.unit && (
-              <div className="text-[11px] text-slate-500">
-                Standard Unit: <span className="font-semibold text-slate-700">{parentActivity.unit}</span>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Standard Unit: <span className="font-semibold text-slate-700 dark:text-zinc-200">{parentActivity.unit}</span>
               </div>
             )}
           </div>
 
           {/* Site-Only Isolation Policy Notice */}
-          <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl text-blue-900 text-xs flex items-start gap-2.5">
-            <Sparkles size={16} className="text-blue-600 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-relaxed text-blue-800">
+          <div className="p-3 bg-blue-50/70 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/30 rounded-xl text-blue-900 dark:text-blue-200 text-xs flex items-start gap-2.5">
+            <Sparkles size={16} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-relaxed text-blue-800 dark:text-blue-300">
               <strong>Site Scoping & HO Roll-up:</strong> This sub-activity will be used exclusively at this site. In Head Office billing and cost summaries, all labor & equipment hours will automatically roll up under <strong>{parentActivity.code}</strong>.
             </div>
           </div>
@@ -189,10 +187,10 @@ export default function DeriveSubActivityModal({
           {/* Sub-Activity Code Input */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200">
                 Sub-Activity Code <span className="text-red-500">*</span>
               </label>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-slate-400 dark:text-zinc-400 font-mono">
                 Suggested format: {parentActivity.code}/01
               </span>
             </div>
@@ -203,14 +201,14 @@ export default function DeriveSubActivityModal({
                 value={subCode}
                 onChange={(e) => setSubCode(e.target.value.toUpperCase())}
                 placeholder="e.g. ACT-2005/01"
-                className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono uppercase font-bold tracking-wide placeholder:text-slate-400"
+                className="w-full px-3 py-2 text-xs text-slate-900 dark:text-zinc-50 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono uppercase font-bold tracking-wide placeholder:text-slate-400"
               />
             </div>
           </div>
 
           {/* Sub-Activity Description Input */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
               Operational Task Description <span className="text-red-500">*</span>
             </label>
             <input
@@ -219,13 +217,13 @@ export default function DeriveSubActivityModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Formwork & Shuttering for Slab B"
-              className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-medium placeholder:text-slate-400"
+              className="w-full px-3 py-2 text-xs text-slate-900 dark:text-zinc-50 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-medium placeholder:text-slate-400"
             />
           </div>
 
           {/* Sub-Activity Unit of Measurement */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
               Unit of Measurement (Optional)
             </label>
             <input
@@ -233,17 +231,17 @@ export default function DeriveSubActivityModal({
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
               placeholder="e.g. m², hrs, m³, kg, loads"
-              className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-medium placeholder:text-slate-400"
+              className="w-full px-3 py-2 text-xs text-slate-900 dark:text-zinc-50 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-medium placeholder:text-slate-400"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-obsidian-700">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg transition-colors cursor-pointer"
             >
               Cancel
             </button>

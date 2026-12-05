@@ -104,37 +104,37 @@ const STYLE_MAP: Record<
 > = {
   error: {
     container:
-      'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/80 shadow-lg shadow-red-950/10',
+      'bg-white dark:bg-obsidian-900 border-red-200 dark:border-red-500/30 shadow-lg shadow-red-950/10 dark:shadow-black/40',
     iconColor: 'text-red-600 dark:text-red-400',
     titleColor: 'text-red-950 dark:text-red-200',
-    messageColor: 'text-slate-700 dark:text-slate-300',
+    messageColor: 'text-slate-700 dark:text-zinc-300',
     defaultTitle: 'Request Failed',
     Icon: AlertCircle,
   },
   warning: {
     container:
-      'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-800/80 shadow-lg shadow-amber-950/10',
+      'bg-white dark:bg-obsidian-900 border-amber-200 dark:border-amber-500/30 shadow-lg shadow-amber-950/10 dark:shadow-black/40',
     iconColor: 'text-amber-600 dark:text-amber-400',
     titleColor: 'text-amber-950 dark:text-amber-200',
-    messageColor: 'text-slate-700 dark:text-slate-300',
+    messageColor: 'text-slate-700 dark:text-zinc-300',
     defaultTitle: 'Attention',
     Icon: AlertTriangle,
   },
   success: {
     container:
-      'bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-800/80 shadow-lg shadow-emerald-950/10',
+      'bg-white dark:bg-obsidian-900 border-emerald-200 dark:border-emerald-500/30 shadow-lg shadow-emerald-950/10 dark:shadow-black/40',
     iconColor: 'text-emerald-600 dark:text-emerald-400',
     titleColor: 'text-emerald-950 dark:text-emerald-200',
-    messageColor: 'text-slate-700 dark:text-slate-300',
+    messageColor: 'text-slate-700 dark:text-zinc-300',
     defaultTitle: 'Success',
     Icon: CheckCircle2,
   },
   info: {
     container:
-      'bg-white dark:bg-slate-900 border-blue-200 dark:border-blue-800/80 shadow-lg shadow-blue-950/10',
+      'bg-white dark:bg-obsidian-900 border-blue-200 dark:border-blue-500/30 shadow-lg shadow-blue-950/10 dark:shadow-black/40',
     iconColor: 'text-blue-600 dark:text-blue-400',
     titleColor: 'text-blue-950 dark:text-blue-200',
-    messageColor: 'text-slate-700 dark:text-slate-300',
+    messageColor: 'text-slate-700 dark:text-zinc-300',
     defaultTitle: 'Notice',
     Icon: Info,
   },
@@ -224,7 +224,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => dismissToast(item.id)}
                   aria-label="Dismiss notification"
-                  className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
+                  className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-obsidian-800 dark:hover:text-zinc-200 transition-colors"
                 >
                   <X size={14} />
                 </button>

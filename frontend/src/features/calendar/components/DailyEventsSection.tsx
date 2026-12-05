@@ -20,11 +20,11 @@ const EVENT_COLOR_MAP: Record<
   CalendarEvent['color'],
   { border: string; bg: string; text: string; dot: string }
 > = {
-  purple:  { border: 'border-l-purple-600', bg: 'bg-purple-50/40',  text: 'text-purple-950',  dot: 'bg-purple-600' },
-  amber:   { border: 'border-l-amber-500',  bg: 'bg-amber-50/40',   text: 'text-amber-950',   dot: 'bg-amber-500'  },
-  emerald: { border: 'border-l-emerald-500',bg: 'bg-emerald-50/40', text: 'text-emerald-950', dot: 'bg-emerald-500'},
-  blue:    { border: 'border-l-blue-500',   bg: 'bg-blue-50/40',    text: 'text-blue-950',    dot: 'bg-blue-500'   },
-  rose:    { border: 'border-l-rose-500',   bg: 'bg-rose-50/40',    text: 'text-rose-950',    dot: 'bg-rose-500'   },
+  purple:  { border: 'border-l-purple-600', bg: 'bg-purple-50/40 dark:bg-purple-500/10',  text: 'text-purple-950 dark:text-purple-300',  dot: 'bg-purple-600' },
+  amber:   { border: 'border-l-amber-500',  bg: 'bg-amber-50/40 dark:bg-amber-500/10',   text: 'text-amber-950 dark:text-amber-200',   dot: 'bg-amber-500'  },
+  emerald: { border: 'border-l-emerald-500',bg: 'bg-emerald-50/40 dark:bg-emerald-500/10', text: 'text-emerald-950 dark:text-emerald-200', dot: 'bg-emerald-500'},
+  blue:    { border: 'border-l-blue-500',   bg: 'bg-blue-50/40 dark:bg-blue-500/10',    text: 'text-blue-950 dark:text-blue-300',    dot: 'bg-blue-500'   },
+  rose:    { border: 'border-l-rose-500',   bg: 'bg-rose-50/40 dark:bg-rose-500/10',    text: 'text-rose-950 dark:text-rose-300',    dot: 'bg-rose-500'   },
 };
 
 const TIME_PRESETS = [
@@ -139,12 +139,12 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
   return (
     <div className="flex flex-col h-full p-5 sm:p-6 overflow-hidden">
       {/* ── Section Header ─────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-shrink-0">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-obsidian-700 flex-shrink-0">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400">
             {formattedDate}
           </p>
-          <h3 className="text-sm font-bold text-slate-900">{eventCountLabel}</h3>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">{eventCountLabel}</h3>
         </div>
 
         <button
@@ -161,16 +161,16 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto pt-4 space-y-2.5 pr-1">
         {events.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center py-10 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
               <Sparkles size={24} />
             </div>
-            <p className="text-xs text-slate-500 font-medium max-w-[220px]">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium max-w-[220px]">
               No site tasks or meetings scheduled for this date.
             </p>
             <button
               type="button"
               onClick={() => setIsAddingEvent(true)}
-              className="text-xs text-indigo-600 font-bold hover:text-indigo-800 hover:underline cursor-pointer"
+              className="text-xs text-indigo-600 dark:text-indigo-400 font-bold hover:text-indigo-800 hover:underline cursor-pointer"
             >
               + Add first event / reminder
             </button>
@@ -185,7 +185,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
               <div
                 key={evt.id}
                 className={[
-                  'group relative pl-3.5 pr-3 py-2.5 rounded-xl border-l-[3.5px] transition-all bg-white border border-slate-200/70 shadow-2xs hover:shadow-xs',
+                  'group relative pl-3.5 pr-3 py-2.5 rounded-xl border-l-[3.5px] transition-all bg-white dark:bg-obsidian-900 border border-slate-200/70 dark:border-obsidian-700 shadow-2xs hover:shadow-xs',
                   style.border,
                 ].join(' ')}
               >
@@ -193,16 +193,16 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                   <div className="space-y-1 flex-1 min-w-0">
                     {/* Title + Priority Badges */}
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-indigo-900 transition-colors truncate">
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-50 group-hover:text-indigo-900 transition-colors truncate">
                         {evt.title}
                       </h4>
                       {isUrgent && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 flex-shrink-0">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 flex-shrink-0">
                           🔥 Urgent
                         </span>
                       )}
                       {isImportant && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 flex-shrink-0">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 flex-shrink-0">
                           ⚡ Important
                         </span>
                       )}
@@ -211,24 +211,24 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                     {/* Recipient badge + Time / Location */}
                     <div className="flex items-center gap-2 flex-wrap text-[11px]">
                       {evt.targetSupervisorId === 'ADMIN_ONLY' ? (
-                        <span className="text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                        <span className="text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 px-1.5 py-0.5 rounded text-[10px] font-medium">
                           🔒 Admin Only
                         </span>
                       ) : evt.targetSupervisorId === 'ALL' ||
                         (!evt.targetSupervisorId &&
                           evt.targetSupervisorName?.includes('All')) ? (
-                        <span className="text-indigo-700 bg-indigo-50 border border-indigo-100/80 px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1">
+                        <span className="text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100/80 dark:border-indigo-500/30 px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1">
                           <Users size={10} />
                           All Supervisors
                         </span>
                       ) : evt.targetSupervisorName ? (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-100/80 px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1">
+                        <span className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100/80 dark:border-emerald-500/30 px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1">
                           <User size={10} />
                           To: {evt.targetSupervisorName}
                         </span>
                       ) : null}
 
-                      <div className="flex items-center gap-1 text-slate-500">
+                      <div className="flex items-center gap-1 text-slate-500 dark:text-zinc-400">
                         {evt.time && <span>{evt.time}</span>}
                         {evt.time && evt.location && <span>·</span>}
                         {evt.location && <span>{evt.location}</span>}
@@ -237,7 +237,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
 
                     {/* Notes preview */}
                     {evt.notes && (
-                      <p className="mt-1 text-[11px] text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100 leading-relaxed line-clamp-2">
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-obsidian-850 p-2 rounded-lg border border-slate-100 dark:border-obsidian-700 leading-relaxed line-clamp-2">
                         {evt.notes}
                       </p>
                     )}
@@ -247,7 +247,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteEvent(evt.id)}
-                    className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 p-1 rounded-md transition-all self-start flex-shrink-0 cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 text-slate-300 dark:text-zinc-600 hover:text-rose-500 p-1 rounded-md transition-all self-start flex-shrink-0 cursor-pointer"
                     title="Delete event"
                   >
                     <Trash2 size={13} />
@@ -266,20 +266,20 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
           onClick={() => !isSubmitting && setIsAddingEvent(false)}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]"
+            className="w-full max-w-lg bg-white dark:bg-obsidian-900 rounded-3xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex-shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 flex-shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
                   <Bell size={16} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
                     New Site Event / Supervisor Reminder
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">
                     {formattedDate}
                   </p>
                 </div>
@@ -288,7 +288,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setIsAddingEvent(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -298,7 +298,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
             <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
               {/* Event Title */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                   Event Title *
                 </label>
                 <input
@@ -308,7 +308,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                   onChange={(e) => setNewTitle(e.target.value)}
                   required
                   autoFocus
-                  className="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800"
+                  className="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-800 dark:text-zinc-100"
                 />
               </div>
 
@@ -316,8 +316,8 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Send Reminder To */}
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                    <Send size={11} className="text-indigo-600" />
+                  <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+                    <Send size={11} className="text-indigo-600 dark:text-indigo-400" />
                     <span>Send Reminder To</span>
                   </label>
                   <Select
@@ -338,8 +338,8 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
 
                 {/* Priority */}
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                    <AlertCircle size={11} className="text-indigo-600" />
+                  <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+                    <AlertCircle size={11} className="text-indigo-600 dark:text-indigo-400" />
                     <span>Priority Level</span>
                   </label>
                   <div className="grid grid-cols-3 gap-1">
@@ -359,7 +359,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                                 : p === 'important'
                                 ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
                                 : 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                              : 'bg-slate-50 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800',
                           ].join(' ')}
                         >
                           {labels[p]}
@@ -372,8 +372,8 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
 
               {/* Time Selection */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock size={13} className="text-indigo-600" />
+                <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock size={13} className="text-indigo-600 dark:text-indigo-400" />
                   <span>Select Event Time Slot</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -388,7 +388,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                           'px-2 py-2 text-xs font-semibold rounded-xl border text-center transition-all cursor-pointer',
                           isSel
                             ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200 scale-[1.02]'
-                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 hover:border-slate-300',
+                            : 'bg-slate-50 dark:bg-obsidian-850 hover:bg-slate-100 dark:hover:bg-obsidian-800 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:border-slate-300',
                         ].join(' ')}
                       >
                         {slot}
@@ -400,8 +400,8 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
 
               {/* Location */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <MapPin size={12} className="text-slate-400" />
+                <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <MapPin size={12} className="text-slate-400 dark:text-zinc-400" />
                   <span>Location / Milestone (Optional)</span>
                 </label>
                 <input
@@ -409,13 +409,13 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                   placeholder="e.g. Tower B, Batching Plant, Site Office"
                   value={newLocation}
                   onChange={(e) => setNewLocation(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
               {/* Notes */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                   Instructions / Message for Supervisor (Optional)
                 </label>
                 <textarea
@@ -423,14 +423,14 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                   placeholder="Special instructions, safety remarks, or supervisor notes..."
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                 />
               </div>
 
               {/* Color Tag & Modal Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-obsidian-700">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider mr-1">
                     Tag:
                   </span>
                   {(['purple', 'amber', 'emerald', 'blue', 'rose'] as const).map((c) => (
@@ -454,7 +454,7 @@ export const DailyEventsSection: React.FC<DailyEventsSectionProps> = ({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => setIsAddingEvent(false)}
-                    className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200/70 dark:hover:bg-obsidian-800 rounded-xl transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>

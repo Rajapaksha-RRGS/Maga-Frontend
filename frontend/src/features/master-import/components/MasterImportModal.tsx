@@ -302,39 +302,39 @@ export default function MasterImportModal<T>({
     <div
       className={
         inline
-          ? 'bg-white rounded-lg border border-slate-200 shadow-xs w-full flex flex-col overflow-hidden animate-in fade-in duration-150'
-          : 'bg-white rounded-xl shadow-2xl border border-slate-200 w-[96vw] max-w-[1450px] h-[92vh] max-h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150'
+          ? 'bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 shadow-xs w-full flex flex-col overflow-hidden animate-in fade-in duration-150'
+          : 'bg-white dark:bg-obsidian-900 rounded-xl shadow-2xl border border-slate-200 dark:border-obsidian-700 w-[96vw] max-w-[1450px] h-[92vh] max-h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150'
       }
     >
       {/* ── Clean Light Header Bar ────────────────────────────────────────── */}
-      <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between flex-shrink-0 select-none">
+      <div className="px-5 py-4 bg-white dark:bg-obsidian-900 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between flex-shrink-0 select-none">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0">
             <Database size={17} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-800 tracking-tight">
+              <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100 tracking-tight">
                 {title}
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2.5 py-0.5 rounded-full">
                 Central Catalog
               </span>
               {isLoadingStatus && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                  <Loader2 size={10} className="animate-spin text-blue-600" />
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 px-2 py-0.5 rounded-full">
+                  <Loader2 size={10} className="animate-spin text-blue-600 dark:text-blue-400" />
                   Checking ground truth…
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 hidden sm:block mt-0.5">{subtitle}</p>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 hidden sm:block mt-0.5">{subtitle}</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors flex items-center justify-center cursor-pointer border border-transparent hover:border-slate-200"
+          className="w-8 h-8 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors flex items-center justify-center cursor-pointer border border-transparent hover:border-slate-200"
           aria-label="Close view"
           title="Close ERP Catalog"
         >
@@ -343,7 +343,7 @@ export default function MasterImportModal<T>({
       </div>
 
       {/* ── Clean Search & Filter Toolbar ─────────────────────────────────── */}
-      <div className="px-5 py-3 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 select-none text-xs">
+      <div className="px-5 py-3 bg-slate-50/70 dark:bg-obsidian-850/70 border-b border-slate-200 dark:border-obsidian-700 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 select-none text-xs">
         <div className="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap">
           {/* Search Input */}
           <div className="relative w-56 sm:w-72">
@@ -353,13 +353,13 @@ export default function MasterImportModal<T>({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Search by code or ${entityName.toLowerCase()} name…`}
-              className="w-full pl-8.5 pr-7 py-1.5 h-8.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors"
+              className="w-full pl-8.5 pr-7 py-1.5 h-8.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs text-slate-800 dark:text-zinc-100 placeholder-slate-400 outline-none transition-colors"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 p-0.5"
               >
                 <X size={12} />
               </button>
@@ -368,11 +368,11 @@ export default function MasterImportModal<T>({
 
           {/* Source Project Filter */}
           <div className="hidden sm:flex items-center gap-1.5">
-            <Building size={14} className="text-slate-400 flex-shrink-0" />
+            <Building size={14} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
             <select
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
-              className="h-8.5 px-3 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-600/20  outline-none cursor-pointer max-w-[210px] truncate"
+              className="h-8.5 px-3 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-medium text-slate-700 dark:text-zinc-200 focus:ring-2 focus:ring-blue-600/20  outline-none cursor-pointer max-w-[210px] truncate"
             >
               <option value="ALL">All Source Projects ({projectOptions.length})</option>
               {projectOptions.map((proj) => (
@@ -385,11 +385,11 @@ export default function MasterImportModal<T>({
 
           {/* Category / Trade Filter */}
           <div className="hidden md:flex items-center gap-1.5">
-            <Filter size={14} className="text-slate-400 flex-shrink-0" />
+            <Filter size={14} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="h-8.5 px-3 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700    outline-none cursor-pointer max-w-[170px] truncate"
+              className="h-8.5 px-3 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-medium text-slate-700 dark:text-zinc-200    outline-none cursor-pointer max-w-[170px] truncate"
             >
               <option value="ALL">All Categories ({categoryOptions.length})</option>
               {categoryOptions.map((cat) => (
@@ -401,28 +401,28 @@ export default function MasterImportModal<T>({
           </div>
 
           {/* Available Only Checkbox */}
-          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none ml-1">
+          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-300 cursor-pointer select-none ml-1">
             <input
               type="checkbox"
               checked={hideExisting}
               onChange={(e) => setHideExisting(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="w-3.5 h-3.5 rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-blue-500 cursor-pointer"
             />
             <span className="whitespace-nowrap">Available only</span>
           </label>
         </div>
 
         {/* Quick Counter Info */}
-        <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 flex-shrink-0">
+        <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 flex-shrink-0">
           <span>
-            Total: <strong className="font-semibold text-slate-700">{filteredCatalog.length}</strong>
+            Total: <strong className="font-semibold text-slate-700 dark:text-zinc-200">{filteredCatalog.length}</strong>
           </span>
           <span>•</span>
-          <span className="text-emerald-700 font-medium">
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
             Available: <strong>{availableItems.length}</strong>
           </span>
           {selectedCodes.size > 0 && (
-            <span className="font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+            <span className="font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
               {selectedCodes.size} selected
             </span>
           )}
@@ -431,20 +431,20 @@ export default function MasterImportModal<T>({
 
       {/* ── Success Banner ───────────────────────────────────────────────── */}
       {successMessage && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-2.5 flex items-center gap-2 text-emerald-800 text-xs font-medium animate-in fade-in duration-100 flex-shrink-0">
-          <Check size={16} className="text-emerald-600 flex-shrink-0" />
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border-b border-emerald-200 dark:border-emerald-500/30 px-5 py-2.5 flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-medium animate-in fade-in duration-100 flex-shrink-0">
+          <Check size={16} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {/* ── Clean Table Structure matching DataTable.tsx (Scrollable) ─────────── */}
-      <div className="flex-1 overflow-x-auto overflow-y-auto max-h-[540px] md:max-h-[620px] bg-white select-none">
+      <div className="flex-1 overflow-x-auto overflow-y-auto max-h-[540px] md:max-h-[620px] bg-white dark:bg-obsidian-900 select-none">
         {filteredCatalog.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
-            <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center mb-2.5">
-              <AlertCircle size={20} className="text-slate-400" />
+            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 flex items-center justify-center mb-2.5">
+              <AlertCircle size={20} className="text-slate-400 dark:text-zinc-400" />
             </div>
-            <p className="text-xs font-medium text-slate-700">No master records match your filter criteria</p>
+            <p className="text-xs font-medium text-slate-700 dark:text-zinc-200">No master records match your filter criteria</p>
             <button
               type="button"
               onClick={() => {
@@ -453,7 +453,7 @@ export default function MasterImportModal<T>({
                 setSelectedCategory('ALL');
                 setHideExisting(false);
               }}
-              className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+              className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline"
             >
               Reset filters
             </button>
@@ -462,39 +462,39 @@ export default function MasterImportModal<T>({
           <table className="w-full text-sm min-w-[850px]">
             {/* Clean Light Table Header */}
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
-                <th className="py-3 px-4 w-10 text-center sticky left-0 bg-white z-10">
+              <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 sticky top-0 z-10 shadow-2xs">
+                <th className="py-3 px-4 w-10 text-center sticky left-0 bg-white dark:bg-obsidian-900 z-10">
                   <input
                     type="checkbox"
                     checked={allAvailableSelected}
                     onChange={handleToggleSelectAll}
                     disabled={availableItems.length === 0}
                     title="Select all available"
-                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-40"
+                    className="w-4 h-4 rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-blue-500 cursor-pointer disabled:opacity-40"
                   />
                 </th>
-                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 uppercase tracking-wide whitespace-nowrap w-32">
+                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide whitespace-nowrap w-32">
                   Code
                 </th>
-                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 uppercase tracking-wide min-w-[200px]">
+                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide min-w-[200px]">
                   Name / Description
                 </th>
-                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 uppercase tracking-wide whitespace-nowrap w-36">
+                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide whitespace-nowrap w-36">
                   Category / Trade
                 </th>
-                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 uppercase tracking-wide whitespace-nowrap hidden lg:table-cell">
+                <th className="py-3 px-4 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide whitespace-nowrap hidden lg:table-cell">
                   Source Project / Yard
                 </th>
                 {columns.map((col) => (
                   <th
                     key={col.key}
-                    className="py-3 px-4 text-left text-xs font-medium text-slate-500 uppercase tracking-wide whitespace-nowrap hidden sm:table-cell"
+                    className="py-3 px-4 text-left text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide whitespace-nowrap hidden sm:table-cell"
                     style={{ width: col.width }}
                   >
                     {col.header}
                   </th>
                 ))}
-                <th className="py-3 px-4 text-right text-xs font-medium text-slate-500 uppercase tracking-wide whitespace-nowrap w-44">
+                <th className="py-3 px-4 text-right text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide whitespace-nowrap w-44">
                   Status & Action
                 </th>
               </tr>
@@ -510,19 +510,19 @@ export default function MasterImportModal<T>({
                     key={code}
                     onClick={() => !isAlreadyInProject && !isInOtherSite && handleToggleItem(code)}
                     className={[
-                      'border-b border-slate-100 last:border-b-0 transition-colors',
+                      'border-b border-slate-100 dark:border-obsidian-700 last:border-b-0 transition-colors',
                       isAlreadyInProject
-                        ? 'text-slate-400 bg-slate-50/50 cursor-not-allowed opacity-75'
+                        ? 'text-slate-400 dark:text-zinc-400 bg-slate-50/50 dark:bg-obsidian-850/50 cursor-not-allowed opacity-75'
                         : isInOtherSite
-                        ? 'bg-amber-50/20 hover:bg-amber-50/50'
+                        ? 'bg-amber-50/20 dark:bg-amber-500/10 hover:bg-amber-50/50 dark:hover:bg-amber-500/15'
                         : isChecked
-                        ? 'bg-blue-50 hover:bg-blue-100/50 cursor-pointer'
-                        : 'hover:bg-slate-50 cursor-pointer',
+                        ? 'bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100/50 dark:hover:bg-blue-500/25 cursor-pointer'
+                        : 'hover:bg-slate-50 dark:hover:bg-obsidian-800/70 cursor-pointer',
                     ].join(' ')}
                   >
                     {/* Checkbox */}
                     <td
-                      className="py-3 px-4 text-center sticky left-0 bg-white z-10"
+                      className="py-3 px-4 text-center sticky left-0 bg-white dark:bg-obsidian-900 z-10"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <input
@@ -530,33 +530,33 @@ export default function MasterImportModal<T>({
                         checked={isChecked}
                         onChange={() => handleToggleItem(code)}
                         disabled={isAlreadyInProject || isInOtherSite}
-                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        className="w-4 h-4 rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 focus:ring-blue-500 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       />
                     </td>
 
                     {/* Code */}
-                    <td className="py-3 px-4 whitespace-nowrap font-mono text-xs font-semibold text-blue-700">
-                      <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
+                    <td className="py-3 px-4 whitespace-nowrap font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                      <span className="bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 px-2 py-0.5 rounded">
                         {code}
                       </span>
                     </td>
 
                     {/* Name */}
-                    <td className="py-3 px-4 text-slate-800 font-medium">
+                    <td className="py-3 px-4 text-slate-800 dark:text-zinc-100 font-medium">
                       {getItemName(item)}
                     </td>
 
                     {/* Category */}
-                    <td className="py-3 px-4 whitespace-nowrap text-slate-600 text-xs">
-                      <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium">
+                    <td className="py-3 px-4 whitespace-nowrap text-slate-600 dark:text-zinc-300 text-xs">
+                      <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 px-2.5 py-1 rounded-full font-medium">
                         {getItemCategory(item)}
                       </span>
                     </td>
 
                     {/* Source Project */}
-                    <td className="py-3 px-4 whitespace-nowrap hidden lg:table-cell text-slate-600 text-xs">
+                    <td className="py-3 px-4 whitespace-nowrap hidden lg:table-cell text-slate-600 dark:text-zinc-300 text-xs">
                       <span className="flex items-center gap-1.5">
-                        <Building size={13} className="text-slate-400 flex-shrink-0" />
+                        <Building size={13} className="text-slate-400 dark:text-zinc-400 flex-shrink-0" />
                         <span className="truncate max-w-[220px]">{getItemSourceProject(item)}</span>
                       </span>
                     </td>
@@ -565,7 +565,7 @@ export default function MasterImportModal<T>({
                     {columns.map((col) => (
                       <td
                         key={col.key}
-                        className="py-3 px-4 whitespace-nowrap hidden sm:table-cell text-slate-600 text-xs"
+                        className="py-3 px-4 whitespace-nowrap hidden sm:table-cell text-slate-600 dark:text-zinc-300 text-xs"
                       >
                         {col.render(item)}
                       </td>
@@ -575,15 +575,15 @@ export default function MasterImportModal<T>({
                     <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       {isAlreadyInProject ? (
                         <div className="flex items-center justify-end gap-1.5">
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                            <CheckCircle2 size={12} className="text-emerald-600" />
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                            <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
                             In This Site
                           </span>
                         </div>
                       ) : isInOtherSite ? (
                         <div className="flex items-center justify-end gap-2">
                           <span
-                            className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-300 px-2.5 py-0.5 rounded-full"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2.5 py-0.5 rounded-full"
                             title={`Currently registered at ${ctStatus?.currentSiteName || 'Other Site'}`}
                           >
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -593,7 +593,7 @@ export default function MasterImportModal<T>({
                             <button
                               type="button"
                               onClick={() => setTransferTarget(item)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-900 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:text-amber-950 bg-amber-100 dark:bg-amber-500/20 hover:bg-amber-200 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-500/40 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
                             >
                               <ArrowLeftRight size={12} />
                               Transfer
@@ -602,7 +602,7 @@ export default function MasterImportModal<T>({
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2.5 py-0.5 rounded-full">
                             Central Pool
                           </span>
                         </div>
@@ -617,14 +617,14 @@ export default function MasterImportModal<T>({
       </div>
 
       {/* ── Action Footer ───────────────────────────────────────────────── */}
-      <div className="h-14 px-5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 flex-shrink-0 select-none text-xs">
+      <div className="h-14 px-5 bg-slate-50 dark:bg-obsidian-850 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between gap-3 flex-shrink-0 select-none text-xs">
         <div className="flex items-center gap-2">
-          <span className="text-slate-500 text-xs">
-            Showing <strong className="text-slate-700 font-semibold">{filteredCatalog.length}</strong> items
-            (Available: <strong className="text-emerald-700 font-semibold">{availableItems.length}</strong>)
+          <span className="text-slate-500 dark:text-zinc-400 text-xs">
+            Showing <strong className="text-slate-700 dark:text-zinc-200 font-semibold">{filteredCatalog.length}</strong> items
+            (Available: <strong className="text-emerald-700 dark:text-emerald-400 font-semibold">{availableItems.length}</strong>)
           </span>
           {selectedCodes.size > 0 && (
-            <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2.5 py-0.5 rounded-full">
               {selectedCodes.size} item{selectedCodes.size !== 1 ? 's' : ''} selected
             </span>
           )}
@@ -634,7 +634,7 @@ export default function MasterImportModal<T>({
           <button
             type="button"
             onClick={onClose}
-            className="text-xs font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg px-3.5 py-2 transition-colors cursor-pointer"
+            className="text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg px-3.5 py-2 transition-colors cursor-pointer"
           >
             Close
           </button>
@@ -677,15 +677,15 @@ export default function MasterImportModal<T>({
       {/* ── Transfer Confirmation Dialog ────────────────────────────────────── */}
       {transferTarget && (
         <div className="fixed inset-0 z-60 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-obsidian-900 rounded-xl shadow-2xl border border-slate-200 dark:border-obsidian-700 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="bg-amber-50 border-b border-amber-200 p-4 flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-amber-100 border border-amber-300 flex items-center justify-center flex-shrink-0 text-amber-700">
+            <div className="bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 p-4 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 flex items-center justify-center flex-shrink-0 text-amber-700 dark:text-amber-400">
                 <ArrowLeftRight size={18} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-800">Confirm Site Transfer</h4>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-100">Confirm Site Transfer</h4>
+                <p className="text-xs text-slate-600 dark:text-zinc-300 mt-0.5">
                   Transfer worker across sites and update operational ground truth.
                 </p>
               </div>
@@ -693,31 +693,31 @@ export default function MasterImportModal<T>({
 
             {/* Details Content */}
             <div className="p-4 space-y-3 text-xs">
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+              <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-lg p-3 space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Worker:</span>
-                  <span className="font-semibold text-slate-800">{getItemName(transferTarget)}</span>
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Worker:</span>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-100">{getItemName(transferTarget)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Code / Identifier:</span>
-                  <span className="font-mono text-slate-700">{getItemCode(transferTarget)}</span>
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Code / Identifier:</span>
+                  <span className="font-mono text-slate-700 dark:text-zinc-200">{getItemCode(transferTarget)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Current Registered Site:</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded">
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Current Registered Site:</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 rounded">
                     {crossTenantStatusMap?.[getItemCode(transferTarget)]?.currentSiteName || 'Other Site'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Target Destination Site:</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium">Target Destination Site:</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-500/20 px-2 py-0.5 rounded">
                     Current Project Site
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-lg p-2.5 text-amber-900 text-[11px]">
-                <AlertTriangle size={15} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg p-2.5 text-amber-900 dark:text-amber-200 text-[11px]">
+                <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                 <span>
                   This worker will be marked as <strong>transferred</strong> from their previous site and activated here.
                   Historical attendance and payroll logs in the former site remain safe and preserved.
@@ -726,12 +726,12 @@ export default function MasterImportModal<T>({
             </div>
 
             {/* Footer Buttons */}
-            <div className="bg-slate-50 border-t border-slate-200 p-3 flex items-center justify-end gap-2">
+            <div className="bg-slate-50 dark:bg-obsidian-850 border-t border-slate-200 dark:border-obsidian-700 p-3 flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isTransferring}
                 onClick={() => setTransferTarget(null)}
-                className="text-xs font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 px-3 py-1.5 rounded transition-colors cursor-pointer"
+                className="text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-800 dark:hover:text-zinc-100 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800 px-3 py-1.5 rounded transition-colors cursor-pointer"
               >
                 Cancel
               </button>

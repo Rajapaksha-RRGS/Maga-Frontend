@@ -31,6 +31,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useNotifications, type NotificationItem } from '../context/NotificationContext';
 import AiAssistantDrawer from '../features/ai/components/AiAssistantDrawer';
+import ThemeToggle from '../components/ThemeToggle';
 
 interface Props {
   onOpenMobileNav: () => void;
@@ -147,14 +148,14 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
   return (
     <>
-    <header className="h-[52px] bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none">
+    <header className="h-[52px] bg-white dark:bg-obsidian-900 border-b border-slate-200 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none transition-colors">
 
       {/* ── Left: Mobile Toggle & Page Context ──────────────────────────── */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileNav}
-          className="md:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+          className="md:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors"
           aria-label="Open sidebar"
         >
           <Menu size={18} />
@@ -162,43 +163,46 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
         <div className="flex items-center gap-2 min-w-0">
           {pageTitle ? (
-            <span className="text-xs font-semibold text-slate-800 tracking-tight whitespace-nowrap">
+            <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 tracking-tight whitespace-nowrap">
               {pageTitle}
             </span>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 tracking-tight whitespace-nowrap">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-100 tracking-tight whitespace-nowrap">
               <GreetingIcon size={15} className="text-emerald-500 flex-shrink-0" />
               <span>{greetingText}, {displayName}!</span>
             </div>
           )}
 
-          <span className="hidden sm:inline-block text-slate-300">•</span>
+          <span className="hidden sm:inline-block text-slate-300 dark:text-zinc-700">•</span>
 
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-200/80 px-2 py-0.5 rounded-full truncate">
+          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200/80 dark:border-obsidian-700 px-2 py-0.5 rounded-full truncate">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0 animate-pulse" />
             <span className="truncate">{tenantName || 'Mäga Engineering'}</span>
           </div>
         </div>
       </div>
 
-      {/* ── Right: Date, Notifications & User Profile ───────────────────── */}
+      {/* ── Right: Date, Theme, Notifications & User Profile ───────────── */}
       <div className="flex items-center gap-2 md:gap-3">
 
         {/* Current Date Badge (Desktop only) */}
-        <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 font-medium bg-slate-50 border border-slate-100 px-2.5 py-1 rounded-lg">
-          <Calendar size={13} className="text-slate-400" />
+        <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 font-medium bg-slate-50 dark:bg-obsidian-850 border border-slate-100 dark:border-obsidian-700 px-2.5 py-1 rounded-lg">
+          <Calendar size={13} className="text-slate-400 dark:text-zinc-500" />
           <span>{todayFormatted}</span>
         </div>
+
+        {/* Light / Dark Theme Toggle */}
+        <ThemeToggle />
 
         {/* Quick Switch to Super Admin Portal (If Super Admin) */}
         {user?.role === 'super_admin' && (
           <button
             type="button"
             onClick={() => navigate('/super-admin')}
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 transition-colors cursor-pointer"
             title="Switch to Head Office Super Admin Portal"
           >
-            <Crown size={13} className="text-amber-600" />
+            <Crown size={13} className="text-amber-600 dark:text-amber-400" />
             <span>HQ Portal</span>
           </button>
         )}
@@ -211,11 +215,11 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
             setNotifOpen(false);
             setUserMenuOpen(false);
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200/80 dark:border-emerald-500/30 transition-colors cursor-pointer"
           title="Ask Mäga AI Assistant"
           aria-label="Open Mäga AI Assistant"
         >
-          <Sparkles size={14} className="text-emerald-600" />
+          <Sparkles size={14} className="text-emerald-600 dark:text-emerald-400" />
           <span className="hidden sm:inline">Mäga AI</span>
         </button>
 
@@ -230,26 +234,26 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
             className={[
               'w-8 h-8 rounded-lg flex items-center justify-center transition-colors relative cursor-pointer',
               notifOpen
-                ? 'bg-blue-50 text-blue-700'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100',
+                ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400'
+                : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800',
             ].join(' ')}
             aria-label="Notifications"
             title="System Notifications & Warnings"
           >
             <Bell size={17} />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-obsidian-900 animate-pulse" />
             )}
           </button>
 
           {/* Notifications Dropdown Panel */}
           {notifOpen && (
-            <div className="fixed sm:absolute top-14 sm:top-full left-3 right-3 sm:left-auto sm:right-0 sm:mt-2 max-w-md sm:max-w-none mx-auto sm:mx-0 sm:w-96 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+            <div className="fixed sm:absolute top-14 sm:top-full left-3 right-3 sm:left-auto sm:right-0 sm:mt-2 max-w-md sm:max-w-none mx-auto sm:mx-0 sm:w-96 bg-white dark:bg-obsidian-900 rounded-xl shadow-2xl border border-slate-200 dark:border-obsidian-700 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-4 py-3 bg-slate-50/80 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-800">Notifications & Alerts</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100">Notifications & Alerts</span>
                   {unreadCount > 0 && (
-                    <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full">
+                    <span className="text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 px-1.5 py-0.2 rounded-full">
                       {unreadCount} new
                     </span>
                   )}
@@ -258,7 +262,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                   <button
                     type="button"
                     onClick={markAllAsRead}
-                    className="text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                    className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline cursor-pointer"
                   >
                     Mark all read
                   </button>
@@ -267,14 +271,14 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
               {/* Notification List */}
               <div
-                className="max-h-[calc(100vh-140px)] sm:max-h-80 overflow-y-auto divide-y divide-slate-100 scrollbar-none"
+                className="max-h-[calc(100vh-140px)] sm:max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-obsidian-700 scrollbar-none"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {notifications.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
+                  <div className="py-8 text-center text-xs text-slate-400 dark:text-zinc-500">
                     <CheckCircle2 size={24} className="mx-auto text-emerald-400 mb-1.5" />
-                    <p className="font-medium text-slate-600">No active alerts</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Everything is operating smoothly</p>
+                    <p className="font-medium text-slate-600 dark:text-zinc-300">No active alerts</p>
+                    <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">Everything is operating smoothly</p>
                   </div>
                 ) : (
                   notifications.map((item) => (
@@ -283,7 +287,9 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                       onClick={() => handleNotificationClick(item)}
                       className={[
                         'p-3 transition-colors flex items-start gap-2.5 cursor-pointer',
-                        item.read ? 'bg-white hover:bg-slate-50' : 'bg-blue-50/30 hover:bg-blue-50/60',
+                        item.read
+                          ? 'bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800'
+                          : 'bg-blue-50/30 dark:bg-blue-500/10 hover:bg-blue-50/60 dark:hover:bg-blue-500/15',
                       ].join(' ')}
                     >
                       <div className="mt-0.5">{getNotifIcon(item.type)}</div>
@@ -292,20 +298,20 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                           <p
                             className={[
                               'text-xs truncate',
-                              item.read ? 'font-medium text-slate-700' : 'font-semibold text-slate-900',
+                              item.read ? 'font-medium text-slate-700 dark:text-zinc-300' : 'font-semibold text-slate-900 dark:text-zinc-50',
                             ].join(' ')}
                           >
                             {item.title}
                           </p>
-                          <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
                             {item.timestamp}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
                           {item.message}
                         </p>
                         {item.actionText && (
-                          <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800">
+                          <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300">
                             <span>{item.actionText}</span>
                             <ExternalLink size={10} />
                           </div>
@@ -317,7 +323,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                           e.stopPropagation();
                           removeNotification(item.id);
                         }}
-                        className="text-slate-300 hover:text-slate-500 p-0.5 rounded cursor-pointer"
+                        className="text-slate-300 dark:text-zinc-600 hover:text-slate-500 dark:hover:text-zinc-300 p-0.5 rounded cursor-pointer"
                         title="Dismiss"
                       >
                         <Trash2 size={12} />
@@ -328,7 +334,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
               </div>
 
               {/* Panel Footer */}
-              <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="px-4 py-2 bg-slate-50 dark:bg-obsidian-850 border-t border-slate-100 dark:border-obsidian-700 flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
                 <span className="flex items-center gap-1">
                   <ShieldCheck size={12} className="text-emerald-500" />
                   Mäga ERP System Health: Normal
@@ -338,7 +344,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
           )}
         </div>
 
-        <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+        <div className="h-5 w-px bg-slate-200 dark:bg-obsidian-700 hidden sm:block" />
 
         {/* ── User Profile Menu ────────────────────────────────────────── */}
         <div className="relative" ref={userMenuRef}>
@@ -348,32 +354,32 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
               setUserMenuOpen(!userMenuOpen);
               setNotifOpen(false);
             }}
-            className="flex items-center gap-2 p-1 pl-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex items-center gap-2 p-1 pl-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
             aria-label="User profile menu"
           >
-            <div className="w-7 h-7 rounded-full bg-blue-700 text-white font-semibold text-[11px] flex items-center justify-center flex-shrink-0 shadow-2xs">
+            <div className="w-7 h-7 rounded-full bg-blue-700 dark:bg-blue-600 text-white font-semibold text-[11px] flex items-center justify-center flex-shrink-0 shadow-2xs">
               {userInitials}
             </div>
 
             <div className="hidden md:flex flex-col text-left">
-              <span className="text-xs font-semibold text-slate-800 leading-tight truncate max-w-[120px]">
+              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 leading-tight truncate max-w-[120px]">
                 {userDisplayName}
               </span>
-              <span className="text-[10px] text-slate-400 leading-tight">
+              <span className="text-[10px] text-slate-400 dark:text-zinc-500 leading-tight">
                 {userRoleDisplay}
               </span>
             </div>
 
-            <ChevronDown size={14} className="text-slate-400 hidden sm:block" />
+            <ChevronDown size={14} className="text-slate-400 dark:text-zinc-500 hidden sm:block" />
           </button>
 
           {/* User Menu Dropdown */}
           {userMenuOpen && (
-            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-24px)] bg-white rounded-xl shadow-xl border border-slate-200 z-50 py-1.5 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-4 py-2.5 border-b border-slate-100">
-                <p className="text-xs font-semibold text-slate-800 truncate">{userDisplayName}</p>
-                <p className="text-[11px] text-slate-400 font-mono truncate">{user?.username || 'admin'}</p>
-                <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold border border-blue-200">
+            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-24px)] bg-white dark:bg-obsidian-900 rounded-xl shadow-xl border border-slate-200 dark:border-obsidian-700 z-50 py-1.5 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-4 py-2.5 border-b border-slate-100 dark:border-obsidian-700">
+                <p className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">{userDisplayName}</p>
+                <p className="text-[11px] text-slate-400 dark:text-zinc-500 font-mono truncate">{user?.username || 'admin'}</p>
+                <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 text-[10px] font-semibold border border-blue-200 dark:border-blue-500/30">
                   {userRoleDisplay}
                 </div>
               </div>
@@ -385,7 +391,7 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                     navigate('/admin');
                     setUserMenuOpen(false);
                   }}
-                  className="w-full text-left px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
                 >
                   Dashboard
                 </button>
@@ -396,22 +402,22 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                       navigate('/super-admin');
                       setUserMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2 text-xs text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer flex items-center gap-2 font-medium"
+                    className="w-full text-left px-4 py-2 text-xs text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors cursor-pointer flex items-center gap-2 font-medium"
                   >
-                    <Crown size={14} className="text-amber-600" />
+                    <Crown size={14} className="text-amber-600 dark:text-amber-400" />
                     <span>Head Office Super Admin</span>
                   </button>
                 )}
               </div>
 
-              <div className="border-t border-slate-100 pt-1">
+              <div className="border-t border-slate-100 dark:border-obsidian-700 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setUserMenuOpen(false);
                     logout();
                   }}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <LogOut size={14} />
                   <span>Log out</span>

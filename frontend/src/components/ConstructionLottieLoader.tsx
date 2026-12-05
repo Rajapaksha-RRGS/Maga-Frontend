@@ -49,23 +49,23 @@ export function ConstructionLottieLoader({
       {showText && (
         <div className="flex flex-col items-center mt-2 gap-1.5 text-center px-4">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-lg font-bold text-emerald-950 tracking-tight">{text}</h2>
+            <h2 className="text-lg font-bold text-emerald-950 dark:text-zinc-100 tracking-tight">{text}</h2>
             <span className="inline-flex gap-[3px] mt-0.5">
               <span
-                className="w-1.5 h-1.5 rounded-full bg-emerald-700 animate-bounce"
+                className="w-1.5 h-1.5 rounded-full bg-emerald-700 dark:bg-emerald-400 animate-bounce"
                 style={{ animationDelay: '0ms' }}
               />
               <span
-                className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-bounce"
+                className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-300 animate-bounce"
                 style={{ animationDelay: '150ms' }}
               />
               <span
-                className="w-1.5 h-1.5 rounded-full bg-green-400 animate-bounce"
+                className="w-1.5 h-1.5 rounded-full bg-green-400 dark:bg-green-300 animate-bounce"
                 style={{ animationDelay: '300ms' }}
               />
             </span>
           </div>
-          {subtext && <p className="text-sm text-emerald-700/80 font-normal">{subtext}</p>}
+          {subtext && <p className="text-sm text-emerald-700/80 dark:text-zinc-400 font-normal">{subtext}</p>}
         </div>
       )}
     </div>

@@ -37,13 +37,13 @@ function ApprovalsSkeleton() {
       {/* 3 KPI Stats Cards Skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="p-4 rounded-2xl border bg-white border-slate-200/90 shadow-2xs space-y-3">
+          <div key={i} className="p-4 rounded-2xl border bg-white dark:bg-obsidian-900 border-slate-200/90 dark:border-obsidian-700 shadow-2xs space-y-3">
             <div className="flex justify-between items-center">
-              <div className="h-3.5 bg-slate-200 rounded w-28" />
-              <div className="h-3 bg-slate-100 rounded w-16" />
+              <div className="h-3.5 bg-slate-200 dark:bg-obsidian-700 rounded w-28" />
+              <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-16" />
             </div>
-            <div className="h-7 bg-slate-200 rounded w-24" />
-            <div className="h-3 bg-slate-100 rounded w-full pt-1" />
+            <div className="h-7 bg-slate-200 dark:bg-obsidian-700 rounded w-24" />
+            <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-full pt-1" />
           </div>
         ))}
       </div>
@@ -51,31 +51,31 @@ function ApprovalsSkeleton() {
       {/* Tabs Skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-16 bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-3 shadow-2xs">
-            <div className="w-8 h-8 rounded-lg bg-slate-100" />
+          <div key={i} className="h-16 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-xl p-3 flex items-center gap-3 shadow-2xs">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-obsidian-800" />
             <div className="space-y-1.5 flex-1">
-              <div className="h-3 bg-slate-200 rounded w-28" />
-              <div className="h-2.5 bg-slate-100 rounded w-36" />
+              <div className="h-3 bg-slate-200 dark:bg-obsidian-700 rounded w-28" />
+              <div className="h-2.5 bg-slate-100 dark:bg-obsidian-800 rounded w-36" />
             </div>
           </div>
         ))}
       </div>
 
       {/* Action / Search Bar Skeleton */}
-      <div className="h-10 bg-white border border-slate-200 rounded-xl w-full max-w-md" />
+      <div className="h-10 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-xl w-full max-w-md" />
 
       {/* Card Skeletons */}
       <div className="space-y-4">
         {[1, 2].map((i) => (
-          <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+          <div key={i} className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-5 space-y-4 shadow-xs">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-obsidian-700">
               <div className="space-y-1.5">
-                <div className="h-4 bg-slate-200 rounded w-48" />
-                <div className="h-3 bg-slate-100 rounded w-32" />
+                <div className="h-4 bg-slate-200 dark:bg-obsidian-700 rounded w-48" />
+                <div className="h-3 bg-slate-100 dark:bg-obsidian-800 rounded w-32" />
               </div>
-              <div className="h-8 bg-slate-200 rounded-xl w-24" />
+              <div className="h-8 bg-slate-200 dark:bg-obsidian-700 rounded-xl w-24" />
             </div>
-            <div className="h-28 bg-slate-50 rounded-xl border border-slate-100" />
+            <div className="h-28 bg-slate-50 dark:bg-obsidian-850 rounded-xl border border-slate-100 dark:border-obsidian-700" />
           </div>
         ))}
       </div>
@@ -274,10 +274,10 @@ export default function ApprovalsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
               Daily Site Operations & Approvals
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
               Admin Portal
             </span>
           </div>
@@ -291,10 +291,10 @@ export default function ApprovalsPage() {
             <div
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                 data.dayType.isAllOvertime || data.dayType.standardHoursCap === 0
-                  ? 'bg-amber-50 text-amber-800 border-amber-300'
+                  ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
                   : data.dayType.standardHoursCap === 5.5 || data.dayType.name?.toLowerCase().includes('saturday')
-                  ? 'bg-blue-50 text-blue-800 border-blue-200'
-                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-500/30'
+                  : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
               }`}
               title={`Standard Work Cap: ${data.dayType.standardHoursCap}h`}
             >
@@ -308,37 +308,37 @@ export default function ApprovalsPage() {
                 }`}
               />
               <span>{data.dayType.name}</span>
-              <span className="text-[10px] text-slate-500 font-normal">
+              <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-normal">
                 ({data.dayType.standardHoursCap}h cap)
               </span>
             </div>
           )}
 
           {/* Date Selector Controls */}
-          <div className="flex items-center gap-1 bg-white border border-slate-200 p-1.5 rounded-2xl shadow-xs">
+          <div className="flex items-center gap-1 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-1.5 rounded-2xl shadow-xs">
             <button
               type="button"
               onClick={handlePrevDay}
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
               title="Previous Day"
             >
               <ChevronLeft size={16} />
             </button>
 
             <div className="flex items-center gap-2 px-2">
-              <Calendar size={15} className="text-blue-600" />
+              <Calendar size={15} className="text-blue-600 dark:text-blue-400" />
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="text-xs font-semibold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer"
+                className="text-xs font-semibold text-slate-800 dark:text-zinc-100 bg-transparent border-none focus:outline-none cursor-pointer"
               />
             </div>
 
             <button
               type="button"
               onClick={handleNextDay}
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
               title="Next Day"
             >
               <ChevronRight size={16} />
@@ -347,7 +347,7 @@ export default function ApprovalsPage() {
             <button
               type="button"
               onClick={handleToday}
-              className="text-xs font-semibold px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+              className="text-xs font-semibold px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer"
             >
               Today
             </button>
@@ -355,10 +355,10 @@ export default function ApprovalsPage() {
             <button
               type="button"
               onClick={() => loadData(selectedDate)}
-              className="p-1.5 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-500 dark:text-zinc-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
               title="Refresh"
             >
-              <RefreshCw size={15} className={loading ? 'animate-spin text-blue-600' : ''} />
+              <RefreshCw size={15} className={loading ? 'animate-spin text-blue-600 dark:text-blue-400' : ''} />
             </button>
           </div>
         </div>
@@ -376,7 +376,7 @@ export default function ApprovalsPage() {
 
       {/* ── Error Banner ─────────────────────────────────────────────────────── */}
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium">
           {error}
         </div>
       )}
@@ -400,7 +400,7 @@ export default function ApprovalsPage() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 max-w-2xl">
               {/* Search Input */}
               <div className="relative flex-1">
-                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -414,13 +414,13 @@ export default function ApprovalsPage() {
                       ? 'Search equipment by Maga No or code (e.g. MG-102)...'
                       : 'Search supervisor, laborer, operator, equipment...'
                   }
-                  className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 shadow-2xs transition-all"
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-zinc-100 shadow-2xs transition-all"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 p-0.5 rounded cursor-pointer"
                     title="Clear search"
                   >
                     <X size={14} />
@@ -429,14 +429,14 @@ export default function ApprovalsPage() {
               </div>
 
               {/* Scope Selector Pills (All | Labor | Operators | Equipment) */}
-              <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-xl shadow-2xs self-start sm:self-auto overflow-x-auto">
+              <div className="flex items-center gap-1 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-1 rounded-xl shadow-2xs self-start sm:self-auto overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setSearchScope('all')}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                     searchScope === 'all'
                       ? 'bg-slate-900 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-slate-100 dark:hover:bg-obsidian-800'
                   }`}
                 >
                   All
@@ -448,7 +448,7 @@ export default function ApprovalsPage() {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                     searchScope === 'labor'
                       ? 'bg-blue-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-500/15'
                   }`}
                 >
                   <Users size={12} />
@@ -461,7 +461,7 @@ export default function ApprovalsPage() {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                     searchScope === 'operators'
                       ? 'bg-violet-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-violet-700 hover:bg-violet-50'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-500/15'
                   }`}
                 >
                   <HardHat size={12} />
@@ -474,7 +474,7 @@ export default function ApprovalsPage() {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                     searchScope === 'equipment'
                       ? 'bg-amber-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-amber-700 hover:bg-amber-50'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/15'
                   }`}
                 >
                   <Truck size={12} />
@@ -503,14 +503,14 @@ export default function ApprovalsPage() {
             {activeTab === 'submitted' && (
               <>
                 {submittedFiltered.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
+                  <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-12 text-center shadow-xs">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
                       <CheckCircle2 size={28} />
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-zinc-50">
                       No Pending Submissions
                     </h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto mt-1">
                       All submitted supervisor records for this date have been reviewed and approved, or supervisors have not yet submitted.
                     </p>
                   </div>
@@ -536,14 +536,14 @@ export default function ApprovalsPage() {
             {activeTab === 'notSubmitted' && (
               <>
                 {notSubmittedFiltered.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
+                  <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-12 text-center shadow-xs">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
                       <CheckCircle2 size={28} />
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-zinc-50">
                       All Supervisors Have Submitted
                     </h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto mt-1">
                       Every supervisor who was assigned workers for this date has submitted their attendance sheet.
                     </p>
                   </div>
@@ -559,14 +559,14 @@ export default function ApprovalsPage() {
             {activeTab === 'approved' && (
               <>
                 {approvedFiltered.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                  <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-12 text-center shadow-xs">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-obsidian-800 text-slate-400 dark:text-zinc-400 flex items-center justify-center mb-3">
                       <Clock size={28} />
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-zinc-50">
                       No Approved Records for this Date
                     </h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto mt-1">
                       Records approved by the admin will appear here permanently locked and verified.
                     </p>
                   </div>

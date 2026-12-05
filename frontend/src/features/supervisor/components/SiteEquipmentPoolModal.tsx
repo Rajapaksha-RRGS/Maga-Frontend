@@ -99,12 +99,12 @@ export function SiteEquipmentPoolModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="w-full sm:max-w-2xl bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200"
+        className="w-full sm:max-w-2xl bg-white dark:bg-obsidian-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-obsidian-700 flex flex-col max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
         {/* ── Modal Header ── */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-obsidian-700 flex items-center justify-between bg-white dark:bg-obsidian-900">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/20">
               <Tractor size={20} />
@@ -118,7 +118,7 @@ export function SiteEquipmentPoolModal({
                   Self-Service
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 dark:text-zinc-400">
                 Select machinery allocated to this site to record your shift logs.
               </p>
             </div>
@@ -127,7 +127,7 @@ export function SiteEquipmentPoolModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-obsidian-850 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-zinc-400 flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X size={16} />
@@ -135,16 +135,16 @@ export function SiteEquipmentPoolModal({
         </div>
 
         {/* ── Search Bar & Filter Chips ── */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 space-y-2.5">
+        <div className="p-4 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/70 dark:bg-slate-850 space-y-2.5">
           {loadError && <FormErrorBanner message={loadError} />}
           <div className="relative">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by Vehicle No, Maga Code, or Name (e.g. EX-01, WP LA-4521)..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
               autoFocus
             />
           </div>
@@ -157,7 +157,7 @@ export function SiteEquipmentPoolModal({
                 className={`px-2.5 py-1 rounded-lg font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   selectedType === 'all'
                     ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    : 'bg-white dark:bg-obsidian-850 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800'
                 }`}
               >
                 All ({poolItems.length})
@@ -172,7 +172,7 @@ export function SiteEquipmentPoolModal({
                     className={`px-2.5 py-1 rounded-lg font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       selectedType === t
                         ? 'bg-amber-600 text-white'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                        : 'bg-white dark:bg-obsidian-850 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800'
                     }`}
                   >
                     {t} ({count})
@@ -186,17 +186,17 @@ export function SiteEquipmentPoolModal({
         {/* ── Equipment List ── */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[260px]">
           {isLoading ? (
-            <div className="py-12 text-center text-xs text-slate-400 space-y-2">
+            <div className="py-12 text-center text-xs text-slate-400 dark:text-zinc-400 space-y-2">
               <div className="w-8 h-8 rounded-full border-2 border-amber-500 border-t-transparent animate-spin mx-auto" />
               <p>Fetching active site equipment pool...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-12 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-6">
+            <div className="py-12 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-slate-200 dark:border-obsidian-700 p-6">
               <Tractor className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 No equipment matching your search
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
                 Make sure the machinery is active in the project master roster.
               </p>
             </div>
@@ -234,10 +234,10 @@ export function SiteEquipmentPoolModal({
                   key={item.id}
                   className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                     isAlreadyAdded
-                      ? 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 opacity-70'
+                      ? 'bg-slate-50/70 dark:bg-obsidian-850/40 border-slate-200 dark:border-obsidian-700/60 opacity-70'
                       : isUsedByOther
                       ? 'bg-blue-50/40 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60 hover:border-blue-300'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 shadow-2xs'
+                      : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 hover:border-slate-300 shadow-2xs'
                   }`}
                 >
                   {/* Left Info */}
@@ -247,7 +247,7 @@ export function SiteEquipmentPoolModal({
                         {item.vehicleNo || item.code}
                       </span>
                       {item.magaNo && item.magaNo !== item.vehicleNo && (
-                        <span className="text-[10px] font-mono text-slate-400">
+                        <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-400">
                           ({item.magaNo})
                         </span>
                       )}
@@ -268,7 +268,7 @@ export function SiteEquipmentPoolModal({
                       {isUsedByOther ? (
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400 font-semibold text-[11px] flex-wrap">
-                            <Users size={12} className="text-blue-600 flex-shrink-0" />
+                            <Users size={12} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
                             <span>
                               Shared with:{' '}
                               <strong>
@@ -293,7 +293,7 @@ export function SiteEquipmentPoolModal({
                             )}
                             {(item.latestMeter ?? 0) > 0 && (
                               <span className="flex items-center gap-1 font-mono text-slate-600 dark:text-slate-300">
-                                <Gauge size={11} className="text-slate-400" />
+                                <Gauge size={11} className="text-slate-400 dark:text-zinc-400" />
                                 Handover: <strong>{item.latestMeter}</strong>
                               </span>
                             )}
@@ -309,7 +309,7 @@ export function SiteEquipmentPoolModal({
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           <span>Available in site yard</span>
                           {item.latestMeter > 0 && (
-                            <span className="text-slate-400 text-[10px] ml-2 flex items-center gap-1">
+                            <span className="text-slate-400 dark:text-zinc-400 text-[10px] ml-2 flex items-center gap-1">
                               <Gauge size={11} /> Last Meter: {item.latestMeter}
                             </span>
                           )}
@@ -321,7 +321,7 @@ export function SiteEquipmentPoolModal({
                   {/* Right Action */}
                   <div className="flex items-center self-end sm:self-center">
                     {isAlreadyAdded ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-xl">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 dark:text-zinc-400 bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-xl">
                         <Check size={14} /> Added
                       </span>
                     ) : (
@@ -346,7 +346,7 @@ export function SiteEquipmentPoolModal({
         </div>
 
         {/* ── Modal Footer ── */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-obsidian-700 bg-slate-50/50 dark:bg-slate-850 flex items-center justify-between text-xs text-slate-400 dark:text-zinc-400">
           <span className="flex items-center gap-1.5">
             <Sparkles size={13} className="text-amber-500" />
             Smart Handover enabled: Meter reading automatically synchronizes.
@@ -354,7 +354,7 @@ export function SiteEquipmentPoolModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 cursor-pointer text-xs"
+            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer text-xs"
           >
             Done
           </button>

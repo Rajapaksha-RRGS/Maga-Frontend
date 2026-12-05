@@ -258,12 +258,12 @@ export default function SuperAdminLayout() {
   }, []);
 
   return (
-    <div className="flex h-screen h-[100dvh] overflow-hidden bg-[#F5F3FF] sa-portal text-slate-800" style={{ colorScheme: 'light' }}>
+    <div className="flex h-screen h-[100dvh] overflow-hidden bg-[#F5F3FF] dark:bg-obsidian-950 sa-portal text-slate-800 dark:text-zinc-50 transition-colors">
 
       {/* ── Desktop sidebar ──────────────────────────────────────────────── */}
       <aside
         className={[
-          'hidden md:flex md:flex-col h-full bg-gradient-to-b from-[#1A0A2E] via-[#130820] to-[#0D0720] border-r border-violet-500/20 shadow-xl flex-shrink-0 text-slate-100 z-20 select-none transition-all duration-300 ease-in-out overscroll-contain',
+          'hidden md:flex md:flex-col h-full bg-gradient-to-b from-[#1A0A2E] via-[#130820] to-[#0D0720] dark:from-[#121215] dark:via-[#0D0D10] dark:to-[#09090B] border-r border-violet-500/20 dark:border-obsidian-700 shadow-xl flex-shrink-0 text-slate-100 z-20 select-none transition-all duration-300 ease-in-out overscroll-contain',
           isCollapsed ? 'md:w-[68px]' : 'md:w-[210px]',
         ].join(' ')}
         aria-label="Super Admin sidebar"

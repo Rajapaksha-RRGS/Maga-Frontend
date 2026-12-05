@@ -9,15 +9,15 @@ interface StatCardProps {
 }
 
 const variantClasses: Record<NonNullable<StatCardProps['variant']>, string> = {
-  default: 'bg-white border-slate-200 text-slate-800',
-  success: 'bg-green-50 border-green-200 text-green-800',
-  warning: 'bg-amber-50 border-amber-200 text-amber-800',
+  default: 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-800 dark:text-zinc-100',
+  success: 'bg-green-50 dark:bg-emerald-500/10 border-green-200 dark:border-emerald-500/30 text-green-800 dark:text-emerald-300',
+  warning: 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300',
 };
 
 const valueClasses: Record<NonNullable<StatCardProps['variant']>, string> = {
-  default: 'text-slate-900',
-  success: 'text-green-700',
-  warning: 'text-amber-700',
+  default: 'text-slate-900 dark:text-zinc-50',
+  success: 'text-green-700 dark:text-emerald-400',
+  warning: 'text-amber-700 dark:text-amber-400',
 };
 
 /**
@@ -35,11 +35,11 @@ export function StatCard({
       className={`rounded-lg border p-4 flex flex-col gap-2 min-h-[88px] ${variantClasses[variant]}`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-500 leading-tight">
+        <span className="text-sm font-medium text-slate-500 dark:text-zinc-400 leading-tight">
           {label}
         </span>
         {icon && (
-          <span className="text-slate-400" aria-hidden="true">
+          <span className="text-slate-400 dark:text-zinc-400" aria-hidden="true">
             {icon}
           </span>
         )}

@@ -45,7 +45,7 @@ export function ActivityChipSelector({
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
                 isSelected
                   ? 'bg-blue-700 border-blue-700 text-white'
-                  : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50',
+                  : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/15',
               ].join(' ')}
             >
               <span className="font-mono text-sm font-medium leading-none">
@@ -53,7 +53,7 @@ export function ActivityChipSelector({
               </span>
               <span
                 className={`text-xs leading-tight mt-0.5 max-w-[120px] truncate ${
-                  isSelected ? 'text-blue-100' : 'text-slate-500'
+                  isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-zinc-400'
                 }`}
               >
                 {code.description}

@@ -213,10 +213,10 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
 
   const ringTone =
     accentTone === 'red'
-      ? 'border-red-300 bg-red-50/70 text-red-900 focus-visible:ring-red-500'
+      ? 'border-red-300 dark:border-red-500/40 bg-red-50/70 dark:bg-red-500/10 text-red-900 dark:text-red-200 focus-visible:ring-red-500'
       : accentTone === 'amber'
-      ? 'border-amber-300 bg-amber-50/60 text-amber-950 focus-visible:ring-amber-500'
-      : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus-visible:ring-blue-600';
+      ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/60 dark:bg-amber-500/10 text-amber-950 dark:text-amber-200 focus-visible:ring-amber-500'
+      : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 hover:border-slate-300 focus-visible:ring-blue-600';
 
   return (
     <div className={`relative min-w-0 flex-1 ${className}`}>
@@ -244,34 +244,34 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
           'w-full rounded-lg border text-left flex items-center justify-between gap-1.5 transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2',
           compact ? 'min-h-[32px] px-2 py-1 text-xs' : 'min-h-[36px] px-2.5 py-1.5 text-xs',
           disabled
-            ? 'opacity-55 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-500'
+            ? 'opacity-55 cursor-not-allowed bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700 text-slate-500 dark:text-zinc-400'
             : isOpen
-            ? 'ring-2 ring-blue-600 border-blue-600 bg-white text-slate-900'
+            ? 'ring-2 ring-blue-600 border-blue-600 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50'
             : ringTone,
         ].join(' ')}
       >
         <span className="truncate flex-1 min-w-0">
           {selectedOption ? (
             codeOnlyTrigger ? (
-              <strong className="font-mono font-bold text-slate-900">
+              <strong className="font-mono font-bold text-slate-900 dark:text-zinc-50">
                 {selectedOption.code}
               </strong>
             ) : (
               <span className="flex items-center gap-1.5 truncate">
-                <strong className="font-mono font-bold text-slate-900 shrink-0">
+                <strong className="font-mono font-bold text-slate-900 dark:text-zinc-50 shrink-0">
                   {selectedOption.code}
                 </strong>
                 {selectedOption.label && selectedOption.label !== selectedOption.code && (
-                  <span className="text-slate-500 truncate text-[11px]">
+                  <span className="text-slate-500 dark:text-zinc-400 truncate text-[11px]">
                     {selectedOption.label}
                   </span>
                 )}
               </span>
             )
           ) : value ? (
-            <span className="font-mono font-bold text-slate-800">{value}</span>
+            <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">{value}</span>
           ) : (
-            <span className="text-slate-400 text-xs">{placeholder}</span>
+            <span className="text-slate-400 dark:text-zinc-400 text-xs">{placeholder}</span>
           )}
         </span>
 
@@ -285,14 +285,14 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                 e.stopPropagation();
                 onChange('');
               }}
-              className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+              className="p-0.5 rounded text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
             >
               <X size={12} />
             </span>
           )}
           <ChevronDown
             size={13}
-            className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-blue-600' : ''}`}
+            className={`text-slate-400 dark:text-zinc-400 transition-transform ${isOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`}
           />
         </span>
       </button>
@@ -309,11 +309,11 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
               width: coords.width,
               zIndex: 9999,
             }}
-            className="bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[296px] animate-in fade-in duration-100"
+            className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden flex flex-col max-h-[296px] animate-in fade-in duration-100"
           >
             {/* Search input */}
-            <div className="p-2 border-b border-slate-100 bg-slate-50/80 flex items-center gap-1.5">
-              <Search size={14} className="text-slate-400 shrink-0 ml-1" />
+            <div className="p-2 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850/80 flex items-center gap-1.5">
+              <Search size={14} className="text-slate-400 dark:text-zinc-400 shrink-0 ml-1" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -324,7 +324,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                 }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Type code or description…"
-                className="w-full text-xs bg-transparent text-slate-900 placeholder-slate-400 focus:outline-none py-1"
+                className="w-full text-xs bg-transparent text-slate-900 dark:text-zinc-50 placeholder-slate-400 focus:outline-none py-1"
               />
               {query && (
                 <button
@@ -333,7 +333,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                     setQuery('');
                     setHighlightIdx(0);
                   }}
-                  className="text-slate-400 hover:text-slate-600 p-0.5"
+                  className="text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-300 p-0.5"
                 >
                   <X size={12} />
                 </button>
@@ -343,14 +343,14 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
             {/* Options list */}
             <div className="overflow-y-auto flex-1 p-1 space-y-0.5">
               {recentOptions.length > 0 && (
-                <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400 flex items-center gap-1">
                   <Clock size={10} />
                   <span>Recent</span>
                 </div>
               )}
 
               {flatOptions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-slate-400 dark:text-zinc-400">
                   {emptyText}
                 </div>
               ) : (
@@ -363,7 +363,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                   return (
                     <React.Fragment key={`${idx < recentOptions.length ? 'rec-' : ''}${opt.value}`}>
                       {isRecentBoundary && (
-                        <div className="my-1 border-t border-slate-100 px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <div className="my-1 border-t border-slate-100 dark:border-obsidian-700 px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400">
                           All Options
                         </div>
                       )}
@@ -374,36 +374,36 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                         className={[
                           'w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer',
                           isHighlighted
-                            ? 'bg-blue-50 text-blue-900'
+                            ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-900 dark:text-blue-200'
                             : isSelected
-                            ? 'bg-emerald-50/70 text-emerald-900'
-                            : 'text-slate-700 hover:bg-slate-50',
+                            ? 'bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'
+                            : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
                         ].join(' ')}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 truncate">
-                            <span className="font-mono font-bold text-slate-900 shrink-0">
+                            <span className="font-mono font-bold text-slate-900 dark:text-zinc-50 shrink-0">
                               {opt.code}
                             </span>
                             {opt.label && opt.label !== opt.code && (
-                              <span className="text-slate-600 truncate text-[11px]">
+                              <span className="text-slate-600 dark:text-zinc-300 truncate text-[11px]">
                                 {opt.label}
                               </span>
                             )}
                           </div>
                           {opt.sublabel && (
-                            <div className="text-[10px] text-slate-400 truncate">
+                            <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">
                               {opt.sublabel}
                             </div>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {opt.badge && (
-                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300">
                               {opt.badge}
                             </span>
                           )}
-                          {isSelected && <Check size={13} className="text-emerald-600" />}
+                          {isSelected && <Check size={13} className="text-emerald-600 dark:text-emerald-400" />}
                         </div>
                       </button>
                     </React.Fragment>
@@ -412,7 +412,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
               )}
             </div>
 
-            <div className="px-2.5 py-1 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 flex items-center justify-between">
+            <div className="px-2.5 py-1 border-t border-slate-100 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 text-[10px] text-slate-400 dark:text-zinc-400 flex items-center justify-between">
               <span>↑↓ Navigate · Enter Select</span>
               <span>Esc Close</span>
             </div>

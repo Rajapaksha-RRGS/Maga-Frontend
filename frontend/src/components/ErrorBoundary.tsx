@@ -56,8 +56,8 @@ export class ErrorBoundary extends Component<Props, State> {
       const isOfflineOrChunk = isChunkOrNetworkError(this.state.error);
 
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-slate-800 dark:text-slate-100 font-sans">
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl text-center space-y-4">
+        <div className="min-h-screen bg-slate-50 dark:bg-obsidian-950 flex flex-col items-center justify-center p-6 text-slate-800 dark:text-zinc-100 font-sans">
+          <div className="w-full max-w-sm bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-6 shadow-xl text-center space-y-4">
             <div
               className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center border ${
                 isOfflineOrChunk
@@ -68,20 +68,20 @@ export class ErrorBoundary extends Component<Props, State> {
               {isOfflineOrChunk ? <WifiOff size={28} /> : <AlertTriangle size={28} />}
             </div>
 
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">
               {isOfflineOrChunk
                 ? 'Connection Lost'
                 : this.props.fallbackTitle || 'Something Went Wrong'}
             </h2>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
               {isOfflineOrChunk
                 ? 'Unable to load this page because your device appears to be offline. Please reconnect to the internet and try again.'
                 : 'An unexpected error occurred while rendering this view. Your saved drafts remain safe in local storage.'}
             </p>
 
             {!isOfflineOrChunk && this.state.error && (
-              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-left text-rose-600 dark:text-rose-400 max-h-24 overflow-y-auto break-words">
+              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-obsidian-850 text-[11px] font-mono text-left text-rose-600 dark:text-rose-400 max-h-24 overflow-y-auto break-words">
                 {this.state.error.message}
               </div>
             )}
@@ -90,7 +90,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors active:scale-98 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors active:scale-98 cursor-pointer"
               >
                 <RefreshCw size={14} />
                 {isOfflineOrChunk ? 'Retry Connection' : 'Reload Page'}
@@ -100,7 +100,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <button
                   type="button"
                   onClick={this.handleReset}
-                  className="w-full py-2 px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-xs transition-colors cursor-pointer"
+                  className="w-full py-2 px-4 rounded-xl border border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 font-medium text-xs transition-colors cursor-pointer"
                 >
                   Reset & Reload
                 </button>

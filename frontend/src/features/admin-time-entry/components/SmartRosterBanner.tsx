@@ -52,7 +52,7 @@ export const SmartRosterBanner: React.FC<SmartRosterBannerProps> = ({
               ? 'Loading Roster…'
               : `Load ${pastRosterInfo.dayName} Roster (${pastRosterInfo.date})`,
             description: `Roster only (times start blank) · ${pastRosterInfo.laborCount} Labor, ${pastRosterInfo.operatorCount} Ops/Equip`,
-            icon: <History size={15} className="text-blue-600" />,
+            icon: <History size={15} className="text-blue-600 dark:text-blue-400" />,
             onClick: onLoadPreviousRosterOnly,
             tone: 'blue' as const,
             variant: 'featured' as const,
@@ -65,24 +65,24 @@ export const SmartRosterBanner: React.FC<SmartRosterBannerProps> = ({
     {
       id: 'add-labor',
       label: 'Add Labor from Pool',
-      icon: <Users size={14} className="text-emerald-600" />,
-      trailingIcon: <Plus size={13} className="text-emerald-600" />,
+      icon: <Users size={14} className="text-emerald-600 dark:text-emerald-400" />,
+      trailingIcon: <Plus size={13} className="text-emerald-600 dark:text-emerald-400" />,
       onClick: onOpenLaborPool,
       tone: 'emerald',
     },
     {
       id: 'add-operator',
       label: 'Add Operator from Pool',
-      icon: <HardHat size={14} className="text-indigo-600" />,
-      trailingIcon: <Plus size={13} className="text-indigo-600" />,
+      icon: <HardHat size={14} className="text-indigo-600 dark:text-indigo-400" />,
+      trailingIcon: <Plus size={13} className="text-indigo-600 dark:text-indigo-400" />,
       onClick: onOpenOperatorPool,
       tone: 'indigo',
     },
     {
       id: 'add-equipment',
       label: 'Add Equipment from Pool',
-      icon: <Tractor size={14} className="text-amber-600" />,
-      trailingIcon: <Plus size={13} className="text-amber-600" />,
+      icon: <Tractor size={14} className="text-amber-600 dark:text-amber-400" />,
+      trailingIcon: <Plus size={13} className="text-amber-600 dark:text-amber-400" />,
       onClick: onOpenEquipmentPool,
       tone: 'amber',
     },
@@ -93,7 +93,7 @@ export const SmartRosterBanner: React.FC<SmartRosterBannerProps> = ({
       label="Quick Roster"
       badgeText={isEmptyAll ? 'Empty' : totalLoaded}
       triggerIcon={
-        highlightEmpty ? <Sparkles size={14} /> : <Users size={14} className="text-blue-600" />
+        highlightEmpty ? <Sparkles size={14} /> : <Users size={14} className="text-blue-600 dark:text-blue-400" />
       }
       highlight={highlightEmpty}
       isLoading={isCopyingRoster}

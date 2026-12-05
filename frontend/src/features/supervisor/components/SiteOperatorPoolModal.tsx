@@ -241,9 +241,9 @@ export function SiteOperatorPoolModal({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden">
+      <div className="relative w-full max-w-xl bg-white dark:bg-obsidian-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-obsidian-700 flex flex-col max-h-[85vh] overflow-hidden">
         {/* ── Modal Header ── */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-white dark:bg-slate-900">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-obsidian-700 flex items-center justify-between gap-3 bg-white dark:bg-obsidian-900">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800/80 flex items-center justify-center shadow-xs">
               <HardHat size={20} />
@@ -257,7 +257,7 @@ export function SiteOperatorPoolModal({
                   Self-Dispatch
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 dark:text-zinc-400">
                 Select machinery operators allocated to this site for your shift.
               </p>
             </div>
@@ -266,7 +266,7 @@ export function SiteOperatorPoolModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-obsidian-850 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-zinc-400 flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X size={16} />
@@ -314,7 +314,7 @@ export function SiteOperatorPoolModal({
                     <button
                       type="button"
                       onClick={() => setShowPastDaysDropdown(!showPastDaysDropdown)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold text-xs border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold text-xs border border-blue-200 dark:border-blue-800 bg-white dark:bg-obsidian-850 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs"
                     >
                       <Calendar size={13} />
                       <span className="hidden sm:inline">Other Days</span>
@@ -322,8 +322,8 @@ export function SiteOperatorPoolModal({
                     </button>
 
                     {showPastDaysDropdown && (
-                      <div className="absolute right-0 mt-1.5 w-60 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-1.5 z-30 space-y-1">
-                        <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      <div className="absolute right-0 mt-1.5 w-60 bg-white dark:bg-obsidian-850 rounded-2xl shadow-xl border border-slate-200 dark:border-obsidian-700 p-1.5 z-30 space-y-1">
+                        <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider">
                           Select Operators from Past Days:
                         </div>
                         {pastOperatorsGangs.map((pg) => {
@@ -353,7 +353,7 @@ export function SiteOperatorPoolModal({
 
             {pastNotice && (
               <div className="mt-2 text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-100/70 dark:bg-blue-950/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 animate-in fade-in">
-                <Check size={13} className="text-blue-600" />
+                <Check size={13} className="text-blue-600 dark:text-blue-400" />
                 <span>{pastNotice}</span>
               </div>
             )}
@@ -361,15 +361,15 @@ export function SiteOperatorPoolModal({
         )}
 
         {/* ── Search Bar & Filter Chips ── */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 space-y-2.5">
+        <div className="p-4 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/70 dark:bg-slate-850 space-y-2.5">
           <div className="relative">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by Operator Code, Name, or Machine Type..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-2xs"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-2xs"
               autoFocus
             />
           </div>
@@ -377,14 +377,14 @@ export function SiteOperatorPoolModal({
           {/* Trade / Machinery Group Filter Chips */}
           {distinctTrades.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-xs">
-              <span className="text-[10px] text-slate-400 font-semibold uppercase shrink-0">Trades:</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-semibold uppercase shrink-0">Trades:</span>
               <button
                 type="button"
                 onClick={() => setSelectedTrade('all')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   selectedTrade === 'all'
                     ? 'bg-blue-600 text-white font-bold'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750'
+                    : 'bg-white dark:bg-obsidian-850 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-slate-750'
                 }`}
               >
                 All ({poolOperators.length})
@@ -399,7 +399,7 @@ export function SiteOperatorPoolModal({
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       selectedTrade === trade
                         ? 'bg-blue-600 text-white font-bold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750'
+                        : 'bg-white dark:bg-obsidian-850 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-obsidian-700 hover:bg-slate-100 dark:hover:bg-slate-750'
                     }`}
                   >
                     {trade} ({count})
@@ -411,16 +411,16 @@ export function SiteOperatorPoolModal({
         </div>
 
         {/* ── Selection Toolbar (Select All) ── */}
-        <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-850 flex items-center justify-between text-xs">
+        <div className="px-4 py-2 border-b border-slate-100 dark:border-obsidian-700 bg-slate-50/40 dark:bg-slate-850 flex items-center justify-between text-xs">
           <button
             type="button"
             onClick={handleSelectAllAvailable}
             className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-semibold cursor-pointer"
           >
-            {allChecked ? <CheckSquare size={16} className="text-blue-600" /> : <Square size={16} />}
+            {allChecked ? <CheckSquare size={16} className="text-blue-600 dark:text-blue-400" /> : <Square size={16} />}
             <span>Select All Available ({availableCount})</span>
           </button>
-          <span className="text-[11px] text-slate-400 font-medium">
+          <span className="text-[11px] text-slate-400 dark:text-zinc-400 font-medium">
             {checkedIds.size} selected
           </span>
         </div>
@@ -428,17 +428,17 @@ export function SiteOperatorPoolModal({
         {/* ── Operator List ── */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2.5 min-h-[220px]">
           {isLoading ? (
-            <div className="py-12 text-center text-xs text-slate-400 space-y-2">
+            <div className="py-12 text-center text-xs text-slate-400 dark:text-zinc-400 space-y-2">
               <div className="w-8 h-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin mx-auto" />
               <p>Fetching active site operators...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-12 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-6">
+            <div className="py-12 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-slate-200 dark:border-obsidian-700 p-6">
               <HardHat className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 No operators found in site pool
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
                 Make sure operators are allocated to this site project.
               </p>
             </div>
@@ -455,17 +455,17 @@ export function SiteOperatorPoolModal({
                   onClick={() => !isDisabled && handleToggleCheck(op.id)}
                   className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 select-none ${
                     isDisabled
-                      ? 'bg-slate-50/70 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 opacity-60 cursor-not-allowed'
+                      ? 'bg-slate-50/70 dark:bg-slate-850/60 border-slate-200 dark:border-obsidian-700 opacity-60 cursor-not-allowed'
                       : isChecked
                       ? 'bg-blue-50/50 dark:bg-blue-950/40 border-blue-500/80 ring-1 ring-blue-500/30 cursor-pointer'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 shadow-2xs cursor-pointer'
+                      : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 hover:border-slate-300 shadow-2xs cursor-pointer'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Checkbox */}
                     <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
                       {isAlreadyAdded ? (
-                        <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500">
+                        <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-zinc-400">
                           <Check size={12} className="stroke-[3]" />
                         </div>
                       ) : isLockedElsewhere ? (
@@ -482,7 +482,7 @@ export function SiteOperatorPoolModal({
                           {isChecked ? (
                             <CheckSquare size={18} className="text-blue-600 dark:text-blue-400" />
                           ) : (
-                            <Square size={18} className="text-slate-400 hover:text-slate-600" />
+                            <Square size={18} className="text-slate-400 dark:text-zinc-400 hover:text-slate-600" />
                           )}
                         </button>
                       )}
@@ -497,13 +497,13 @@ export function SiteOperatorPoolModal({
                         <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                           {op.callingName}
                         </span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200">
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
                           {op.tradeGroup}
                         </span>
                       </div>
 
                       {op.fullName && op.fullName !== op.callingName && (
-                        <p className="text-[11px] text-slate-400 truncate">
+                        <p className="text-[11px] text-slate-400 dark:text-zinc-400 truncate">
                           {op.fullName}
                         </p>
                       )}
@@ -511,7 +511,7 @@ export function SiteOperatorPoolModal({
                       {/* Claimed / Shared Info */}
                       {op.claimedBySupervisor && !op.claimedByMe && (
                         <div className={`flex items-center gap-1 text-[10px] font-semibold pt-0.5 ${isLockedElsewhere ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                          <Lock size={10} className={isLockedElsewhere ? 'text-rose-600' : 'text-amber-600'} />
+                          <Lock size={10} className={isLockedElsewhere ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'} />
                           <span>
                             {isLockedElsewhere ? 'Locked (Submitted) by ' : 'Logged by '}
                             Sup. {op.claimedBySupervisor} ({op.claimedInTime || '--:--'} - {op.claimedOutTime || '--:--'}{op.claimedMachineCodes && op.claimedMachineCodes.length > 0 ? ` on ${op.claimedMachineCodes.join(', ')}` : ''})
@@ -553,8 +553,8 @@ export function SiteOperatorPoolModal({
         </div>
 
         {/* ── Footer Actions ── */}
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-slate-500">
+        <div className="p-4 border-t border-slate-100 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 flex items-center justify-between gap-3">
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
             {checkedIds.size > 0 ? (
               <strong className="text-blue-700 dark:text-blue-400">
                 {checkedIds.size} operator{checkedIds.size > 1 ? 's' : ''} selected
@@ -568,7 +568,7 @@ export function SiteOperatorPoolModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-obsidian-800 rounded-xl transition-colors cursor-pointer"
             >
               Close
             </button>

@@ -217,7 +217,7 @@ export function DailySummaryView({
                 type="button"
                 onClick={handleConfirmSubmit}
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-800 text-amber-900 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100 dark:hover:bg-slate-700"
+                className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-obsidian-850 text-amber-900 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100 dark:hover:bg-slate-700"
               >
                 <RefreshCw size={13} className={isSubmitting ? "animate-spin" : ""} />
                 <span>{isSubmitting ? 'Submitting...' : 'Retry Submit Now'}</span>
@@ -286,7 +286,7 @@ export function DailySummaryView({
           </div>
         </div>
       ) : (
-        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div className="bg-slate-50 dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-4 shadow-xs">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center flex-shrink-0">
               <ClipboardCheck size={18} />
@@ -304,22 +304,22 @@ export function DailySummaryView({
       )}
 
       {/* ── Shift Summary Metadata Card ──────────────────────────────────────── */}
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700 shadow-2xs space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Building2 size={14} className="text-blue-600" /> Project Site
+            <Building2 size={14} className="text-blue-600 dark:text-blue-400" /> Project Site
           </span>
           <span className="font-semibold text-slate-900 dark:text-slate-100">{currentSite.name}</span>
         </div>
-        <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-slate-700/60 pt-2">
+        <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-obsidian-700/60 pt-2">
           <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Calendar size={14} className="text-blue-600" /> Work Date
+            <Calendar size={14} className="text-blue-600 dark:text-blue-400" /> Work Date
           </span>
           <span className="font-semibold text-slate-900 dark:text-slate-100">{formattedDate}</span>
         </div>
-        <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-slate-700/60 pt-2">
+        <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-obsidian-700/60 pt-2">
           <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <ShieldCheck size={14} className="text-blue-600" /> Site Supervisor
+            <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" /> Site Supervisor
           </span>
           <span className="font-semibold text-slate-900 dark:text-slate-100">{supervisorName}</span>
         </div>
@@ -328,7 +328,7 @@ export function DailySummaryView({
       {/* ── 3 Operational Streams Consolidated ────────────────────────────────── */}
       <div className="space-y-2.5">
         {/* Stream 1: Labor Attendance */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700 shadow-2xs">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 flex items-center justify-center">
@@ -348,28 +348,28 @@ export function DailySummaryView({
           </div>
 
           <div className=" gap-2 text-xs max-h-[220px] overflow-y-auto">
-            {/* <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-100 dark:border-slate-700">
+            {/* <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-100 dark:border-obsidian-700">
               <p className="text-slate-400 text-[10px]">Total Normal Shift Hours</p>
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
                 {totalLaborHours.toFixed(1)} hrs
               </p>
             </div>
-            <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-100 dark:border-slate-700">
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-100 dark:border-obsidian-700">
               <p className="text-slate-400 text-[10px]">Total Overtime (OT)</p>
               <p className="text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
                 +{totalOtHours.toFixed(1)} hrs
               </p>
             </div> */}
-            <div className="grid grid-cols-5 px-4 py-2.5 bg-gray-50 border-b dark:bg-slate-800/80 dark:border-gray-700 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                <div className='text-xs text-left  font-bold text-gray-500 uppercase tracking-wider'>Emp Code</div>
-                <div className="text-center text-xs font-bold text-gray-500 uppercase tracking-wider">In</div>
-                <div className="text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Out</div>
-                <div className="text-center text-xs font-bold text-gray-500 uppercase tracking-wider">hrs</div>
-                <div className="text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Activity</div>
+            <div className="grid grid-cols-5 px-4 py-2.5 bg-gray-50 border-b dark:bg-obsidian-850/80 dark:border-gray-700 text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+                <div className='text-xs text-left  font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider'>Emp Code</div>
+                <div className="text-center text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">In</div>
+                <div className="text-center text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">Out</div>
+                <div className="text-center text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">hrs</div>
+                <div className="text-center text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">Activity</div>
             </div>
 
             {laborers.map((laborer) => (
-              <div key={laborer.id} className="grid grid-cols-5 px-4 py-2.5  bg-white dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 last:border-none text-xs">
+              <div key={laborer.id} className="grid grid-cols-5 px-4 py-2.5  bg-white dark:bg-obsidian-850/80 border-b border-slate-200 dark:border-obsidian-700 last:border-none text-xs">
                 <span className="text-slate-900 dark:text-slate-100 font-medium">
                   {laborer.employeeCode ? `${laborer.employeeCode}` : ''} 
                 </span>
@@ -396,7 +396,7 @@ export function DailySummaryView({
         </div>
 
         {/* Stream 2: Machinery Operators */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700 shadow-2xs">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center">
@@ -452,7 +452,7 @@ export function DailySummaryView({
         </div>
 
         {/* Stream 3: Master Activity Breakdown */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-obsidian-850/80 border border-slate-200 dark:border-obsidian-700 shadow-2xs">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 mb-2">
             3. Activity Hours Allocation
           </h4>
@@ -472,7 +472,7 @@ export function DailySummaryView({
         <div className="pt-2">
           {hasPendingItems && (
             <div className="mb-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
-              <AlertTriangle size={15} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Some records are missing In/Out times.</p>
                 {completedLaborers < totalLaborers && (
@@ -482,7 +482,7 @@ export function DailySummaryView({
                   <p className="mt-0.5">• {operatorsMissingTime} operator(s) missing in/out time</p>
                 )}
                 {zxqopridleOperators > 0 && (
-                  <p className="mt-0.5 text-amber-600">
+                  <p className="mt-0.5 text-amber-600 dark:text-amber-400">
                     ⓘ {zxqopridleOperators} operator(s) without machine → auto-mapped to ZXQOPRIDLE
                   </p>
                 )}
@@ -523,7 +523,7 @@ export function DailySummaryView({
       {/* ── Confirmation Modal ──────────────────────────────────────────────── */}
       {showConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center mx-auto">
               <Lock size={24} />
             </div>
@@ -537,7 +537,7 @@ export function DailySummaryView({
               </p>
             </div>
 
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+            <div className="p-3 bg-slate-50 dark:bg-obsidian-850/60 rounded-xl border border-slate-200 dark:border-obsidian-700 text-xs space-y-1">
               <p className="text-slate-600 dark:text-slate-300">
                 • <strong>{completedLaborers}</strong> Laborers checked in ({totalLaborHours}h)
               </p>
@@ -547,7 +547,7 @@ export function DailySummaryView({
               <p className="text-slate-600 dark:text-slate-300">
                 • <strong>{loggedEquipmentCount}</strong> Equipment logged ({equipmentSummaryLabel})
               </p>
-              <p className="text-slate-900 dark:text-slate-100 font-semibold pt-1.5 mt-1.5 border-t border-slate-200 dark:border-slate-700">
+              <p className="text-slate-900 dark:text-slate-100 font-semibold pt-1.5 mt-1.5 border-t border-slate-200 dark:border-obsidian-700">
                 • Total Logged Hours: <strong>{totalLoggedHours}h</strong>
               </p>
             </div>
@@ -557,7 +557,7 @@ export function DailySummaryView({
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 disabled:opacity-50"
               >
                 Review Again
               </button>

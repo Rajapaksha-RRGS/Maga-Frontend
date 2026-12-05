@@ -190,7 +190,7 @@ export default function AdminSettingsPage() {
         actions={
           corporateProjects.length > 1 ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-600 font-medium">Select Site:</span>
+              <span className="text-xs text-slate-600 dark:text-zinc-300 font-medium">Select Site:</span>
               <Select
                 aria-label="Select site"
                 value={selectedProjectId}
@@ -211,47 +211,47 @@ export default function AdminSettingsPage() {
       />
 
       {isLoading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 max-w-3xl">
-          <Loader2 size={20} className="animate-spin text-blue-600 mx-auto" />
-          <p className="text-xs text-slate-500 font-medium">Loading site settings...</p>
+        <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200 dark:border-obsidian-700 p-8 text-center space-y-2 max-w-3xl">
+          <Loader2 size={20} className="animate-spin text-blue-600 dark:text-blue-400 mx-auto" />
+          <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Loading site settings...</p>
         </div>
       ) : (
         <div className="space-y-4 max-w-3xl">
           {/* Section Subtitle */}
-          <div className="border-b border-slate-200/80 pb-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <div className="border-b border-slate-200/80 dark:border-obsidian-700 pb-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               Site Resource Assignment Modes (Pool vs Pre-Assign)
             </h2>
           </div>
 
           {/* ── 1. Labour Pool Mode Card ── */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div
                 className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
                   isLabourPool
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
                 }`}
               >
                 <HardHat size={18} />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-slate-800">
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100">
                     Labour Pool Mode
                   </h3>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       isLabourPool
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                        : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700'
                     }`}
                   >
                     {isLabourPool ? 'Pool Mode Active' : 'Classic Mode'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xl">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-xl">
                   Allow field supervisors to directly search and pull site workers from the central site labour pool into their daily work sheets without requiring daily manual pre-assignment by Site Admin.
                 </p>
               </div>
@@ -259,7 +259,7 @@ export default function AdminSettingsPage() {
 
             {/* Toggle switch */}
             <div className="flex items-center gap-2.5 self-end sm:self-center flex-shrink-0">
-              <span className="text-xs font-semibold text-slate-600 hidden sm:inline">
+              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hidden sm:inline">
                 {isLabourPool ? 'Active' : 'Disabled'}
               </span>
               <button
@@ -272,12 +272,12 @@ export default function AdminSettingsPage() {
                 title={isLabourPool ? 'Disable Labour Pool Mode' : 'Enable Labour Pool Mode'}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-obsidian-900 shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
                     isLabourPool ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 >
                   {updatingResource === 'labour' && (
-                    <Loader2 size={10} className="animate-spin text-emerald-600" />
+                    <Loader2 size={10} className="animate-spin text-emerald-600 dark:text-emerald-400" />
                   )}
                 </span>
               </button>
@@ -285,33 +285,33 @@ export default function AdminSettingsPage() {
           </div>
 
           {/* ── 2. Operator Pool Mode Card ── */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div
                 className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
                   isOperatorPool
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400'
+                    : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
                 }`}
               >
                 <Cog size={18} />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-slate-800">
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100">
                     Operator Pool Mode
                   </h3>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       isOperatorPool
-                        ? 'bg-blue-50 text-blue-700 border-blue-200'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                        ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30'
+                        : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700'
                     }`}
                   >
                     {isOperatorPool ? 'Pool Mode Active' : 'Classic Mode'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xl">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-xl">
                   Allow field supervisors to claim plant and vehicle operators directly from the project operator pool. Includes real-time claiming badges and cross-supervisor conflict protection.
                 </p>
               </div>
@@ -319,7 +319,7 @@ export default function AdminSettingsPage() {
 
             {/* Toggle switch */}
             <div className="flex items-center gap-2.5 self-end sm:self-center flex-shrink-0">
-              <span className="text-xs font-semibold text-slate-600 hidden sm:inline">
+              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hidden sm:inline">
                 {isOperatorPool ? 'Active' : 'Disabled'}
               </span>
               <button
@@ -332,12 +332,12 @@ export default function AdminSettingsPage() {
                 title={isOperatorPool ? 'Disable Operator Pool Mode' : 'Enable Operator Pool Mode'}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-obsidian-900 shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
                     isOperatorPool ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 >
                   {updatingResource === 'operator' && (
-                    <Loader2 size={10} className="animate-spin text-blue-600" />
+                    <Loader2 size={10} className="animate-spin text-blue-600 dark:text-blue-400" />
                   )}
                 </span>
               </button>
@@ -345,33 +345,33 @@ export default function AdminSettingsPage() {
           </div>
 
           {/* ── 3. Equipment Pool Mode Card ── */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div
                 className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
                   isEquipmentPool
-                    ? 'bg-amber-100 text-amber-700'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                    : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300'
                 }`}
               >
                 <Tractor size={18} />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-slate-800">
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100">
                     Equipment Pool Mode
                   </h3>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       isEquipmentPool
-                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                        ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
+                        : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700'
                     }`}
                   >
                     {isEquipmentPool ? 'Pool Mode Active' : 'Classic Mode'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xl">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-xl">
                   Allow supervisors to select and log machinery, vehicles, and equipment directly from the site yard without requiring daily manual pre-assignment by Site Admin.
                 </p>
               </div>
@@ -379,7 +379,7 @@ export default function AdminSettingsPage() {
 
             {/* Toggle switch */}
             <div className="flex items-center gap-2.5 self-end sm:self-center flex-shrink-0">
-              <span className="text-xs font-semibold text-slate-600 hidden sm:inline">
+              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hidden sm:inline">
                 {isEquipmentPool ? 'Active' : 'Disabled'}
               </span>
               <button
@@ -392,12 +392,12 @@ export default function AdminSettingsPage() {
                 title={isEquipmentPool ? 'Disable Equipment Pool Mode' : 'Enable Equipment Pool Mode'}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-obsidian-900 shadow-sm ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
                     isEquipmentPool ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 >
                   {updatingResource === 'equipment' && (
-                    <Loader2 size={10} className="animate-spin text-amber-600" />
+                    <Loader2 size={10} className="animate-spin text-amber-600 dark:text-amber-400" />
                   )}
                 </span>
               </button>
@@ -405,17 +405,17 @@ export default function AdminSettingsPage() {
           </div>
 
           {/* ── 4. Site Meal Break Deduction Rules Card ── */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 md:p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-2xs p-5 md:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-obsidian-700">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold">
                   <Utensils size={20} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-800">
+                  <h3 className="text-base font-bold text-slate-800 dark:text-zinc-100">
                     Site Meal & Break Deduction Rules
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                     Configure official site lunch and dinner break deduction windows for all workers on site.
                   </p>
                 </div>
@@ -443,11 +443,11 @@ export default function AdminSettingsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Lunch Break Configuration */}
-              <div className="p-4 rounded-xl border border-amber-200/80 bg-amber-50/30 space-y-3.5">
+              <div className="p-4 rounded-xl border border-amber-200/80 dark:border-amber-500/30 bg-amber-50/30 dark:bg-amber-500/10 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Sun size={17} className="text-amber-600" />
-                    <span className="text-sm font-bold text-slate-800">Lunch Break</span>
+                    <Sun size={17} className="text-amber-600 dark:text-amber-400" />
+                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-100">Lunch Break</span>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -456,34 +456,34 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setLunchEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                    <div className="w-9 h-5 bg-slate-300 dark:bg-obsidian-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
                   </label>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
                   Automatically deducted when a laborer or operator works across this mid-day window.
                 </p>
 
                 <div className="grid grid-cols-3 gap-2.5 pt-1">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Start Time (24H)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">Start Time (24H)</label>
                     <TimeInput24
                       value={lunchStart}
                       disabled={!lunchEnabled}
                       onChange={(val) => setLunchStart(val)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">End Time (24H)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">End Time (24H)</label>
                     <TimeInput24
                       value={lunchEnd}
                       disabled={!lunchEnabled}
                       onChange={(val) => setLunchEnd(val)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Duration (Hrs)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">Duration (Hrs)</label>
                     <input
                       type="number"
                       step="0.25"
@@ -492,18 +492,18 @@ export default function AdminSettingsPage() {
                       value={lunchDuration}
                       disabled={!lunchEnabled}
                       onChange={(e) => setLunchDuration(e.target.value)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Dinner Break Configuration */}
-              <div className="p-4 rounded-xl border border-indigo-200/80 bg-indigo-50/30 space-y-3.5">
+              <div className="p-4 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/30 dark:bg-indigo-500/10 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Moon size={17} className="text-indigo-600" />
-                    <span className="text-sm font-bold text-slate-800">Dinner / Night Break</span>
+                    <Moon size={17} className="text-indigo-600 dark:text-indigo-400" />
+                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-100">Dinner / Night Break</span>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -512,34 +512,34 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setDinnerEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <div className="w-9 h-5 bg-slate-300 dark:bg-obsidian-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
                   </label>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
                   Automatically deducted when a worker continues working into the late night across this window.
                 </p>
 
                 <div className="grid grid-cols-3 gap-2.5 pt-1">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Start Time (24H)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">Start Time (24H)</label>
                     <TimeInput24
                       value={dinnerStart}
                       disabled={!dinnerEnabled}
                       onChange={(val) => setDinnerStart(val)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">End Time (24H)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">End Time (24H)</label>
                     <TimeInput24
                       value={dinnerEnd}
                       disabled={!dinnerEnabled}
                       onChange={(val) => setDinnerEnd(val)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Duration (Hrs)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">Duration (Hrs)</label>
                     <input
                       type="number"
                       step="0.25"
@@ -548,7 +548,7 @@ export default function AdminSettingsPage() {
                       value={dinnerDuration}
                       disabled={!dinnerEnabled}
                       onChange={(e) => setDinnerDuration(e.target.value)}
-                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                      className="w-full text-xs font-mono font-bold py-1.5 px-2 bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
                     />
                   </div>
                 </div>

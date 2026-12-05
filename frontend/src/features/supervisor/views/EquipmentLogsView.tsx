@@ -685,7 +685,7 @@ export function EquipmentLogsView({
         //   'space-y-3 p-3.5 rounded-2xl border shadow-xs transition-all',
         //   isAdditional
         //     ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/90 dark:border-amber-900/60'
-        //     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+        //     : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700'
         // ].join(' ')}
       >
         {/* Unit Block Header */}
@@ -730,14 +730,14 @@ export function EquipmentLogsView({
         {unit === 'Days' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Logged Days:</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Logged Days:</span>
               <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono text-sm">
                 {eq.daysValue ?? 0} Day{(eq.daysValue ?? 0) === 1 ? '' : 's'}
               </span>
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Select Days:</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select Days:</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[
                   { d: 1, label: '1 Day' },
@@ -753,7 +753,7 @@ export function EquipmentLogsView({
                       'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95',
                       (eq.daysValue ?? 0) === d
                         ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs ring-1 ring-emerald-500/20'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     ].join(' ')}
                   >
                     {label}
@@ -773,7 +773,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.daysValue ?? 0}
                   onChange={(e) => handleDaysChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 font-mono"
                 />
               </div>
             </div>
@@ -784,7 +784,7 @@ export function EquipmentLogsView({
         {unit === 'mth' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Logged Monthly Hire (mth):</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Logged Monthly Hire (mth):</span>
               <span className="font-bold text-violet-700 dark:text-violet-400 font-mono text-sm">
                 {formatDecimal(eq.daysValue ?? 0)} mth
               </span>
@@ -792,7 +792,7 @@ export function EquipmentLogsView({
 
             {/* Quick mth Select */}
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Select (mth):</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select (mth):</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[
                   { d: 0.02, label: '0.02' },
@@ -808,7 +808,7 @@ export function EquipmentLogsView({
                       'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95',
                       (eq.daysValue ?? 0) === d
                         ? 'bg-violet-600 border-violet-600 text-white shadow-xs ring-1 ring-violet-500/20'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     ].join(' ')}
                   >
                     {label} mth
@@ -828,7 +828,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.daysValue ?? 0}
                   onChange={(e) => handleDaysChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-violet-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-violet-500 font-mono"
                 />
               </div>
             </div>
@@ -844,20 +844,20 @@ export function EquipmentLogsView({
               </button>
 
               {showMeter && (
-                <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-750 space-y-2">
+                <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-900/60 border border-slate-200 dark:border-slate-750 space-y-2">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[10px] text-slate-500 block mb-1">Start Meter</label>
+                      <label className="text-[10px] text-slate-500 dark:text-zinc-400 block mb-1">Start Meter</label>
                       <input
                         type="number"
                         step="0.1"
                         value={eq.startMeter}
                         onChange={(e) => handleMeterChange(eq.id, parseFloat(e.target.value) || 0, eq.endMeter)}
-                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono"
+                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 font-mono"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500 block mb-1">End Meter</label>
+                      <label className="text-[10px] text-slate-500 dark:text-zinc-400 block mb-1">End Meter</label>
                       <input
                         type="number"
                         step="0.1"
@@ -866,14 +866,14 @@ export function EquipmentLogsView({
                         className={[
                           'w-full px-2 py-1 text-xs font-bold rounded-lg border font-mono',
                           isMeterInvalid
-                            ? 'border-red-500 bg-red-50 text-red-900'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+                            ? 'border-red-500 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-300'
+                            : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100'
                         ].join(' ')}
                       />
                     </div>
                   </div>
                   {isMeterInvalid && (
-                    <span className="text-red-600 text-[10px] font-bold flex items-center gap-1">
+                    <span className="text-red-600 dark:text-red-400 text-[10px] font-bold flex items-center gap-1">
                       <AlertTriangle size={11} /> End meter cannot be less than start meter!
                     </span>
                   )}
@@ -887,14 +887,14 @@ export function EquipmentLogsView({
         {unit === 'km' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Logged Distance:</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Logged Distance:</span>
               <span className="font-bold text-sky-700 dark:text-sky-400 font-mono text-sm">
                 {(eq.totalMileage ?? 0).toFixed(1)} km
               </span>
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Select (km):</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select (km):</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[10, 25, 50, 100].map((k) => (
                   <button
@@ -905,7 +905,7 @@ export function EquipmentLogsView({
                       'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95',
                       (eq.totalMileage ?? 0) === k
                         ? 'bg-sky-600 border-sky-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     ].join(' ')}
                   >
                     {k} km
@@ -925,7 +925,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.totalMileage ?? 0}
                   onChange={(e) => handleMileageChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 font-mono"
                 />
               </div>
             </div>
@@ -941,26 +941,26 @@ export function EquipmentLogsView({
               </button>
 
               {showMeter && (
-                <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-750 space-y-2">
+                <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-900/60 border border-slate-200 dark:border-slate-750 space-y-2">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[10px] text-slate-500 block mb-1">Start Mileage</label>
+                      <label className="text-[10px] text-slate-500 dark:text-zinc-400 block mb-1">Start Mileage</label>
                       <input
                         type="number"
                         step="1"
                         value={eq.startMileage ?? 0}
                         onChange={(e) => handleMileageMeterChange(eq.id, parseFloat(e.target.value) || 0, eq.endMileage ?? 0)}
-                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono"
+                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 font-mono"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500 block mb-1">End Mileage</label>
+                      <label className="text-[10px] text-slate-500 dark:text-zinc-400 block mb-1">End Mileage</label>
                       <input
                         type="number"
                         step="1"
                         value={eq.endMileage ?? 0}
                         onChange={(e) => handleMileageMeterChange(eq.id, eq.startMileage ?? 0, parseFloat(e.target.value) || 0)}
-                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono"
+                        className="w-full px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 font-mono"
                       />
                     </div>
                   </div>
@@ -974,14 +974,14 @@ export function EquipmentLogsView({
         {unit === 'Hrs' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Recorded Hours:</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Recorded Hours:</span>
               <span className="font-bold text-blue-700 dark:text-blue-400 font-mono text-sm">
                 {formatDecimal(eq.hoursValue ?? 0)} Hrs
               </span>
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Select:</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select:</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[4, 8, 9, 10].map((h) => (
                   <button
@@ -992,7 +992,7 @@ export function EquipmentLogsView({
                       'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95',
                       (eq.hoursValue ?? 0) === h
                         ? 'bg-blue-600 border-blue-600 text-white shadow-xs ring-1 ring-blue-500/20'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     ].join(' ')}
                   >
                     {h}.0h
@@ -1012,7 +1012,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.hoursValue ?? 0}
                   onChange={(e) => handleHoursChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 font-mono"
                 />
               </div>
             </div>
@@ -1023,14 +1023,14 @@ export function EquipmentLogsView({
         {unit === 'EX.hrs' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Overtime / Extra Hours:</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Overtime / Extra Hours:</span>
               <span className="font-bold text-amber-700 dark:text-amber-400 font-mono text-sm">
                 {(eq.extraHoursValue ?? 0).toFixed(1)} EX.hrs
               </span>
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Select:</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select:</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[1, 1.5, 2, 3].map((ex) => (
                   <button
@@ -1041,7 +1041,7 @@ export function EquipmentLogsView({
                       'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95',
                       (eq.extraHoursValue ?? 0) === ex
                         ? 'bg-amber-600 border-amber-600 text-white shadow-xs ring-1 ring-amber-500/20'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     ].join(' ')}
                   >
                     +{ex}h
@@ -1061,7 +1061,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.extraHoursValue ?? 0}
                   onChange={(e) => handleExtraHoursChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 font-mono"
                 />
               </div>
             </div>
@@ -1072,21 +1072,21 @@ export function EquipmentLogsView({
         {unit === 'm2' && (
           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Area Completed:</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Area Completed:</span>
               <span className="font-bold text-purple-700 dark:text-purple-400 font-mono text-sm">
                 {eq.areaValue ?? 0} m²
               </span>
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block mb-1">Quick Add:</span>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Add:</span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[50, 100, 250, 500].map((area) => (
                   <button
                     key={area}
                     type="button"
                     onClick={() => handleAreaChange(eq.id, (eq.areaValue ?? 0) + area)}
-                    className="py-1.5 rounded-lg text-xs font-bold transition-all border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 active:scale-95"
+                    className="py-1.5 rounded-lg text-xs font-bold transition-all border bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 active:scale-95"
                   >
                     +{area} m²
                   </button>
@@ -1105,7 +1105,7 @@ export function EquipmentLogsView({
                   min="0"
                   value={eq.areaValue ?? 0}
                   onChange={(e) => handleAreaChange(eq.id, parseFloat(e.target.value) || 0)}
-                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-purple-500 font-mono"
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-purple-500 font-mono"
                 />
               </div>
             </div>
@@ -1121,7 +1121,7 @@ export function EquipmentLogsView({
           const isFullySplit = Math.abs(allocatedRounded - targetValue) < 0.00001;
 
           return (
-            <div className="mt-3 pt-3 border-t border-slate-200/90 dark:border-slate-700/80 space-y-2.5">
+            <div className="mt-3 pt-3 border-t border-slate-200/90 dark:border-obsidian-700/80 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Tag size={13} className="text-blue-600 dark:text-blue-400" />
@@ -1131,8 +1131,8 @@ export function EquipmentLogsView({
                 {(targetValue > 0 || allocatedRounded > 0) && (
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                     isFullySplit
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:border-emerald-500/30 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-50 text-amber-700 border-amber-300 dark:border-amber-500/30 dark:bg-amber-950/60 dark:text-amber-300'
                   }`}>
                     {formatDecimal(allocatedRounded)} / {formatDecimal(targetValue)} {unitLabel}
                     {isFullySplit ? ' (100% Split)' : ` (${formatDecimal(unassigned)} unassigned)`}
@@ -1142,8 +1142,8 @@ export function EquipmentLogsView({
 
               {/* If no splits yet, provide quick 1-click button to assign 1st activity */}
               {unitSplits.length === 0 && (
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2">
-                  <p className="text-[11px] text-slate-500">No activity assigned yet for this machine.</p>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-obsidian-900/40 border border-dashed border-slate-200 dark:border-obsidian-700 text-center space-y-2">
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">No activity assigned yet for this machine.</p>
                   <button
                     type="button"
                     onClick={() => handleAddActivitySplit(eq.id, unit)}
@@ -1159,8 +1159,8 @@ export function EquipmentLogsView({
               {unitSplits.length > 0 && (
                 <div className="space-y-1.5">
                   {unitSplits.map((split, sIdx) => (
-                    <div key={split.id} className="flex items-center gap-1.5 p-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-750">
-                      <span className="text-[10px] font-mono font-bold text-slate-400 w-4 text-center">
+                    <div key={split.id} className="flex items-center gap-1.5 p-1.5 rounded-xl bg-slate-50 dark:bg-obsidian-900/60 border border-slate-200 dark:border-slate-750">
+                      <span className="text-[10px] font-mono font-bold text-slate-400 dark:text-zinc-400 w-4 text-center">
                         {sIdx + 1}
                       </span>
                       <SearchableActivitySelect
@@ -1171,7 +1171,7 @@ export function EquipmentLogsView({
                         placeholder="Search activity code..."
                       />
 
-                      <div className="w-32 flex-shrink-0 flex items-center gap-1 bg-white dark:bg-slate-850 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                      <div className="w-32 flex-shrink-0 flex items-center gap-1 bg-white dark:bg-slate-850 px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700">
                         <input
                           type="number"
                           step="any"
@@ -1184,7 +1184,7 @@ export function EquipmentLogsView({
                           }}
                           className="w-full text-xs font-bold text-center bg-transparent text-slate-800 dark:text-slate-100 outline-none font-mono"
                         />
-                        <span className="text-[10px] font-semibold text-slate-400">
+                        <span className="text-[10px] font-semibold text-slate-400 dark:text-zinc-400">
                           {unitLabel}
                         </span>
                       </div>
@@ -1192,7 +1192,7 @@ export function EquipmentLogsView({
                       <button
                         type="button"
                         onClick={() => handleRemoveActivitySplit(eq.id, split.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-400 dark:text-zinc-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
                         title="Remove split"
                       >
                         <Trash2 size={13} />
@@ -1223,27 +1223,27 @@ export function EquipmentLogsView({
     <div className="space-y-3 pb-24 animate-in fade-in duration-150">
       {/* ── 0. Locked State Banner ────────────────────────────────────────── */}
       {isDayLocked && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2.5 text-amber-800 text-xs font-medium">
-          <Lock size={16} className="text-amber-600 shrink-0" />
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3 flex items-center gap-2.5 text-amber-800 dark:text-amber-300 text-xs font-medium">
+          <Lock size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
           <span>Daily records have been submitted and locked. Equipment logs are in read-only mode.</span>
         </div>
       )}
 
       {/* ── Search Bar ──────────────────────────────────────────────────────── */}
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" size={16} />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search machinery code, name, type..."
-          className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-600 focus:outline-none shadow-2xs transition-colors"
+          className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-600 focus:outline-none shadow-2xs transition-colors"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400 hover:text-slate-600"
           >
             <X size={14} />
           </button>
@@ -1280,7 +1280,7 @@ export function EquipmentLogsView({
       )}
 
       {/* ── Status Filter Chips ─────────────────────────────────────────────── */}
-      <div className="p-2 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="p-2 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs"> 
           <button
             type="button"
@@ -1289,7 +1289,7 @@ export function EquipmentLogsView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0',
               statusFilter === 'all'
                 ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
             ].join(' ')}
           >
             All Machines ({equipment.length})
@@ -1301,7 +1301,7 @@ export function EquipmentLogsView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0',
               statusFilter === 'done'
                 ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
             ].join(' ')}
           >
             Active / Logged ({doneCount})
@@ -1313,7 +1313,7 @@ export function EquipmentLogsView({
               'py-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex-shrink-0',
               statusFilter === 'pending'
                 ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-obsidian-700'
             ].join(' ')}
           >
             Pending / Idle ({pendingCount})
@@ -1324,12 +1324,12 @@ export function EquipmentLogsView({
       {/* ── Equipment Cards List ────────────────────────────────────────────── */}
       <div className="space-y-2.5">
         {filteredEquipment.length === 0 ? (
-          <div className="py-12 px-4 text-center bg-white dark:bg-slate-850 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+          <div className="py-12 px-4 text-center bg-white dark:bg-slate-850 rounded-2xl border border-dashed border-slate-300 dark:border-obsidian-700">
             <Tractor className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               No equipment found
             </p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
               Verify search query or site machinery allocation.
             </p>
             {isPoolMode && !isDayLocked && (
@@ -1433,7 +1433,7 @@ export function EquipmentLogsView({
                     ? 'border-red-400 dark:border-red-600 bg-white dark:bg-slate-850'
                     : isExpanded
                     ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/10 bg-white dark:bg-slate-850'
-                    : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/80 hover:border-slate-300'
+                    : 'border-slate-200 dark:border-obsidian-700/80 bg-white dark:bg-obsidian-850/80 hover:border-slate-300'
                 ].join(' ')}
               >
                 {/* Accordion Header */}
@@ -1468,8 +1468,8 @@ export function EquipmentLogsView({
                         )}
                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
                           (eq.condition || 'DRY').toUpperCase() === 'WET'
-                            ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300'
+                            ? 'bg-amber-50 text-amber-700 border-amber-300 dark:border-amber-500/30 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-sky-50 text-sky-700 border-sky-300 dark:border-sky-500/30 dark:bg-sky-950/60 dark:text-sky-300'
                         }`}>
                           {(eq.condition || 'DRY').toUpperCase()}
                         </span>
@@ -1561,14 +1561,14 @@ export function EquipmentLogsView({
                           e.stopPropagation();
                           handleRemoveEquipment(eq.id);
                         }}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer focus:outline-none"
+                        className="p-1.5 text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer focus:outline-none"
                         title={`Remove ${eq.name || eq.code} from today's log`}
                       >
                         <Trash2 size={16} />
                       </button>
                     )}
 
-                    <div className="text-slate-400">
+                    <div className="text-slate-400 dark:text-zinc-400">
                       {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </div>
                   </div>
@@ -1576,14 +1576,14 @@ export function EquipmentLogsView({
 
                 {/* ── Expanded Content ── */}
                 {isExpanded && (
-                  <div className="px-3.5 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-3 animate-in slide-in-from-top-1 duration-150">
+                  <div className="px-3.5 pb-4 pt-1 border-t border-slate-100 dark:border-obsidian-700 space-y-3 animate-in slide-in-from-top-1 duration-150">
 
                     {/* Shared Machinery Shift Handover Banner */}
                     {isShared && (
                       <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-semibold text-blue-900 dark:text-blue-200">
                           <div className="flex items-center gap-1.5">
-                            <Users size={13} className="text-blue-600" />
+                            <Users size={13} className="text-blue-600 dark:text-blue-400" />
                             <span>Shared Machinery (Multi-Supervisor Shift Handover)</span>
                           </div>
                           <div className="flex items-center gap-1 flex-wrap">
@@ -1623,7 +1623,7 @@ export function EquipmentLogsView({
                     {/* Conflict Alerts */}
                     {isDaysExceeded && (
                       <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-red-800 dark:text-red-200 text-xs flex items-start gap-2.5">
-                        <AlertTriangle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                        <AlertTriangle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
                         <div className="space-y-0.5">
                           <p className="font-bold">Daily Capacity Exceeded ({totalDays.toFixed(2)} Days / Max 1.0 Day)</p>
                           <p className="text-[11px] leading-relaxed text-red-700 dark:text-red-300">
@@ -1635,7 +1635,7 @@ export function EquipmentLogsView({
 
                     {isHoursExceeded && (
                       <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-red-800 dark:text-red-200 text-xs flex items-start gap-2.5">
-                        <AlertTriangle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                        <AlertTriangle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
                         <div className="space-y-0.5">
                           <p className="font-bold">24-Hour Daily Capacity Exceeded ({totalHours.toFixed(1)}h / Max 24h)</p>
                           <p className="text-[11px] leading-relaxed text-red-700 dark:text-red-300">
@@ -1647,7 +1647,7 @@ export function EquipmentLogsView({
 
                     {isMeterConflict && (
                       <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-amber-600 flex-shrink-0" />
+                        <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
                         <span>
                           Start Meter ({eq.startMeter}) is lower than previous supervisor&apos;s final meter ({handoverMeter}). Check your meter reading.
                         </span>
@@ -1656,7 +1656,7 @@ export function EquipmentLogsView({
 
                     {isMileageConflict && (
                       <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-amber-600 flex-shrink-0" />
+                        <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
                         <span>
                           Start Mileage ({eq.startMileage} km) is lower than previous supervisor&apos;s end mileage ({handoverMileage} km).
                         </span>
@@ -1665,7 +1665,7 @@ export function EquipmentLogsView({
 
                     {hasDuplicateActivity && (
                       <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 text-blue-800 dark:text-blue-200 text-xs flex items-center gap-2">
-                        <Info size={14} className="text-blue-600 flex-shrink-0" />
+                        <Info size={14} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
                         <span>
                           Activity Notice: <strong>{sharedSupervisors.join(', ')}</strong> also worked on activity &quot;{eq.activityCode}&quot; today. Ensure work locations or shift sections are differentiated.
                         </span>
@@ -1673,7 +1673,7 @@ export function EquipmentLogsView({
                     )}
                     
                     {/* ── Mode Status Banner ── */}
-                    {/* <div className="flex items-center justify-between p-2 rounded-xl bg-slate-100/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs">
+                    {/* <div className="flex items-center justify-between p-2 rounded-xl bg-slate-100/90 dark:bg-obsidian-900/70 border border-slate-200/80 dark:border-obsidian-700 text-xs">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
                           Primary:
@@ -1735,9 +1735,9 @@ export function EquipmentLogsView({
                               const val = parseFloat(e.target.value) || 0;
                               handleFuelChange(eq.id, val);
                             }}
-                            className="w-full pl-3 pr-5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 font-mono disabled:opacity-60"
+                            className="w-full pl-3 pr-5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 font-mono disabled:opacity-60"
                           />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 dark:text-zinc-400 pointer-events-none">
                             L
                           </span>
                         </div>
@@ -1752,7 +1752,7 @@ export function EquipmentLogsView({
                                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
                                   Number(eq.fuelIssuedLiters || 0) === qty
                                     ? 'bg-amber-600 border-amber-600 text-white shadow-2xs'
-                                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 hover:border-amber-300'
+                                    : 'bg-white dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-500/15 hover:border-amber-300'
                                 }`}
                               >
                                 +{qty}L
@@ -1762,7 +1762,7 @@ export function EquipmentLogsView({
                               <button
                                 type="button"
                                 onClick={() => handleFuelChange(eq.id, 0)}
-                                className="text-[10px] text-slate-400 hover:text-red-500 font-semibold px-1.5 py-1 cursor-pointer transition-colors"
+                                className="text-[10px] text-slate-400 dark:text-zinc-400 hover:text-red-500 font-semibold px-1.5 py-1 cursor-pointer transition-colors"
                                 title="Clear Fuel"
                               >
                                 Clear
@@ -1779,7 +1779,7 @@ export function EquipmentLogsView({
                     ) : (
                       
                       availableAdditionalUnits.length > 0 && (
-                        <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 space-y-1.5">
+                        <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-obsidian-700 bg-slate-50/60 dark:bg-obsidian-900/40 space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1">
                               <Plus size={13} className="text-emerald-600 dark:text-emerald-400" />
@@ -1794,7 +1794,7 @@ export function EquipmentLogsView({
                                 key={unit}
                                 type="button"
                                 onClick={() => handleAddAdditionalUnit(eq.id, unit)}
-                                className="py-1 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-750 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                                className="py-1 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-obsidian-850 text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-750 dark:hover:text-emerald-300 border border-slate-200 dark:border-obsidian-700 flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
                               >
                                 <Plus size={11} className="text-emerald-600" />
                                 <span>{UNIT_META[unit]?.icon || '⚙️'}</span>
@@ -1809,7 +1809,7 @@ export function EquipmentLogsView({
                     
 
                     {/* ── Auto-save Status ── */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
+                    <div className="pt-2 border-t border-slate-100 dark:border-obsidian-700/80 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
                           <Check size={13} className="text-emerald-500" />
@@ -1819,7 +1819,7 @@ export function EquipmentLogsView({
                           <button
                             type="button"
                             onClick={() => handleRemoveEquipment(eq.id)}
-                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                             title="Remove this equipment from today's list"
                           >
                             <Trash2 size={12} />

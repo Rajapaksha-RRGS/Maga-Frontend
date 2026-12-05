@@ -22,7 +22,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 
 export default function SupervisorLayout() {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors">
+    <div className="min-h-screen bg-slate-50 dark:bg-obsidian-950 text-slate-900 dark:text-zinc-50 transition-colors">
       <ErrorBoundary fallbackTitle="Supervisor Mobile View Error">
         <Outlet />
       </ErrorBoundary>

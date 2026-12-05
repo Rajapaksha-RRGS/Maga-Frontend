@@ -51,20 +51,20 @@ function KpiCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-4 bg-white rounded-2xl border border-violet-100 px-5 py-4 shadow-sm hover:shadow-md hover:border-violet-200 transition-all duration-200 text-left w-full hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none"
+      className="group flex items-center gap-4 bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 px-5 py-4 shadow-sm hover:shadow-md hover:border-violet-200 transition-all duration-200 text-left w-full hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none"
     >
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${gradient} shadow-sm`}>
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-bold text-slate-800 leading-none">
+        <p className="text-2xl font-bold text-slate-800 dark:text-zinc-100 leading-none">
           {typeof value === 'number' ? value.toLocaleString() : value}
         </p>
-        <p className="text-xs text-slate-500 mt-1 font-medium truncate">{label}</p>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-medium truncate">{label}</p>
       </div>
       <ArrowRight
         size={16}
-        className="ml-auto text-slate-300 group-hover:text-violet-400 group-hover:translate-x-0.5 transition-all flex-shrink-0"
+        className="ml-auto text-slate-300 dark:text-zinc-600 group-hover:text-violet-400 group-hover:translate-x-0.5 transition-all flex-shrink-0"
       />
     </button>
   );
@@ -89,14 +89,14 @@ function QuickActionCard({
     <button
       type="button"
       onClick={() => navigate(to)}
-      className="group flex items-start gap-3 bg-white rounded-xl border border-violet-100 px-4 py-3.5 hover:border-violet-300 hover:shadow-sm transition-all duration-200 text-left w-full focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none"
+      className="group flex items-start gap-3 bg-white dark:bg-obsidian-900 rounded-xl border border-violet-100 dark:border-obsidian-700 px-4 py-3.5 hover:border-violet-300 hover:shadow-sm transition-all duration-200 text-left w-full focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none"
     >
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${color} mt-0.5`}>
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-800 group-hover:text-violet-700 transition-colors">{label}</p>
-        <p className="text-xs text-slate-400 mt-0.5 leading-snug">{description}</p>
+        <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100 group-hover:text-violet-700 transition-colors">{label}</p>
+        <p className="text-xs text-slate-400 dark:text-zinc-400 mt-0.5 leading-snug">{description}</p>
       </div>
     </button>
   );
@@ -104,7 +104,7 @@ function QuickActionCard({
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse bg-violet-50 rounded-xl ${className}`} />;
+  return <div className={`animate-pulse bg-violet-50 dark:bg-violet-500/10 rounded-xl ${className}`} />;
 }
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
@@ -191,7 +191,7 @@ export default function SADashboardPage() {
 
       {/* ── KPI Tiles ──────────────────────────────────────────────────── */}
       <section>
-        <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <h2 className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
           <Activity size={12} />
           Corporate Overview
         </h2>
@@ -249,7 +249,7 @@ export default function SADashboardPage() {
 
       {/* ── Quick Actions ───────────────────────────────────────────────── */}
       <section className="pb-6">
-        <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <h2 className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
           <Globe size={12} />
           Quick Actions
         </h2>
