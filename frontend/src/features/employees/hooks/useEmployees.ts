@@ -9,6 +9,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Employee, EmployeeFormData } from '../services/employeeService';
 import * as employeeService from '../services/employeeService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 interface UseEmployeesReturn {
   employees: Employee[];
@@ -114,40 +116,82 @@ export function useEmployees(): UseEmployeesReturn {
   }, []);
 
   const batchEnrollEmployees = async (items: any[]) => {
-    const result = await employeeService.batchEnroll(items);
-    await load(true);
-    return result;
+    try {
+      const result = await employeeService.batchEnroll(items);
+      await load(true);
+      toast.success(`Enrolled ${items.length} employee(s).`, { title: 'Enrolled' });
+      return result;
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to enroll employees'));
+      throw err;
+    }
   };
 
   const addEmployee = async (data: EmployeeFormData) => {
-    await employeeService.create(data);
-    await load();
+    try {
+      await employeeService.create(data);
+      await load();
+      toast.success(`Employee ${data.callingName || data.fullName} added.`, { title: 'Saved' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to add employee'));
+      throw err;
+    }
   };
 
   const updateEmployee = async (id: string, data: Partial<EmployeeFormData>) => {
-    await employeeService.update(id, data);
-    await load();
+    try {
+      await employeeService.update(id, data);
+      await load();
+      toast.success('Employee updated.', { title: 'Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update employee'));
+      throw err;
+    }
   };
 
   const activateEmployee = async (id: string) => {
-    await employeeService.activate(id);
-    await load();
+    try {
+      await employeeService.activate(id);
+      await load();
+      toast.success('Employee activated.', { title: 'Activated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to activate employee'));
+      throw err;
+    }
   };
 
   const deactivateEmployee = async (id: string) => {
-    await employeeService.deactivate(id);
-    await load();
+    try {
+      await employeeService.deactivate(id);
+      await load();
+      toast.info('Employee deactivated.', { title: 'Deactivated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to deactivate employee'));
+      throw err;
+    }
   };
 
   const toggleStatus = async (id: string, currentStatus: 'active' | 'inactive') => {
     const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    await employeeService.updateStatus(id, nextStatus);
-    await load();
+    try {
+      await employeeService.updateStatus(id, nextStatus);
+      await load();
+      toast.success(`Employee marked ${nextStatus}.`, { title: 'Status Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update employee status'));
+      throw err;
+    }
   };
 
   const deleteEmployee = async (id: string) => {
-    await employeeService.deleteEmployee(id);
-    await load();
+    try {
+      await employeeService.deleteEmployee(id);
+      await load();
+      toast.success('Employee deleted.', { title: 'Deleted' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to delete employee'));
+      throw err;
+    }
   };
 
   return {

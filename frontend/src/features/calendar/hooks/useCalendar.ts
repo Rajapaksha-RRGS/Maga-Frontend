@@ -5,6 +5,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { CalendarEntry, DayType } from '../services/calendarService';
 import * as svc from '../services/calendarService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 export function useCalendar() {
   const now = new Date();
@@ -81,10 +83,12 @@ export function useCalendar() {
 
     try {
       const res = await svc.setCalendarDayType(date, dayTypeId);
+      toast.success(`Updated day type for ${date}.`, { title: 'Calendar Updated' });
       return res;
     } catch (err) {
       // Revert if API call fails
       setEntries(previousEntries);
+      toast.error(getErrorMessage(err, 'Failed to update calendar day type'));
       throw err;
     } finally {
       setIsUpdating(false);
@@ -92,13 +96,25 @@ export function useCalendar() {
   };
 
   const markAllSundays = async () => {
-    await svc.bulkMarkSundays(year, month);
-    await load(false);
+    try {
+      await svc.bulkMarkSundays(year, month);
+      await load(false);
+      toast.success('Marked all Sundays for this month.', { title: 'Calendar Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to mark Sundays'));
+      throw err;
+    }
   };
 
   const markAllSaturdays = async () => {
-    await svc.bulkMarkSaturdays(year, month);
-    await load(false);
+    try {
+      await svc.bulkMarkSaturdays(year, month);
+      await load(false);
+      toast.success('Marked all Saturdays for this month.', { title: 'Calendar Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to mark Saturdays'));
+      throw err;
+    }
   };
 
   /**

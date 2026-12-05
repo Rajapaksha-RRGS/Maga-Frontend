@@ -33,6 +33,7 @@ import {
   Upload,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
@@ -304,10 +305,13 @@ export default function SABusinessPartnersPage() {
       await api.post(`/corporate/business-partners/${approvalPartnerTarget.id}/approve`, {
         officialCode: suggestedBpCode.trim() || undefined,
       });
+      toast.success(`Business partner ${approvalPartnerTarget.name} approved.`, { title: 'Approved' });
       setApprovalPartnerTarget(null);
       await fetchPartners();
     } catch (err: any) {
-      setApprovalPartnerError(err.response?.data?.error || 'Failed to approve business partner');
+      const msg = err.response?.data?.error || 'Failed to approve business partner';
+      setApprovalPartnerError(msg);
+      toast.error(msg);
     } finally {
       setIsApprovingPartner(false);
     }
@@ -324,10 +328,13 @@ export default function SABusinessPartnersPage() {
     setError(null);
     try {
       await api.post(`/corporate/business-partners/${rejectingPartner.id}/reject`, { reason });
+      toast.info(`Business partner ${rejectingPartner.name} rejected.`, { title: 'Rejected' });
       setRejectingPartner(null);
       await fetchPartners();
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to reject business partner');
+      const msg = err.response?.data?.error || 'Failed to reject business partner';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsActionLoading(false);
     }
@@ -395,6 +402,7 @@ export default function SABusinessPartnersPage() {
             ),
           );
         }
+        toast.success(`Business partner ${formName.trim()} updated.`, { title: 'Updated' });
       } else {
         // Create
         const res = await api.post('/corporate/business-partners', {
@@ -407,10 +415,13 @@ export default function SABusinessPartnersPage() {
             ...prev,
           ]);
         }
+        toast.success(`Business partner ${formName.trim()} created.`, { title: 'Saved' });
       }
       setIsAddModalOpen(false);
     } catch (err: any) {
-      setFormError(err.response?.data?.error || err.message || 'Operation failed');
+      const msg = err.response?.data?.error || err.message || 'Operation failed';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -424,8 +435,11 @@ export default function SABusinessPartnersPage() {
       setPartners((prev) =>
         prev.map((p) => (p.id === bp.id ? { ...p, status: newStatus } : p)),
       );
+      toast.info(`${bp.name} marked ${newStatus}.`, { title: 'Status Updated' });
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to update partner status');
+      const msg = err.response?.data?.error || 'Failed to update partner status';
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -441,9 +455,12 @@ export default function SABusinessPartnersPage() {
     try {
       await api.delete(`/corporate/business-partners/${deletingPartner.id}`);
       setPartners((prev) => prev.filter((p) => p.id !== deletingPartner.id));
+      toast.success(`Business partner ${deletingPartner.name} deleted.`, { title: 'Deleted' });
       setDeletingPartner(null);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to delete partner');
+      const msg = err.response?.data?.error || 'Failed to delete partner';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsActionLoading(false);
     }

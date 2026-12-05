@@ -8,6 +8,7 @@
  *   - Excel export file download trigger
  */
 import { useState, useCallback, useMemo, useEffect } from 'react';
+import { toast } from '../../../context/ToastContext';
 import type {
   ReportType,
   ReportFilters,
@@ -228,7 +229,9 @@ export function useReports() {
       }
     } catch (err) {
       console.error('Failed to run report query:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load report data. Please try again.');
+      const msg = err instanceof Error ? err.message : 'Failed to load report data. Please try again.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -260,9 +263,12 @@ export function useReports() {
       const preparedBy = user?.fullName || 'Admin';
 
       await svc.exportReport(activeTab, filters, tenant, preparedBy);
+      toast.success('Excel report downloaded.', { title: 'Exported' });
     } catch (err) {
       console.error('Failed to export report:', err);
-      setError(err instanceof Error ? err.message : 'Failed to export Excel report. Please try again.');
+      const msg = err instanceof Error ? err.message : 'Failed to export Excel report. Please try again.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsExporting(false);
     }

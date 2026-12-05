@@ -17,6 +17,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
@@ -158,11 +159,14 @@ export default function SATradeGroupsPage() {
               item.id === editingTradeGroup.id ? { ...item, ...res.data.tradeGroup } : item
             )
           );
+          toast.success(`Trade group ${formName.trim()} updated.`, { title: 'Updated' });
           setIsModalOpen(false);
           setEditingTradeGroup(null);
         }
       } catch (err: any) {
-        setFormError(err.response?.data?.error || err.message || 'Failed to update trade group');
+        const msg = err.response?.data?.error || err.message || 'Failed to update trade group';
+        setFormError(msg);
+        toast.error(msg);
       } finally {
         setIsSubmitting(false);
       }
@@ -184,12 +188,15 @@ export default function SATradeGroupsPage() {
       });
       if (res.data?.tradeGroup) {
         setTradeGroups((prev) => [res.data.tradeGroup, ...prev]);
+        toast.success(`Trade group ${formName.trim()} created.`, { title: 'Saved' });
         setIsModalOpen(false);
         setFormCode('');
         setFormName('');
       }
     } catch (err: any) {
-      setFormError(err.response?.data?.error || err.message || 'Failed to save trade group');
+      const msg = err.response?.data?.error || err.message || 'Failed to save trade group';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -206,9 +213,12 @@ export default function SATradeGroupsPage() {
     try {
       await api.delete(`/corporate/trade-groups/${deletingTradeGroup.id}`);
       setTradeGroups((prev) => prev.filter((item) => item.id !== deletingTradeGroup.id));
+      toast.success(`Trade group ${deletingTradeGroup.name} deleted.`, { title: 'Deleted' });
       setDeletingTradeGroup(null);
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to delete trade group');
+      const msg = err.response?.data?.error || err.message || 'Failed to delete trade group';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsDeleting(false);
     }

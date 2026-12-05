@@ -12,8 +12,6 @@ import {
   HardHat,
   Cog,
   Tractor,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
   Utensils,
   Sun,
@@ -23,6 +21,7 @@ import {
 import PageHeader from '../components/PageHeader';
 import Select from '../components/Select';
 import { useAuth } from '../context/AuthContext';
+import { toast } from '../context/ToastContext';
 import { TimeInput24 } from '../components/TimeInput24';
 import {
   getTenantById,
@@ -43,8 +42,6 @@ export default function AdminSettingsPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(user?.tenantId || '');
   const [isLoading, setIsLoading] = useState(true);
   const [updatingResource, setUpdatingResource] = useState<ResourceType | null>(null);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   // Site Meal Policy state
   const [lunchEnabled, setLunchEnabled] = useState(true);
@@ -76,8 +73,6 @@ export default function AdminSettingsPage() {
   const handleSaveMealSettings = async () => {
     if (!selectedProjectId) return;
     setIsSavingMeal(true);
-    setSuccessToast(null);
-    setErrorToast(null);
 
     try {
       const updated = await updateMealSettings(selectedProjectId, {
@@ -91,10 +86,9 @@ export default function AdminSettingsPage() {
         dinnerDurationHours: parseFloat(dinnerDuration) || 1.0,
       });
       setProject(updated);
-      setSuccessToast('Site meal break deduction rules saved successfully.');
-      setTimeout(() => setSuccessToast(null), 4000);
+      toast.success('Site meal break deduction rules saved successfully.', { title: 'Saved' });
     } catch (err: any) {
-      setErrorToast(err.message || 'Failed to save site meal break rules');
+      toast.error(err.message || 'Failed to save site meal break rules');
     } finally {
       setIsSavingMeal(false);
     }
@@ -104,13 +98,12 @@ export default function AdminSettingsPage() {
   const loadProjectConfig = async (projId: string) => {
     if (!projId) return;
     setIsLoading(true);
-    setErrorToast(null);
     try {
       const data = await getTenantById(projId);
       setProject(data);
     } catch (err: any) {
       console.warn('Failed to load project settings:', err);
-      setErrorToast('Could not load site configuration. Please refresh.');
+      toast.error('Could not load site configuration. Please refresh.');
     } finally {
       setIsLoading(false);
     }
@@ -138,8 +131,6 @@ export default function AdminSettingsPage() {
   const handleToggleMode = async (resource: ResourceType, nextState: boolean) => {
     if (!selectedProjectId || updatingResource) return;
     setUpdatingResource(resource);
-    setSuccessToast(null);
-    setErrorToast(null);
 
     const payload = {
       ...(resource === 'labour' ? { laborAssignBySupervisor: nextState } : {}),
@@ -178,10 +169,9 @@ export default function AdminSettingsPage() {
         },
       };
 
-      setSuccessToast(nextState ? messages[resource].enabled : messages[resource].disabled);
-      setTimeout(() => setSuccessToast(null), 4000);
+      toast.success(nextState ? messages[resource].enabled : messages[resource].disabled, { title: 'Settings Updated' });
     } catch (err: any) {
-      setErrorToast(err.message || `Failed to update ${resource} assignment mode.`);
+      toast.error(err.message || `Failed to update ${resource} assignment mode.`);
     } finally {
       setUpdatingResource(null);
     }
@@ -219,21 +209,6 @@ export default function AdminSettingsPage() {
           ) : undefined
         }
       />
-
-      {/* ── Toasts ── */}
-      {successToast && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0" />
-          <span>{successToast}</span>
-        </div>
-      )}
-
-      {errorToast && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
-          <span>{errorToast}</span>
-        </div>
-      )}
 
       {isLoading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 max-w-3xl">

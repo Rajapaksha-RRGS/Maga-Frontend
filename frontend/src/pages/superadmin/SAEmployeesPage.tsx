@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import { TopUpErrorView } from '../../components/TopUpErrorView';
 import SearchableTradeGroupSelect from '../../components/SearchableTradeGroupSelect';
@@ -307,10 +308,13 @@ export default function SAEmployeesPage() {
       if (res.data?.employee) {
         await loadData();
       }
+      toast.success(`Employee ${editName.trim()} updated.`, { title: 'Updated' });
       setIsEditModalOpen(false);
       setEditingEmployee(null);
     } catch (err: any) {
-      setEditError(err.response?.data?.error || err.message || 'Failed to update employee');
+      const msg = err.response?.data?.error || err.message || 'Failed to update employee';
+      setEditError(msg);
+      toast.error(msg);
     } finally {
       setIsUpdating(false);
     }
@@ -380,10 +384,13 @@ export default function SAEmployeesPage() {
       await api.post(`/corporate/employees/${approvalTarget.id}/approve`, {
         officialCode: suggestedCode.trim() || undefined,
       });
+      toast.success(`Employee ${approvalTarget.fullName} approved.`, { title: 'Approved' });
       setApprovalTarget(null);
       await loadData();
     } catch (err: any) {
-      setApprovalError(err.response?.data?.error || 'Failed to approve employee');
+      const msg = err.response?.data?.error || 'Failed to approve employee';
+      setApprovalError(msg);
+      toast.error(msg);
     } finally {
       setIsApproving(false);
     }
@@ -400,10 +407,13 @@ export default function SAEmployeesPage() {
     setActionError(null);
     try {
       await api.post(`/corporate/employees/${rejectingEmployee.id}/reject`, { reason });
+      toast.info(`Employee ${rejectingEmployee.fullName} rejected.`, { title: 'Rejected' });
       setRejectingEmployee(null);
       await loadData();
     } catch (err: any) {
-      setActionError(err.response?.data?.error || 'Failed to reject employee');
+      const msg = err.response?.data?.error || 'Failed to reject employee';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setIsRejecting(false);
     }
@@ -438,6 +448,7 @@ export default function SAEmployeesPage() {
         corporateBusinessPartnerId: isAddExternal ? formPartnerId : null,
         currentProjectId: selectedProj ? selectedProj.id : (formInitialProject || undefined),
       });
+      toast.success(`Employee ${formName.trim()} created.`, { title: 'Saved' });
       setIsAddModalOpen(false);
       // Reset form
       setFormCode('');
@@ -451,7 +462,9 @@ export default function SAEmployeesPage() {
       setFormInitialProject('');
       await loadData();
     } catch (err: any) {
-      setAddError(err.message || 'Failed to create employee');
+      const msg = err.message || 'Failed to create employee';
+      setAddError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -472,11 +485,14 @@ export default function SAEmployeesPage() {
         startDate: transferDate,
         remarks: transferRemarks.trim() || undefined,
       });
+      toast.success(`Transfer initiated for ${transferTarget.fullName}.`, { title: 'Transfer Created' });
       setTransferTarget(null);
       setTransferRemarks('');
       await loadData();
     } catch (err: any) {
-      setTransferError(err.message || 'Failed to transfer employee');
+      const msg = err.message || 'Failed to transfer employee';
+      setTransferError(msg);
+      toast.error(msg);
     } finally {
       setIsTransferring(false);
     }

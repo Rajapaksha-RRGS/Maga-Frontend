@@ -19,6 +19,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import api, { getFileUrl } from '../../../config/api';
+import { toast } from '../../../context/ToastContext';
 import { cacheManager } from '../../../utils/cacheManager';
 import type { BusinessPartner } from '../services/businessPartnerService';
 import SlidePanel from '../../../components/SlidePanel';
@@ -142,14 +143,15 @@ export default function DirectSitePartnerRegisterModal({
 
       const created = res.data as BusinessPartner;
       cacheManager.invalidate('business-partners');
+      toast.success(`${created.name} registered at site gate (Pending Approval).`, { title: 'Registered' });
       resetForm();
       onSuccess(created);
       onClose();
     } catch (err: any) {
       console.error('Failed to register subcontractor:', err);
-      setErrorMessage(
-        err.message || 'Failed to register subcontractor at site gate.',
-      );
+      const msg = err.message || 'Failed to register subcontractor at site gate.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }

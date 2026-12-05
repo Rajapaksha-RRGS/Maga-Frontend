@@ -15,11 +15,11 @@ import {
   Building2,
   X,
   Loader2,
-  AlertCircle,
   Users,
   RotateCcw,
 } from 'lucide-react';
 import api from '../config/api';
+import { toast } from '../context/ToastContext';
 import { useEmployees } from '../features/employees/hooks/useEmployees';
 import EmployeeTable from '../features/employees/components/EmployeeTable';
 import EmployeeCardList from '../features/employees/components/EmployeeCardList';
@@ -95,21 +95,18 @@ export default function EmployeesPage() {
   const [effectiveReleaseDate, setEffectiveReleaseDate] = useState<string>('');
   const [releaseRemarks, setReleaseRemarks] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'workforce' | 'transfers'>('workforce');
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [rejectingTransfer, setRejectingTransfer] = useState<{
     item: PendingTransferItem;
     isOutbound: boolean;
   } | null>(null);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    setFeedback({ type, message });
+    if (type === 'success') {
+      toast.success(message);
+    } else {
+      toast.error(message);
+    }
   };
-
-  useEffect(() => {
-    if (!feedback) return;
-    const timer = setTimeout(() => setFeedback(null), 8000);
-    return () => clearTimeout(timer);
-  }, [feedback]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -378,41 +375,6 @@ export default function EmployeesPage() {
               </>
             }
           />
-
-          {/* Feedback Notification Banner (replaces blocking alert() calls) */}
-          {feedback && (
-            <div
-              role={feedback.type === 'error' ? 'alert' : 'status'}
-              className={[
-                'mb-4 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs border',
-                feedback.type === 'error'
-                  ? 'bg-red-50 border-red-300 text-red-900'
-                  : 'bg-emerald-50 border-emerald-300 text-emerald-900',
-              ].join(' ')}
-            >
-              <div className="flex items-center gap-2">
-                {feedback.type === 'error' ? (
-                  <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
-                ) : (
-                  <Check size={16} className="text-emerald-600 flex-shrink-0" />
-                )}
-                <span className="font-semibold">{feedback.message}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss notification"
-                onClick={() => setFeedback(null)}
-                className={[
-                  'cursor-pointer p-2 rounded-lg transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center',
-                  feedback.type === 'error'
-                    ? 'text-red-700 hover:bg-red-100'
-                    : 'text-emerald-700 hover:bg-emerald-100',
-                ].join(' ')}
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
 
           {/* Prerequisite banner: If no business partners exist */}
           {!loadingPartners && registeredPartners.length === 0 && (

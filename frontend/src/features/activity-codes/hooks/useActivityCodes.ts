@@ -5,6 +5,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ActivityCode, ActivityCodeFormData } from '../services/activityCodeService';
 import * as svc from '../services/activityCodeService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 export function useActivityCodes() {
   const cached = cacheManager.get<ActivityCode[]>('activity-codes:list');
@@ -33,20 +35,41 @@ export function useActivityCodes() {
 
   const add = async (data: ActivityCodeFormData) => {
     setError(null);
-    try { await svc.create(data);
-         await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Save failed');
-       throw e; }
+    try {
+      await svc.create(data);
+      await load();
+      toast.success(`Activity code ${data.code} saved.`, { title: 'Saved' });
+    } catch (e) {
+      const msg = getErrorMessage(e, 'Save failed');
+      setError(msg);
+      toast.error(msg);
+      throw e;
+    }
   };
 
   const edit = async (id: string, data: Partial<ActivityCodeFormData>) => {
     setError(null);
-    try { await svc.update(id, data); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Save failed'); throw e; }
+    try {
+      await svc.update(id, data);
+      await load();
+      toast.success('Activity code updated.', { title: 'Updated' });
+    } catch (e) {
+      const msg = getErrorMessage(e, 'Save failed');
+      setError(msg);
+      toast.error(msg);
+      throw e;
+    }
   };
 
   const del = async (id: string) => {
-    await svc.remove(id); await load();
+    try {
+      await svc.remove(id);
+      await load();
+      toast.success('Activity code removed.', { title: 'Removed' });
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'Failed to remove activity code'));
+      throw e;
+    }
   };
 
   const batchImport = async (
@@ -56,9 +79,12 @@ export function useActivityCodes() {
     try {
       const res = await svc.importFromCorporate(importItems);
       await load(true);
+      toast.success(`Imported ${importItems.length} activity code(s).`, { title: 'Imported' });
       return res;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Batch import failed');
+      const msg = getErrorMessage(e, 'Batch import failed');
+      setError(msg);
+      toast.error(msg);
       throw e;
     }
   };

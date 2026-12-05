@@ -17,6 +17,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
@@ -176,10 +177,13 @@ export default function SAEquipmentPage() {
           prev.map((item) => (item.id === editingEquipment.id ? { ...item, ...res.data.equipment } : item))
         );
       }
+      toast.success(`Equipment ${editNumber.trim().toUpperCase()} updated.`, { title: 'Updated' });
       setIsEditModalOpen(false);
       setEditingEquipment(null);
     } catch (err: any) {
-      setEditError(err.response?.data?.error || err.message || 'Failed to update equipment');
+      const msg = err.response?.data?.error || err.message || 'Failed to update equipment';
+      setEditError(msg);
+      toast.error(msg);
     } finally {
       setIsUpdating(false);
     }
@@ -195,7 +199,9 @@ export default function SAEquipmentPage() {
       setEquipmentList(eqRes.data?.items ?? []);
       setProjects(projRes.data ?? []);
     } catch {
-      setError('Failed to load global equipment.');
+      const msg = 'Failed to load global equipment.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -226,6 +232,7 @@ export default function SAEquipmentPage() {
         type: formType || undefined,
         currentProjectId: selectedProj ? selectedProj.id : (formProject || undefined),
       });
+      toast.success(`Equipment ${formNumber.trim().toUpperCase()} created.`, { title: 'Saved' });
       setIsModalOpen(false);
       setFormNumber('');
       setFormName('');
@@ -235,7 +242,9 @@ export default function SAEquipmentPage() {
       setFormProject('');
       await loadData();
     } catch (err: any) {
-      setFormError(err.message || 'Failed to create equipment');
+      const msg = err.message || 'Failed to create equipment';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -253,11 +262,14 @@ export default function SAEquipmentPage() {
         startDate: transferDate,
         remarks: transferRemarks.trim() || undefined,
       });
+      toast.success(`Transfer completed for ${transferTarget.standardEquipmentNumber}.`, { title: 'Transferred' });
       setTransferTarget(null);
       setTransferRemarks('');
       await loadData();
     } catch (err: any) {
-      setTransferError(err.response?.data?.error || err.message || 'Failed to transfer equipment');
+      const msg = err.response?.data?.error || err.message || 'Failed to transfer equipment';
+      setTransferError(msg);
+      toast.error(msg);
     } finally {
       setIsTransferring(false);
     }

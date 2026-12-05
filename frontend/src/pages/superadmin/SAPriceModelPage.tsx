@@ -9,8 +9,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Save,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
   RefreshCw,
   Users,
   Globe,
@@ -20,6 +18,7 @@ import {
   Check,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import InternalTradeRatesSection, { type InternalTradeRateRow } from '../../components/InternalTradeRatesSection';
@@ -52,8 +51,6 @@ export default function SAPriceModelPage() {
   const [loadingRates, setLoadingRates] = useState(false);
   const [activeTab, setActiveTab] = useState<'Supply Price Rate' | 'Internal Trade rate'>('Supply Price Rate');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [savedMsg, setSavedMsg] = useState('');
   const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
   const [successPopup, setSuccessPopup] = useState<{
     isOpen: boolean;
@@ -125,7 +122,7 @@ export default function SAPriceModelPage() {
         }
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.response?.data?.error || err.message || 'Failed to load projects');
+          toast.error(err.response?.data?.error || err.message || 'Failed to load projects');
         }
       } finally {
         if (!cancelled) setLoadingProjects(false);
@@ -140,8 +137,6 @@ export default function SAPriceModelPage() {
   const loadRates = async (projectId: string) => {
     if (!projectId) return;
     setLoadingRates(true);
-    setError('');
-    setSavedMsg('');
     try {
       const res = await api.get(`/corporate/projects/${projectId}/trade-rates`);
       setSelectedProject(res.data?.project || null);
@@ -155,7 +150,7 @@ export default function SAPriceModelPage() {
       });
       setInternalRates(Array.isArray(res.data?.internalRates) ? res.data.internalRates : []);
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to load project price model');
+      toast.error(err.response?.data?.error || err.message || 'Failed to load project price model');
     } finally {
       setLoadingRates(false);
     }
@@ -170,7 +165,6 @@ export default function SAPriceModelPage() {
   const handleChange = (field: keyof ProjectPriceModel, raw: string) => {
     const val = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
     setRates((prev) => ({ ...prev, [field]: val }));
-    setSavedMsg('');
   };
 
   const handleInternalRateChange = (tradeGroupId: string, nextRate: number) => {
@@ -179,14 +173,11 @@ export default function SAPriceModelPage() {
         item.tradeGroupId === tradeGroupId ? { ...item, dailyRate: nextRate } : item
       )
     );
-    setSavedMsg('');
   };
 
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!selectedProjectId) return;
-    setError('');
-    setSavedMsg('');
     setIsSaveConfirmOpen(true);
   };
 
@@ -219,8 +210,6 @@ export default function SAPriceModelPage() {
   const handleConfirmSave = async (payload: SaveConfirmPayload) => {
     if (!selectedProjectId) return;
     setSaving(true);
-    setError('');
-    setSavedMsg('');
     try {
       const data =
         activeTab === 'Supply Price Rate'
@@ -236,7 +225,7 @@ export default function SAPriceModelPage() {
         parts.push(`Updated ${teCount} time entr${teCount === 1 ? 'y' : 'ies'} (${payload.fromDate} to ${payload.toDate}).`);
       }
       setIsSaveConfirmOpen(false);
-      setSavedMsg(parts.join(' '));
+      toast.success(parts.join(' '), { title: 'Price Model Saved' });
       setSuccessPopup({
         isOpen: true,
         updatedEmployeesCount: empCount,
@@ -245,10 +234,10 @@ export default function SAPriceModelPage() {
         fromDate: payload.fromDate,
         toDate: payload.toDate,
       });
-      setTimeout(() => setSavedMsg(''), 6000);
     } catch (err: any) {
       setIsSaveConfirmOpen(false);
-      setError(err.response?.data?.error || err.message || 'Failed to save price model');
+      const msg = err.response?.data?.error || err.message || 'Failed to save price model';
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -370,20 +359,6 @@ export default function SAPriceModelPage() {
           </div>
         )}
       </div>
-
-      {/* Alerts */}
-      {error && (
-        <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 px-4 py-2.5 rounded-lg">
-          <AlertCircle size={15} className="shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-      {savedMsg && (
-        <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-lg">
-          <CheckCircle2 size={15} className="shrink-0" />
-          <span>{savedMsg}</span>
-        </div>
-      )}
 
       <div
         role="tablist"

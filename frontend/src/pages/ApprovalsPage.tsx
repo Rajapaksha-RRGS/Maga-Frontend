@@ -11,7 +11,6 @@ import {
   HardHat,
   Truck,
   X,
-  AlertCircle,
 } from 'lucide-react';
 import {
   getApprovalOverview,
@@ -25,6 +24,7 @@ import { ConsolidatedApprovalView } from '../features/approvals/components/Conso
 import { NotSubmittedCard } from '../features/approvals/components/NotSubmittedCard';
 import Breadcrumb from '../components/Breadcrumb';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { toast } from '../context/ToastContext';
 import { 
   getTodayLocalDateString, 
   formatLocalDateString, 
@@ -111,7 +111,9 @@ export default function ApprovalsPage() {
       setError(null);
     } catch (err: any) {
       if (!silent) {
-        setError(err?.message || 'Failed to load approval data for selected date');
+        const msg = err?.message || 'Failed to load approval data for selected date';
+        setError(msg);
+        toast.error(msg);
       }
     } finally {
       if (!silent) {
@@ -142,7 +144,6 @@ export default function ApprovalsPage() {
   };
 
   // Modal & feedback states (replaces native alert/confirm/prompt)
-  const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [confirmApproveAllOpen, setConfirmApproveAllOpen] = useState(false);
   const [rejectingSupervisorId, setRejectingSupervisorId] = useState<string | null>(null);
 
@@ -151,10 +152,10 @@ export default function ApprovalsPage() {
     setProcessingId(supervisorId);
     try {
       await approveSupervisor(supervisorId, selectedDate);
-      setActionFeedback({ type: 'success', message: 'Supervisor entries approved.' });
+      toast.success('Supervisor entries approved.', { title: 'Approved' });
       await loadData(selectedDate);
     } catch (err: any) {
-      setActionFeedback({ type: 'error', message: err.message || 'Failed to approve supervisor entries' });
+      toast.error(err.message || 'Failed to approve supervisor entries');
     } finally {
       setProcessingId(null);
     }
@@ -169,10 +170,10 @@ export default function ApprovalsPage() {
     try {
       await approveAllSubmitted(selectedDate);
       setConfirmApproveAllOpen(false);
-      setActionFeedback({ type: 'success', message: `All pending submissions for ${selectedDate} approved.` });
+      toast.success(`All pending submissions for ${selectedDate} approved.`, { title: 'Batch Approved' });
       await loadData(selectedDate);
     } catch (err: any) {
-      setActionFeedback({ type: 'error', message: err.message || 'Failed to batch approve entries' });
+      toast.error(err.message || 'Failed to batch approve entries');
     } finally {
       setLoading(false);
     }
@@ -188,10 +189,10 @@ export default function ApprovalsPage() {
     try {
       await rejectSupervisor(rejectingSupervisorId, selectedDate, reason);
       setRejectingSupervisorId(null);
-      setActionFeedback({ type: 'success', message: 'Entries returned to supervisor draft.' });
+      toast.info('Entries returned to supervisor draft.', { title: 'Returned to Draft' });
       await loadData(selectedDate);
     } catch (err: any) {
-      setActionFeedback({ type: 'error', message: err.message || 'Failed to return entries to draft' });
+      toast.error(err.message || 'Failed to return entries to draft');
     } finally {
       setProcessingId(null);
     }
@@ -587,36 +588,6 @@ export default function ApprovalsPage() {
               </>
             )}
           </div>
-        </div>
-      )}
-
-      {/* Action feedback banner */}
-      {actionFeedback && (
-        <div
-          role={actionFeedback.type === 'error' ? 'alert' : 'status'}
-          className={[
-            'rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs border',
-            actionFeedback.type === 'error'
-              ? 'bg-red-50 border-red-300 text-red-900'
-              : 'bg-emerald-50 border-emerald-300 text-emerald-900',
-          ].join(' ')}
-        >
-          <div className="flex items-center gap-2">
-            {actionFeedback.type === 'error' ? (
-              <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
-            ) : (
-              <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0" />
-            )}
-            <span className="font-semibold">{actionFeedback.message}</span>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={() => setActionFeedback(null)}
-            className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
-          >
-            <X size={14} />
-          </button>
         </div>
       )}
 

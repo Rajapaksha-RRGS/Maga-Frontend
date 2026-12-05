@@ -5,6 +5,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { Equipment, EquipmentFormData } from '../services/equipmentService';
 import * as svc from '../services/equipmentService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 export function useEquipment() {
   const [items, setItems] = useState<Equipment[]>(() => cacheManager.get<Equipment[]>('equipment:list') || []);
@@ -40,14 +42,47 @@ export function useEquipment() {
     );
   });
 
-  const add = async (data: EquipmentFormData) => { await svc.create(data); await load(true); };
-  const batchImport = async (items: any[]) => {
-    const res = await svc.batchImportErp(items);
-    await load(true);
-    return res;
+  const add = async (data: EquipmentFormData) => {
+    try {
+      await svc.create(data);
+      await load(true);
+      toast.success('Equipment added successfully.', { title: 'Saved' });
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'Failed to add equipment'));
+      throw e;
+    }
   };
-  const edit = async (id: string, data: Partial<EquipmentFormData>) => { await svc.update(id, data); await load(true); };
-  const remove = async (id: string) => { await svc.deactivate(id); await load(true); };
+  const batchImport = async (items: any[]) => {
+    try {
+      const res = await svc.batchImportErp(items);
+      await load(true);
+      toast.success(`Imported ${items.length} equipment item(s).`, { title: 'Imported' });
+      return res;
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'Failed to import equipment'));
+      throw e;
+    }
+  };
+  const edit = async (id: string, data: Partial<EquipmentFormData>) => {
+    try {
+      await svc.update(id, data);
+      await load(true);
+      toast.success('Equipment updated.', { title: 'Updated' });
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'Failed to update equipment'));
+      throw e;
+    }
+  };
+  const remove = async (id: string) => {
+    try {
+      await svc.deactivate(id);
+      await load(true);
+      toast.success('Equipment deactivated.', { title: 'Removed' });
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'Failed to remove equipment'));
+      throw e;
+    }
+  };
 
   return { items, filtered, isLoading, search, setSearch, add, batchImport, edit, remove, refresh: load };
 }

@@ -7,6 +7,8 @@ import type { Supervisor, SupervisorCreateData } from '../services/supervisorSer
 import type { Employee } from '../../employees/services/employeeService';
 import * as svc from '../services/supervisorService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 export function useSupervisors() {
   const cachedSups = cacheManager.get<Supervisor[]>('supervisors:list');
@@ -52,25 +54,49 @@ export function useSupervisors() {
   });
 
   const add = async (data: SupervisorCreateData) => {
-    const result = await svc.create(data);
-    setTempPasswordResult({ name: result.supervisor.fullName, password: result.tempPassword });
-    await load();
+    try {
+      const result = await svc.create(data);
+      setTempPasswordResult({ name: result.supervisor.fullName, password: result.tempPassword });
+      await load();
+      toast.success(`Supervisor ${result.supervisor.fullName} added.`, { title: 'Supervisor Created' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to add supervisor'));
+      throw err;
+    }
   };
 
   const resetPassword = async (id: string) => {
-    const sup = supervisors.find((s) => s.id === id);
-    const pw = await svc.resetPassword(id);
-    setTempPasswordResult({ name: sup?.fullName ?? 'Supervisor', password: pw });
+    try {
+      const sup = supervisors.find((s) => s.id === id);
+      const pw = await svc.resetPassword(id);
+      setTempPasswordResult({ name: sup?.fullName ?? 'Supervisor', password: pw });
+      toast.success(`Password reset for ${sup?.fullName ?? 'Supervisor'}.`, { title: 'Password Reset' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to reset password'));
+      throw err;
+    }
   };
 
   const deactivateSupervisor = async (id: string) => {
-    await svc.deactivate(id);
-    await load();
+    try {
+      await svc.deactivate(id);
+      await load();
+      toast.info('Supervisor deactivated.', { title: 'Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to deactivate supervisor'));
+      throw err;
+    }
   };
 
   const deleteSupervisor = async (id: string) => {
-    await svc.deleteSupervisor(id);
-    await load();
+    try {
+      await svc.deleteSupervisor(id);
+      await load();
+      toast.success('Supervisor deleted.', { title: 'Deleted' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to delete supervisor'));
+      throw err;
+    }
   };
 
   const clearTempPassword = () => setTempPasswordResult(null);

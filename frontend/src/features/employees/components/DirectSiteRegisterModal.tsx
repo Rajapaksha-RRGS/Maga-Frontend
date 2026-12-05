@@ -24,6 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import api, { getFileUrl } from '../../../config/api';
+import { toast } from '../../../context/ToastContext';
 import type { BusinessPartner } from '../../business-partners/services/businessPartnerService';
 import SlidePanel from '../../../components/SlidePanel';
 import Input from '../../../components/Input';
@@ -235,14 +236,15 @@ export default function DirectSiteRegisterModal({
       await api.post('/employees', payload);
 
       // 3. Complete and notify
+      toast.success(`${fullName.trim()} registered at site gate (Pending Approval).`, { title: 'Registered' });
       resetForm();
       onSuccess();
       onClose();
     } catch (err: any) {
       console.error('Direct site registration failed:', err);
-      setErrorMessage(
-        err.response?.data?.error || 'Registration failed. Please verify the information and try again.'
-      );
+      const msg = err.response?.data?.error || 'Registration failed. Please verify the information and try again.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }

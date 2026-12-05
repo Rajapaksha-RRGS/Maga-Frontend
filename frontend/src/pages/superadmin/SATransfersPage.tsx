@@ -7,6 +7,7 @@
 import { useState, useEffect } from 'react';
 import { GitMerge, Search, ArrowRight, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
@@ -65,7 +66,10 @@ export default function SATransfersPage() {
         const res = await api.get('/corporate/transfers');
         if (!cancelled) setTransfers(res.data?.items ?? res.data ?? []);
       } catch {
-        if (!cancelled) setError('Failed to load transfers.');
+        if (!cancelled) {
+          setError('Failed to load transfers.');
+          toast.error('Failed to load transfers.');
+        }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -130,11 +134,14 @@ export default function SATransfersPage() {
       });
       if (res.data?.transfer) {
         setTransfers((prev) => [res.data.transfer, ...prev]);
+        toast.success('Personnel transfer executed.', { title: 'Transfer Created' });
         setIsModalOpen(false);
         setRemarks('');
       }
     } catch (err: any) {
-      setModalError(err.message || 'Failed to execute transfer.');
+      const msg = err.message || 'Failed to execute transfer.';
+      setModalError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }

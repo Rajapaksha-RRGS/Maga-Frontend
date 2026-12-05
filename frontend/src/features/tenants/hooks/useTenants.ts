@@ -9,6 +9,7 @@ import type {
 } from '../services/tenantService';
 import * as svc from '../services/tenantService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
 
 export function useTenants() {
   const [tenants, setTenants] = useState<TenantRecord[]>(() => cacheManager.get<TenantRecord[]>('tenants:list') || []);
@@ -83,10 +84,12 @@ export function useTenants() {
         });
       }
       await load();
+      toast.success(`Project ${result.tenant.companyName} registered.`, { title: 'Registered' });
       return { success: true };
     } catch (err: any) {
       const msg = err.message || 'Failed to register tenant';
       setError(msg);
+      toast.error(msg);
       return { success: false, error: msg };
     } finally {
       setIsSubmitting(false);
@@ -99,10 +102,12 @@ export function useTenants() {
     try {
       await svc.updateTenant(id, input);
       await load();
+      toast.success('Project details updated.', { title: 'Updated' });
       return { success: true };
     } catch (err: any) {
       const msg = err.message || 'Failed to update tenant';
       setError(msg);
+      toast.error(msg);
       return { success: false, error: msg };
     } finally {
       setIsSubmitting(false);
@@ -114,8 +119,11 @@ export function useTenants() {
     try {
       await svc.toggleTenantStatus(id, nextStatus);
       await load();
+      toast.info(`Project status set to ${nextStatus}.`, { title: 'Status Updated' });
     } catch (err: any) {
-      setError(err.message || 'Failed to change tenant status');
+      const msg = err.message || 'Failed to change tenant status';
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -126,8 +134,11 @@ export function useTenants() {
         name: result.adminName,
         password: result.tempPassword,
       });
+      toast.success(`Admin password reset for ${result.adminName}.`, { title: 'Password Reset' });
     } catch (err: any) {
-      setError(err.message || 'Failed to reset admin password');
+      const msg = err.message || 'Failed to reset admin password';
+      setError(msg);
+      toast.error(msg);
     }
   };
 

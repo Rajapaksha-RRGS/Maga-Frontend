@@ -40,6 +40,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { api } from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
@@ -302,6 +303,7 @@ export default function SAProjectsPage() {
             });
           }
         }
+        toast.success(`Project ${formName.trim()} updated.`, { title: 'Updated' });
         setIsModalOpen(false);
       } else {
         // Register New Project
@@ -340,10 +342,13 @@ export default function SAProjectsPage() {
             });
           }
         }
+        toast.success(`Project ${formName.trim()} registered.`, { title: 'Registered' });
         setIsModalOpen(false);
       }
     } catch (err: any) {
-      setFormError(err.message || 'Operation failed. Please try again.');
+      const msg = err.message || 'Operation failed. Please try again.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -361,8 +366,11 @@ export default function SAProjectsPage() {
           prev.map((p) => (p.id === project.id ? { ...p, status: newStatus } : p)),
         );
       }
+      toast.info(`${project.projectName} status set to ${newStatus.replace('_', ' ')}.`, { title: 'Status Updated' });
     } catch (err: any) {
-      setError(err.message || 'Failed to update project status');
+      const msg = err.message || 'Failed to update project status';
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -383,9 +391,12 @@ export default function SAProjectsPage() {
           password: res.data.tempPassword,
         });
       }
+      toast.success(`Admin password reset for ${resettingAdminProject.projectName}.`, { title: 'Password Reset' });
       setResettingAdminProject(null);
     } catch (err: any) {
-      setError(err.message || 'Failed to reset admin password');
+      const msg = err.message || 'Failed to reset admin password';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsResettingAdmin(false);
     }

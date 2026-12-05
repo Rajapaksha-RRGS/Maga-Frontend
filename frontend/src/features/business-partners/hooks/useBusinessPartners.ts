@@ -10,6 +10,8 @@ import type {
 } from '../services/businessPartnerService';
 import * as bpService from '../services/businessPartnerService';
 import { cacheManager } from '../../../utils/cacheManager';
+import { toast } from '../../../context/ToastContext';
+import { getErrorMessage } from '../../../utils/apiError';
 
 export type PartnerStatusFilter = 'all' | 'active_on_site' | 'pending_approval' | 'inactive';
 
@@ -66,23 +68,47 @@ export function useBusinessPartners(initialFilter: PartnerStatusFilter = 'all') 
   });
 
   const addPartner = async (data: BusinessPartnerFormData) => {
-    await bpService.create(data);
-    await load();
+    try {
+      await bpService.create(data);
+      await load();
+      toast.success(`Business partner ${data.name} added.`, { title: 'Saved' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to add business partner'));
+      throw err;
+    }
   };
 
   const updatePartner = async (id: string, data: Partial<BusinessPartnerFormData>) => {
-    await bpService.update(id, data);
-    await load();
+    try {
+      await bpService.update(id, data);
+      await load();
+      toast.success('Business partner updated.', { title: 'Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update business partner'));
+      throw err;
+    }
   };
 
   const deletePartner = async (id: string) => {
-    await bpService.remove(id);
-    await load();
+    try {
+      await bpService.remove(id);
+      await load();
+      toast.success('Business partner removed.', { title: 'Removed' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to remove business partner'));
+      throw err;
+    }
   };
 
   const togglePartnerStatus = async (id: string) => {
-    await bpService.toggleStatus(id);
-    await load();
+    try {
+      await bpService.toggleStatus(id);
+      await load();
+      toast.success('Partner status updated.', { title: 'Updated' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update partner status'));
+      throw err;
+    }
   };
 
   const checkUniqueCode = (code: string, excludeId?: string): boolean => {
@@ -110,13 +136,25 @@ export function useBusinessPartners(initialFilter: PartnerStatusFilter = 'all') 
   };
 
   const assignCorporatePartners = async (partnerIds: string[]) => {
-    await bpService.assignToSite(partnerIds);
-    await load(true);
+    try {
+      await bpService.assignToSite(partnerIds);
+      await load(true);
+      toast.success(`Assigned ${partnerIds.length} partner(s) to site.`, { title: 'Assigned' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to assign corporate partners'));
+      throw err;
+    }
   };
 
   const unassignPartner = async (id: string) => {
-    await bpService.unassignFromSite(id);
-    await load(true);
+    try {
+      await bpService.unassignFromSite(id);
+      await load(true);
+      toast.success('Partner unassigned from site.', { title: 'Unassigned' });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to unassign partner'));
+      throw err;
+    }
   };
 
   return {

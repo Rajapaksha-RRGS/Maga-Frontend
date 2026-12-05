@@ -20,6 +20,7 @@ import {
   Filter,
 } from 'lucide-react';
 import api from '../../config/api';
+import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
@@ -181,6 +182,7 @@ export default function SAActivityCodesPage() {
             ),
           );
         }
+        toast.success(`Activity code ${editingCode.code} updated.`, { title: 'Updated' });
       } else {
         // Create
         const res = await api.post('/corporate/activity-codes', {
@@ -191,10 +193,13 @@ export default function SAActivityCodesPage() {
         if (res.data?.activityCode) {
           setActivityCodes((prev) => [res.data.activityCode, ...prev]);
         }
+        toast.success(`Activity code ${formCode.trim().toUpperCase()} created.`, { title: 'Saved' });
       }
       setIsModalOpen(false);
     } catch (err: any) {
-      setFormError(err.response?.data?.error || err.message || 'Operation failed');
+      const msg = err.response?.data?.error || err.message || 'Operation failed';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -211,9 +216,12 @@ export default function SAActivityCodesPage() {
     try {
       await api.delete(`/corporate/activity-codes/${deletingCode.id}`);
       setActivityCodes((prev) => prev.filter((c) => c.id !== deletingCode.id));
+      toast.success(`Activity code ${deletingCode.code} deleted.`, { title: 'Deleted' });
       setDeletingCode(null);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to delete activity code');
+      const msg = err.response?.data?.error || 'Failed to delete activity code';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsDeleting(false);
     }

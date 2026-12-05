@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Save,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
   RefreshCw,
   Users,
   Globe,
@@ -14,6 +12,7 @@ import InternalTradeRatesSection, { type InternalTradeRateRow } from '../compone
 import PriceModelSaveConfirmModal, { type SaveConfirmPayload } from '../components/PriceModelSaveConfirmModal';
 import PriceModelSuccessModal from '../components/PriceModelSuccessModal';
 import api from '../config/api';
+import { toast } from '../context/ToastContext';
 import type { ProjectPriceModel } from '../utils/employeeTypes';
 
 interface ProjectInfo {
@@ -37,8 +36,6 @@ export default function PriceModelPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'Supply Price Rate' | 'Internal Trade rate'>('Supply Price Rate');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [savedMsg, setSavedMsg] = useState('');
   const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
   const [successPopup, setSuccessPopup] = useState<{
     isOpen: boolean;
@@ -58,8 +55,6 @@ export default function PriceModelPage() {
 
   const loadRates = async () => { 
     setLoading(true);
-    setError('');
-    setSavedMsg('');
     try {
       const res = await api.get('/employees/trade-rates');
       setProject(res.data?.project || null);
@@ -73,7 +68,7 @@ export default function PriceModelPage() {
       });
       setInternalRates(Array.isArray(res.data?.internalRates) ? res.data.internalRates : []);
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to load project price model');
+      toast.error(err.response?.data?.error || err.message || 'Failed to load project price model');
     } finally {
       setLoading(false);
     }
@@ -113,8 +108,6 @@ export default function PriceModelPage() {
 
   const handaleComformsave = async (payload : SaveConfirmPayload) =>{
     setSaving(true);
-    setError ('');
-    setSavedMsg('');
 
     try{
       const data = activeTab === 'Supply Price Rate' 
@@ -132,7 +125,7 @@ export default function PriceModelPage() {
       }
 
       setIsSaveConfirmOpen(false);
-      setSavedMsg(parts.join(' '));
+      toast.success(parts.join(' '), { title: 'Price Model Saved' });
       setSuccessPopup({
         isOpen: true,
         updatedEmployeesCount: updatedCount,
@@ -141,11 +134,10 @@ export default function PriceModelPage() {
         fromDate: payload.fromDate,
         toDate: payload.toDate,
       });
-      setTimeout(() => setSavedMsg(''), 6000);
 
     }catch(err:any){
       setIsSaveConfirmOpen(false);
-      setError(err.response?.data?.error || err.message ||  'Fail to save price modal')
+      toast.error(err.response?.data?.error || err.message || 'Failed to save price model');
     }finally {
       setSaving(false);
     }
@@ -160,7 +152,6 @@ export default function PriceModelPage() {
   const handleChange = (field: keyof ProjectPriceModel, raw: string) => {
     const val = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
     setRates((prev) => ({ ...prev, [field]: val }));
-    setSavedMsg('');
   };
 
   const handleInternalRateChange = (tradeGroupId: string, nextRate: number) => {
@@ -169,13 +160,10 @@ export default function PriceModelPage() {
         item.tradeGroupId === tradeGroupId ? { ...item, dailyRate: nextRate } : item
       )
     );
-    setSavedMsg('');
   };
 
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setError('');
-    setSavedMsg('');
     setIsSaveConfirmOpen(true);
   };
 
@@ -247,20 +235,6 @@ export default function PriceModelPage() {
       </div>
 
       
-      {/* Alerts */}
-      {error && (
-        <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 px-4 py-2.5 rounded-lg">
-          <AlertCircle size={15} />
-          <span>{error}</span>
-        </div>
-      )}
-      {savedMsg && (
-        <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-lg">
-          <CheckCircle2 size={15} />
-          <span>{savedMsg}</span>
-        </div>
-      )}
-
       {loading ? (
         <div className="bg-white border border-slate-200 rounded-xl py-16 flex items-center justify-center gap-2 text-sm text-slate-500">
           <Loader2 size={18} className="animate-spin text-blue-600" />

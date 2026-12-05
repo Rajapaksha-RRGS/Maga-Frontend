@@ -15,6 +15,7 @@ import {
   Award,
 } from 'lucide-react';
 import { getApiBaseUrl } from '../config/api';
+import { toast } from '../context/ToastContext';
 
 interface TransferData {
   id: string;
@@ -124,11 +125,13 @@ export default function TransferReviewPage() {
         throw new Error(data.error || 'Failed to approve transfer.');
       }
 
-      setSuccessMessage(
-        `Personnel ${transfer?.corporateEmployee?.fullName || ''} has been successfully released and mobilized effective ${effectiveReleaseDate}. Auto-transfer complete.`
-      );
+      const successText = `Personnel ${transfer?.corporateEmployee?.fullName || ''} has been successfully released and mobilized effective ${effectiveReleaseDate}. Auto-transfer complete.`;
+      setSuccessMessage(successText);
+      toast.success(successText, { title: 'Transfer Approved' });
     } catch (err: any) {
-      setActionError(err.message || 'Error executing transfer.');
+      const msg = err.message || 'Error executing transfer.';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -156,8 +159,11 @@ export default function TransferReviewPage() {
 
       setProcessedMessage('Transfer request has been successfully declined.');
       setIsProcessed(true);
+      toast.info('Transfer request declined.', { title: 'Transfer Declined' });
     } catch (err: any) {
-      setActionError(err.message || 'Error declining transfer.');
+      const msg = err.message || 'Error declining transfer.';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
