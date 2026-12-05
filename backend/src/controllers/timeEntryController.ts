@@ -76,10 +76,7 @@ function buildScopeEmployeeFilter(scope: 'labor' | 'operators') {
   }
   return {
     isOperator: false,
-    OR: [
-      { corporateEmployeeId: null },
-      { corporateEmployee: { isOperator: false } },
-    ],
+    corporateEmployee: { isOperator: false },
   };
 }
 
@@ -1372,6 +1369,12 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
         ? await prisma.mF_OP_TimeEntry.findMany({
             where: timeEntryScopeWhere,
             include: {
+              employee: {
+                select: {
+                  isOperator: true,
+                  corporateEmployee: { select: { isOperator: true } },
+                },
+              },
               activitySplits: {
                 include: { activityCode: true },
               },
@@ -1385,6 +1388,9 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
 
       const splitOps: Promise<any>[] = [];
       for (const te of sheetEntries) {
+        const isOp = Boolean(te.employee?.isOperator || te.employee?.corporateEmployee?.isOperator);
+        if (isOp) continue;
+
         const effShift = Number(te.shiftHours || 0);
         if (effShift <= 0) continue;
 
@@ -3403,8 +3409,9 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       await prisma.mF_OP_TimeEntry.deleteMany({
         where: {
           dailySheetId: dailySheet.id,
-          status: { not: 'approved' },
+          status: 'draft',
           employeeId: { notIn: activeEmployeeIds },
+          employee: buildScopeEmployeeFilter('operators'),
         },
       });
       await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
@@ -3654,21 +3661,14 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         };
 
         let saveOpPromise: Promise<{ parentId: string; splits: typeof validSplits }>;
-        if (primaryExistingTe) {
-          if (primaryExistingTe.appliedDailyRate !== null) {
-            delete teData.appliedDailyRate;
-            delete teData.appliedBusinessPartnerId;
-          }
-          saveOpPromise = prisma.mF_OP_TimeEntry.update({
-            where: { id: primaryExistingTe.id },
-            data: teData,
-            select: { id: true },
-          }).then((res) => ({ parentId: res.id, splits: validSplits }));
-        } else {
-          saveOpPromise = prisma.mF_OP_TimeEntry.create({
-            data: teData,
-            select: { id: true },
-          }).then((res) => ({ parentId: res.id, splits: validSplits })).catch(async (err: any) => {
+        const createOrFindOpEntry = async () => {
+          try {
+            const created = await prisma.mF_OP_TimeEntry.create({
+              data: teData,
+              select: { id: true },
+            });
+            return { parentId: created.id, splits: validSplits };
+          } catch (err: any) {
             if (err?.code === 'P2002') {
               const existing = await prisma.mF_OP_TimeEntry.findUnique({
                 where: {
@@ -3683,7 +3683,29 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
               return { parentId: existing!.id, splits: validSplits };
             }
             throw err;
-          });
+          }
+        };
+
+        if (primaryExistingTe) {
+          if (primaryExistingTe.appliedDailyRate !== null) {
+            delete teData.appliedDailyRate;
+            delete teData.appliedBusinessPartnerId;
+          }
+          saveOpPromise = prisma.mF_OP_TimeEntry.update({
+            where: { id: primaryExistingTe.id },
+            data: teData,
+            select: { id: true },
+          })
+            .then((res) => ({ parentId: res.id, splits: validSplits }))
+            .catch(async (err: any) => {
+              // Concurrent sync/delete may remove the draft row before update executes
+              if (err?.code === 'P2025') {
+                return createOrFindOpEntry();
+              }
+              throw err;
+            });
+        } else {
+          saveOpPromise = createOrFindOpEntry();
         }
         opTimeEntryOps.push(saveOpPromise);
       }
@@ -4136,6 +4158,7 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
           dailySheetId: dailySheet.id,
           status: 'draft',
           employeeId: { notIn: activeEmployeeIds },
+          employee: buildScopeEmployeeFilter('labor'),
         },
       });
 
@@ -4378,6 +4401,52 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
 
       const finalHours = totalSavedSplitHours > 0 ? totalSavedSplitHours : totalActivityHours;
 
+      const createOrFindLaborEntry = async () => {
+        try {
+          const created = await prisma.mF_OP_TimeEntry.create({
+            data: {
+              projectId,
+              dailySheetId: dailySheet?.id || null,
+              employeeId,
+              recordedById: effectiveSupId || null,
+              date: targetDate,
+              equipmentId: validEquipmentId,
+              effectiveDayTypeId,
+              inTime: finalInTime,
+              outTime: finalOutTime,
+              hours: finalHours,
+              shiftHours: shiftHoursVal,
+              overtimeHours,
+              breakHours,
+              isLunchDeducted,
+              isDinnerDeducted,
+              additionalHours: addHoursVal,
+              appliedDailyRate: snapRate,
+              appliedBusinessPartnerId: snapBpId,
+              remarks: combinedRemarks,
+              status: 'draft',
+            },
+            select: { id: true },
+          });
+          return { parentId: created.id, splits: workerSplits };
+        } catch (err: any) {
+          if (err?.code === 'P2002') {
+            const existing = await prisma.mF_OP_TimeEntry.findUnique({
+              where: {
+                projectId_employeeId_date: {
+                  projectId,
+                  employeeId,
+                  date: targetDate,
+                },
+              },
+              select: { id: true },
+            });
+            return { parentId: existing!.id, splits: workerSplits };
+          }
+          throw err;
+        }
+      };
+
       if (primary) {
         if (primary.status !== 'submitted' && primary.status !== 'approved') {
           timeEntryOps.push(
@@ -4404,59 +4473,21 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
                 } : {}),
               },
               select: { id: true },
-            }).then((res) => ({ parentId: res.id, splits: workerSplits }))
+            })
+              .then((res) => ({ parentId: res.id, splits: workerSplits }))
+              .catch(async (err: any) => {
+                // Concurrent sync/delete may remove the draft row before update executes
+                if (err?.code === 'P2025') {
+                  return createOrFindLaborEntry();
+                }
+                throw err;
+              })
           );
         } else {
           timeEntryOps.push(Promise.resolve({ parentId: primary.id, splits: workerSplits }));
         }
       } else {
-        timeEntryOps.push(
-          (async () => {
-            try {
-              const created = await prisma.mF_OP_TimeEntry.create({
-                data: {
-                  projectId,
-                  dailySheetId: dailySheet?.id || null,
-                  employeeId,
-                  recordedById: effectiveSupId || null,
-                  date: targetDate,
-                  equipmentId: validEquipmentId,
-                  effectiveDayTypeId,
-                  inTime: finalInTime,
-                  outTime: finalOutTime,
-                  hours: finalHours,
-                  shiftHours: shiftHoursVal,
-                  overtimeHours,
-                  breakHours,
-                  isLunchDeducted,
-                  isDinnerDeducted,
-                  additionalHours: addHoursVal,
-                  appliedDailyRate: snapRate,
-                  appliedBusinessPartnerId: snapBpId,
-                  remarks: combinedRemarks,
-                  status: 'draft',
-                },
-                select: { id: true },
-              });
-              return { parentId: created.id, splits: workerSplits };
-            } catch (err: any) {
-              if (err?.code === 'P2002') {
-                const existing = await prisma.mF_OP_TimeEntry.findUnique({
-                  where: {
-                    projectId_employeeId_date: {
-                      projectId,
-                      employeeId,
-                      date: targetDate,
-                    },
-                  },
-                  select: { id: true },
-                });
-                return { parentId: existing!.id, splits: workerSplits };
-              }
-              throw err;
-            }
-          })()
-        );
+        timeEntryOps.push(createOrFindLaborEntry());
       }
     }
 

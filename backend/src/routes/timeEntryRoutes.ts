@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import {
   getAssignedEmployees,
   checkInEmployee,
@@ -19,9 +19,35 @@ import {
   saveBulkLaborTimeEntries,
 } from '../controllers/timeEntryController';
 import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
+import multer from 'multer';
+import { parseTimesheetPhoto } from '../controllers/photoScanController';
 
 const router = Router();
 router.use(requireAuth);
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPG, PNG, and WebP images are supported.'));
+    }
+  },
+});
+
+const handlePhotoUpload = (req: Request, res: Response, next: NextFunction) => {
+  photoUpload.single('image')(req, res, (err: any) => {
+    if (err) {
+      res.status(400).json({ error: err?.message || 'Image upload failed.' });
+      return;
+    }
+    next();
+  });
+};
 
 // Routes
 router.get('/assigned', getAssignedEmployees);
@@ -47,6 +73,9 @@ router.post('/operators/bulk', saveBulkOperatorEntries);
 
 // Equipment log routes
 router.post('/equipment/bulk', saveBulkEquipmentLogs);
+
+// Photo scan route (Gemini Vision auto-fill)
+router.post('/parse-photo', handlePhotoUpload, parseTimesheetPhoto);
 
 export default router;
 

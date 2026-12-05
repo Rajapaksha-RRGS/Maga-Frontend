@@ -1036,8 +1036,9 @@ export const supervisorStorage = {
         if (eq.activitySplits && eq.activitySplits.length > 0) {
           for (const s of eq.activitySplits) {
             const code = String(s.activityCode || '').trim();
-            const key = code.toUpperCase() || `__empty_${consolidatedSplitsMap.size}`;
             const util = round5(s.utilization || 0);
+            if (!code && util <= 0) continue;
+            const key = code.toUpperCase() || `__empty_${consolidatedSplitsMap.size}`;
             const existing = consolidatedSplitsMap.get(key);
             if (existing) {
               existing.utilization = round5(existing.utilization + util);
@@ -1154,14 +1155,20 @@ export const supervisorStorage = {
     submittedAt?: string;
   }> {
     try {
+      let syncOk = true;
       if (scope === 'labor') {
-        await this.syncLaborersToBackend(supervisorId, date, laborers);
+        syncOk = await this.syncLaborersToBackend(supervisorId, date, laborers);
       } else if (scope === 'operators') {
-        await this.syncOperatorsToBackend(supervisorId, date, operators);
+        syncOk = await this.syncOperatorsToBackend(supervisorId, date, operators);
       } else if (scope === 'equipment') {
-        await this.syncEquipmentToBackend(supervisorId, date, equipment);
+        syncOk = await this.syncEquipmentToBackend(supervisorId, date, equipment);
       } else {
-        await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
+        const resSync = await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
+        syncOk = resSync.success;
+      }
+
+      if (!syncOk) {
+        throw new Error('Failed to sync entries before submitting. Please check for conflicts or errors.');
       }
 
       const res = await apiFetch(`${API_URL}/time-entries/submit`, {

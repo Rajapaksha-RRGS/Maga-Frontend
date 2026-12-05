@@ -225,7 +225,17 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         shiftHours: nextAbsent ? 0 : l.shiftHours,
         otHours: nextAbsent ? 0 : l.otHours,
         breakHours: nextAbsent ? 0 : l.breakHours,
-        activities: nextAbsent ? [] : l.activities,
+        activities: nextAbsent
+          ? []
+          : l.activities.length > 0
+          ? l.activities
+          : [
+              {
+                id: `split-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                activityCode: '',
+                hours: 0,
+              },
+            ],
         status: (nextAbsent ? 'draft' : l.inTime && l.outTime ? 'done' : 'pending') as
           | 'draft'
           | 'pending'
@@ -370,7 +380,10 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
 
   const requestRemoveWorker = (worker: LaborerEntry) => {
     const hasData = Boolean(
-      worker.inTime || worker.outTime || (worker.activities && worker.activities.length > 0)
+      worker.inTime ||
+        worker.outTime ||
+        (worker.activities &&
+          worker.activities.some((a) => Boolean(a.activityCode || a.hours > 0)))
     );
     if (hasData) {
       setPendingDeleteWorker(worker);
@@ -602,7 +615,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                         <>
                           {/* In Time */}
                           <td className="px-1.5 py-1.5 text-center">
-                            <div className="flex flex-col items-center gap-1">
+                            <div className="flex flex-col items-center gap-0.5">
                               <TimeInput24
                                 disabled={isDayLocked}
                                 value={worker.inTime || ''}
@@ -617,7 +630,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => updateWorkerTime(worker.id, '07:00', '17:00')}
-                                    className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] font-bold border border-blue-200 cursor-pointer"
+                                    className="px-1 py-0 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] leading-4 font-bold border border-blue-200 cursor-pointer"
                                     title="Quick fill 07:00 - 17:00"
                                   >
                                     07–17
@@ -625,7 +638,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => updateWorkerTime(worker.id, '08:00', '17:00')}
-                                    className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] font-bold border border-slate-200 cursor-pointer"
+                                    className="px-1 py-0 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] leading-4 font-bold border border-slate-200 cursor-pointer"
                                     title="Quick fill 08:00 - 17:00"
                                   >
                                     08–17

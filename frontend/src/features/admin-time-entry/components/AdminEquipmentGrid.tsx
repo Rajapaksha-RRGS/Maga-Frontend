@@ -332,7 +332,8 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
     const hasData = Boolean(
       getPrimaryValue(eq, unit) > 0 ||
         (eq.fuelIssuedLiters && eq.fuelIssuedLiters > 0) ||
-        (eq.activitySplits && eq.activitySplits.length > 0)
+        (eq.activitySplits &&
+          eq.activitySplits.some((s) => Boolean(s.activityCode || Number(s.utilization) > 0)))
     );
     if (hasData) setPendingDeleteEq(eq);
     else onRemoveEquipment(eq.id);

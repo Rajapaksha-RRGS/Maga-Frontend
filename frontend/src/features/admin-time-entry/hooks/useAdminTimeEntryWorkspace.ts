@@ -20,6 +20,7 @@ import {
 import {
   supervisorStorage,
   DayLockedError,
+  normalizeRatingUnit,
   type ActivityCodeItem,
   type LaborerEntry,
   type OperatorEntry,
@@ -67,6 +68,50 @@ const DEFAULT_DAY_STATUS: SupervisorDayStatus = {
   approvedAt: null,
   remarks: null,
 };
+
+function withDefaultLaborActivity(laborers: LaborerEntry[]): LaborerEntry[] {
+  return laborers.map((l) => {
+    if (l.isAbsent || (l.activities && l.activities.length > 0)) return l;
+    return {
+      ...l,
+      activities: [
+        {
+          id: `split-init-${l.id}-${Date.now()}`,
+          activityCode: '',
+          hours: 0,
+        },
+      ],
+    };
+  });
+}
+
+function withDefaultEquipmentActivity(equipment: EquipmentLogEntry[]): EquipmentLogEntry[] {
+  return equipment.map((eq) => {
+    if (eq.activitySplits && eq.activitySplits.length > 0) return eq;
+    const unit = normalizeRatingUnit(eq.primaryUnit || eq.activeUnit);
+    const utilization =
+      unit === 'Days' || unit === 'mth'
+        ? Number(eq.daysValue) || 0
+        : unit === 'Hrs'
+        ? Number(eq.hoursValue ?? eq.netHours ?? eq.workingHours) || 0
+        : unit === 'EX.hrs'
+        ? Number(eq.extraHoursValue) || 0
+        : unit === 'm2'
+        ? Number(eq.areaValue) || 0
+        : Number(eq.totalMileage) || 0;
+    return {
+      ...eq,
+      activitySplits: [
+        {
+          id: `eq-split-init-${eq.id}-${Date.now()}`,
+          activityCode: '',
+          unit,
+          utilization,
+        },
+      ],
+    };
+  });
+}
 
 export function useAdminTimeEntryWorkspace() {
   const { user } = useAuth();
@@ -372,10 +417,24 @@ export function useAdminTimeEntryWorkspace() {
 
         if (seq !== loadSeqRef.current) return;
 
-        setDayStatus(freshStatus.isFallback ? DEFAULT_DAY_STATUS : freshStatus);
-        setLaborers(freshLabor);
+        const nextStatus = freshStatus.isFallback ? DEFAULT_DAY_STATUS : freshStatus;
+        const dayLocked =
+          nextStatus.isLocked ||
+          nextStatus.status === 'submitted' ||
+          nextStatus.status === 'approved';
+        const laborLocked =
+          dayLocked ||
+          nextStatus.laborStatus === 'submitted' ||
+          nextStatus.laborStatus === 'approved';
+        const equipLocked =
+          dayLocked ||
+          nextStatus.equipmentStatus === 'submitted' ||
+          nextStatus.equipmentStatus === 'approved';
+
+        setDayStatus(nextStatus);
+        setLaborers(laborLocked ? freshLabor : withDefaultLaborActivity(freshLabor));
         setOperators(freshOps);
-        setEquipment(freshEquip);
+        setEquipment(equipLocked ? freshEquip : withDefaultEquipmentActivity(freshEquip));
         setSaveState('idle');
 
         // Determine most recent working day prior to `date` for 1-click Load Roster Only
@@ -671,7 +730,7 @@ export function useAdminTimeEntryWorkspace() {
           selectedSupervisorId,
           toAdd.map((l) => l.id)
         );
-        updateLaborers((prev) => [...prev, ...toAdd]);
+        updateLaborers((prev) => [...prev, ...withDefaultLaborActivity(toAdd)]);
         toast.success(`Added ${toAdd.length} laborer(s) to sheet.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add laborers to supervisor sheet.'));
@@ -737,7 +796,7 @@ export function useAdminTimeEntryWorkspace() {
           selectedSupervisorId,
           [newEntry.id]
         );
-        updateEquipment((prev) => [newEntry, ...prev]);
+        updateEquipment((prev) => [...withDefaultEquipmentActivity([newEntry]), ...prev]);
         toast.success(`Added ${newEntry.code} to equipment log.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add equipment to supervisor sheet.'));

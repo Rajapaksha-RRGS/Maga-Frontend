@@ -401,7 +401,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
 
                       {/* In Time */}
                       <td className="px-1.5 py-1.5 text-center">
-                        <div className="flex flex-col items-center gap-1">
+                        <div className="flex flex-col items-center gap-0.5">
                           <TimeInput24
                             disabled={isDayLocked}
                             value={op.inTime || ''}
@@ -423,14 +423,16 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               <button
                                 type="button"
                                 onClick={() => updateOperatorTime(op.id, '07:00', '17:00')}
-                                className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] font-bold border border-blue-200 cursor-pointer"
+                                className="px-1 py-0 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[9px] leading-4 font-bold border border-blue-200 cursor-pointer"
+                                title="Quick fill 07:00 - 17:00"
                               >
                                 07–17
                               </button>
                               <button
                                 type="button"
                                 onClick={() => updateOperatorTime(op.id, '08:00', '17:00')}
-                                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] font-bold border border-slate-200 cursor-pointer"
+                                className="px-1 py-0 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] leading-4 font-bold border border-slate-200 cursor-pointer"
+                                title="Quick fill 08:00 - 17:00"
                               >
                                 08–17
                               </button>
