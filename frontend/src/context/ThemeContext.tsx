@@ -35,14 +35,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
 
     const root = document.documentElement;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (theme === 'dark') {
       root.classList.add('dark');
       root.setAttribute('data-theme', 'dark');
       root.style.colorScheme = 'dark';
+      metaTheme?.setAttribute('content', '#121215');
     } else {
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
       root.style.colorScheme = 'light';
+      metaTheme?.setAttribute('content', '#FFFFFF');
     }
   }, [theme]);
 

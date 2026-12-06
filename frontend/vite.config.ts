@@ -21,6 +21,9 @@ export default defineConfig({
   server: {
     host: true, // Listen on all local IPs (including 192.168.10.243)
     port: 5173,
+    watch: {
+      ignored: ['**/android/**', '**/dist/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

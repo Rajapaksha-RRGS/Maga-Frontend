@@ -4,6 +4,7 @@ import { AlertCircle, Clock } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import magaLogo from '../../../assets/maga-logo-47321F1221-seeklogo.com.png';
 import ThemeToggle from '../../../components/ThemeToggle';
+import InstallAppButton from '../../../components/InstallAppButton';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -167,6 +168,8 @@ export default function LoginPage() {
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+
+        <InstallAppButton variant="login" />
 
         {/* Dev hint — remove before production */}
         <div className="mt-6 pt-4 border-t border-slate-100 dark:border-obsidian-700">

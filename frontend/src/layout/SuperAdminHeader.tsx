@@ -36,6 +36,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications, type NotificationItem } from '../context/NotificationContext';
 import AiAssistantDrawer from '../features/ai/components/AiAssistantDrawer';
 import ThemeToggle from '../components/ThemeToggle';
+import InstallAppButton from '../components/InstallAppButton';
 
 interface Props {
   onOpenMobileNav: () => void;
@@ -187,6 +188,9 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
 
         {/* Light / Dark Theme Toggle */}
         <ThemeToggle />
+
+        {/* Install Desktop App (visible only when browser allows install) */}
+        <InstallAppButton variant="header" />
 
         {/* Mäga AI Assistant Trigger */}
         <button

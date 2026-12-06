@@ -4,6 +4,9 @@ import './index.css';
 import App from './App.tsx';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
+import { registerPwaServiceWorker } from './hooks/usePwaInstall';
+
+registerPwaServiceWorker();
 ///import {QueryClient ,QueryClientProvider } from '@tanstack/react-query';
 
 // const queryClient = new QueryClient({
