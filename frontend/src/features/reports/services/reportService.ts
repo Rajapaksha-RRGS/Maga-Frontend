@@ -74,9 +74,10 @@ export type ReportType =
   | 'equipment-running-chart' 
   | 'equipment-summary' 
   | 'equipment-erp-upload'
-  | 'operator-erp-upload';
+  | 'operator-erp-upload'
+  | 'manpower-sheet';
 
-export type ReportCategory = 'labor' | 'operator' | 'equipment';
+export type ReportCategory = 'labor' | 'operator' | 'equipment' | 'manpower';
 
 export interface ReportFilters {
   dateFrom?: string;
@@ -560,9 +561,10 @@ import {
   exportEquipmentErpToExcel,
   exportEquipmentSummaryToExcel,
   exportTimeCardToExcel,
+  exportManpowerSheetToExcel,
 } from './excelExport';
 
-export { exportTimeCardToExcel };
+export { exportTimeCardToExcel, exportManpowerSheetToExcel };
 
 /**
  * Trigger Excel file download.
@@ -963,6 +965,90 @@ export async function getSubcontractorDeductionReport(
     grandTotalDeduction: 0,
     groups: [],
   };
+}
+
+export interface ManpowerSupervisorOption {
+  id: string;
+  fullName: string;
+  username: string;
+}
+
+export interface ManpowerColumn {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  isOperator: boolean;
+  inTime: string;
+  outTime: string;
+  normalHours: number;
+  otHours: number;
+  totalDistributedHours: number;
+}
+
+export interface ManpowerRow {
+  key: string;
+  rowType: 'activity' | 'equipment';
+  code: string;
+  description: string;
+  unit: string;
+  hoursByEmployee: Record<string, number>;
+  rowTotalHours: number;
+}
+
+export interface ManpowerSupervisorSheet {
+  supervisorId: string;
+  supervisorName: string;
+  columns: ManpowerColumn[];
+  rows: ManpowerRow[];
+  totals: {
+    workerCount: number;
+    laborCount: number;
+    operatorCount: number;
+    totalNormalHours: number;
+    totalOtHours: number;
+    grandTotalHours: number;
+  };
+}
+
+export interface ManpowerSheetResponse {
+  meta: {
+    companyName: string;
+    address: string;
+    tel: string;
+    fax: string;
+    email: string;
+    projectName: string;
+    projectCode: string;
+    date: string;
+    displayDate: string;
+    monthName: string;
+    supervisorId: string | null;
+    supervisorName: string;
+  };
+  supervisors: ManpowerSupervisorOption[];
+  sheets: ManpowerSupervisorSheet[];
+}
+
+export async function getManpowerSheetReport(params: {
+  date: string;
+  supervisorId?: string;
+  employeeQuery?: string;
+  status?: string;
+}): Promise<ManpowerSheetResponse> {
+  const p = new URLSearchParams();
+  const currentTenant = getCurrentTenantId();
+  if (currentTenant) p.set('tenantId', currentTenant);
+  if (params.date) p.set('date', params.date);
+  if (params.supervisorId) p.set('supervisorId', params.supervisorId);
+  if (params.employeeQuery) p.set('employeeQuery', params.employeeQuery);
+  if (params.status) p.set('status', params.status);
+
+  const r = await apiFetch(`${API_URL}/reports/manpower-sheet?${p.toString()}`);
+  if (!r.ok) {
+    const errBody = await r.json().catch(() => ({}));
+    throw new Error(errBody?.error || 'Failed to load manpower distribution sheet');
+  }
+  return await r.json();
 }
 
 export {

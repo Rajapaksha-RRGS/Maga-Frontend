@@ -319,7 +319,7 @@ export function OperatorEntryView({
       );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
-        ? [{ ...o.equipmentSplits[0], hours: shift || 8.0 }]
+        ? [{ ...o.equipmentSplits[0], hours: shift }]
         : (o.equipmentSplits ? [...o.equipmentSplits] : []);
 
       return {
@@ -344,10 +344,22 @@ export function OperatorEntryView({
   const handleApplyBatchOut = () => {
     if (selectedOperatorIds.length === 0) return;
 
+    const selectedOps = operators.filter((o) => selectedOperatorIds.includes(o.id));
+    const checkedInIds = new Set(
+      selectedOps
+        .filter((o) => Boolean(o.inTime && o.inTime.trim()))
+        .map((o) => o.id)
+    );
+    if (checkedInIds.size === 0) {
+      toast.warning('Please mark Check-In time first for selected operators before marking Out time.');
+      return;
+    }
+
+    const skippedCount = selectedOps.length - checkedInIds.size;
     const addVal = parseFloat(batchAdditionalHours) || 0;
     const updated = operators.map((o) => {
-      if (!selectedOperatorIds.includes(o.id)) return o;
-      const inTime = o.inTime || '07:00';
+      if (!checkedInIds.has(o.id)) return o;
+      const inTime = o.inTime!;
       const outTime = batchOutTime;
       const workerAdd = addVal > 0 ? addVal : (o.additionalHours || 0);
       const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
@@ -360,7 +372,7 @@ export function OperatorEntryView({
       );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
-        ? [{ ...o.equipmentSplits[0], hours: shift || 8.0 }]
+        ? [{ ...o.equipmentSplits[0], hours: shift }]
         : (o.equipmentSplits ? [...o.equipmentSplits] : []);
 
       return {
@@ -381,6 +393,9 @@ export function OperatorEntryView({
     });
 
     onSaveOperators(updated);
+    if (skippedCount > 0) {
+      toast.warning(`Skipped ${skippedCount} operator(s) without a Check-In time.`);
+    }
     setSelectedOperatorIds([]);
   };
 
@@ -402,7 +417,7 @@ export function OperatorEntryView({
       );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
-        ? [{ ...o.equipmentSplits[0], hours: shift || 8.0 }]
+        ? [{ ...o.equipmentSplits[0], hours: shift }]
         : (o.equipmentSplits ? [...o.equipmentSplits] : []);
 
       return {
@@ -506,7 +521,7 @@ export function OperatorEntryView({
   const handleAddEquipmentSplit = (operatorId: string) => {
     const updated = operators.map((o) => {
       if (o.id !== operatorId) return o;
-      const targetShift = Number(o.shiftHours) || 8.0;
+      const targetShift = Number(o.shiftHours) || 0;
       const currentSplits = o.equipmentSplits || [];
       
       const defaultEq = allEquipmentOptions.find((eq) => !currentSplits.some((s) => s.equipmentId === eq.id)) || allEquipmentOptions[0];
@@ -587,7 +602,7 @@ export function OperatorEntryView({
   const handleRemoveEquipmentSplit = (operatorId: string, splitId: string) => {
     const updated = operators.map((o) => {
       if (o.id !== operatorId) return o;
-      const targetShift = Number(o.shiftHours) || 8.0;
+      const targetShift = Number(o.shiftHours) || 0;
       let splits = (o.equipmentSplits || []).filter((s) => s.id !== splitId);
 
       // If only 1 equipment remains, assign full shift hours

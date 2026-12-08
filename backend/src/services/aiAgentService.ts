@@ -59,11 +59,37 @@ export interface AiDashboardProgressStep {
   status: 'active' | 'done' | 'error';
 }
 
+export interface AiTokenUsage {
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
 export interface AiDashboardResult {
-  report: AiDashboardReport;
+  mode: 'chat' | 'report';
+  chatReply?: string;
+  report?: AiDashboardReport;
   toolsUsed: string[];
   model: string;
   steps?: AiDashboardProgressStep[];
+  tokenUsage?: AiTokenUsage;
+}
+
+const MAX_DASHBOARD_HISTORY_ITEMS = 6;
+const MAX_DASHBOARD_HISTORY_CHARS = 800;
+
+function addTokenUsage(
+  acc: AiTokenUsage,
+  meta?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  }
+) {
+  if (!meta) return;
+  acc.promptTokens += meta.promptTokenCount ?? 0;
+  acc.outputTokens += meta.candidatesTokenCount ?? 0;
+  acc.totalTokens += meta.totalTokenCount ?? 0;
 }
 
 const TOOL_ACTION_LABELS: Record<string, string> = {
@@ -449,7 +475,8 @@ function normalizeDashboardReport(raw: unknown, fallbackPrompt: string): AiDashb
 export async function generateAiDashboardReport(
   prompt: string,
   context: AiAgentContext,
-  onProgress?: (step: AiDashboardProgressStep) => void
+  onProgress?: (step: AiDashboardProgressStep) => void,
+  history: ChatHistoryMessage[] = []
 ): Promise<AiDashboardResult> {
   const { configured, model } = getGeminiConfigStatus();
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -463,6 +490,7 @@ export async function generateAiDashboardReport(
   const ai = new GoogleGenAI({ apiKey });
   const tools = getToolsForRole(context.role);
   const baseSystem = buildSystemInstruction(context);
+  const tokenUsage: AiTokenUsage = { promptTokens: 0, outputTokens: 0, totalTokens: 0 };
   const recordedSteps: AiDashboardProgressStep[] = [];
   const emitStep = (step: AiDashboardProgressStep) => {
     const idx = recordedSteps.findIndex((s) => s.id === step.id);
@@ -477,13 +505,29 @@ export async function generateAiDashboardReport(
   const gatheringInstruction = [
     baseSystem,
     '',
-    'DASHBOARD DATA GATHERING PHASE:',
-    '- The user wants an interactive visual BI report dashboard for their prompt.',
-    '- Call all relevant read-only database tools right now to collect complete numbers, trends, breakdowns, and top rows.',
-    '- Once you have gathered all needed tool results, reply briefly confirming the gathered facts.',
+    'HYBRID ANALYTICS & CHAT PHASE:',
+    '- First, call any relevant read-only database tools needed to answer the user request (unless it is a general ERP question or already answered in the compact conversation history).',
+    '- Once you have gathered enough facts, decide the best response mode:',
+    '  1. VISUAL REPORT MODE: If the user asks for a report, dashboard, chart, KPI summary, trend/comparison breakdown, or exportable operational table, reply ONLY with the exact marker `[[GENERATE_DASHBOARD]]`.',
+    '  2. DIRECT CHAT MODE: If the user asks a conversational question, "why"/diagnostic explanation, rule/calculation question, or short follow-up that does NOT need charts or an exportable report dashboard, reply directly in concise, executive-ready Markdown (do NOT include `[[GENERATE_DASHBOARD]]`).',
   ].join('\n');
 
+  const sanitizedHistory: Content[] = history
+    .filter(
+      (h) =>
+        h &&
+        (h.role === 'user' || h.role === 'model') &&
+        typeof h.text === 'string' &&
+        h.text.trim()
+    )
+    .slice(-MAX_DASHBOARD_HISTORY_ITEMS)
+    .map((h) => ({
+      role: h.role,
+      parts: [{ text: h.text.trim().slice(0, MAX_DASHBOARD_HISTORY_CHARS) }],
+    }));
+
   const contents: Content[] = [
+    ...sanitizedHistory,
     {
       role: 'user',
       parts: [{ text: prompt.trim() }],
@@ -491,30 +535,34 @@ export async function generateAiDashboardReport(
   ];
 
   const toolsUsed = new Set<string>();
+  let phase1FinalText = '';
 
   emitStep({
     id: 'plan',
-    label: 'Planning database queries',
+    label: 'Understanding request',
     detail: context.projectName || (context.role === 'super_admin' ? 'All Projects' : undefined),
     status: 'active',
   });
 
-  // Phase 1: Multi-turn database tool calling
+  // Phase 1: Multi-turn database tool calling (or direct chat answer)
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await ai.models.generateContent({
       model,
       contents,
       config: {
         systemInstruction: gatheringInstruction,
-        temperature: 0.1,
+        temperature: 0.15,
+        maxOutputTokens: 2048,
         tools: [{ functionDeclarations: tools }],
       },
     });
 
+    addTokenUsage(tokenUsage, response.usageMetadata);
+
     if (round === 0) {
       emitStep({
         id: 'plan',
-        label: 'Planned database queries',
+        label: 'Planned lookup',
         detail: context.projectName || (context.role === 'super_admin' ? 'All Projects' : undefined),
         status: 'done',
       });
@@ -527,6 +575,7 @@ export async function generateAiDashboardReport(
     }
 
     if (!functionCalls || functionCalls.length === 0) {
+      phase1FinalText = response.text?.trim() || '';
       break;
     }
 
@@ -578,10 +627,31 @@ export async function generateAiDashboardReport(
     });
   }
 
+  const wantsDashboard =
+    !phase1FinalText || phase1FinalText.includes('[[GENERATE_DASHBOARD]]');
+
+  // Fast Path: Conversational / Diagnostic / Narrative reply (no Phase 2 JSON overhead)
+  if (!wantsDashboard) {
+    emitStep({
+      id: 'reply',
+      label: 'Prepared response',
+      status: 'done',
+    });
+
+    return {
+      mode: 'chat',
+      chatReply: phase1FinalText,
+      toolsUsed: Array.from(toolsUsed),
+      model,
+      steps: recordedSteps,
+      tokenUsage,
+    };
+  }
+
   // Phase 2: Synthesize strict JSON dashboard specification from verified tool outputs
   emitStep({
     id: 'synthesize',
-    label: 'Analyzing results & building charts',
+    label: 'Analyzing results & building report',
     status: 'active',
   });
 
@@ -593,6 +663,7 @@ export async function generateAiDashboardReport(
     '- Use ONLY numbers and entities observed in the tool outputs. Never invent numbers.',
     '- Write title, executiveSummary, insights, and followUpPrompts in the same language as the user prompt (English, Sinhala, or Singlish).',
     '- Choose the best chart types (bar for comparisons, line/area for dates/trends, pie for share/distribution). Keep chart labels concise so they display cleanly.',
+    '- Only include charts when numeric comparisons or trends genuinely benefit from visualization. For pure operational lists, exception audits, or non-chart breakdowns, use tables (and optional kpis) with charts: [].',
     '- Keep all descriptive text minimal and concise: executiveSummary 1-2 short sentences, short 1-line insights, and omit or keep KPI/chart/table subtitles to a few words.',
     '- Ensure every point.values array has the exact same length as chart.series.',
     '- If no records match the prompt, return empty charts/tables and clearly explain why in executiveSummary.',
@@ -613,10 +684,13 @@ export async function generateAiDashboardReport(
     config: {
       systemInstruction: synthesisInstruction,
       temperature: 0.15,
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json',
       responseSchema: DASHBOARD_RESPONSE_SCHEMA,
     },
   });
+
+  addTokenUsage(tokenUsage, synthesisResponse.usageMetadata);
 
   const jsonText = synthesisResponse.text?.trim() || '{}';
   let parsed: unknown;
@@ -637,14 +711,16 @@ export async function generateAiDashboardReport(
 
   emitStep({
     id: 'synthesize',
-    label: 'Generated KPIs, charts & tables',
+    label: 'Generated report',
     status: 'done',
   });
 
   return {
+    mode: 'report',
     report: normalizeDashboardReport(parsed, prompt.trim()),
     toolsUsed: Array.from(toolsUsed),
     model,
     steps: recordedSteps,
+    tokenUsage,
   };
 }

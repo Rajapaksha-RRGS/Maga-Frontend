@@ -16,6 +16,7 @@ import {
   Loader2,
   ChevronRight,
   Sparkles,
+  Images,
 } from 'lucide-react';
 import { useAdminTimeEntryWorkspace } from '../features/admin-time-entry/hooks/useAdminTimeEntryWorkspace';
 import { SupervisorCommandBar } from '../features/admin-time-entry/components/SupervisorCommandBar';
@@ -28,6 +29,7 @@ import { SiteLaborPoolModal } from '../features/supervisor/components/SiteLaborP
 import { SiteOperatorPoolModal } from '../features/supervisor/components/SiteOperatorPoolModal';
 import { SiteEquipmentPoolModal } from '../features/supervisor/components/SiteEquipmentPoolModal';
 import { TimesheetPhotoImportModal } from '../features/admin-time-entry/components/TimesheetPhotoImportModal';
+import { resolveSheetDisplayStatus } from '../features/assignments/services/assignmentService';
 type ResourceTab = 'labor' | 'operators' | 'equipment';
 
 export function AdminTimeEntryPage() {
@@ -123,6 +125,13 @@ export function AdminTimeEntryPage() {
         onSelectSupervisor={ws.setSelectedSupervisorId}
         sheetStatuses={ws.sheetStatuses}
         dayStatus={ws.dayStatus}
+        activeTabStatus={
+          activeTab === 'labor'
+            ? ws.laborStatus
+            : activeTab === 'operators'
+            ? ws.operatorStatus
+            : ws.equipmentStatus
+        }
         saveState={ws.saveState}
         lastSavedTime={ws.lastSavedTime}
         onRefresh={ws.refreshCurrent}
@@ -180,12 +189,14 @@ export function AdminTimeEntryPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {ws.supervisors.map((sup) => {
-                const st = ws.sheetStatuses[sup.id]?.status;
+                const st = resolveSheetDisplayStatus(ws.sheetStatuses[sup.id]);
                 const statusBadge =
                   st === 'approved'
                     ? { label: 'Approved', cls: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30' }
                     : st === 'submitted'
                     ? { label: 'Submitted', cls: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30' }
+                    : st === 'partial'
+                    ? { label: 'Partial Submit', cls: 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/30' }
                     : st === 'draft'
                     ? { label: 'Draft In Progress', cls: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30' }
                     : { label: 'Not Started', cls: 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700' };
@@ -295,7 +306,7 @@ export function AdminTimeEntryPage() {
               onClick={()=>{setIsPhotoImportOpen(true)}}
               className='inline-flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-xs font-bold disabled:opacity-40 cursor-pointer ml-auto'
               >
-                <Sparkles size={14}/>
+                <Images size={24}/>
                 <span>Import Photo</span>
               </button>
                

@@ -94,11 +94,16 @@ export async function getDayTypeRulesAndId(projectId: string, date: Date) {
 
   let dayType = calDay?.dayType;
   if (!dayType) {
+    await ensureSeedDayTypes();
     const dayOfWeek = date.getUTCDay(); // 0 = Sun, 6 = Sat
     const defaultCode = dayOfWeek === 0 ? 'SUNDAY' : dayOfWeek === 6 ? 'SATURDAY' : 'NORMAL';
     dayType = (await prisma.mF_G_DayType.findFirst({
       where: { code: defaultCode },
     })) || undefined;
+  }
+
+  if (!dayType?.id) {
+    throw new Error('Day types are not configured in MF_G_DAY_TYPE.');
   }
 
   const code = (dayType?.code || 'NORMAL').toUpperCase();
@@ -143,10 +148,12 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
       employee: {
         select: {
           businessPartnerId: true,
+          businessPartner: { select: { name: true, type: true } },
           tradeGroup: { select: { employeeType: true } },
           corporateEmployee: {
             select: {
               corporateBusinessPartnerId: true,
+              corporateBusinessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
             },
           },

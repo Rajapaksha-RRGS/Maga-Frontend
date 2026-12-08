@@ -44,19 +44,49 @@ export function normalizeSkillLevel(raw?: string | null): SkillLevel {
 
 
 
+export function isExternalBusinessPartner(
+  bp?: { name?: string | null; type?: string | null } | null
+): boolean {
+  if (!bp) return false;
+  const typeVal = String(bp.type ?? '').trim().toLowerCase();
+  if (typeVal === 'internal' || typeVal === 'direct') return false;
+  if (typeVal === 'subcontractor' || typeVal === 'external' || typeVal === 'supply') return true;
+  const nameVal = String(bp.name ?? '').trim().toLowerCase();
+  if (!nameVal) return false;
+  if (
+    nameVal.includes('direct') ||
+    nameVal.includes('maga') ||
+    nameVal.includes('mäga') ||
+    nameVal === 'internal' ||
+    nameVal === 'none' ||
+    nameVal === '-'
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isEmployeeExternal(emp: any): boolean {
   if (!emp) return false;
-  if (emp.businessPartnerId || emp.corporateEmployee?.corporateBusinessPartnerId) {
-    return true;
-  }
-  if (emp.businessPartner?.name && !String(emp.businessPartner.name).toLowerCase().includes('direct')) {
-    return true;
-  }
   const effectiveType =
     emp.tradeGroup?.employeeType ??
     emp.corporateEmployee?.tradeGroup?.employeeType ??
     emp.employeeType ??
     emp.corporateEmployee?.employeeType;
+
+  if (emp.businessPartner) {
+    if (isExternalBusinessPartner(emp.businessPartner)) return true;
+  } else if (emp.businessPartnerId && String(effectiveType ?? '').toUpperCase() !== 'INTERNAL') {
+    return true;
+  }
+
+  const corpBp = emp.corporateEmployee?.corporateBusinessPartner;
+  if (corpBp) {
+    if (isExternalBusinessPartner(corpBp)) return true;
+  } else if (emp.corporateEmployee?.corporateBusinessPartnerId && String(effectiveType ?? '').toUpperCase() !== 'INTERNAL') {
+    return true;
+  }
+
   return isExternalEmployeeType(effectiveType);
 }
 

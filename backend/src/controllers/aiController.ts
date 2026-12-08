@@ -48,7 +48,7 @@ async function buildAiContext(req: Request): Promise<AiAgentContext | null> {
       select: { projectCode: true, projectName: true },
     });
     if (project) {
-      projectName = `${project.projectCode} - ${project.projectName}`;
+      projectName =  project.projectName;
     }
   }
 
@@ -158,7 +158,7 @@ export const generateAiDashboard = async (req: Request, res: Response): Promise<
       return;
     }
 
-    const { prompt } = req.body || {};
+    const { prompt, history } = req.body || {};
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
       res.status(400).json({ error: 'Report prompt is required.' });
       return;
@@ -169,12 +169,26 @@ export const generateAiDashboard = async (req: Request, res: Response): Promise<
       return;
     }
 
-    const result = await generateAiDashboardReport(prompt, context);
+    const safeHistory: ChatHistoryMessage[] = Array.isArray(history)
+      ? history
+          .filter(
+            (item): item is ChatHistoryMessage =>
+              Boolean(item) &&
+              (item.role === 'user' || item.role === 'model') &&
+              typeof item.text === 'string'
+          )
+          .slice(-6)
+      : [];
+
+    const result = await generateAiDashboardReport(prompt, context, undefined, safeHistory);
     res.json({
+      mode: result.mode,
+      chatReply: result.chatReply,
       report: result.report,
       toolsUsed: result.toolsUsed,
       model: result.model,
       steps: result.steps || [],
+      tokenUsage: result.tokenUsage,
       scope: context.projectId ? 'project' : 'global',
       projectName: context.projectName || 'Head Office (All Projects)',
       generatedAt: new Date().toISOString(),
@@ -222,7 +236,7 @@ export const generateAiDashboardStream = async (req: Request, res: Response): Pr
       return;
     }
 
-    const { prompt } = req.body || {};
+    const { prompt, history } = req.body || {};
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
       res.status(400).json({ error: 'Report prompt is required.' });
       return;
@@ -232,6 +246,17 @@ export const generateAiDashboardStream = async (req: Request, res: Response): Pr
       res.status(400).json({ error: 'Prompt is too long (maximum 2000 characters).' });
       return;
     }
+
+    const safeHistory: ChatHistoryMessage[] = Array.isArray(history)
+      ? history
+          .filter(
+            (item): item is ChatHistoryMessage =>
+              Boolean(item) &&
+              (item.role === 'user' || item.role === 'model') &&
+              typeof item.text === 'string'
+          )
+          .slice(-6)
+      : [];
 
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -245,16 +270,20 @@ export const generateAiDashboardStream = async (req: Request, res: Response): Pr
       context,
       (step: AiDashboardProgressStep) => {
         writeEvent({ type: 'step', step });
-      }
+      },
+      safeHistory
     );
 
     writeEvent({
       type: 'result',
       data: {
+        mode: result.mode,
+        chatReply: result.chatReply,
         report: result.report,
         toolsUsed: result.toolsUsed,
         model: result.model,
         steps: result.steps || [],
+        tokenUsage: result.tokenUsage,
         scope: context.projectId ? 'project' : 'global',
         projectName: context.projectName || 'Head Office (All Projects)',
         generatedAt: new Date().toISOString(),

@@ -24,6 +24,8 @@ import {
   Square,
   LayoutGrid,
   X,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -32,20 +34,32 @@ import {
   type AiDashboardReport,
   type AiDashboardResponse,
   type AiStatusResponse,
+  type AiTokenUsage,
 } from '../features/ai/services/aiService';
 import AiChartCard from '../features/ai/components/AiChartCard';
 import AiReportTableCard from '../features/ai/components/AiReportTableCard';
+import MarkdownMessage from '../features/ai/components/MarkdownMessage';
 import { exportAiReportToExcel } from '../features/ai/components/AiReportExcelExport';
 
-interface SavedDashboardEntry {
+interface DashboardTurn {
   id: string;
   prompt: string;
-  generatedAt: string;
+  createdAt: string;
   durationSec?: number;
+  mode: 'chat' | 'report';
+  chatReply?: string;
+  report?: AiDashboardReport;
   toolsUsed: string[];
   steps?: AiDashboardProgressStep[];
+  tokenUsage?: AiTokenUsage;
+}
+
+interface SavedDashboardSession {
+  id: string;
+  title: string;
+  updatedAt: string;
   projectName?: string;
-  report: AiDashboardReport;
+  turns: DashboardTurn[];
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -145,6 +159,84 @@ function mergeStep(
   return [...prev, incoming];
 }
 
+function loadSessionsFromStorage(storageKey: string): SavedDashboardSession[] {
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item): SavedDashboardSession | null => {
+        if (!item || typeof item !== 'object') return null;
+        if (Array.isArray(item.turns)) {
+          return item as SavedDashboardSession;
+        }
+        // Migrate legacy single-report entry cleanly
+        if (item.report && item.id && item.prompt) {
+          return {
+            id: String(item.id),
+            title: String(item.report.title || item.prompt.slice(0, 48)),
+            updatedAt: String(item.generatedAt || new Date().toISOString()),
+            projectName: item.projectName,
+            turns: [
+              {
+                id: `${item.id}_t0`,
+                prompt: String(item.prompt),
+                createdAt: String(item.generatedAt || new Date().toISOString()),
+                durationSec: item.durationSec,
+                mode: 'report',
+                report: item.report,
+                toolsUsed: Array.isArray(item.toolsUsed) ? item.toolsUsed : [],
+                steps: Array.isArray(item.steps) ? item.steps : undefined,
+              },
+            ],
+          };
+        }
+        return null;
+      })
+      .filter((s): s is SavedDashboardSession => Boolean(s));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Builds a token-safe compact history (max 3 recent turns = 6 messages, <= 800 chars each).
+ * Never sends raw chart points or full 50-row tables back to the model.
+ */
+function buildCompactHistory(
+  turns: DashboardTurn[]
+): Array<{ role: 'user' | 'model'; text: string }> {
+  const recent = turns.slice(-3);
+  const messages: Array<{ role: 'user' | 'model'; text: string }> = [];
+
+  for (const t of recent) {
+    messages.push({ role: 'user', text: t.prompt.slice(0, 600) });
+
+    if (t.mode === 'chat' && t.chatReply) {
+      messages.push({ role: 'model', text: t.chatReply.slice(0, 800) });
+    } else if (t.report) {
+      const kpiText = t.report.kpis
+        .slice(0, 4)
+        .map((k) => `${k.label}: ${k.value}`)
+        .join(', ');
+      const tableNames = t.report.tables.map((tbl) => tbl.title).join(', ');
+      const summary = [
+        `Report: ${t.report.title}.`,
+        t.report.executiveSummary,
+        kpiText ? `KPIs: ${kpiText}.` : '',
+        tableNames ? `Tables: ${tableNames}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 800);
+      messages.push({ role: 'model', text: summary });
+    }
+  }
+
+  return messages;
+}
+
 export default function AiDashboardPage() {
   const location = useLocation();
   const { user, tenantName } = useAuth();
@@ -156,22 +248,12 @@ export default function AiDashboardPage() {
     [user?.id, user?.tenantId, theme]
   );
 
-  const [history, setHistory] = useState<SavedDashboardEntry[]>(() => {
-    try {
-      const saved = sessionStorage.getItem(storageKey);
-      return saved ? (JSON.parse(saved) as SavedDashboardEntry[]) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(storageKey);
-      const parsed = saved ? (JSON.parse(saved) as SavedDashboardEntry[]) : [];
-      return parsed[0]?.id ?? null;
-    } catch {
-      return null;
-    }
+  const [sessions, setSessions] = useState<SavedDashboardSession[]>(() =>
+    loadSessionsFromStorage(storageKey)
+  );
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    const loaded = loadSessionsFromStorage(storageKey);
+    return loaded[0]?.id ?? null;
   });
 
   const [prompt, setPrompt] = useState('');
@@ -179,39 +261,35 @@ export default function AiDashboardPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [liveSteps, setLiveSteps] = useState<AiDashboardProgressStep[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [stepsExpanded, setStepsExpanded] = useState(false);
+  const [liveStepsExpanded, setLiveStepsExpanded] = useState(true);
+  const [expandedStepTurns, setExpandedStepTurns] = useState<Record<string, boolean>>({});
+  const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [status, setStatus] = useState<AiStatusResponse | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportingTurnId, setExportingTurnId] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const threadEndRef = useRef<HTMLDivElement>(null);
   const templatesMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(storageKey);
-      const parsed = saved ? (JSON.parse(saved) as SavedDashboardEntry[]) : [];
-      setHistory(parsed);
-      setActiveId(parsed[0]?.id ?? null);
-    } catch {
-      setHistory([]);
-      setActiveId(null);
-    }
+    const loaded = loadSessionsFromStorage(storageKey);
+    setSessions(loaded);
+    setActiveSessionId(loaded[0]?.id ?? null);
   }, [storageKey]);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(history.slice(0, 12)));
+      sessionStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, 12)));
     } catch {
       // Ignore storage quota issues
     }
-  }, [history, storageKey]);
+  }, [sessions, storageKey]);
 
   useEffect(() => {
     let mounted = true;
@@ -232,7 +310,6 @@ export default function AiDashboardPage() {
     };
   }, [user?.tenantId, theme]);
 
-  // Live elapsed timer while generating
   useEffect(() => {
     if (!isGenerating) return;
     const startedAt = Date.now();
@@ -243,7 +320,6 @@ export default function AiDashboardPage() {
     return () => window.clearInterval(id);
   }, [isGenerating]);
 
-  // Auto-resize bottom textarea smoothly (Gemini style)
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -251,7 +327,6 @@ export default function AiDashboardPage() {
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [prompt]);
 
-  // Close templates popover on outside click
   useEffect(() => {
     if (!templatesOpen) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -263,10 +338,26 @@ export default function AiDashboardPage() {
     return () => document.removeEventListener('mousedown', onPointerDown);
   }, [templatesOpen]);
 
-  const activeEntry = useMemo(
-    () => history.find((item) => item.id === activeId) ?? null,
-    [history, activeId]
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? null,
+    [sessions, activeSessionId]
   );
+
+  const latestReportTurn = useMemo(() => {
+    if (!activeSession) return null;
+    for (let i = activeSession.turns.length - 1; i >= 0; i -= 1) {
+      if (activeSession.turns[i].mode === 'report' && activeSession.turns[i].report) {
+        return activeSession.turns[i];
+      }
+    }
+    return null;
+  }, [activeSession]);
+
+  useEffect(() => {
+    if (isGenerating || activeSession?.turns.length) {
+      threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [isGenerating, activeSession?.turns.length]);
 
   const templates = isSA ? SUPER_ADMIN_TEMPLATES : ADMIN_TEMPLATES;
   const scopeLabel =
@@ -275,11 +366,10 @@ export default function AiDashboardPage() {
 
   const handleNewReport = () => {
     if (isGenerating) return;
-    setActiveId(null);
+    setActiveSessionId(null);
     setPendingPrompt(null);
     setErrorMsg(null);
     setLiveSteps([]);
-    setStepsExpanded(false);
     setSidebarOpen(false);
     textareaRef.current?.focus();
   };
@@ -288,7 +378,7 @@ export default function AiDashboardPage() {
     abortRef.current?.abort();
   };
 
-  const handleGenerate = async (overridePrompt?: string) => {
+  const handleGenerate = async (overridePrompt?: string, forceNewSession = false) => {
     const cleanPrompt = (overridePrompt ?? prompt).trim();
     if (!cleanPrompt || isGenerating) return;
     if (status && !status.configured) return;
@@ -297,6 +387,9 @@ export default function AiDashboardPage() {
     abortRef.current = controller;
     const startedAt = Date.now();
 
+    const targetSession = forceNewSession ? null : activeSession;
+    const compactHistory = targetSession ? buildCompactHistory(targetSession.turns) : [];
+
     setErrorMsg(null);
     setTemplatesOpen(false);
     setSidebarOpen(false);
@@ -304,16 +397,14 @@ export default function AiDashboardPage() {
     setLiveSteps([
       {
         id: 'connect',
-        label: 'Starting report analysis',
+        label: 'Starting request',
         detail: scopeLabel,
         status: 'active',
       },
     ]);
-    setStepsExpanded(true);
+    setLiveStepsExpanded(true);
     setIsGenerating(true);
     if (!overridePrompt) setPrompt('');
-
-    scrollAreaRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
 
     try {
       const res: AiDashboardResponse = await aiService.generateDashboardStream(
@@ -328,31 +419,63 @@ export default function AiDashboardPage() {
             return mergeStep(cleaned, step);
           });
         },
-        controller.signal
+        controller.signal,
+        compactHistory
       );
 
       const durationSec = Number(((Date.now() - startedAt) / 1000).toFixed(1));
-      const finalSteps = res.steps && res.steps.length > 0 ? res.steps : undefined;
-
-      const newEntry: SavedDashboardEntry = {
-        id: `rep_${Date.now()}`,
+      const newTurn: DashboardTurn = {
+        id: `turn_${Date.now()}`,
         prompt: cleanPrompt,
-        generatedAt: res.generatedAt || new Date().toISOString(),
+        createdAt: res.generatedAt || new Date().toISOString(),
         durationSec,
-        toolsUsed: res.toolsUsed || [],
-        steps: finalSteps,
-        projectName: res.projectName,
+        mode: res.mode || (res.report ? 'report' : 'chat'),
+        chatReply: res.chatReply,
         report: res.report,
+        toolsUsed: res.toolsUsed || [],
+        steps: res.steps && res.steps.length > 0 ? res.steps : undefined,
+        tokenUsage: res.tokenUsage,
       };
-      setHistory((prev) => [newEntry, ...prev].slice(0, 12));
-      setActiveId(newEntry.id);
+
+      const titleCandidate =
+        res.report?.title || cleanPrompt.slice(0, 46) + (cleanPrompt.length > 46 ? '…' : '');
+
+      if (targetSession) {
+        setSessions((prev) => {
+          const updated = prev.map((s) =>
+            s.id === targetSession.id
+              ? {
+                  ...s,
+                  title:
+                    s.turns.length === 0 || (res.report?.title && s.turns.every((t) => t.mode === 'chat'))
+                      ? titleCandidate
+                      : s.title,
+                  updatedAt: newTurn.createdAt,
+                  turns: [...s.turns, newTurn],
+                }
+              : s
+          );
+          const target = updated.find((s) => s.id === targetSession.id);
+          return target ? [target, ...updated.filter((s) => s.id !== targetSession.id)] : updated;
+        });
+      } else {
+        const newSession: SavedDashboardSession = {
+          id: `sess_${Date.now()}`,
+          title: titleCandidate,
+          updatedAt: newTurn.createdAt,
+          projectName: res.projectName,
+          turns: [newTurn],
+        };
+        setSessions((prev) => [newSession, ...prev].slice(0, 12));
+        setActiveSessionId(newSession.id);
+      }
+
       setPendingPrompt(null);
-      setStepsExpanded(false);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        setErrorMsg('Report generation stopped.');
+        setErrorMsg('Stopped.');
       } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Unable to generate AI dashboard report.');
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to process AI request.');
       }
     } finally {
       abortRef.current = null;
@@ -360,23 +483,33 @@ export default function AiDashboardPage() {
     }
   };
 
-  const handleDeleteHistoryItem = (id: string) => {
-    setHistory((prev) => {
+  const handleDeleteSession = (id: string) => {
+    setSessions((prev) => {
       const next = prev.filter((item) => item.id !== id);
-      if (activeId === id) {
-        setActiveId(next[0]?.id ?? null);
+      if (activeSessionId === id) {
+        setActiveSessionId(next[0]?.id ?? null);
       }
       return next;
     });
   };
 
-  const handleExportExcel = async () => {
-    if (!activeEntry || exporting) return;
-    setExporting(true);
+  const handleExportExcel = async (turn: DashboardTurn) => {
+    if (!turn.report || exportingTurnId) return;
+    setExportingTurnId(turn.id);
     try {
-      await exportAiReportToExcel(activeEntry.report, scopeLabel);
+      await exportAiReportToExcel(turn.report, scopeLabel);
     } finally {
-      setExporting(false);
+      setExportingTurnId(null);
+    }
+  };
+
+  const handleCopyText = async (turnId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTurnId(turnId);
+      setTimeout(() => setCopiedTurnId((curr) => (curr === turnId ? null : curr)), 1800);
+    } catch {
+      // Ignore clipboard errors
     }
   };
 
@@ -392,9 +525,6 @@ export default function AiDashboardPage() {
     [liveSteps]
   );
 
-  const displayPrompt = isGenerating ? pendingPrompt : activeEntry?.prompt || pendingPrompt;
-  const displaySteps = isGenerating ? liveSteps : activeEntry?.steps || liveSteps;
-
   const sendBtnClass = isSA
     ? 'bg-gradient-to-r from-[#1A0A2E] to-[#311457] dark:from-[#C9A84C] dark:to-[#b08d32] hover:opacity-95 text-white dark:text-[#130820]'
     : 'bg-emerald-600 dark:bg-blue-600 hover:bg-emerald-700 dark:hover:bg-blue-500 text-white';
@@ -405,7 +535,6 @@ export default function AiDashboardPage() {
 
   const sidebarContent = (
     <div className="flex flex-col h-full min-h-0 bg-slate-50/90 dark:bg-obsidian-900 border-r border-slate-200 dark:border-obsidian-700">
-      {/* Top Row: New Report + Close on mobile */}
       <div className="p-3 flex items-center justify-between gap-2">
         <button
           type="button"
@@ -427,7 +556,6 @@ export default function AiDashboardPage() {
         </button>
       </div>
 
-      {/* Scrollable Templates + History */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-4 space-y-5">
         <div>
           <p className="px-2 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
@@ -439,7 +567,7 @@ export default function AiDashboardPage() {
                 key={tpl.label}
                 type="button"
                 disabled={isGenerating || Boolean(status && !status.configured)}
-                onClick={() => handleGenerate(tpl.prompt)}
+                onClick={() => handleGenerate(tpl.prompt, true)}
                 className="w-full min-h-[38px] text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-obsidian-800 border border-transparent hover:border-slate-200 dark:hover:border-obsidian-700 transition-all truncate disabled:opacity-50"
               >
                 {tpl.label}
@@ -448,7 +576,7 @@ export default function AiDashboardPage() {
           </div>
         </div>
 
-        {history.length > 0 && (
+        {sessions.length > 0 && (
           <div>
             <div className="px-2 flex items-center justify-between mb-1.5">
               <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -458,8 +586,8 @@ export default function AiDashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setHistory([]);
-                  setActiveId(null);
+                  setSessions([]);
+                  setActiveSessionId(null);
                   setPendingPrompt(null);
                 }}
                 className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
@@ -469,8 +597,8 @@ export default function AiDashboardPage() {
             </div>
 
             <div className="space-y-1">
-              {history.map((item) => {
-                const isActive = activeEntry?.id === item.id && !isGenerating;
+              {sessions.map((item) => {
+                const isActive = activeSession?.id === item.id;
                 return (
                   <div
                     key={item.id}
@@ -487,28 +615,28 @@ export default function AiDashboardPage() {
                       type="button"
                       onClick={() => {
                         if (isGenerating) return;
-                        setActiveId(item.id);
+                        setActiveSessionId(item.id);
                         setPendingPrompt(null);
                         setErrorMsg(null);
-                        setStepsExpanded(false);
                         setSidebarOpen(false);
                       }}
                       className="flex-1 min-w-0 text-left focus:outline-none"
                     >
-                      <p className="text-xs font-medium truncate">{item.report.title}</p>
+                      <p className="text-xs font-medium truncate">{item.title}</p>
                       <p className="text-[10px] text-slate-500 dark:text-zinc-500 mt-0.5 flex items-center gap-1">
                         <Clock size={9} />
-                        {new Date(item.generatedAt).toLocaleTimeString([], {
+                        {new Date(item.updatedAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
+                        {item.turns.length > 1 ? ` · ${item.turns.length} turns` : ''}
                       </p>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => handleDeleteHistoryItem(item.id)}
-                      aria-label={`Remove ${item.report.title}`}
+                      onClick={() => handleDeleteSession(item.id)}
+                      aria-label={`Remove ${item.title}`}
                       className="opacity-70 lg:opacity-0 lg:group-hover:opacity-100 p-1 rounded-lg text-slate-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 transition-all flex-shrink-0"
                     >
                       <Trash2 size={13} />
@@ -523,9 +651,10 @@ export default function AiDashboardPage() {
     </div>
   );
 
+  const hasContent = Boolean(activeSession?.turns.length || isGenerating || errorMsg);
+
   return (
     <div className="flex-1 h-full min-h-0 flex bg-slate-50 dark:bg-obsidian-950 overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
-      {/* Desktop Collapsible Sidebar */}
       {!desktopSidebarCollapsed && (
         <aside
           className="hidden lg:block w-[272px] flex-shrink-0 h-full min-h-0 print:hidden"
@@ -535,7 +664,6 @@ export default function AiDashboardPage() {
         </aside>
       )}
 
-      {/* Mobile Slide-Over Sidebar */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div
@@ -549,9 +677,8 @@ export default function AiDashboardPage() {
         </div>
       )}
 
-      {/* Main Gemini Workspace */}
       <div className="flex-1 min-w-0 h-full min-h-0 flex flex-col print:block print:h-auto">
-        {/* Minimal Sticky Top Header */}
+        {/* Sticky Top Bar */}
         <header className="h-14 px-3 sm:px-5 border-b border-slate-200/80 dark:border-obsidian-700/80 bg-white/85 dark:bg-obsidian-900/85 backdrop-blur-md flex items-center justify-between gap-3 flex-shrink-0 print:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -589,26 +716,19 @@ export default function AiDashboardPage() {
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {activeEntry && !isGenerating ? (
+            {latestReportTurn && !isGenerating ? (
               <>
                 <button
                   type="button"
-                  onClick={() => handleGenerate(activeEntry.prompt)}
+                  onClick={() => handleExportExcel(latestReportTurn)}
+                  disabled={exportingTurnId === latestReportTurn.id}
                   className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800 inline-flex items-center gap-1.5 transition-colors"
-                  title="Refresh report"
-                >
-                  <RefreshCw size={13} />
-                  <span className="hidden sm:inline">Refresh</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
-                  disabled={exporting}
-                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800 inline-flex items-center gap-1.5 transition-colors"
-                  title="Export Excel"
+                  title="Export latest report to Excel"
                 >
                   <Download size={13} />
-                  <span className="hidden sm:inline">{exporting ? 'Exporting...' : 'Excel'}</span>
+                  <span className="hidden sm:inline">
+                    {exportingTurnId === latestReportTurn.id ? 'Exporting...' : 'Excel'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -629,11 +749,7 @@ export default function AiDashboardPage() {
         </header>
 
         {/* Scrollable Content Stream */}
-        <main
-          ref={scrollAreaRef}
-          className="flex-1 min-h-0 overflow-y-auto print:overflow-visible"
-        >
-          {/* API Key Warning */}
+        <main className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
           {!statusLoading && status && !status.configured && (
             <div className="max-w-3xl mx-auto px-4 pt-4">
               <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
@@ -646,7 +762,7 @@ export default function AiDashboardPage() {
             </div>
           )}
 
-          {!isGenerating && !activeEntry && !errorMsg ? (
+          {!hasContent ? (
             /* ── Gemini-style Minimal Welcome State ── */
             <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-4 text-center">
               <div
@@ -664,335 +780,490 @@ export default function AiDashboardPage() {
               >
                 {firstName ? `Hello, ${firstName}` : 'Welcome to AI Reports'}
               </h2>
-              <p className="text-sm text-slate-600 dark:text-zinc-400 mt-2">
-                What report should we build today?
+              <span className={`text-s sm:text-m font-bold tracking-tight bg-gradient-to-r ${greetingGradient} bg-clip-text text-transparent`}>
+                  Ask Mäga AI about your ERP data
+              </span>
+              <p className="text-s text-slate-600 dark:text-zinc-400 mt-2">
+                Ask for a report, table, or insight below.
               </p>
             </div>
           ) : (
-            /* ── Gemini Conversation & Report Thread ── */
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-              {/* User Prompt Bubble (Right-aligned like Gemini) */}
-              {displayPrompt && (
-                <div className="flex justify-end print:hidden">
-                  <div className="max-w-[85%] sm:max-w-2xl rounded-2xl rounded-tr-sm px-4 py-2.5 bg-slate-200/80 dark:bg-obsidian-800 border border-slate-300/60 dark:border-obsidian-700 text-[13px] text-slate-900 dark:text-zinc-100 leading-relaxed">
-                    {displayPrompt}
+            /* ── Multi-Turn Gemini Thread ── */
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-7">
+              {activeSession?.turns.map((turn, turnIndex) => {
+                const isLatestTurn = turnIndex === activeSession.turns.length - 1;
+                const isStepsOpen = Boolean(expandedStepTurns[turn.id]);
+
+                return (
+                  <div key={turn.id} className="space-y-4">
+                    {/* User Prompt Bubble */}
+                    <div className="flex justify-end print:hidden">
+                      <div className="max-w-[85%] sm:max-w-2xl rounded-2xl rounded-tr-sm px-4 py-2.5 bg-slate-200/80 dark:bg-obsidian-800 border border-slate-300/60 dark:border-obsidian-700 text-[13px] text-slate-900 dark:text-zinc-100 leading-relaxed">
+                        {turn.prompt}
+                      </div>
+                    </div>
+
+                    {/* AI Response Turn */}
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={[
+                          'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 border print:hidden',
+                          isSA
+                            ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-[#E8CD7E]'
+                            : 'bg-emerald-50 dark:bg-blue-500/15 border-emerald-200 dark:border-blue-500/30 text-emerald-700 dark:text-blue-400',
+                        ].join(' ')}
+                      >
+                        <Sparkles size={15} />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-4">
+                        {/* Collapsible Transparency Activity Steps */}
+                        {turn.steps && turn.steps.length > 0 && (
+                          <div className="rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 overflow-hidden print:hidden">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedStepTurns((prev) => ({
+                                  ...prev,
+                                  [turn.id]: !prev[turn.id],
+                                }))
+                              }
+                              className="w-full px-4 py-2 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 dark:hover:bg-obsidian-850/80 transition-colors"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <CheckCircle2
+                                  size={14}
+                                  className="text-emerald-600 dark:text-emerald-400 flex-shrink-0"
+                                />
+                                <span className="text-xs font-medium text-slate-700 dark:text-zinc-200 truncate">
+                                  Completed in {turn.steps.length} steps
+                                </span>
+                                {turn.durationSec !== undefined && (
+                                  <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                                    · {turn.durationSec}s
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-slate-400 dark:text-zinc-500 flex-shrink-0">
+                                {isStepsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                              </span>
+                            </button>
+
+                            {isStepsOpen && (
+                              <div className="px-4 pb-3 pt-1.5 border-t border-slate-100 dark:border-obsidian-800 space-y-2">
+                                {turn.steps.map((step, idx) => {
+                                  const isLast = idx === turn.steps!.length - 1;
+                                  return (
+                                    <div key={step.id} className="flex items-start gap-2.5 relative">
+                                      {!isLast && (
+                                        <span
+                                          className="absolute left-[7px] top-4 bottom-[-10px] w-px bg-slate-200 dark:bg-obsidian-700"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span className="mt-0.5 flex-shrink-0 bg-white dark:bg-obsidian-900 relative z-10">
+                                        {step.status === 'error' ? (
+                                          <AlertTriangle size={14} className="text-red-500" />
+                                        ) : (
+                                          <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
+                                        )}
+                                      </span>
+                                      <div className="min-w-0 flex-1 flex items-center justify-between gap-2 flex-wrap">
+                                        <span className="text-xs text-slate-600 dark:text-zinc-300">
+                                          {step.label}
+                                        </span>
+                                        {step.detail && (
+                                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-400 truncate max-w-[260px]">
+                                            {step.detail}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+
+                                {turn.tokenUsage && turn.tokenUsage.totalTokens > 0 && (
+                                  <div className="pt-1.5 mt-1 border-t border-slate-100 dark:border-obsidian-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                                    <span>Token usage</span>
+                                    <span className="tabular-nums">
+                                      {turn.tokenUsage.promptTokens.toLocaleString()} in ·{' '}
+                                      {turn.tokenUsage.outputTokens.toLocaleString()} out (
+                                      {turn.tokenUsage.totalTokens.toLocaleString()} total)
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* CHAT / NARRATIVE RESPONSE MODE */}
+                        {turn.mode === 'chat' && turn.chatReply && (
+                          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-4 sm:p-5 space-y-3">
+                            <MarkdownMessage content={turn.chatReply} />
+
+                            <div className="pt-2 border-t border-slate-100 dark:border-obsidian-800 flex items-center justify-between gap-2 flex-wrap print:hidden">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {turn.toolsUsed.map((tool) => (
+                                  <span
+                                    key={tool}
+                                    className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-obsidian-700"
+                                  >
+                                    {TOOL_LABELS[tool] || tool}
+                                  </span>
+                                ))}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(turn.id, turn.chatReply || '')}
+                                className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 transition-colors"
+                              >
+                                {copiedTurnId === turn.id ? (
+                                  <>
+                                    <Check size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                    <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* STRUCTURED REPORT / TABLE / DASHBOARD MODE */}
+                        {turn.mode === 'report' && turn.report && (
+                          <div className="space-y-4">
+                            <section className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-4 sm:p-5 space-y-3">
+                              <div className="flex items-start justify-between gap-3 flex-wrap">
+                                <div className="min-w-0">
+                                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-50 leading-snug">
+                                    {turn.report.title}
+                                  </h2>
+                                  {turn.toolsUsed.length > 0 && (
+                                    <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                                      {turn.toolsUsed.map((tool) => (
+                                        <span
+                                          key={tool}
+                                          className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-obsidian-700"
+                                        >
+                                          {TOOL_LABELS[tool] || tool}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 flex-shrink-0 print:hidden">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGenerate(turn.prompt)}
+                                    disabled={isGenerating}
+                                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-[11px] font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                                    title="Re-run this report"
+                                  >
+                                    <RefreshCw size={12} />
+                                    <span>Refresh</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleExportExcel(turn)}
+                                    disabled={exportingTurnId === turn.id}
+                                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-[11px] font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-obsidian-800 inline-flex items-center gap-1 transition-colors"
+                                    title="Export Excel"
+                                  >
+                                    <Download size={12} />
+                                    <span>{exportingTurnId === turn.id ? '...' : 'Excel'}</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              {turn.report.executiveSummary && (
+                                <div className="flex items-start gap-2 text-[13px] text-slate-700 dark:text-zinc-200 leading-relaxed">
+                                  <Lightbulb
+                                    size={15}
+                                    className={`flex-shrink-0 mt-0.5 ${
+                                      isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
+                                    }`}
+                                  />
+                                  <p>{turn.report.executiveSummary}</p>
+                                </div>
+                              )}
+
+                              {turn.report.insights.length > 0 && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                                  {turn.report.insights.map((ins, idx) => {
+                                    const style =
+                                      ins.type === 'positive'
+                                        ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                                        : ins.type === 'warning'
+                                        ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-950 dark:text-amber-200'
+                                        : 'bg-blue-50/70 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30 text-blue-950 dark:text-blue-200';
+                                    const Icon =
+                                      ins.type === 'positive'
+                                        ? CheckCircle2
+                                        : ins.type === 'warning'
+                                        ? AlertTriangle
+                                        : Info;
+                                    const iconColor =
+                                      ins.type === 'positive'
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : ins.type === 'warning'
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : 'text-blue-600 dark:text-blue-400';
+                                    return (
+                                      <div
+                                        key={idx}
+                                        className={`p-2.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2 ${style}`}
+                                      >
+                                        <Icon size={14} className={`flex-shrink-0 mt-0.5 ${iconColor}`} />
+                                        <span>{ins.text}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </section>
+
+                            {turn.report.kpis.length > 0 && (
+                              <section
+                                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
+                                aria-label="Key Performance Indicators"
+                              >
+                                {turn.report.kpis.map((kpi, idx) => {
+                                  const tone = KPI_TONE_STYLES[kpi.tone] || KPI_TONE_STYLES.slate;
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className={`relative overflow-hidden bg-white dark:bg-obsidian-900 rounded-2xl border ${tone.border} shadow-sm p-4`}
+                                    >
+                                      <div className={`absolute top-0 inset-x-0 h-1 ${tone.bar}`} />
+                                      <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">
+                                        {kpi.label}
+                                      </p>
+                                      <p className="text-2xl font-bold text-slate-900 dark:text-zinc-50 tabular-nums mt-1.5 leading-tight">
+                                        {kpi.value}
+                                      </p>
+                                      {kpi.subtitle && (
+                                        <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-snug">
+                                          {kpi.subtitle}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </section>
+                            )}
+
+                            {turn.report.charts.length > 0 && (
+                              <div
+                                className={[
+                                  'grid gap-4',
+                                  turn.report.charts.length === 1
+                                    ? 'grid-cols-1'
+                                    : 'grid-cols-1 xl:grid-cols-2',
+                                ].join(' ')}
+                              >
+                                {turn.report.charts.map((chart, idx) => (
+                                  <AiChartCard key={`${turn.id}-chart-${idx}`} chart={chart} theme={theme} />
+                                ))}
+                              </div>
+                            )}
+
+                            {turn.report.tables.length > 0 && (
+                              <div className="space-y-4">
+                                {turn.report.tables.map((tbl, idx) => (
+                                  <AiReportTableCard key={`${turn.id}-tbl-${idx}`} table={tbl} />
+                                ))}
+                              </div>
+                            )}
+
+                            {isLatestTurn && !isGenerating && turn.report.followUpPrompts.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1 print:hidden">
+                                <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 mr-1">
+                                  Follow-up:
+                                </span>
+                                {turn.report.followUpPrompts.map((fp) => (
+                                  <button
+                                    key={fp}
+                                    type="button"
+                                    onClick={() => handleGenerate(fp)}
+                                    className="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 transition-colors"
+                                  >
+                                    <Sparkles
+                                      size={11}
+                                      className={isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'}
+                                    />
+                                    <span>{fp}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Pending / Streaming Current Turn */}
+              {(isGenerating || errorMsg) && pendingPrompt && (
+                <div className="space-y-4">
+                  <div className="flex justify-end print:hidden">
+                    <div className="max-w-[85%] sm:max-w-2xl rounded-2xl rounded-tr-sm px-4 py-2.5 bg-slate-200/80 dark:bg-obsidian-800 border border-slate-300/60 dark:border-obsidian-700 text-[13px] text-slate-900 dark:text-zinc-100 leading-relaxed">
+                      {pendingPrompt}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={[
+                        'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 border print:hidden',
+                        isSA
+                          ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-[#E8CD7E]'
+                          : 'bg-emerald-50 dark:bg-blue-500/15 border-emerald-200 dark:border-blue-500/30 text-emerald-700 dark:text-blue-400',
+                      ].join(' ')}
+                    >
+                      <Sparkles size={15} className={isGenerating ? 'animate-pulse' : ''} />
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-4">
+                      {liveSteps.length > 0 && (
+                        <div
+                          className="rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 overflow-hidden print:hidden"
+                          aria-live="polite"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setLiveStepsExpanded((prev) => !prev)}
+                            className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 dark:hover:bg-obsidian-850/80 transition-colors"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {isGenerating ? (
+                                <Loader2
+                                  size={15}
+                                  className={`animate-spin flex-shrink-0 ${
+                                    isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
+                                  }`}
+                                />
+                              ) : (
+                                <AlertTriangle size={15} className="text-amber-500 flex-shrink-0" />
+                              )}
+                              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                                {isGenerating
+                                  ? activeStep?.label || 'Working...'
+                                  : 'Activity log'}
+                              </span>
+                              {isGenerating && (
+                                <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums flex-shrink-0">
+                                  {elapsedSec.toFixed(1)}s
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-slate-400 dark:text-zinc-500 flex-shrink-0">
+                              {liveStepsExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                            </span>
+                          </button>
+
+                          {liveStepsExpanded && (
+                            <div className="px-4 pb-3 pt-1 border-t border-slate-100 dark:border-obsidian-800 space-y-2">
+                              {liveSteps.map((step, idx) => {
+                                const isLast = idx === liveSteps.length - 1;
+                                return (
+                                  <div key={step.id} className="flex items-start gap-2.5 relative">
+                                    {!isLast && (
+                                      <span
+                                        className="absolute left-[7px] top-4 bottom-[-10px] w-px bg-slate-200 dark:bg-obsidian-700"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <span className="mt-0.5 flex-shrink-0 bg-white dark:bg-obsidian-900 relative z-10">
+                                      {step.status === 'active' ? (
+                                        <Loader2
+                                          size={14}
+                                          className={`animate-spin ${
+                                            isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
+                                          }`}
+                                        />
+                                      ) : step.status === 'error' ? (
+                                        <AlertTriangle size={14} className="text-red-500" />
+                                      ) : (
+                                        <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
+                                      )}
+                                    </span>
+                                    <div className="min-w-0 flex-1 flex items-center justify-between gap-2 flex-wrap">
+                                      <span
+                                        className={[
+                                          'text-xs',
+                                          step.status === 'active'
+                                            ? 'font-semibold text-slate-900 dark:text-zinc-50'
+                                            : step.status === 'error'
+                                            ? 'text-red-700 dark:text-red-300'
+                                            : 'text-slate-600 dark:text-zinc-300',
+                                        ].join(' ')}
+                                      >
+                                        {step.label}
+                                      </span>
+                                      {step.detail && (
+                                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-400 truncate max-w-[260px]">
+                                          {step.detail}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {errorMsg && !isGenerating && (
+                        <div
+                          role="alert"
+                          className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-2.5 text-red-900 dark:text-red-200">
+                            <AlertTriangle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                            <p className="text-xs leading-relaxed">{errorMsg}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleGenerate(pendingPrompt)}
+                            className="px-3 py-1.5 rounded-lg bg-white dark:bg-obsidian-850 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-500/20 flex-shrink-0"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      )}
+
+                      {isGenerating && (
+                        <div className="space-y-3" aria-busy="true">
+                          <div className="h-24 rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-4 animate-pulse space-y-2.5">
+                            <div className="h-2.5 w-32 bg-slate-200 dark:bg-obsidian-800 rounded" />
+                            <div className="h-3 w-3/4 bg-slate-100 dark:bg-obsidian-850 rounded" />
+                            <div className="h-3 w-1/2 bg-slate-100 dark:bg-obsidian-850 rounded" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* AI Turn Block */}
-              <div className="flex items-start gap-3">
-                <div
-                  className={[
-                    'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 border print:hidden',
-                    isSA
-                      ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-[#E8CD7E]'
-                      : 'bg-emerald-50 dark:bg-blue-500/15 border-emerald-200 dark:border-blue-500/30 text-emerald-700 dark:text-blue-400',
-                  ].join(' ')}
-                >
-                  <Sparkles size={15} className={isGenerating ? 'animate-pulse' : ''} />
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-4">
-                  {/* Live / Collapsible Transparency Activity Steps (Gemini Thinking Panel) */}
-                  {displaySteps.length > 0 && (
-                    <div
-                      className="rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 overflow-hidden print:hidden"
-                      aria-live="polite"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setStepsExpanded((prev) => !prev)}
-                        className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 dark:hover:bg-obsidian-850/80 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {isGenerating ? (
-                            <Loader2
-                              size={15}
-                              className={`animate-spin flex-shrink-0 ${
-                                isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
-                              }`}
-                            />
-                          ) : (
-                            <CheckCircle2
-                              size={15}
-                              className="text-emerald-600 dark:text-emerald-400 flex-shrink-0"
-                            />
-                          )}
-                          <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">
-                            {isGenerating
-                              ? activeStep?.label || 'Working on your report...'
-                              : `Completed in ${displaySteps.length} steps`}
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums flex-shrink-0">
-                            {isGenerating
-                              ? `${elapsedSec.toFixed(1)}s`
-                              : activeEntry?.durationSec
-                              ? `· ${activeEntry.durationSec}s`
-                              : ''}
-                          </span>
-                        </div>
-                        <span className="text-slate-400 dark:text-zinc-500 flex-shrink-0">
-                          {stepsExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                        </span>
-                      </button>
-
-                      {stepsExpanded && (
-                        <div className="px-4 pb-3 pt-1 border-t border-slate-100 dark:border-obsidian-800 space-y-2">
-                          {displaySteps.map((step, idx) => {
-                            const isLast = idx === displaySteps.length - 1;
-                            return (
-                              <div key={step.id} className="flex items-start gap-2.5 relative">
-                                {!isLast && (
-                                  <span
-                                    className="absolute left-[7px] top-4 bottom-[-10px] w-px bg-slate-200 dark:bg-obsidian-700"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                <span className="mt-0.5 flex-shrink-0 bg-white dark:bg-obsidian-900 relative z-10">
-                                  {step.status === 'active' ? (
-                                    <Loader2
-                                      size={14}
-                                      className={`animate-spin ${
-                                        isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
-                                      }`}
-                                    />
-                                  ) : step.status === 'error' ? (
-                                    <AlertTriangle size={14} className="text-red-500" />
-                                  ) : (
-                                    <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
-                                  )}
-                                </span>
-                                <div className="min-w-0 flex-1 flex items-center justify-between gap-2 flex-wrap">
-                                  <span
-                                    className={[
-                                      'text-xs',
-                                      step.status === 'active'
-                                        ? 'font-semibold text-slate-900 dark:text-zinc-50'
-                                        : step.status === 'error'
-                                        ? 'text-red-700 dark:text-red-300'
-                                        : 'text-slate-600 dark:text-zinc-300',
-                                    ].join(' ')}
-                                  >
-                                    {step.label}
-                                  </span>
-                                  {step.detail && (
-                                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-400 truncate max-w-[260px]">
-                                      {step.detail}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Error Banner */}
-                  {errorMsg && !isGenerating && (
-                    <div
-                      role="alert"
-                      className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-2.5 text-red-900 dark:text-red-200">
-                        <AlertTriangle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                        <p className="text-xs leading-relaxed">{errorMsg}</p>
-                      </div>
-                      {displayPrompt && (
-                        <button
-                          type="button"
-                          onClick={() => handleGenerate(displayPrompt)}
-                          className="px-3 py-1.5 rounded-lg bg-white dark:bg-obsidian-850 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-500/20 flex-shrink-0"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Skeleton while streaming */}
-                  {isGenerating && (
-                    <div className="space-y-4" aria-busy="true">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                        {[1, 2, 3, 4].map((n) => (
-                          <div
-                            key={n}
-                            className="h-24 rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-4 animate-pulse space-y-2.5"
-                          >
-                            <div className="h-2.5 w-20 bg-slate-200 dark:bg-obsidian-800 rounded" />
-                            <div className="h-6 w-28 bg-slate-200 dark:bg-obsidian-800 rounded" />
-                          </div>
-                        ))}
-                      </div>
-                      <div className="h-64 rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-5 animate-pulse flex flex-col justify-between">
-                        <div className="h-3.5 w-44 bg-slate-200 dark:bg-obsidian-800 rounded" />
-                        <div className="h-44 w-full bg-slate-100 dark:bg-obsidian-850 rounded-xl" />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Completed Report */}
-                  {activeEntry && !isGenerating && (
-                    <div className="space-y-5">
-                      {/* Title & Concise Summary */}
-                      <section className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-sm p-4 sm:p-5 space-y-3">
-                        <div className="flex items-start justify-between gap-3 flex-wrap">
-                          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-50 leading-snug">
-                            {activeEntry.report.title}
-                          </h2>
-                          {activeEntry.toolsUsed.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {activeEntry.toolsUsed.map((tool) => (
-                                <span
-                                  key={tool}
-                                  className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-obsidian-700"
-                                >
-                                  {TOOL_LABELS[tool] || tool}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {activeEntry.report.executiveSummary && (
-                          <div className="flex items-start gap-2 text-[13px] text-slate-700 dark:text-zinc-200 leading-relaxed">
-                            <Lightbulb
-                              size={15}
-                              className={`flex-shrink-0 mt-0.5 ${
-                                isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'
-                              }`}
-                            />
-                            <p>{activeEntry.report.executiveSummary}</p>
-                          </div>
-                        )}
-
-                        {activeEntry.report.insights.length > 0 && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                            {activeEntry.report.insights.map((ins, idx) => {
-                              const style =
-                                ins.type === 'positive'
-                                  ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
-                                  : ins.type === 'warning'
-                                  ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-950 dark:text-amber-200'
-                                  : 'bg-blue-50/70 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30 text-blue-950 dark:text-blue-200';
-                              const Icon =
-                                ins.type === 'positive'
-                                  ? CheckCircle2
-                                  : ins.type === 'warning'
-                                  ? AlertTriangle
-                                  : Info;
-                              const iconColor =
-                                ins.type === 'positive'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : ins.type === 'warning'
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-blue-600 dark:text-blue-400';
-                              return (
-                                <div
-                                  key={idx}
-                                  className={`p-2.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2 ${style}`}
-                                >
-                                  <Icon size={14} className={`flex-shrink-0 mt-0.5 ${iconColor}`} />
-                                  <span>{ins.text}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </section>
-
-                      {/* KPI Strip */}
-                      {activeEntry.report.kpis.length > 0 && (
-                        <section
-                          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
-                          aria-label="Key Performance Indicators"
-                        >
-                          {activeEntry.report.kpis.map((kpi, idx) => {
-                            const tone = KPI_TONE_STYLES[kpi.tone] || KPI_TONE_STYLES.slate;
-                            return (
-                              <div
-                                key={idx}
-                                className={`relative overflow-hidden bg-white dark:bg-obsidian-900 rounded-2xl border ${tone.border} shadow-sm p-4`}
-                              >
-                                <div className={`absolute top-0 inset-x-0 h-1 ${tone.bar}`} />
-                                <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">
-                                  {kpi.label}
-                                </p>
-                                <p className="text-2xl font-bold text-slate-900 dark:text-zinc-50 tabular-nums mt-1.5 leading-tight">
-                                  {kpi.value}
-                                </p>
-                                {kpi.subtitle && (
-                                  <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-snug">
-                                    {kpi.subtitle}
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </section>
-                      )}
-
-                      {/* Interactive Charts */}
-                      {activeEntry.report.charts.length > 0 && (
-                        <div
-                          className={[
-                            'grid gap-4',
-                            activeEntry.report.charts.length === 1
-                              ? 'grid-cols-1'
-                              : 'grid-cols-1 xl:grid-cols-2',
-                          ].join(' ')}
-                        >
-                          {activeEntry.report.charts.map((chart, idx) => (
-                            <AiChartCard key={`${activeEntry.id}-chart-${idx}`} chart={chart} theme={theme} />
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Data Tables */}
-                      {activeEntry.report.tables.length > 0 && (
-                        <div className="space-y-4">
-                          {activeEntry.report.tables.map((tbl, idx) => (
-                            <AiReportTableCard key={`${activeEntry.id}-tbl-${idx}`} table={tbl} />
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Follow-Up Chips */}
-                      {activeEntry.report.followUpPrompts.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1 print:hidden">
-                          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 mr-1">
-                            Follow-up:
-                          </span>
-                          {activeEntry.report.followUpPrompts.map((fp) => (
-                            <button
-                              key={fp}
-                              type="button"
-                              onClick={() => handleGenerate(fp)}
-                              className="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              <Sparkles
-                                size={11}
-                                className={isSA ? 'text-[#C9A84C]' : 'text-emerald-600 dark:text-blue-400'}
-                              />
-                              <span>{fp}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+              <div ref={threadEndRef} />
             </div>
           )}
         </main>
 
-        {/* ── Bottom-Docked Gemini Prompt Composer ── */}
+        {/* Bottom-Docked Gemini Prompt Bar */}
         <footer className="flex-shrink-0 bg-gradient-to-t from-slate-50 via-slate-50/95 to-transparent dark:from-obsidian-950 dark:via-obsidian-950/95 pt-2 pb-3 sm:pb-4 px-3 sm:px-6 print:hidden">
           <div className="max-w-3xl mx-auto relative" ref={templatesMenuRef}>
-            {/* Quick Templates Popover */}
             {templatesOpen && (
               <div className="absolute bottom-full left-0 mb-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 shadow-xl p-2 z-30 space-y-1">
                 <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
@@ -1002,7 +1273,7 @@ export default function AiDashboardPage() {
                   <button
                     key={tpl.label}
                     type="button"
-                    onClick={() => handleGenerate(tpl.prompt)}
+                    onClick={() => handleGenerate(tpl.prompt, true)}
                     className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-800 dark:text-zinc-100 hover:bg-slate-100 dark:hover:bg-obsidian-800 transition-colors truncate"
                   >
                     {tpl.label}
@@ -1020,7 +1291,11 @@ export default function AiDashboardPage() {
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={handleKeyDown}
                 disabled={isGenerating || Boolean(status && !status.configured)}
-                placeholder="Ask Mäga AI for a report..."
+                placeholder={
+                  activeSession?.turns.length
+                    ? 'Ask a follow-up or request another report...'
+                    : 'Ask Mäga AI for a report or question...'
+                }
                 aria-label="Report prompt"
                 className="w-full bg-transparent resize-none text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-500 dark:placeholder:text-zinc-500 focus:outline-none max-h-36 leading-relaxed disabled:opacity-60"
               />
@@ -1036,6 +1311,17 @@ export default function AiDashboardPage() {
                     <LayoutGrid size={13} />
                     <span>Templates</span>
                   </button>
+                  {activeSession && activeSession.turns.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleNewReport}
+                      disabled={isGenerating}
+                      className="min-h-[32px] px-2.5 py-1 rounded-full text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                    >
+                      <Plus size={13} />
+                      <span>New</span>
+                    </button>
+                  )}
                 </div>
 
                 {isGenerating ? (
@@ -1054,8 +1340,8 @@ export default function AiDashboardPage() {
                     onClick={() => handleGenerate()}
                     disabled={!prompt.trim() || Boolean(status && !status.configured)}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-all disabled:opacity-35 disabled:cursor-not-allowed flex-shrink-0 ${sendBtnClass}`}
-                    title="Generate report"
-                    aria-label="Generate report"
+                    title="Send"
+                    aria-label="Send"
                   >
                     <ArrowUp size={17} />
                   </button>

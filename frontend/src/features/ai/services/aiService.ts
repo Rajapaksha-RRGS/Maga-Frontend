@@ -73,11 +73,20 @@ export interface AiDashboardProgressStep {
   status: 'active' | 'done' | 'error';
 }
 
+export interface AiTokenUsage {
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
 export interface AiDashboardResponse {
-  report: AiDashboardReport;
+  mode: 'chat' | 'report';
+  chatReply?: string;
+  report?: AiDashboardReport;
   toolsUsed: string[];
   model: string;
   steps?: AiDashboardProgressStep[];
+  tokenUsage?: AiTokenUsage;
   scope: 'global' | 'project';
   projectName?: string;
   generatedAt: string;
@@ -100,9 +109,13 @@ export const aiService = {
     return res.data;
   },
 
-  async generateDashboard(prompt: string): Promise<AiDashboardResponse> {
+  async generateDashboard(
+    prompt: string,
+    history?: Array<{ role: 'user' | 'model'; text: string }>
+  ): Promise<AiDashboardResponse> {
     const res = await api.post<AiDashboardResponse>('/ai/dashboard', {
       prompt,
+      history,
     });
     return res.data;
   },
@@ -110,11 +123,12 @@ export const aiService = {
   async generateDashboardStream(
     prompt: string,
     onStep: (step: AiDashboardProgressStep) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    history?: Array<{ role: 'user' | 'model'; text: string }>
   ): Promise<AiDashboardResponse> {
     const res = await apiFetch(`${API_URL}/ai/dashboard/stream`, {
       method: 'POST',
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, history }),
       signal,
     });
 
@@ -126,7 +140,7 @@ export const aiService = {
     }
 
     if (!res.body) {
-      return this.generateDashboard(prompt);
+      return this.generateDashboard(prompt, history);
     }
 
     const reader = res.body.getReader();

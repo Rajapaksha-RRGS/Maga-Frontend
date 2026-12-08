@@ -17,6 +17,7 @@ import {
   Users, 
   HardHat, 
   Truck,
+  ClipboardList,
   AlertCircle,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ import { EquipmentEntrySheetView } from '../features/reports/components/Equipmen
 import { EquipmentErpUploadTable } from '../features/reports/components/EquipmentErpUploadTable';
 import { OperatorErpUploadTable } from '../features/reports/components/OperatorErpUploadTable';
 import { TimeCardReportView } from '../features/reports/components/TimeCardReportView';
+import { ManpowerSheetView } from '../features/reports/components/ManpowerSheetView';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
@@ -72,8 +74,21 @@ export default function ReportsPage() {
     operatorErpData,
   } = useReports();
 
-  // Active Category State: 'labor' | 'operator' | 'equipment'
-  const [selectedCategory, setSelectedCategory] = useState<ReportCategory>('labor');
+  // Active Category State: 'labor' | 'operator' | 'equipment' | 'manpower'
+  const [selectedCategory, setSelectedCategory] = useState<ReportCategory>(() => {
+    if (activeTab === 'manpower-sheet') return 'manpower';
+    if (
+      activeTab === 'equipment-summary' ||
+      activeTab === 'equipment-erp-upload' ||
+      activeTab === 'equipment-running-chart'
+    ) {
+      return 'equipment';
+    }
+    if (activeTab === 'running-chart' || activeTab === 'operator-erp-upload') {
+      return 'operator';
+    }
+    return 'labor';
+  });
 
   // Ensure filters.workerType is strictly synchronized with selectedCategory on mount & changes
   useEffect(() => {
@@ -94,6 +109,8 @@ export default function ReportsPage() {
       setActiveTab('summary');
     } else if (category === 'equipment') {
       setActiveTab('equipment-summary');
+    } else if (category === 'manpower') {
+      setActiveTab('manpower-sheet');
     }
   }, [setActiveTab, updateFilter]);
 
@@ -102,10 +119,12 @@ export default function ReportsPage() {
       ? 'Labor & Workforce Reports'
       : selectedCategory === 'operator'
       ? 'Operator & Machinery Reports'
+      : selectedCategory === 'manpower'
+      ? 'Daily Manpower Distribution Sheet'
       : 'Equipment & Fleet Reports';
 
   const hasDedicatedExportControl =
-    activeTab === 'time-card' || activeTab === 'equipment-summary';
+    activeTab === 'time-card' || activeTab === 'equipment-summary' || selectedCategory === 'manpower';
 
   return (
     <div className="px-4 md:px-6 py-5 max-w-7xl mx-auto flex flex-col gap-5 print:p-0 print:gap-0 print:max-w-none">
@@ -166,6 +185,21 @@ export default function ReportsPage() {
                   <Truck size={14} className={selectedCategory === 'equipment' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'} />
                   <span>Equipment</span>
                 </button>
+
+                <button
+                  type="button"
+                  aria-pressed={selectedCategory === 'manpower'}
+                  onClick={() => handleSelectCategory('manpower')}
+                  className={[
+                    'px-3 min-h-[36px] rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
+                    selectedCategory === 'manpower'
+                      ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 border border-transparent',
+                  ].join(' ')}
+                >
+                  <ClipboardList size={14} className={selectedCategory === 'manpower' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400'} />
+                  <span>Manpower</span>
+                </button>
               </div>
 
               {/* Export to Excel (hidden on views that render their own dedicated Export + Print toolbar) */}
@@ -209,17 +243,21 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {/* ── Category Sub-Reports Tabs ── */}
-      <div className="print:hidden">
-        <ReportTypeSelector
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          category={selectedCategory}
-        />
-      </div>
+      {/* ── Category Sub-Reports Tabs (hidden for standalone Manpower category) ── */}
+      {selectedCategory !== 'manpower' && (
+        <div className="print:hidden">
+          <ReportTypeSelector
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            category={selectedCategory}
+          />
+        </div>
+      )}
 
       {/* ── Report Views ── */}
-      {activeTab === 'time-card' ? (
+      {selectedCategory === 'manpower' ? (
+        <ManpowerSheetView />
+      ) : activeTab === 'time-card' ? (
         <TimeCardReportView 
           businessPartners={businessPartnerDetails.length > 0 ? businessPartnerDetails : businessPartners} 
           defaultWorkerType={selectedCategory === 'operator' ? 'operator' : 'labor'} 

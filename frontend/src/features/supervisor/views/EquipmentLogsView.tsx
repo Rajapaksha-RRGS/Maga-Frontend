@@ -289,7 +289,7 @@ export function EquipmentLogsView({
             ...splits,
             {
               id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-              activityCode: activityOptions[0]?.code || '',
+              activityCode: '',
               unit: pUnit,
               utilization: safeDays,
             },
@@ -327,7 +327,7 @@ export function EquipmentLogsView({
           ...splits,
           {
             id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            activityCode: activityOptions[0]?.code || '',
+            activityCode: '',
             unit: 'Hrs',
             utilization: safeHours,
           },
@@ -362,7 +362,7 @@ export function EquipmentLogsView({
           ...splits,
           {
             id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            activityCode: activityOptions[0]?.code || '',
+            activityCode: '',
             unit: 'EX.hrs',
             utilization: safeEx,
           },
@@ -394,7 +394,7 @@ export function EquipmentLogsView({
           ...splits,
           {
             id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            activityCode: activityOptions[0]?.code || '',
+            activityCode: '',
             unit: 'm2',
             utilization: safeArea,
           },
@@ -431,7 +431,7 @@ export function EquipmentLogsView({
             ...splits,
             {
               id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-              activityCode: activityOptions[0]?.code || '',
+              activityCode: '',
               unit: 'Hrs',
               utilization: working,
             },
@@ -471,7 +471,7 @@ export function EquipmentLogsView({
           ...splits,
           {
             id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            activityCode: activityOptions[0]?.code || '',
+            activityCode: '',
             unit: 'km',
             utilization: safeMileage,
           },
@@ -502,7 +502,7 @@ export function EquipmentLogsView({
           ...splits,
           {
             id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            activityCode: activityOptions[0]?.code || '',
+            activityCode: '',
             unit: 'km',
             utilization: total,
           },
@@ -548,7 +548,7 @@ export function EquipmentLogsView({
       : [];
     const updatedExistingSplits = [...validOtherSplits, ...existingSplits];
 
-    const defaultAct = activityOptions.find((a) => !existingSplits.some((s) => s.activityCode === a.code))?.code || activityOptions[0]?.code || '';
+    const defaultAct = '';
     const defaultQty = remaining > 0
       ? remaining
       : (unit === 'mth' ? 0.02 : (unit === 'Days' ? 0.25 : 1));

@@ -291,7 +291,7 @@ model MF_P_Employee {
   callingName         String?  @map("calling_name")
   tradeGroupId        String?  @map("trade_group_id")
   businessPartnerId   String?  @map("business_partner_id")
-  dailyRate           Decimal  @default(1400.00) @map("daily_rate") @db.Decimal(10, 2)
+  dailyRate           Decimal  @default(0.00) @map("daily_rate") @db.Decimal(10, 2)
   hasSpecialRate      Boolean  @default(false) @map("has_special_rate")
   isOperator          Boolean  @default(false) @map("is_operator")
   status              String   @default("active")

@@ -239,7 +239,7 @@ export function useReports() {
 
   // Auto-fetch report data when tab, worker category, or employee type changes
   useEffect(() => {
-    if (activeTab !== 'time-card') {
+    if (activeTab !== 'time-card' && activeTab !== 'manpower-sheet') {
       runQuery();
     }
   }, [activeTab, filters.workerType, filters.employeeType]);

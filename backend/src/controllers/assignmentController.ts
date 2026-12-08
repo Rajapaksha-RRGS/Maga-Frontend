@@ -3,6 +3,12 @@ import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
 import { round2 } from '../utils/timeCalculationHelper';
+import { getDayTypeRulesAndId } from './calendarController';
+import {
+  getSiteMealPolicy,
+  rebalanceDraftMealsForEmployeesOnDate,
+  computeEffectiveSheetStatus,
+} from './timeEntryController';
 
 // Helper: parse date to UTC midnight for date column
 function parseDate(dateStr: string): Date {
@@ -84,6 +90,23 @@ export const getDailySheetStatusesForDate = async (req: Request, res: Response):
         isLocked: true,
         submittedAt: true,
         approvedAt: true,
+        assignments: {
+          select: {
+            employee: {
+              select: { isOperator: true, corporateEmployee: { select: { isOperator: true } } },
+            },
+          },
+        },
+        timeEntries: {
+          select: {
+            employee: {
+              select: { isOperator: true, corporateEmployee: { select: { isOperator: true } } },
+            },
+          },
+        },
+        equipmentAssignments: {
+          select: { id: true },
+        },
       },
     });
 
@@ -91,6 +114,7 @@ export const getDailySheetStatusesForDate = async (req: Request, res: Response):
       string,
       {
         status: string;
+        effectiveStatus: 'draft' | 'submitted' | 'approved';
         laborStatus: string;
         operatorStatus: string;
         equipmentStatus: string;
@@ -101,11 +125,30 @@ export const getDailySheetStatusesForDate = async (req: Request, res: Response):
     > = {};
     for (const s of sheets) {
       const locked = isSheetLocked(s);
+      const laborStatus = locked ? (s.laborStatus === 'approved' ? 'approved' : s.status) : s.laborStatus;
+      const operatorStatus = locked ? (s.operatorStatus === 'approved' ? 'approved' : s.status) : s.operatorStatus;
+      const equipmentStatus = locked ? (s.equipmentStatus === 'approved' ? 'approved' : s.status) : s.equipmentStatus;
+
+      const hasOpEntry = s.timeEntries.some((te) => Boolean(te.employee?.isOperator || te.employee?.corporateEmployee?.isOperator));
+      const hasOpAssign = s.assignments.some((a) => Boolean(a.employee?.isOperator || a.employee?.corporateEmployee?.isOperator));
+      const hasLabEntry = s.timeEntries.some((te) => !(te.employee?.isOperator || te.employee?.corporateEmployee?.isOperator));
+      const hasLabAssign = s.assignments.some((a) => !(a.employee?.isOperator || a.employee?.corporateEmployee?.isOperator));
+
+      const effectiveStatus = computeEffectiveSheetStatus(
+        { status: s.status, isLocked: locked, laborStatus, operatorStatus, equipmentStatus },
+        {
+          hasLabor: hasLabEntry || hasLabAssign,
+          hasOperators: hasOpEntry || hasOpAssign,
+          hasEquipment: s.equipmentAssignments.length > 0,
+        }
+      );
+
       statuses[s.supervisorId] = {
         status: s.status,
-        laborStatus: locked ? (s.laborStatus === 'approved' ? 'approved' : s.status) : s.laborStatus,
-        operatorStatus: locked ? (s.operatorStatus === 'approved' ? 'approved' : s.status) : s.operatorStatus,
-        equipmentStatus: locked ? (s.equipmentStatus === 'approved' ? 'approved' : s.status) : s.equipmentStatus,
+        effectiveStatus,
+        laborStatus,
+        operatorStatus,
+        equipmentStatus,
         isLocked: locked,
         submittedAt: s.submittedAt,
         approvedAt: s.approvedAt,
@@ -594,7 +637,7 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
     });
 
     // 2. Also delete any draft time entries ONLY on that target sheet
-    await prisma.mF_OP_TimeEntry.deleteMany({
+    const deletedTeResult = await prisma.mF_OP_TimeEntry.deleteMany({
       where: {
         projectId,
         ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
@@ -608,6 +651,21 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
         status: 'draft',
       },
     });
+
+    const rebalanceDate = targetDate || existingAsgn?.dailySheet?.date;
+    if (rebalanceDate && deletedTeResult.count > 0 && targetEmpId) {
+      const [dayRules, mealPolicy] = await Promise.all([
+        getDayTypeRulesAndId(projectId, rebalanceDate),
+        getSiteMealPolicy(projectId),
+      ]);
+      await rebalanceDraftMealsForEmployeesOnDate(
+        projectId,
+        rebalanceDate,
+        [targetEmpId],
+        mealPolicy,
+        dayRules
+      );
+    }
 
     res.json({ success: true, message: 'Employee unassigned successfully' });
   } catch (error: any) {
@@ -790,6 +848,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
           select: {
             supervisorId: true,
             status: true,
+            operatorStatus: true,
             isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
@@ -822,9 +881,13 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       const sName = te.dailySheet?.supervisor?.fullName || te.dailySheet?.supervisor?.username || 'Another Supervisor';
       const mCode = te.equipment?.corporateEquipment?.standardEquipmentNumber || te.equipment?.corporateEquipment?.vehicleNo;
       const locked = Boolean(
+        te.status === 'submitted' ||
+        te.status === 'approved' ||
         te.dailySheet?.isLocked ||
         te.dailySheet?.status === 'submitted' ||
-        te.dailySheet?.status === 'approved'
+        te.dailySheet?.status === 'approved' ||
+        te.dailySheet?.operatorStatus === 'submitted' ||
+        te.dailySheet?.operatorStatus === 'approved'
       );
       const list = opClaimsMap.get(te.employeeId) || [];
       list.push({
@@ -1309,7 +1372,7 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     });
 
     // 3. Delete draft operator time entries ONLY on that target sheet
-    await prisma.mF_OP_TimeEntry.deleteMany({
+    const deletedOpTeResult = await prisma.mF_OP_TimeEntry.deleteMany({
       where: {
         projectId,
         ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
@@ -1323,6 +1386,22 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
         status: 'draft',
       },
     });
+
+    const opRebalanceDate =
+      targetDate || existingEqAsgn?.dailySheet?.date || existingDailyAsgn?.dailySheet?.date;
+    if (opRebalanceDate && deletedOpTeResult.count > 0 && targetOpId) {
+      const [dayRules, mealPolicy] = await Promise.all([
+        getDayTypeRulesAndId(projectId, opRebalanceDate),
+        getSiteMealPolicy(projectId),
+      ]);
+      await rebalanceDraftMealsForEmployeesOnDate(
+        projectId,
+        opRebalanceDate,
+        [targetOpId],
+        mealPolicy,
+        dayRules
+      );
+    }
 
     res.json({ success: true, message: 'Operator unassigned successfully' });
   } catch (error: any) {

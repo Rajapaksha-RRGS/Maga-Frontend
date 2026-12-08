@@ -19,6 +19,7 @@ import type {
   TimeCardResponse,
   OperatorErpUploadResponse,
   SubcontractorDeductionResponse,
+  ManpowerSheetResponse,
 } from './reportService';
 
 // ── Formatting Helpers ───────────────────────────────────────────────────────
@@ -2059,4 +2060,297 @@ export async function exportSubcontractorDeductionToExcel(
 
   const d = new Date().toISOString().slice(0, 10);
   await downloadWorkbook(wb, `Subcontractor_Manpower_Deduction_${d}.xlsx`);
+}
+
+function fmtSheetHours(val: number): string | number {
+  if (!val || val <= 0) return '-';
+  return Number.isInteger(val) ? val : Number(val.toFixed(2));
+}
+
+function sanitizeSheetName(name: string): string {
+  return name.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Manpower Sheet';
+}
+
+export async function exportManpowerSheetToExcel(
+  data: ManpowerSheetResponse
+): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  const COLS_PER_SHEET = 10;
+  const MIN_BODY_ROWS = 14;
+
+  const boxBorder: Partial<ExcelJS.Borders> = {
+    top: { style: 'thin', color: { argb: 'FF1E293B' } },
+    left: { style: 'thin', color: { argb: 'FF1E293B' } },
+    bottom: { style: 'thin', color: { argb: 'FF1E293B' } },
+    right: { style: 'thin', color: { argb: 'FF1E293B' } },
+  };
+  const bodyRowBorder: Partial<ExcelJS.Borders> = {
+    top: { style: 'dotted', color: { argb: 'FF64748B' } },
+    left: { style: 'thin', color: { argb: 'FF1E293B' } },
+    bottom: { style: 'dotted', color: { argb: 'FF64748B' } },
+    right: { style: 'thin', color: { argb: 'FF1E293B' } },
+  };
+
+  let sheetCounter = 0;
+
+  for (const supSheet of data.sheets) {
+    const totalChunks = Math.max(1, Math.ceil(supSheet.columns.length / COLS_PER_SHEET));
+
+    for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx++) {
+      sheetCounter++;
+      const chunkCols = supSheet.columns.slice(
+        chunkIdx * COLS_PER_SHEET,
+        (chunkIdx + 1) * COLS_PER_SHEET
+      );
+      const tabLabel = sanitizeSheetName(
+        totalChunks > 1 || data.sheets.length > 1
+          ? `${supSheet.supervisorName.split(' ')[0]} S${chunkIdx + 1}`
+          : 'Manpower Sheet'
+      );
+      const ws = wb.addWorksheet(tabLabel, {
+        pageSetup: {
+          orientation: 'landscape',
+          paperSize: 9,
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 1,
+        },
+      });
+
+      ws.columns = [
+        { width: 16 }, // A: Activity Code
+        { width: 32 }, // B: Description
+        { width: 13 }, // C: Label
+        { width: 8.5 }, // D: Emp 1
+        { width: 8.5 }, // E: Emp 2
+        { width: 8.5 }, // F: Emp 3
+        { width: 8.5 }, // G: Emp 4
+        { width: 8.5 }, // H: Emp 5
+        { width: 8.5 }, // I: Emp 6
+        { width: 8.5 }, // J: Emp 7
+        { width: 8.5 }, // K: Emp 8
+        { width: 8.5 }, // L: Emp 9
+        { width: 8.5 }, // M: Emp 10
+        { width: 10 }, // N: Unit of Measure
+        { width: 14 }, // O: Work Done
+      ];
+
+      // ── Row 1: Company Name & Title ──
+      ws.mergeCells('A1:B1');
+      ws.getCell('A1').value = data.meta.companyName || 'Māga Engineering (Pvt) Ltd';
+      ws.getCell('A1').font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.mergeCells('C1:O1');
+      ws.getCell('C1').value = 'DAILY RECORD OF MANPOWER DISTRIBUTION';
+      ws.getCell('C1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+      ws.getCell('C1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      ws.getCell('C1').alignment = { vertical: 'middle', horizontal: 'center' };
+      ws.getRow(1).height = 22;
+
+      // ── Row 2: Address & Prepared/Checked/Date ──
+      ws.mergeCells('A2:B2');
+      ws.getCell('A2').value = data.meta.address;
+      ws.getCell('A2').font = { name: 'Calibri', size: 8.5, color: { argb: 'FF334155' } };
+
+      ws.getCell('C2').value = 'Prepared by';
+      ws.mergeCells('D2:F2');
+      ws.getCell('D2').value = supSheet.supervisorName;
+      ws.mergeCells('G2:H2');
+      ws.getCell('G2').value = 'Checked by';
+      ws.mergeCells('I2:K2');
+      ws.getCell('I2').value = '';
+      ws.mergeCells('L2:M2');
+      ws.getCell('L2').value = 'Date';
+      ws.mergeCells('N2:O2');
+      ws.getCell('N2').value = data.meta.displayDate;
+      ws.getRow(2).height = 17;
+
+      // ── Row 3: Tel/Fax & Designation/Sheet No ──
+      ws.mergeCells('A3:B3');
+      ws.getCell('A3').value = `Tel: ${data.meta.tel}  Fax: ${data.meta.fax}  Email: ${data.meta.email}`;
+      ws.getCell('A3').font = { name: 'Calibri', size: 8, color: { argb: 'FF334155' } };
+
+      ws.getCell('C3').value = 'Designation';
+      ws.mergeCells('D3:F3');
+      ws.getCell('D3').value = '';
+      ws.mergeCells('G3:H3');
+      ws.getCell('G3').value = 'Designation';
+      ws.mergeCells('I3:K3');
+      ws.getCell('I3').value = '';
+      ws.mergeCells('L3:M3');
+      ws.getCell('L3').value = 'Sheet No';
+      ws.mergeCells('N3:O3');
+      ws.getCell('N3').value = '';
+      ws.getRow(3).height = 17;
+
+      // ── Row 4: Project & Signature/Month ──
+      ws.mergeCells('A4:B4');
+      ws.getCell('A4').value = `Project / Activity Centre: ${data.meta.projectName}${data.meta.projectCode ? ` (${data.meta.projectCode})` : ''}`;
+      ws.getCell('A4').font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF0F172A' } };
+
+      ws.getCell('C4').value = 'Signature';
+      ws.mergeCells('D4:F4');
+      ws.getCell('D4').value = '';
+      ws.mergeCells('G4:H4');
+      ws.getCell('G4').value = 'Signature';
+      ws.mergeCells('I4:K4');
+      ws.getCell('I4').value = '';
+      ws.mergeCells('L4:M4');
+      ws.getCell('L4').value = 'Month';
+      ws.mergeCells('N4:O4');
+      ws.getCell('N4').value = data.meta.monthName;
+      ws.getRow(4).height = 17;
+
+      for (let r = 1; r <= 4; r++) {
+        const row = ws.getRow(r);
+        for (let c = 1; c <= 15; c++) {
+          const cell = row.getCell(c);
+          cell.border = boxBorder;
+          if (r >= 2 && c >= 3) {
+            cell.font = {
+              name: 'Calibri',
+              size: 8.5,
+              bold: c === 3 || c === 7 || c === 12,
+              color: { argb: 'FF0F172A' },
+            };
+            cell.alignment = {
+              vertical: 'middle',
+              horizontal: c >= 14 ? 'center' : 'left',
+            };
+          }
+        }
+      }
+
+      // ── Rows 5-9: Matrix Header ──
+      ws.mergeCells('A5:A9');
+      ws.getCell('A5').value = 'Activity Code';
+      ws.getCell('A5').alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+      ws.mergeCells('B5:B9');
+      ws.getCell('B5').value = 'Description';
+      ws.getCell('B5').alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+      ws.mergeCells('N5:N9');
+      ws.getCell('N5').value = 'Unit of Measure';
+      ws.getCell('N5').alignment = { vertical: 'middle', horizontal: 'center', textRotation: 90, wrapText: true };
+
+      ws.mergeCells('O5:O9');
+      ws.getCell('O5').value = 'Work Done';
+      ws.getCell('O5').alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+      const headerMetaLabels = ['Emp. No', 'In:', 'Out:', 'Normal Hrs', 'OT'];
+      for (let hr = 0; hr < 5; hr++) {
+        const rowNum = 5 + hr;
+        const row = ws.getRow(rowNum);
+        row.height = 17;
+        row.getCell(3).value = headerMetaLabels[hr];
+        row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' };
+
+        for (let i = 0; i < COLS_PER_SHEET; i++) {
+          const col = chunkCols[i];
+          const cell = row.getCell(4 + i);
+          if (col) {
+            if (hr === 0) cell.value = col.employeeCode;
+            else if (hr === 1) cell.value = col.inTime;
+            else if (hr === 2) cell.value = col.outTime;
+            else if (hr === 3) cell.value = fmtSheetHours(col.normalHours);
+            else if (hr === 4) cell.value = fmtSheetHours(col.otHours);
+          } else {
+            cell.value = '';
+          }
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+
+        for (let c = 1; c <= 15; c++) {
+          const cell = row.getCell(c);
+          cell.border = boxBorder;
+          cell.font = {
+            name: 'Calibri',
+            size: 9,
+            bold: c <= 3 || c >= 14 || hr === 0,
+            color: { argb: 'FF0F172A' },
+          };
+          if (c <= 3 || c >= 14) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          }
+        }
+      }
+
+      // ── Body Rows (Activity / Equipment Distribution) ──
+      const totalBodyRows = Math.max(MIN_BODY_ROWS, supSheet.rows.length);
+      let curRow = 10;
+
+      for (let rIdx = 0; rIdx < totalBodyRows; rIdx++) {
+        const dataRow = supSheet.rows[rIdx];
+        const wsRow = ws.getRow(curRow);
+        wsRow.height = 18;
+
+        if (dataRow) {
+          wsRow.getCell(1).value = dataRow.code;
+          wsRow.getCell(2).value = dataRow.description;
+          wsRow.getCell(14).value = dataRow.unit || '';
+          for (let i = 0; i < COLS_PER_SHEET; i++) {
+            const col = chunkCols[i];
+            const hrs = col ? dataRow.hoursByEmployee[col.employeeId] || 0 : 0;
+            wsRow.getCell(4 + i).value = hrs > 0 ? hrs : '';
+          }
+        }
+
+        for (let c = 1; c <= 15; c++) {
+          const cell = wsRow.getCell(c);
+          cell.border = bodyRowBorder;
+          cell.font = { name: 'Calibri', size: 9, color: { argb: 'FF0F172A' } };
+          if (c === 1) cell.alignment = { vertical: 'middle', horizontal: 'left' };
+          else if (c === 2) cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+          else {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            if (c >= 4 && c <= 13 && typeof cell.value === 'number') {
+              cell.numFmt = '0.##';
+            }
+          }
+        }
+        curRow++;
+      }
+
+      // ── Footer Row: Total Hrs ──
+      const totalRow = ws.getRow(curRow);
+      totalRow.height = 20;
+      ws.mergeCells(`A${curRow}:C${curRow}`);
+      totalRow.getCell(1).value = 'Total Hrs';
+      totalRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+
+      for (let i = 0; i < COLS_PER_SHEET; i++) {
+        const col = chunkCols[i];
+        const cell = totalRow.getCell(4 + i);
+        if (col) {
+          const chunkSum = supSheet.rows.reduce(
+            (sum, r) => sum + (r.hoursByEmployee[col.employeeId] || 0),
+            0
+          );
+          cell.value = chunkSum > 0 ? Number(chunkSum.toFixed(2)) : '-';
+        } else {
+          cell.value = '';
+        }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        if (typeof cell.value === 'number') cell.numFmt = '0.##';
+      }
+
+      for (let c = 1; c <= 15; c++) {
+        const cell = totalRow.getCell(c);
+        cell.border = boxBorder;
+        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      }
+    }
+  }
+
+  if (sheetCounter === 0) {
+    throw new Error('No manpower sheet records to export');
+  }
+
+  const supSlug = data.meta.supervisorId
+    ? `_${data.meta.supervisorName.replace(/[^a-z0-9]+/gi, '_')}`
+    : '';
+  await downloadWorkbook(wb, `Daily_Manpower_Sheet_${data.meta.date}${supSlug}.xlsx`);
 }

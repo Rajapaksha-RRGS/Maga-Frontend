@@ -543,12 +543,20 @@ export function LaborEntryView({
     if (targetIds.length === 0) return;
 
     const selectedWorkers = laborers.filter((l) => targetIds.includes(l.id));
+    const checkedInWorkers = selectedWorkers.filter((w) => Boolean(w.inTime && w.inTime.trim()));
+    if (checkedInWorkers.length === 0) {
+      toast.warning('Please mark Check-In time first for selected workers before marking Out time.');
+      return;
+    }
 
-    // Group selected workers by effective shift hours
+    const checkedInIds = new Set(checkedInWorkers.map((w) => w.id));
+    const skippedCount = selectedWorkers.length - checkedInWorkers.length;
+
+    // Group checked-in selected workers by effective shift hours
     const selectedShiftGroups: Record<string, LaborerEntry[]> = {};
-    selectedWorkers.forEach((w) => {
+    checkedInWorkers.forEach((w) => {
       const info = getWorkerEffectiveShift(w, batchOutTime, selectedDate, mealPolicy);
-      const key = !info.hasIn ? 'pending_in' : `${formatHhmm(info.shift)}h`;
+      const key = `${formatHhmm(info.shift)}h`;
       if (!selectedShiftGroups[key]) selectedShiftGroups[key] = [];
       selectedShiftGroups[key].push(w);
     });
@@ -568,8 +576,8 @@ export function LaborEntryView({
 
     const addVal = parseFloat(batchAdditionalHours) || 0;
     const updated = laborers.map((l) => {
-      if (!targetIds.includes(l.id)) return l;
-      const inTime = l.inTime || '07:00'; // Fallback if In wasn't marked
+      if (!checkedInIds.has(l.id)) return l;
+      const inTime = l.inTime!;
       const outTime = batchOutTime;
       const workerAddVal = addVal > 0 ? addVal : (l.additionalHours || 0);
       const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
@@ -609,6 +617,9 @@ export function LaborEntryView({
     });
 
     onSaveLaborers(updated);
+    if (skippedCount > 0) {
+      toast.warning(`Skipped ${skippedCount} worker(s) without a Check-In time.`);
+    }
     // Automatically clear worker selection after applying
     setSelectedWorkerIds([]);
   };

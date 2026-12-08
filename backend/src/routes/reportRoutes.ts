@@ -15,6 +15,7 @@ import {
   getOperatorErpUploadReport,
   getSubcontractorDeductionReport,
   getCostDashboardAnalytics,
+  getManpowerSheetReport,
 } from '../controllers/reportController';
 
 const router = Router();
@@ -50,6 +51,7 @@ router.get('/operator-erp-upload', getOperatorErpUploadReport);
 router.get('/subcontractor-deduction', getSubcontractorDeductionReport);
 router.get('/time-card', getTimeCardReport);
 router.get('/cost-dashboard', getCostDashboardAnalytics);
+router.get('/manpower-sheet', getManpowerSheetReport);
 
 export default router;
 

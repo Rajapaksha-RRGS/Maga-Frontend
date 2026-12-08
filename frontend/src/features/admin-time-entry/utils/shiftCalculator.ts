@@ -46,8 +46,7 @@ export function resolveDayTypeRule(
     const isAllOvertime =
       code === 'sunday' ||
       code === 'poya' ||
-      code === 'public_holiday' ||
-      code === 'shutdown';
+      code === 'public_holiday';
     const isSaturday = code === 'saturday';
     return {
       name: dayType.name,

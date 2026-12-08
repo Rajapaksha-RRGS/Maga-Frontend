@@ -2,9 +2,52 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { resolveStrictProjectId, ProjectContextError } from '../utils/tenantHelper';
 import { getDayTypeRulesAndId } from './calendarController';
-import { isEmployeeExternal } from '../utils/tradeRateHelper';
+import {
+  isEmployeeExternal,
+  isExternalBusinessPartner,
+  resolveSiteEmployeeDailyRate,
+} from '../utils/tradeRateHelper';
+
+async function resolveSnapshotEmployeeDailyRate(
+  projectId: string,
+  emp: {
+    dailyRate?: unknown;
+    tradeGroupId?: string | null;
+    tradeGroup?: { employeeType?: string | null } | null;
+    corporateEmployee?: {
+      dailyRate?: unknown;
+      tradeGroupId?: string | null;
+      tradeGroup?: { employeeType?: string | null } | null;
+    } | null;
+  } | null
+): Promise<number | null> {
+  if (!emp) return null;
+  const siteRate = Number(emp.dailyRate || 0);
+  if (siteRate > 0) return siteRate;
+
+  const resolvedRate = await resolveSiteEmployeeDailyRate(projectId, {
+    dailyRate: emp.corporateEmployee?.dailyRate,
+    tradeGroupId: emp.tradeGroupId || emp.corporateEmployee?.tradeGroupId || null,
+    tradeGroup: emp.tradeGroup || emp.corporateEmployee?.tradeGroup || null,
+  });
+  return resolvedRate > 0 ? resolvedRate : null;
+}
+
+function resolveSnapshotExternalBpId(emp: any): string | null {
+  if (!emp) return null;
+  if (emp.businessPartnerId && isExternalBusinessPartner(emp.businessPartner)) {
+    return emp.businessPartnerId;
+  }
+  if (
+    emp.corporateEmployee?.corporateBusinessPartnerId &&
+    isExternalBusinessPartner(emp.corporateEmployee?.corporateBusinessPartner)
+  ) {
+    return emp.corporateEmployee.corporateBusinessPartnerId;
+  }
+  return null;
+}
 import {
   SiteMealPolicy,
   AlreadyDeductedMeals,
@@ -84,6 +127,31 @@ function computeOverallSheetState(
     return { status: 'submitted', isLocked: true };
   }
   return { status: 'draft', isLocked: false };
+}
+
+/**
+ * Derive user-facing workflow status across populated sheet tabs so a day with
+ * e.g. only Labor entries (0 Operators, 0 Equipment) advances to submitted/approved
+ * without locking out currently empty tabs unnecessarily.
+ */
+export function computeEffectiveSheetStatus(
+  sheet: SheetLockFields,
+  presence: { hasLabor: boolean; hasOperators: boolean; hasEquipment: boolean }
+): 'draft' | 'submitted' | 'approved' {
+  if (sheet.status === 'approved') return 'approved';
+  const activeTabStatuses: string[] = [];
+  if (presence.hasLabor) activeTabStatuses.push(sheet.laborStatus || sheet.status || 'draft');
+  if (presence.hasOperators) activeTabStatuses.push(sheet.operatorStatus || sheet.status || 'draft');
+  if (presence.hasEquipment) activeTabStatuses.push(sheet.equipmentStatus || sheet.status || 'draft');
+
+  if (activeTabStatuses.length === 0) {
+    if (sheet.status === 'approved') return 'approved';
+    if (sheet.status === 'submitted' || sheet.isLocked) return 'submitted';
+    return 'draft';
+  }
+  if (activeTabStatuses.every((s) => s === 'approved')) return 'approved';
+  if (activeTabStatuses.every((s) => s === 'submitted' || s === 'approved')) return 'submitted';
+  return 'draft';
 }
 
 function buildScopeEmployeeFilter(scope: 'labor' | 'operators') {
@@ -180,14 +248,8 @@ function buildEquipmentUnitLookup(units: Array<{ code: string }>): (raw?: string
   };
 }
 
-const mealPolicyCache = new Map<string, { policy: SiteMealPolicy; expiresAt: number }>();
-
 export async function getSiteMealPolicy(projectId?: string | null): Promise<SiteMealPolicy> {
   if (!projectId) return DEFAULT_MEAL_POLICY;
-  const cached = mealPolicyCache.get(projectId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.policy;
-  }
 
   try {
     const proj = await prisma.mF_P_Project.findUnique({
@@ -204,19 +266,22 @@ export async function getSiteMealPolicy(projectId?: string | null): Promise<Site
       },
     });
 
-    const policy: SiteMealPolicy = {
+    return {
       lunchBreakEnabled: proj?.lunchBreakEnabled ?? true,
       lunchStartTime: proj?.lunchStartTime || '12:00',
       lunchEndTime: proj?.lunchEndTime || '13:00',
-      lunchDuration: proj?.lunchDurationHours ? Number(proj.lunchDurationHours) : 1.0,
+      lunchDuration:
+        proj?.lunchDurationHours !== null && proj?.lunchDurationHours !== undefined
+          ? Number(proj.lunchDurationHours)
+          : 1.0,
       dinnerBreakEnabled: proj?.dinnerBreakEnabled ?? true,
       dinnerStartTime: proj?.dinnerStartTime || '22:00',
       dinnerEndTime: proj?.dinnerEndTime || '23:00',
-      dinnerDuration: proj?.dinnerDurationHours ? Number(proj.dinnerDurationHours) : 1.0,
+      dinnerDuration:
+        proj?.dinnerDurationHours !== null && proj?.dinnerDurationHours !== undefined
+          ? Number(proj.dinnerDurationHours)
+          : 1.0,
     };
-
-    mealPolicyCache.set(projectId, { policy, expiresAt: Date.now() + 60_000 });
-    return policy;
   } catch {
     return DEFAULT_MEAL_POLICY;
   }
@@ -246,7 +311,7 @@ function getAlreadyDeductedFromEntries(
  * for that employee on that date so lunch/dinner breaks are deducted once across the day
  * even if an earlier supervisor shortened or removed their shift.
  */
-async function rebalanceDraftMealsForEmployeesOnDate(
+export async function rebalanceDraftMealsForEmployeesOnDate(
   projectId: string,
   targetDate: Date,
   employeeIds: string[],
@@ -271,10 +336,12 @@ async function rebalanceDraftMealsForEmployeesOnDate(
       employee: {
         select: {
           businessPartnerId: true,
+          businessPartner: { select: { name: true, type: true } },
           tradeGroup: { select: { employeeType: true } },
           corporateEmployee: {
             select: {
               corporateBusinessPartnerId: true,
+              corporateBusinessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
             },
           },
@@ -546,30 +613,7 @@ export async function resolveProjectActivityId(
     return localAct.id;
   }
 
-  // 6. If clean is not found in master catalogs, create it in MF_P_ActivityCode instead of mapping to a wrong default activity
-  try {
-    const createdCustom = await prisma.mF_P_ActivityCode.create({
-      data: {
-        projectId,
-        code: clean,
-        description: clean,
-      },
-      select: { id: true },
-    });
-    if (cache) cache.set(cacheKey, createdCustom.id);
-    return createdCustom.id;
-  } catch {
-    const retryFind = await prisma.mF_P_ActivityCode.findFirst({
-      where: { projectId, code: { equals: clean, mode: 'insensitive' } },
-      select: { id: true },
-    });
-    if (retryFind) {
-      if (cache) cache.set(cacheKey, retryFind.id);
-      return retryFind.id;
-    }
-  }
-
-  // 7. Reject instead of silently mapping to an arbitrary default activity
+  // 6. Reject unknown activity codes instead of auto-creating master catalog rows
   throw new ActivityCodeRequiredError(`Unable to resolve activity code "${clean}" for this project.`);
 }
 
@@ -578,17 +622,13 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
   try {
     const supervisorId = req.query.supervisorId as string;
     const dateStr = req.query.date as string;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
 
     if (!supervisorId || !dateStr) {
       res.json([]);
       return;
     }
+
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(dateStr);
 
@@ -619,10 +659,15 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
             id: true,
             callingName: true,
             corporateEmployee: {
-              select: { employeeCode: true, fullName: true, isOperator: true },
+              select: {
+                employeeCode: true,
+                fullName: true,
+                isOperator: true,
+                corporateBusinessPartner: { select: { name: true, type: true } },
+              },
             },
             tradeGroup: { select: { name: true } },
-            businessPartner: { select: { name: true } },
+            businessPartner: { select: { name: true, type: true } },
           },
         },
       },
@@ -657,10 +702,15 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
               id: true,
               callingName: true,
               corporateEmployee: {
-                select: { employeeCode: true, fullName: true, isOperator: true },
+                select: {
+                  employeeCode: true,
+                  fullName: true,
+                  isOperator: true,
+                  corporateBusinessPartner: { select: { name: true, type: true } },
+                },
               },
               tradeGroup: { select: { name: true } },
-              businessPartner: { select: { name: true } },
+              businessPartner: { select: { name: true, type: true } },
             },
           },
         },
@@ -741,13 +791,16 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
       const otherClaim = otherClaims[0];
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
+      const rawBp = emp.businessPartner || emp.corporateEmployee?.corporateBusinessPartner;
+      const bpDisplay = isExternalBusinessPartner(rawBp) ? rawBp!.name : 'Direct';
+
       return {
         id: emp.id,
         employeeCode: emp.corporateEmployee?.employeeCode || '',
         callingName: emp.callingName || emp.corporateEmployee?.fullName || 'Worker',
         fullName: emp.corporateEmployee?.fullName || emp.callingName || '',
         tradeGroup: emp.tradeGroup?.name || 'General labour',
-        businessPartner: emp.businessPartner?.name || 'Direct',
+        businessPartner: bpDisplay,
         claimedBySupervisor: otherClaim?.supervisorName,
         claimedSupervisorId: otherClaim?.supervisorId,
         claimedInTime: otherClaim?.inTime || undefined,
@@ -763,6 +816,10 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
 
     res.json(result);
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error fetching assigned employees:', error);
     res.status(500).json({ error: 'Failed to fetch assigned employees' });
   }
@@ -782,12 +839,7 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const entryDate = parseDate(date);
 
@@ -802,13 +854,6 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
         select: { dailySheet: { select: { supervisorId: true } } },
       });
       effectiveSupId = assignment?.dailySheet.supervisorId;
-    }
-    if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
     }
 
     if (!effectiveSupId) {
@@ -870,11 +915,23 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
       where: { id: employeeId },
       select: {
         dailyRate: true,
+        tradeGroupId: true,
+        tradeGroup: { select: { employeeType: true } },
         businessPartnerId: true,
+        businessPartner: { select: { name: true, type: true } },
+        corporateEmployee: {
+          select: {
+            dailyRate: true,
+            tradeGroupId: true,
+            tradeGroup: { select: { employeeType: true } },
+            corporateBusinessPartnerId: true,
+            corporateBusinessPartner: { select: { name: true, type: true } },
+          },
+        },
       },
     });
-    const snapDailyRate = emp && Number(emp.dailyRate) > 0 ? Number(emp.dailyRate) : null;
-    const snapBpId = emp?.businessPartnerId || null;
+    const snapDailyRate = await resolveSnapshotEmployeeDailyRate(projectId, emp);
+    const snapBpId = resolveSnapshotExternalBpId(emp);
 
     const created = await prisma.mF_OP_TimeEntry.create({
       data: {
@@ -895,6 +952,10 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
 
     res.json({ success: true, employeeId, inTime, entryId: created.id });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error in checkInEmployee:', error);
     res.status(500).json({ error: 'Failed to record check-in' });
   }
@@ -914,12 +975,7 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const entryDate = parseDate(date);
 
@@ -1017,10 +1073,12 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
         where: { id: employeeId },
         select: {
           businessPartnerId: true,
+          businessPartner: { select: { name: true, type: true } },
           tradeGroup: { select: { employeeType: true } },
           corporateEmployee: {
             select: {
               corporateBusinessPartnerId: true,
+              corporateBusinessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
             },
           },
@@ -1070,6 +1128,10 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
 
     res.json({ success: true, employeeId, outTime, totalHours: grossHours, shiftHours, otHours, breakHours, isLunchDeducted, isDinnerDeducted });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error in checkOutEmployee:', error);
     res.status(500).json({ error: 'Failed to record check-out' });
   }
@@ -1091,12 +1153,7 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
@@ -1113,15 +1170,7 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       validEquipmentId = eq ? eq.id : null;
     }
 
-    let effectiveSupId = supervisorId;
-    if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
-    }
-
+    const effectiveSupId = supervisorId;
     if (!effectiveSupId) {
       res.status(400).json({ error: 'supervisorId is required' });
       return;
@@ -1140,30 +1189,36 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       select: {
         id: true,
         dailyRate: true,
+        tradeGroupId: true,
         businessPartnerId: true,
+        businessPartner: { select: { name: true, type: true } },
         tradeGroup: { select: { employeeType: true } },
         corporateEmployee: {
           select: {
+            dailyRate: true,
+            tradeGroupId: true,
             corporateBusinessPartnerId: true,
+            corporateBusinessPartner: { select: { name: true, type: true } },
             tradeGroup: { select: { employeeType: true } },
           },
         },
       },
     });
-    const empRateMap = new Map(
-      employees.map((e) => [
+    const resolvedEmpRates = await Promise.all(
+      employees.map(async (e) => [
         e.id,
         {
-          rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
-          bpId: e.businessPartnerId || null,
+          rate: await resolveSnapshotEmployeeDailyRate(projectId, e),
+          bpId: resolveSnapshotExternalBpId(e),
           isExternal: isEmployeeExternal(e),
         },
-      ])
+      ] as const)
     );
+    const empRateMap = new Map(resolvedEmpRates);
 
     for (const empId of employeeIds) {
       const empSnap = empRateMap.get(empId);
-      const isExternal = Boolean(empSnap?.isExternal || empSnap?.bpId);
+      const isExternal = Boolean(empSnap?.isExternal);
 
       const allDayEmpEntries = await prisma.mF_OP_TimeEntry.findMany({
         where: { projectId, employeeId: empId, date: targetDate },
@@ -1300,6 +1355,10 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       entries: createdEntries,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     if (error instanceof ActivityCodeRequiredError) {
       res.status(400).json({ error: error.message });
       return;
@@ -1315,12 +1374,10 @@ export const getTimeEntries = async (req: Request, res: Response): Promise<void>
     const { date, supervisorId, employeeId, status } = req.query;
     const startDate = (req.query.startDate || req.query.dateFrom) as string | undefined;
     const endDate = (req.query.endDate || req.query.dateTo) as string | undefined;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(
+      req,
+      typeof supervisorId === 'string' ? supervisorId : undefined
+    );
 
     const where: Record<string, any> = { projectId };
     if (date && typeof date === 'string') {
@@ -1397,6 +1454,10 @@ export const getTimeEntries = async (req: Request, res: Response): Promise<void>
 
     res.json(entries);
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error fetching time entries:', error);
     res.status(500).json({ error: 'Failed to fetch time entries' });
   }
@@ -1407,12 +1468,7 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
   try {
     const { supervisorId, date } = req.body || {};
     const scope = normalizeScope(req.body?.scope);
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const submittedAt = new Date();
@@ -1605,6 +1661,10 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
           : `Successfully submitted ${scope} entries.`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error submitting day:', error);
     res.status(500).json({ error: 'Failed to submit daily entries' });
   }
@@ -1615,17 +1675,13 @@ export const getDayStatus = async (req: Request, res: Response): Promise<void> =
   try {
     const supervisorId = req.query.supervisorId as string;
     const dateStr = req.query.date as string;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
 
     if (!supervisorId || !dateStr) {
       res.status(400).json({ error: 'supervisorId and date query parameters are required' });
       return;
     }
+
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(dateStr);
     const dailySheet = await prisma.mF_OP_DailySheet.findUnique({
@@ -1702,6 +1758,10 @@ export const getDayStatus = async (req: Request, res: Response): Promise<void> =
       syncVersion,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error fetching day status:', error);
     res.status(500).json({ error: 'Failed to fetch day status' });
   }
@@ -1716,12 +1776,10 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(
+      req,
+      typeof req.query.supervisorId === 'string' ? req.query.supervisorId : undefined
+    );
 
     const targetDate = parseDate(dateStr);
     const dayTypeRules = await getDayTypeRulesAndId(projectId, targetDate);
@@ -1745,11 +1803,12 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                     fullName: true,
                     isOperator: true,
                     corporateBusinessPartnerId: true,
+                    corporateBusinessPartner: { select: { name: true, type: true } },
                     tradeGroup: { select: { name: true, employeeType: true } },
                   },
                 },
                 tradeGroup: { select: { name: true, employeeType: true } },
-                businessPartner: { select: { name: true } },
+                businessPartner: { select: { name: true, type: true } },
               },
             },
           },
@@ -1768,11 +1827,12 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                     employeeCode: true,
                     fullName: true,
                     corporateBusinessPartnerId: true,
+                    corporateBusinessPartner: { select: { name: true, type: true } },
                     tradeGroup: { select: { name: true, employeeType: true } },
                   },
                 },
                 tradeGroup: { select: { name: true, employeeType: true } },
-                businessPartner: { select: { name: true } },
+                businessPartner: { select: { name: true, type: true } },
               },
             },
             equipment: {
@@ -1820,11 +1880,12 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
                     employeeCode: true,
                     fullName: true,
                     corporateBusinessPartnerId: true,
+                    corporateBusinessPartner: { select: { name: true, type: true } },
                     tradeGroup: { select: { name: true, employeeType: true } },
                   },
                 },
                 tradeGroup: { select: { name: true, employeeType: true } },
-                businessPartner: { select: { name: true } },
+                businessPartner: { select: { name: true, type: true } },
               },
             },
             dailyLog: {
@@ -2065,7 +2126,11 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           callingName: emp.callingName || emp.corporateEmployee?.fullName || 'Worker',
           fullName: emp.corporateEmployee?.fullName || emp.callingName || '',
           tradeGroup: emp.tradeGroup?.name || 'General',
-          businessPartner: emp.businessPartner?.name || 'Direct / Maga',
+          businessPartner: isExternalBusinessPartner(emp.businessPartner)
+            ? emp.businessPartner.name
+            : isExternalBusinessPartner(emp.corporateEmployee?.corporateBusinessPartner)
+            ? emp.corporateEmployee.corporateBusinessPartner.name
+            : 'Direct / Maga',
           isExternal,
           inTime,
           outTime,
@@ -2353,14 +2418,18 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         )
       );
 
-      // For submitted or approved sheets, only show workers who actually attended/worked
+      // For submitted or approved labor/overall sheets, only show workers who actually attended/worked
       // (any unworked roster assignments are considered absent/unassigned)
-      const isSheetFinished = sheet.status === 'submitted' || sheet.status === 'approved';
-      const displayWorkers = isSheetFinished
+      const isLaborFinished =
+        sheet.laborStatus === 'submitted' ||
+        sheet.laborStatus === 'approved' ||
+        sheet.status === 'submitted' ||
+        sheet.status === 'approved';
+      const displayWorkers = isLaborFinished
         ? workerDetails.filter((w) => w.inTime || Number(w.hours || 0) > 0 || Number(w.shiftHours || 0) > 0)
         : workerDetails;
 
-      const laborAssignedCount = isSheetFinished
+      const laborAssignedCount = isLaborFinished
         ? displayWorkers.length
         : Math.max(
             sheet.assignments.filter((a) => a.employee && !operatorEmpIds.has(a.employee.id)).length,
@@ -2371,11 +2440,21 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
       const equipmentRunningCount = equipmentDetails.filter((e) => e.netHours > 0 || e.loggedQuantity > 0).length;
       const missingRatesCount = displayWorkers.filter((w) => w.hasMissingRate).length + operatorDetails.filter((o) => o.hasMissingRate).length;
 
+      const effectiveStatus = computeEffectiveSheetStatus(sheet, {
+        hasLabor: displayWorkers.length > 0 || laborAssignedCount > 0,
+        hasOperators: operatorDetails.length > 0,
+        hasEquipment: equipmentDetails.length > 0,
+      });
+
       const groupData = {
         supervisorId: sup.id,
         supervisorName: sup.fullName,
         username: sup.username,
-        status: sheet.status,
+        status: effectiveStatus,
+        sheetStatus: sheet.status,
+        laborStatus: sheet.laborStatus,
+        operatorStatus: sheet.operatorStatus,
+        equipmentStatus: sheet.equipmentStatus,
         submittedAt: sheet.submittedAt,
         approvedAt: sheet.approvedAt,
         assignedCount: laborAssignedCount,
@@ -2416,9 +2495,9 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         continue;
       }
 
-      if (sheet.status === 'approved') {
+      if (effectiveStatus === 'approved') {
         approved.push(groupData);
-      } else if (sheet.status === 'submitted') {
+      } else if (effectiveStatus === 'submitted') {
         submitted.push(groupData);
       } else {
         notSubmitted.push(groupData);
@@ -2469,6 +2548,10 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
       },
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error fetching approval overview:', error);
     res.status(500).json({ error: 'Failed to fetch approval overview' });
   }
@@ -2484,12 +2567,7 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const approvedAt = new Date();
@@ -2543,7 +2621,9 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
         include: {
           employee: {
             include: {
-              corporateEmployee: true,
+              corporateEmployee: {
+                include: { tradeGroup: true },
+              },
               tradeGroup: true,
             },
           },
@@ -2552,8 +2632,7 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
 
       const entriesStillMissingRate: string[] = [];
       for (const te of unratedEntries) {
-        const empDailyRate = Number(te.employee?.dailyRate || 0);
-        const resolvedRate = empDailyRate > 0 ? empDailyRate : null;
+        const resolvedRate = await resolveSnapshotEmployeeDailyRate(projectId, te.employee);
 
         if (resolvedRate !== null && resolvedRate > 0) {
           // Backfill snapshot rate if master data was updated
@@ -2598,34 +2677,45 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
 
     let approvedTimeCount = 0;
     if (includeLabor || includeOperators) {
-      // Ensure any remaining shift shortage is balanced as ZIDLE before approving
-      const unapprovedEntries = await prisma.mF_OP_TimeEntry.findMany({
-        where: scopedEntryWhere,
-        include: {
-          activitySplits: {
-            include: { activityCode: true },
+      // Ensure any remaining labor shift shortage is balanced as ZIDLE before approving (never for operators)
+      if (includeLabor) {
+        const unapprovedLaborEntries = await prisma.mF_OP_TimeEntry.findMany({
+          where: scopedEntryWhere,
+          include: {
+            employee: {
+              select: {
+                isOperator: true,
+                corporateEmployee: { select: { isOperator: true } },
+              },
+            },
+            activitySplits: {
+              include: { activityCode: true },
+            },
           },
-        },
-      });
+        });
 
-      const actCache = new Map<string, string>();
-      const zidleId = await resolveProjectActivityId('ZIDLE', projectId, actCache);
-      for (const te of unapprovedEntries) {
-        const effShift = Number(te.shiftHours || 0);
-        if (effShift <= 0) continue;
+        const actCache = new Map<string, string>();
+        const zidleId = await resolveProjectActivityId('ZIDLE', projectId, actCache);
+        for (const te of unapprovedLaborEntries) {
+          const isOp = Boolean(te.employee?.isOperator || te.employee?.corporateEmployee?.isOperator);
+          if (isOp) continue;
 
-        const splits = te.activitySplits || [];
-        const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
-          effShift,
-          splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
-        );
+          const effShift = Number(te.shiftHours || 0);
+          if (effShift <= 0) continue;
 
-        if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
-          await upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null);
-          await prisma.mF_OP_TimeEntry.update({
-            where: { id: te.id },
-            data: { hours: round2(nonZidleHours + targetZidleHours), status: 'approved' },
-          });
+          const splits = te.activitySplits || [];
+          const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
+            effShift,
+            splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
+          );
+
+          if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
+            await upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null);
+            await prisma.mF_OP_TimeEntry.update({
+              where: { id: te.id },
+              data: { hours: round2(nonZidleHours + targetZidleHours), status: 'approved' },
+            });
+          }
         }
       }
 
@@ -2660,6 +2750,14 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
           : `Successfully approved ${scope} records for ${sheets.length} supervisor sheet(s).`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error approving daily entries:', error);
     res.status(500).json({ error: 'Failed to approve daily entries' });
   }
@@ -2675,12 +2773,7 @@ export const rejectTimeEntries = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
 
@@ -2756,6 +2849,10 @@ export const rejectTimeEntries = async (req: Request, res: Response): Promise<vo
           : `${scope} records returned to draft for editing.`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error rejecting daily entries:', error);
     res.status(500).json({ error: 'Failed to return daily entries to draft' });
   }
@@ -2791,12 +2888,7 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
@@ -2816,11 +2908,16 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
         where: { id: employeeId },
         select: {
           dailyRate: true,
+          tradeGroupId: true,
           businessPartnerId: true,
+          businessPartner: { select: { name: true, type: true } },
           tradeGroup: { select: { employeeType: true } },
           corporateEmployee: {
             select: {
+              dailyRate: true,
+              tradeGroupId: true,
               corporateBusinessPartnerId: true,
+              corporateBusinessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
             },
           },
@@ -2857,15 +2954,6 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
       });
       if (assignment?.dailySheetId) {
         targetDailySheetId = assignment.dailySheetId;
-      } else {
-        const fallbackSup = await prisma.mF_P_User.findFirst({
-          where: { projectId, role: { in: ['supervisor', 'admin'] } },
-          select: { id: true },
-        });
-        if (fallbackSup) {
-          const sheet = await getOrCreateDailySheet(projectId, fallbackSup.id, targetDate);
-          targetDailySheetId = sheet.id;
-        }
       }
     }
 
@@ -2925,7 +3013,7 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
     const resolvedSplitsMap = new Map<string, { activityCodeId: string; hours: number; chargedBusinessPartnerId: string | null; isZidle: boolean }>();
     if (Array.isArray(activitySplits) && activitySplits.length > 0) {
       for (const sp of activitySplits) {
-        const rawId = (sp.activityCodeId || sp.activityCode || '').toString().trim();
+        const rawId = (sp.activityCodeId || sp.activityId || sp.activityCode || '').toString().trim();
         const spHours = round2(Math.max(0, toFiniteNumber(sp.hours, 0)));
         const chargedBpId = sp.chargedBusinessPartnerId ? String(sp.chargedBusinessPartnerId).trim() : null;
         if (rawId && spHours > 0) {
@@ -3072,8 +3160,8 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
           data: { updatedAt: new Date() },
         });
       } else {
-        const snapRate = emp && Number(emp.dailyRate) > 0 ? Number(emp.dailyRate) : null;
-        const snapBpId = emp?.businessPartnerId || null;
+        const snapRate = await resolveSnapshotEmployeeDailyRate(projectId, emp);
+        const snapBpId = resolveSnapshotExternalBpId(emp);
 
         const created = await tx.mF_OP_TimeEntry.create({
           data: {
@@ -3172,6 +3260,14 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
       message: 'Worker entry adjusted successfully by Admin.',
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error in adminAdjustWorkerTimeEntry:', error);
     res.status(500).json({ error: 'Failed to adjust worker time entry' });
   }
@@ -3201,22 +3297,25 @@ export const adminAdjustEquipmentLog = async (req: Request, res: Response): Prom
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
 
     let effectiveSupId = supervisorId;
     if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
+      const existingEqAssign = await prisma.mF_OP_DailyEquipmentAssignment.findFirst({
+        where: {
+          equipmentId,
+          dailySheet: { projectId, date: targetDate },
+        },
+        select: { dailySheet: { select: { supervisorId: true } } },
       });
-      effectiveSupId = supUser?.id || '';
+      effectiveSupId = existingEqAssign?.dailySheet.supervisorId || '';
+    }
+
+    if (!effectiveSupId) {
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
     }
 
     const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
@@ -3382,6 +3481,14 @@ export const adminAdjustEquipmentLog = async (req: Request, res: Response): Prom
       message: 'Equipment log adjusted successfully by Admin.',
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error in adminAdjustEquipmentLog:', error);
     res.status(500).json({ error: 'Failed to adjust equipment log' });
   }
@@ -3392,17 +3499,13 @@ export const getOperatorEntries = async (req: Request, res: Response): Promise<v
   try {
     const supervisorId = req.query.supervisorId as string;
     const dateStr = req.query.date as string;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
 
     if (!dateStr) {
       res.status(400).json({ error: 'Date query parameter is required' });
       return;
     }
+
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(dateStr);
 
@@ -3451,6 +3554,10 @@ export const getOperatorEntries = async (req: Request, res: Response): Promise<v
 
     res.json(result);
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error fetching operator entries:', error);
     res.status(500).json({ error: 'Failed to fetch operator entries' });
   }
@@ -3461,24 +3568,16 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
   try {
     const { operatorId, supervisorId, date, inTime, outTime, assignedEquipmentId, notes, status, shiftHours, hours, otHours, additionalHours } = req.body || {};
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
     const mealPolicy = await getSiteMealPolicy(projectId);
 
-    let effectiveSupId = supervisorId;
+    const effectiveSupId = supervisorId;
     if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
     }
 
     const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
@@ -3559,11 +3658,16 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
           where: { id: operatorId },
           select: {
             dailyRate: true,
+            tradeGroupId: true,
             businessPartnerId: true,
+            businessPartner: { select: { name: true, type: true } },
             tradeGroup: { select: { employeeType: true } },
             corporateEmployee: {
               select: {
+                dailyRate: true,
+                tradeGroupId: true,
                 corporateBusinessPartnerId: true,
+                corporateBusinessPartner: { select: { name: true, type: true } },
                 tradeGroup: { select: { employeeType: true } },
               },
             },
@@ -3599,8 +3703,8 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
         }
       }
 
-      const snapRate = opEmp && Number(opEmp.dailyRate) > 0 ? Number(opEmp.dailyRate) : null;
-      const snapBpId = opEmp?.businessPartnerId || null;
+      const snapRate = await resolveSnapshotEmployeeDailyRate(projectId, opEmp);
+      const snapBpId = resolveSnapshotExternalBpId(opEmp);
       const isExternal = isEmployeeExternal(opEmp);
       const alreadyDeducted = getAlreadyDeductedFromEntries(otherSheetOpEntries);
 
@@ -3704,6 +3808,10 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
       assignmentId,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving operator entry:', error);
     res.status(500).json({ error: 'Failed to save operator entry' });
   }
@@ -3718,26 +3826,13 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
     const mealPolicy = await getSiteMealPolicy(projectId);
 
-    let effectiveSupId = supervisorId;
-    if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
-    }
-
+    const effectiveSupId = supervisorId;
     if (!effectiveSupId) {
       res.status(400).json({ error: 'supervisorId is required' });
       return;
@@ -3766,11 +3861,16 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
             select: {
               id: true,
               dailyRate: true,
+              tradeGroupId: true,
               businessPartnerId: true,
+              businessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
               corporateEmployee: {
                 select: {
+                  dailyRate: true,
+                  tradeGroupId: true,
                   corporateBusinessPartnerId: true,
+                  corporateBusinessPartner: { select: { name: true, type: true } },
                   tradeGroup: { select: { employeeType: true } },
                 },
               },
@@ -3812,16 +3912,17 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       existingOpByEmp.get(entry.employeeId)!.push(entry);
     }
 
-    const opEmpMap = new Map(
-      opEmployees.map((e) => [
+    const resolvedOpEmpRates = await Promise.all(
+      opEmployees.map(async (e) => [
         e.id,
         {
-          rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
-          bpId: e.businessPartnerId || null,
+          rate: await resolveSnapshotEmployeeDailyRate(projectId, e),
+          bpId: resolveSnapshotExternalBpId(e),
           isExternal: isEmployeeExternal(e),
         },
-      ])
+      ] as const)
     );
+    const opEmpMap = new Map(resolvedOpEmpRates);
 
     interface PreparedOpEntry {
       opId: string;
@@ -3887,7 +3988,7 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         let regularHours = Math.max(0, toFiniteNumber(item.hours, 0));
 
         const addHoursVal = Math.max(0, toFiniteNumber(item.additionalHours, 0));
-        const isExternal = Boolean(opSnap?.isExternal || snapBpId);
+        const isExternal = Boolean(opSnap?.isExternal);
 
         const allOpEntriesOnDate = existingOpByEmp.get(opId) || [];
         const otherSupOpEntries = allOpEntriesOnDate.filter((oe) => oe.dailySheetId !== dailySheet.id);
@@ -4021,10 +4122,13 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
               employee: buildScopeEmployeeFilter('operators'),
             },
           });
-          await tx.mF_OP_DailyEquipmentAssignment.deleteMany({
+          await tx.mF_OP_DailyEquipmentAssignment.updateMany({
             where: {
               dailySheetId: dailySheet.id,
               operatorId: { not: null, notIn: activeEmployeeIds },
+            },
+            data: {
+              operatorId: null,
             },
           });
           await tx.mF_OP_DailyAssignment.deleteMany({
@@ -4146,6 +4250,10 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
 
     res.json({ success: true, count: entries.length });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving bulk operator entries:', error);
     res.status(500).json({ error: 'Failed to save bulk operator entries' });
   }
@@ -4160,21 +4268,13 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
-    let effectiveSupId = supervisorId;
+    const effectiveSupId = supervisorId;
     if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
     }
 
     const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
@@ -4480,6 +4580,10 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
 
     res.json({ success: true, count: dedupedEntries.length });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     if (error instanceof ActivityCodeRequiredError) {
       res.status(400).json({ error: error.message });
       return;
@@ -4498,26 +4602,13 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
     const mealPolicy = await getSiteMealPolicy(projectId);
 
-    let effectiveSupId = supervisorId;
-    if (!effectiveSupId) {
-      const supUser = await prisma.mF_P_User.findFirst({
-        where: { projectId, role: 'supervisor' },
-        select: { id: true },
-      });
-      effectiveSupId = supUser?.id || '';
-    }
-
+    const effectiveSupId = supervisorId;
     if (!effectiveSupId) {
       res.status(400).json({ error: 'supervisorId is required' });
       return;
@@ -4549,11 +4640,16 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
             select: {
               id: true,
               dailyRate: true,
+              tradeGroupId: true,
               businessPartnerId: true,
+              businessPartner: { select: { name: true, type: true } },
               tradeGroup: { select: { employeeType: true } },
               corporateEmployee: {
                 select: {
+                  dailyRate: true,
+                  tradeGroupId: true,
                   corporateBusinessPartnerId: true,
+                  corporateBusinessPartner: { select: { name: true, type: true } },
                   tradeGroup: { select: { employeeType: true } },
                 },
               },
@@ -4585,16 +4681,17 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       }),
     ]);
 
-    const empSnapMap = new Map(
-      empRecords.map((e) => [
+    const resolvedEmpSnaps = await Promise.all(
+      empRecords.map(async (e) => [
         e.id,
         {
-          rate: Number(e.dailyRate) > 0 ? Number(e.dailyRate) : null,
-          bpId: e.businessPartnerId || null,
+          rate: await resolveSnapshotEmployeeDailyRate(projectId, e),
+          bpId: resolveSnapshotExternalBpId(e),
           isExternal: isEmployeeExternal(e),
         },
-      ])
+      ] as const)
     );
+    const empSnapMap = new Map(resolvedEmpSnaps);
 
     const activityResolutionCache = new Map<string, string>();
     const actIdToCode = new Map<string, string>();
@@ -4700,7 +4797,7 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       let breakHours = 0;
       let isLunchDeducted = false;
       let isDinnerDeducted = false;
-      const isExternal = Boolean(empSnap?.isExternal || empSnap?.bpId);
+      const isExternal = Boolean(empSnap?.isExternal);
       const alreadyDeducted = getAlreadyDeductedFromEntries(otherSupEntries);
 
       if (finalInTime && finalOutTime) {
@@ -5016,6 +5113,10 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
 
     res.json({ success: true, count: entries.length });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     if (error instanceof ActivityCodeRequiredError) {
       res.status(400).json({ error: error.message });
       return;

@@ -9,11 +9,16 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
+  RotateCw,
   Trash2,
   Database,
+  ZoomIn,
+  ZoomOut,
+  Check,
 } from 'lucide-react';
 import { apiFetch, API_URL } from '../../../config/api';
 import { toast } from '../../../context/ToastContext';
+import { TimeInput24 } from '../../../components/TimeInput24';
 import { InlineCombobox, type ComboboxOption } from './InlineCombobox';
 import {
   calculateLiveShift,
@@ -78,7 +83,11 @@ interface ReviewRow extends ParsedPhotoRow {
 
 const TIME_24H_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function getRowWarnings(row: ReviewRow, tab: ScanTabType): string[] {
+function getRowWarnings(
+  row: ReviewRow,
+  tab: ScanTabType,
+  validActivityCodes?: Set<string>
+): string[] {
   const warnings: string[] = [];
   if (row.matchTier === 'suggested') {
     warnings.push(row.matchReason || 'Suggested match — please verify');
@@ -87,6 +96,10 @@ function getRowWarnings(row: ReviewRow, tab: ScanTabType): string[] {
     warnings.push(row.issueNote ? `Low clarity: ${row.issueNote}` : 'Low photo clarity — verify values');
   } else if (row.issueNote) {
     warnings.push(row.issueNote);
+  }
+
+  if (tab !== 'operators' && row.activityCode && validActivityCodes && !validActivityCodes.has(row.activityCode)) {
+    warnings.push(`Activity "${row.activityCode}" not in site codes`);
   }
 
   if (tab !== 'equipment' && !row.isAbsent) {
@@ -170,6 +183,8 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
   const [siteCatalog, setSiteCatalog] = useState<SiteCatalogItem[]>([]);
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [rowFilter, setRowFilter] = useState<'all' | 'warnings' | 'skipped' | 'ready'>('all');
+  const [photoZoom, setPhotoZoom] = useState<number>(100);
+  const [photoRotation, setPhotoRotation] = useState<number>(0);
 
   const clearImage = () => {
     if (previewUrlRef.current) {
@@ -180,6 +195,8 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     setPreviewUrl(null);
     setReviewRows(null);
     setSiteCatalog([]);
+    setPhotoZoom(100);
+    setPhotoRotation(0);
     setIsScanning(false);
     setIsApplying(false);
     if (fileInputRef.current) {
@@ -200,6 +217,8 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     setImageFile(file);
     setPreviewUrl(nextUrl);
     setReviewRows(null);
+    setPhotoZoom(100);
+    setPhotoRotation(0);
   };
 
   // Reset state when modal closes or active tab changes
@@ -315,6 +334,11 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
     return Array.from(map.values());
   }, [activeTab, laborers, operators, equipment, siteCatalog]);
+
+  const validActivityCodes = useMemo(
+    () => new Set(activityOptions.map((a) => a.code)),
+    [activityOptions]
+  );
 
   const activityComboOptions = useMemo<ComboboxOption[]>(
     () =>
@@ -444,12 +468,12 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     const fromDb = reviewRows.filter(
       (r) => r.include && Boolean(r.targetId) && !inGridIds.has(r.targetId)
     ).length;
-    const warnings = reviewRows.filter((r) => getRowWarnings(r, activeTab).length > 0).length;
+    const warnings = reviewRows.filter((r) => getRowWarnings(r, activeTab, validActivityCodes).length > 0).length;
     const skipped = reviewRows.filter((r) => !r.include || !r.targetId).length;
     const suggested = reviewRows.filter((r) => r.matchTier === 'suggested' && !r.include).length;
     const unmatched = reviewRows.filter((r) => !r.targetId).length;
     return { total, ready, fromDb, warnings, skipped, suggested, unmatched };
-  }, [reviewRows, inGridIds, activeTab]);
+  }, [reviewRows, inGridIds, activeTab, validActivityCodes]);
 
   const buildLaborerFromCatalog = (id: string): LaborerEntry | null => {
     const c = siteCatalogMap.get(id);
@@ -817,11 +841,21 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
   if (!isOpen) return null;
 
+  const isReviewMode = reviewRows !== null;
+  const reviewColSpan =
+    activeTab === 'equipment' ? 7 : activeTab === 'labor' ? 8 : 7;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-      <div className="bg-white dark:bg-obsidian-900 w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2 sm:p-4">
+      <div
+        className={`bg-white dark:bg-obsidian-900 w-full rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden flex flex-col transition-all ${
+          isReviewMode
+            ? 'max-w-[96vw] xl:max-w-7xl h-[90vh]'
+            : 'max-w-3xl max-h-[92vh]'
+        }`}
+      >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between bg-slate-50/80 dark:bg-obsidian-850/80">
+        <div className="px-5 py-3 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between bg-slate-50/80 dark:bg-obsidian-850/80 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Sparkles size={18} />
@@ -856,97 +890,99 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
           </button>
         </div>
 
+        {/* Hidden file input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) handleSelectFile(file);
+          }}
+        />
+
         {/* Body */}
-        <div className="p-5 overflow-y-auto space-y-4">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleSelectFile(file);
-            }}
-          />
-
-          {/* Dropzone / Image Preview */}
-          {!previewUrl ? (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                const file = e.dataTransfer.files?.[0];
-                if (file) handleSelectFile(file);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
-                isDragging
-                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
-                  : 'border-slate-300 dark:border-obsidian-700 hover:border-blue-400 bg-slate-50/60 dark:bg-obsidian-850/60 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-2.5 text-slate-500 dark:text-zinc-400">
-                <div className="flex items-center gap-3 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 px-4 py-2.5 rounded-xl">
-                  <Upload size={19} />
-                  <Camera size={19} />
-                  <ClipboardPaste size={19} />
+        {!isReviewMode ? (
+          <div className="p-5 overflow-y-auto space-y-4">
+            {!previewUrl ? (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleSelectFile(file);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
+                  isDragging
+                    ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
+                    : 'border-slate-300 dark:border-obsidian-700 hover:border-blue-400 bg-slate-50/60 dark:bg-obsidian-850/60 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-2.5 text-slate-500 dark:text-zinc-400">
+                  <div className="flex items-center gap-3 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/25 px-4 py-2.5 rounded-xl">
+                    <Upload size={19} />
+                    <Camera size={19} />
+                    <ClipboardPaste size={19} />
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200">
+                    Click to upload / take photo, drag &amp; drop, or Ctrl+V paste
+                  </p>
+                  <p className="text-[11px] text-slate-400 dark:text-zinc-400">
+                    Supports JPG, PNG, WebP (max 10 MB)
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200">
-                  Click to upload / take photo, drag &amp; drop, or Ctrl+V paste
-                </p>
-                <p className="text-[11px] text-slate-400 dark:text-zinc-400">
-                  Supports JPG, PNG, WebP (max 10 MB)
-                </p>
               </div>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-700 bg-slate-50/60 dark:bg-obsidian-850/60 p-3 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs text-slate-600 dark:text-zinc-300 truncate">
-                  <span className="font-semibold text-slate-800 dark:text-zinc-100">{imageFile?.name || 'Pasted image'}</span>
-                  {imageFile && (
-                    <span className="ml-2 text-[11px] text-slate-400 dark:text-zinc-400">
-                      ({(imageFile.size / 1024).toFixed(0)} KB)
+            ) : (
+              <div className="rounded-2xl border border-slate-200 dark:border-obsidian-700 bg-slate-50/60 dark:bg-obsidian-850/60 p-3 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs text-slate-600 dark:text-zinc-300 truncate">
+                    <span className="font-semibold text-slate-800 dark:text-zinc-100">
+                      {imageFile?.name || 'Pasted image'}
                     </span>
-                  )}
+                    {imageFile && (
+                      <span className="ml-2 text-[11px] text-slate-400 dark:text-zinc-400">
+                        ({(imageFile.size / 1024).toFixed(0)} KB)
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isScanning || isApplying}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw size={12} />
+                      <span>Replace</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isScanning || isApplying}
+                      onClick={clearImage}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-obsidian-900 hover:bg-red-50 dark:hover:bg-red-500/15 text-[11px] font-semibold text-red-600 dark:text-red-400 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 size={12} />
+                      <span>Clear</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={isScanning || isApplying}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Replace</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isScanning || isApplying}
-                    onClick={clearImage}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-obsidian-900 hover:bg-red-50 dark:hover:bg-red-500/15 text-[11px] font-semibold text-red-600 dark:text-red-400 cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 size={12} />
-                    <span>Clear</span>
-                  </button>
+
+                <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-2 flex items-center justify-center">
+                  <img
+                    src={previewUrl}
+                    alt="Timesheet preview"
+                    className="max-h-64 rounded-lg object-contain"
+                  />
                 </div>
-              </div>
 
-              <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-2 flex items-center justify-center">
-                <img
-                  src={previewUrl}
-                  alt="Timesheet preview"
-                  className="max-h-56 rounded-lg object-contain"
-                />
-              </div>
-
-              {!reviewRows && (
                 <button
                   type="button"
                   disabled={isScanning}
@@ -965,21 +1001,108 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     </>
                   )}
                 </button>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Split-View Review Workspace (Left: Sticky Zoomable Photo, Right: Structured Review Grid) */
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+            {/* Left Pane: Original Photo Viewer */}
+            <div className="lg:w-[40%] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 flex flex-col min-h-[220px] max-h-[38vh] lg:max-h-none">
+              <div className="px-3.5 py-2 border-b border-slate-200 dark:border-obsidian-700 flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-obsidian-900/80">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoZoom((z) => Math.max(50, z - 25))}
+                    disabled={photoZoom <= 50}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoZoom(100)}
+                    className="px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-mono font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                    title="Reset Zoom"
+                  >
+                    {photoZoom}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoZoom((z) => Math.min(300, z + 25))}
+                    disabled={photoZoom >= 300}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 disabled:opacity-40 cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoRotation((r) => (r + 90) % 360)}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
+                    title="Rotate 90°"
+                  >
+                    <RotateCw size={13} />
+                  </button>
+                </div>
 
-          {/* Extracted Review Table */}
-          {reviewRows && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isScanning || isApplying}
+                    onClick={handleScanPhoto}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-[11px] font-bold text-blue-700 dark:text-blue-400 cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw size={11} />
+                    <span>{isScanning ? 'Scanning…' : 'Re-Scan'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanning || isApplying}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
+                  >
+                    <span>Replace</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanning || isApplying}
+                    onClick={clearImage}
+                    className="p-1.5 rounded-lg border border-red-200 dark:border-red-500/30 bg-white dark:bg-obsidian-900 hover:bg-red-50 dark:hover:bg-red-500/15 text-red-600 dark:text-red-400 cursor-pointer disabled:opacity-50"
+                    title="Clear photo"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-auto p-3 flex items-start justify-center bg-slate-100/70 dark:bg-obsidian-950/60">
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Timesheet reference"
+                    style={{
+                      width: `${photoZoom}%`,
+                      maxWidth: photoZoom > 100 ? 'none' : '100%',
+                      transform: `rotate(${photoRotation}deg)`,
+                    }}
+                    className="rounded-lg shadow-sm border border-slate-200 dark:border-obsidian-700 object-contain transition-transform duration-150 origin-center"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Right Pane: Structured Review Grid */}
+            <div className="lg:w-[60%] flex-1 min-h-0 flex flex-col p-4 gap-3 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setRowFilter('all')}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                       rowFilter === 'all'
-                        ? 'bg-slate-800 text-white border-slate-800'
+                        ? 'bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900 border-slate-800 dark:border-zinc-100'
                         : 'bg-white dark:bg-obsidian-900 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-obsidian-700 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
                     }`}
                   >
@@ -1030,292 +1153,251 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={overwriteExisting}
-                      onChange={(e) => setOverwriteExisting(e.target.checked)}
-                      className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400"
-                    />
-                    Overwrite existing cells
-                  </label>
-
-                  <button
-                    type="button"
-                    disabled={isScanning || isApplying}
-                    onClick={handleScanPhoto}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-[11px] font-bold text-blue-700 dark:text-blue-400 cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Re-Scan</span>
-                  </button>
-                </div>
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={overwriteExisting}
+                    onChange={(e) => setOverwriteExisting(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400"
+                  />
+                  Overwrite existing cells
+                </label>
               </div>
 
               {(summary.warnings > 0 || summary.skipped > 0) && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-2.5 space-y-1 text-[11px] text-amber-950 dark:text-amber-200">
-                  {summary.warnings > 0 && (
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>
-                          <strong>{summary.warnings}</strong> row(s) have a warning (not an exact match, low photo clarity, or unusual time). Please verify before ticking.
-                        </span>
-                      </div>
-                      {rowFilter !== 'warnings' && (
-                        <button
-                          type="button"
-                          onClick={() => setRowFilter('warnings')}
-                          className="shrink-0 font-bold underline text-amber-800 dark:text-amber-300 hover:text-amber-950 cursor-pointer"
-                        >
-                          Review Warnings
-                        </button>
+                <div className="shrink-0 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950 dark:text-amber-200">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>
+                      {summary.warnings > 0 && (
+                        <>
+                          <strong>{summary.warnings}</strong> warning(s)
+                        </>
                       )}
-                    </div>
-                  )}
-                  {summary.skipped > 0 && (
-                    <div className="flex items-center justify-between gap-2 text-rose-900 dark:text-rose-300">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
-                        <span>
-                          <strong>{summary.skipped}</strong> row(s) will be <strong>skipped</strong> (unmatched or unchecked) unless you match &amp; tick them.
-                        </span>
-                      </div>
-                      {rowFilter !== 'skipped' && (
-                        <button
-                          type="button"
-                          onClick={() => setRowFilter('skipped')}
-                          className="shrink-0 font-bold underline text-rose-800 dark:text-rose-300 hover:text-rose-950 cursor-pointer"
-                        >
-                          Show Skipped
-                        </button>
+                      {summary.warnings > 0 && summary.skipped > 0 && ' · '}
+                      {summary.skipped > 0 && (
+                        <>
+                          <strong>{summary.skipped}</strong> skipped unless matched &amp; ticked
+                        </>
                       )}
-                    </div>
-                  )}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    {summary.warnings > 0 && rowFilter !== 'warnings' && (
+                      <button
+                        type="button"
+                        onClick={() => setRowFilter('warnings')}
+                        className="font-bold underline text-amber-800 dark:text-amber-300 cursor-pointer"
+                      >
+                        Review Warnings
+                      </button>
+                    )}
+                    {summary.skipped > 0 && rowFilter !== 'skipped' && (
+                      <button
+                        type="button"
+                        onClick={() => setRowFilter('skipped')}
+                        className="font-bold underline text-rose-800 dark:text-rose-300 cursor-pointer"
+                      >
+                        Show Skipped
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
               {reviewRows.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-obsidian-700 rounded-xl bg-slate-50/50 dark:bg-obsidian-850/50">
-                  No rows could be extracted from this image. Try a clearer or closer photo.
+                <div className="flex-1 flex items-center justify-center text-xs text-slate-500 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-obsidian-700 rounded-xl bg-slate-50/50 dark:bg-obsidian-850/50 p-6 text-center">
+                  No rows could be extracted from this image. Try zooming/rotating or upload a clearer photo.
                 </div>
               ) : (
-                <div className="border border-slate-200 dark:border-obsidian-700 rounded-xl overflow-hidden">
-                  <div className="max-h-72 overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-50 dark:bg-obsidian-850 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-obsidian-700 sticky top-0 z-10">
-                        <tr>
-                          <th className="px-2.5 py-2 w-8 text-center">Use</th>
-                          <th className="px-2.5 py-2">Read from Photo</th>
-                          <th className="px-2.5 py-2 min-w-[230px]">Match Site Database</th>
-                          {activeTab === 'equipment' ? (
-                            <>
-                              <th className="px-2.5 py-2 w-24">Qty</th>
-                              <th className="px-2.5 py-2 w-24">Start Mtr</th>
-                              <th className="px-2.5 py-2 w-24">End Mtr</th>
-                              <th className="px-2.5 py-2 min-w-[140px]">Activity</th>
-                            </>
-                          ) : (
-                            <>
-                              <th className="px-2.5 py-2 w-16 text-center">Absent</th>
-                              <th className="px-2.5 py-2 w-24">In (24h)</th>
-                              <th className="px-2.5 py-2 w-24">Out (24h)</th>
-                              {activeTab === 'labor' && (
-                                <th className="px-2.5 py-2 min-w-[140px]">Activity</th>
-                              )}
-                            </>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
-                        {reviewRows
-                          .filter((r) => {
-                            if (rowFilter === 'warnings') return getRowWarnings(r, activeTab).length > 0;
-                            if (rowFilter === 'skipped') return !r.include || !r.targetId;
-                            if (rowFilter === 'ready') return r.include && Boolean(r.targetId);
-                            return true;
-                          })
-                          .map((row) => {
+                <div className="flex-1 min-h-0 border border-slate-200 dark:border-obsidian-700 rounded-xl overflow-auto bg-white dark:bg-obsidian-900">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50 dark:bg-obsidian-850 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-obsidian-700 sticky top-0 z-10">
+                      <tr>
+                        <th className="px-2.5 py-2 w-9 text-center">Use</th>
+                        <th className="px-2.5 py-2 min-w-[155px]">Photo Read</th>
+                        <th className="px-2.5 py-2 min-w-[220px]">Match Site DB</th>
+                        {activeTab === 'equipment' ? (
+                          <>
+                            <th className="px-2 py-2 w-20">Qty</th>
+                            <th className="px-2 py-2 w-22">Start Mtr</th>
+                            <th className="px-2 py-2 w-22">End Mtr</th>
+                            <th className="px-2.5 py-2 min-w-[130px]">Activity</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="px-2 py-2 w-12 text-center">Abs</th>
+                            <th className="px-2 py-2 w-22">In (24h)</th>
+                            <th className="px-2 py-2 w-22">Out (24h)</th>
+                            <th className="px-2 py-2 w-20 text-right">Shift</th>
+                            {activeTab === 'labor' && (
+                              <th className="px-2.5 py-2 min-w-[130px]">Activity</th>
+                            )}
+                          </>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
+                      {reviewRows
+                        .filter((r) => {
+                          if (rowFilter === 'warnings') {
+                            return getRowWarnings(r, activeTab, validActivityCodes).length > 0;
+                          }
+                          if (rowFilter === 'skipped') return !r.include || !r.targetId;
+                          if (rowFilter === 'ready') return r.include && Boolean(r.targetId);
+                          return true;
+                        })
+                        .map((row) => {
                           const isMatched = Boolean(row.targetId);
                           const isAlreadyInGrid = isMatched && inGridIds.has(row.targetId);
-                          const rowWarnings = getRowWarnings(row, activeTab);
+                          const rowWarnings = getRowWarnings(row, activeTab, validActivityCodes);
                           const isSkipped = !row.include || !isMatched;
+                          const matchedCatalog = isMatched ? siteCatalogMap.get(row.targetId) : undefined;
+                          const isExt = isExternalPartnerName(matchedCatalog?.businessPartner);
+                          const liveCalc =
+                            activeTab !== 'equipment' && !row.isAbsent && row.inTime && row.outTime
+                              ? calculateLiveShift(row.inTime, row.outTime, dayRule, mealPolicy, 0, isExt)
+                              : null;
+                          const rowBg = isSkipped
+                            ? 'bg-rose-50/40 dark:bg-rose-500/10'
+                            : rowWarnings.length > 0
+                            ? 'bg-amber-50/50 dark:bg-amber-500/10'
+                            : 'bg-white dark:bg-obsidian-900';
+
                           return (
-                            <tr
-                              key={row.rowKey}
-                              className={
-                                isSkipped
-                                  ? 'bg-rose-50/40 dark:bg-rose-500/10'
-                                  : rowWarnings.length > 0
-                                  ? 'bg-amber-50/60 dark:bg-amber-500/10'
-                                  : 'bg-white dark:bg-obsidian-900'
-                              }
-                            >
-                              <td className="px-2.5 py-2 text-center">
-                                <input
-                                  type="checkbox"
-                                  disabled={!isMatched}
-                                  checked={row.include}
-                                  onChange={(e) =>
-                                    updateReviewRow(row.rowKey, { include: e.target.checked })
-                                  }
-                                  className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 cursor-pointer disabled:opacity-40"
-                                />
-                              </td>
+                            <React.Fragment key={row.rowKey}>
+                              <tr className={rowBg}>
+                                <td className="px-2.5 py-2 text-center align-middle">
+                                  <input
+                                    type="checkbox"
+                                    disabled={!isMatched}
+                                    checked={row.include}
+                                    onChange={(e) =>
+                                      updateReviewRow(row.rowKey, { include: e.target.checked })
+                                    }
+                                    className="rounded border-slate-300 dark:border-obsidian-700 text-blue-600 dark:text-blue-400 cursor-pointer disabled:opacity-40"
+                                  />
+                                </td>
 
-                              <td className="px-2.5 py-2">
-                                <div className="flex items-start gap-1.5">
-                                  {rowWarnings.length > 0 ? (
-                                    <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                                  ) : isAlreadyInGrid ? (
-                                    <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                                  ) : isMatched ? (
-                                    <Database size={13} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                                  ) : (
-                                    <AlertTriangle size={13} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                                  )}
-                                  <div className="min-w-0 space-y-0.5">
-                                    <div className="font-mono text-[11px] font-semibold text-slate-800 dark:text-zinc-100 truncate">
-                                      {row.identifier || 'No Code'}
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[160px]">
-                                      {row.name || '—'}
-                                    </div>
-                                    {isSkipped && (
-                                      <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
-                                        {isMatched ? 'Skipped (unchecked)' : 'Skipped (unmatched)'}
-                                      </span>
+                                <td className="px-2.5 py-2 align-middle">
+                                  <div className="flex items-start gap-1.5">
+                                    {rowWarnings.length > 0 ? (
+                                      <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                    ) : isAlreadyInGrid ? (
+                                      <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                    ) : isMatched ? (
+                                      <Database size={13} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                                    ) : (
+                                      <AlertTriangle size={13} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                                     )}
-                                    {rowWarnings.map((w, wi) => (
-                                      <div
-                                        key={wi}
-                                        className="text-[10px] font-medium text-amber-800 dark:text-amber-300 leading-tight max-w-[190px]"
-                                      >
-                                        ⚠ {w}
+                                    <div className="min-w-0 space-y-0.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-mono text-[11px] font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                                          {row.identifier || 'No Code'}
+                                        </span>
+                                        <span
+                                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
+                                            row.confidence === 'low'
+                                              ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                                              : row.confidence === 'medium'
+                                              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                              : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                          }`}
+                                        >
+                                          {row.confidence || 'high'}
+                                        </span>
                                       </div>
-                                    ))}
+                                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[155px]">
+                                        {row.name || '—'}
+                                      </div>
+                                    </div>
                                   </div>
-                                </div>
-                              </td>
+                                </td>
 
-                              <td className="px-2.5 py-2">
-                                <InlineCombobox
-                                  value={row.targetId}
-                                  onChange={(val) =>
-                                    updateReviewRow(row.rowKey, {
-                                      targetId: val,
-                                      matchTier: val ? 'exact' : 'unmatched',
-                                      matchReason: undefined,
-                                      include: Boolean(val),
-                                    })
-                                  }
-                                  options={targetOptions}
-                                  placeholder="Pick matching row…"
-                                  compact
-                                  accentTone={row.matchTier === 'suggested' || !isMatched ? 'amber' : 'blue'}
-                                />
-                              </td>
+                                <td className="px-2.5 py-2 align-middle">
+                                  <div className="flex items-center gap-1.5">
+                                    <div className="flex-1 min-w-0">
+                                      <InlineCombobox
+                                        value={row.targetId}
+                                        onChange={(val) =>
+                                          updateReviewRow(row.rowKey, {
+                                            targetId: val,
+                                            matchTier: val ? 'exact' : 'unmatched',
+                                            matchReason: undefined,
+                                            include: Boolean(val),
+                                          })
+                                        }
+                                        options={targetOptions}
+                                        placeholder="Pick matching row…"
+                                        compact
+                                        accentTone={row.matchTier === 'suggested' || !isMatched ? 'amber' : 'blue'}
+                                      />
+                                    </div>
+                                    {row.matchTier === 'suggested' && isMatched && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateReviewRow(row.rowKey, {
+                                            matchTier: 'exact',
+                                            matchReason: undefined,
+                                            include: true,
+                                          })
+                                        }
+                                        className="shrink-0 inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-amber-100 dark:bg-amber-500/20 hover:bg-amber-200 dark:hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 text-[10px] font-bold cursor-pointer"
+                                        title="Confirm suggested match & include row"
+                                      >
+                                        <Check size={11} />
+                                        <span>Confirm</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
 
-                              {activeTab === 'equipment' ? (
-                                <>
-                                  <td className="px-2.5 py-2">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={row.quantity ?? ''}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, {
-                                          quantity: e.target.value === '' ? undefined : Number(e.target.value),
-                                        })
-                                      }
-                                      placeholder="0"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-2">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={row.startMeter ?? ''}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, {
-                                          startMeter: e.target.value === '' ? undefined : Number(e.target.value),
-                                        })
-                                      }
-                                      placeholder="—"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-2">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={row.endMeter ?? ''}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, {
-                                          endMeter: e.target.value === '' ? undefined : Number(e.target.value),
-                                        })
-                                      }
-                                      placeholder="—"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-2">
-                                    <InlineCombobox
-                                      value={row.activityCode || ''}
-                                      onChange={(val) =>
-                                        updateReviewRow(row.rowKey, { activityCode: val })
-                                      }
-                                      options={activityComboOptions}
-                                      placeholder="Activity…"
-                                      compact
-                                      codeOnlyTrigger
-                                    />
-                                  </td>
-                                </>
-                              ) : (
-                                <>
-                                  <td className="px-2.5 py-2 text-center">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(row.isAbsent)}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, {
-                                          isAbsent: e.target.checked,
-                                          inTime: e.target.checked ? '' : row.inTime,
-                                          outTime: e.target.checked ? '' : row.outTime,
-                                        })
-                                      }
-                                      className="rounded border-slate-300 dark:border-obsidian-700 text-red-600 dark:text-red-400 cursor-pointer"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-2">
-                                    <input
-                                      type="text"
-                                      disabled={Boolean(row.isAbsent)}
-                                      value={row.inTime || ''}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, { inTime: e.target.value })
-                                      }
-                                      placeholder="HH:mm"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-2">
-                                    <input
-                                      type="text"
-                                      disabled={Boolean(row.isAbsent)}
-                                      value={row.outTime || ''}
-                                      onChange={(e) =>
-                                        updateReviewRow(row.rowKey, { outTime: e.target.value })
-                                      }
-                                      placeholder="HH:mm"
-                                      className="w-full px-2 py-1 text-xs font-mono border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
-                                    />
-                                  </td>
-                                  {activeTab === 'labor' && (
-                                    <td className="px-2.5 py-2">
+                                {activeTab === 'equipment' ? (
+                                  <>
+                                    <td className="px-2 py-2 align-middle">
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        value={row.quantity ?? ''}
+                                        onChange={(e) =>
+                                          updateReviewRow(row.rowKey, {
+                                            quantity: e.target.value === '' ? undefined : Number(e.target.value),
+                                          })
+                                        }
+                                        placeholder="0"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-2 align-middle">
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        value={row.startMeter ?? ''}
+                                        onChange={(e) =>
+                                          updateReviewRow(row.rowKey, {
+                                            startMeter: e.target.value === '' ? undefined : Number(e.target.value),
+                                          })
+                                        }
+                                        placeholder="—"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-2 align-middle">
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        value={row.endMeter ?? ''}
+                                        onChange={(e) =>
+                                          updateReviewRow(row.rowKey, {
+                                            endMeter: e.target.value === '' ? undefined : Number(e.target.value),
+                                          })
+                                        }
+                                        placeholder="—"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                      />
+                                    </td>
+                                    <td className="px-2.5 py-2 align-middle">
                                       <InlineCombobox
                                         value={row.activityCode || ''}
                                         onChange={(val) =>
@@ -1325,27 +1407,132 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         placeholder="Activity…"
                                         compact
                                         codeOnlyTrigger
+                                        accentTone={
+                                          row.activityCode && !validActivityCodes.has(row.activityCode)
+                                            ? 'amber'
+                                            : 'blue'
+                                        }
                                       />
                                     </td>
-                                  )}
-                                </>
+                                  </>
+                                ) : (
+                                  <>
+                                    <td className="px-2 py-2 text-center align-middle">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(row.isAbsent)}
+                                        onChange={(e) =>
+                                          updateReviewRow(row.rowKey, {
+                                            isAbsent: e.target.checked,
+                                            inTime: e.target.checked ? '' : row.inTime,
+                                            outTime: e.target.checked ? '' : row.outTime,
+                                          })
+                                        }
+                                        className="rounded border-slate-300 dark:border-obsidian-700 text-red-600 dark:text-red-400 cursor-pointer"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-2 align-middle">
+                                      <TimeInput24
+                                        disabled={Boolean(row.isAbsent)}
+                                        value={row.inTime || ''}
+                                        onChange={(val) =>
+                                          updateReviewRow(row.rowKey, { inTime: val })
+                                        }
+                                        placeholder="HH:mm"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-2 align-middle">
+                                      <TimeInput24
+                                        disabled={Boolean(row.isAbsent)}
+                                        value={row.outTime || ''}
+                                        onChange={(val) =>
+                                          updateReviewRow(row.rowKey, { outTime: val })
+                                        }
+                                        placeholder="HH:mm"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
+                                      />
+                                    </td>
+                                    <td className="px-2 py-2 text-right font-mono align-middle whitespace-nowrap">
+                                      {row.isAbsent ? (
+                                        <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                                          ABS
+                                        </span>
+                                      ) : liveCalc && liveCalc.shiftHours > 0 ? (
+                                        <div className="leading-tight">
+                                          <span className="text-[11px] font-bold text-slate-800 dark:text-zinc-100">
+                                            {liveCalc.shiftHours.toFixed(1)}h
+                                          </span>
+                                          {liveCalc.otHours > 0 && (
+                                            <div className="text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                                              +{liveCalc.otHours.toFixed(1)} OT
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <span className="text-[11px] text-slate-400 dark:text-zinc-500">—</span>
+                                      )}
+                                    </td>
+                                    {activeTab === 'labor' && (
+                                      <td className="px-2.5 py-2 align-middle">
+                                        <InlineCombobox
+                                          value={row.activityCode || ''}
+                                          onChange={(val) =>
+                                            updateReviewRow(row.rowKey, { activityCode: val })
+                                          }
+                                          options={activityComboOptions}
+                                          placeholder="Activity…"
+                                          compact
+                                          codeOnlyTrigger
+                                          accentTone={
+                                            row.activityCode && !validActivityCodes.has(row.activityCode)
+                                              ? 'amber'
+                                              : 'blue'
+                                          }
+                                        />
+                                      </td>
+                                    )}
+                                  </>
+                                )}
+                              </tr>
+
+                              {(rowWarnings.length > 0 || isSkipped) && (
+                                <tr className={rowBg}>
+                                  <td />
+                                  <td colSpan={reviewColSpan - 1} className="px-2.5 pb-2 pt-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                      {isSkipped && (
+                                        <span className="px-1.5 py-0.5 rounded font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                                          {isMatched ? 'Skipped (unchecked — tick Use or Confirm)' : 'Skipped (unmatched)'}
+                                        </span>
+                                      )}
+                                      {rowWarnings.map((w, wi) => (
+                                        <span
+                                          key={wi}
+                                          className="px-1.5 py-0.5 rounded font-medium bg-amber-100/80 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200"
+                                        >
+                                          ⚠ {w}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </td>
+                                </tr>
                               )}
-                            </tr>
+                            </React.Fragment>
                           );
                         })}
-                      </tbody>
-                    </table>
-                  </div>
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 flex items-center justify-between gap-2">
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] text-slate-400 dark:text-zinc-400">
-            Review extracted values before applying to the grid
+            Review extracted values alongside the photo before applying to the grid
           </span>
           <div className="flex items-center gap-2">
             <button

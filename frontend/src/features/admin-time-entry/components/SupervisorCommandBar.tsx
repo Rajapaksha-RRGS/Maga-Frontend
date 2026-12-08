@@ -22,7 +22,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type { Supervisor } from '../../supervisors/services/supervisorService';
-import type { DailySheetLockStatus } from '../../assignments/services/assignmentService';
+import {
+  resolveSheetDisplayStatus,
+  type DailySheetLockStatus,
+} from '../../assignments/services/assignmentService';
 import type { SupervisorDayStatus } from '../../supervisor/services/supervisorStorageService';
 import type { ResolvedDayTypeRule } from '../utils/shiftCalculator';
 import type { SaveSyncState } from '../hooks/useAdminTimeEntryWorkspace';
@@ -44,6 +47,7 @@ interface SupervisorCommandBarProps {
   onSelectSupervisor: (supId: string) => void;
   sheetStatuses: Record<string, DailySheetLockStatus>;
   dayStatus: SupervisorDayStatus;
+  activeTabStatus?: 'draft' | 'submitted' | 'approved';
   saveState: SaveSyncState;
   lastSavedTime: string | null;
   onRefresh: () => void;
@@ -64,6 +68,12 @@ function getStatusPillMeta(status?: string) {
         label: 'Submitted',
         dot: 'bg-blue-500',
         badge: 'bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-500/30',
+      };
+    case 'partial':
+      return {
+        label: 'Partial Submit',
+        dot: 'bg-sky-500',
+        badge: 'bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-500/30',
       };
     case 'draft':
       return {
@@ -91,6 +101,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
   onSelectSupervisor,
   sheetStatuses,
   dayStatus,
+  activeTabStatus,
   saveState,
   lastSavedTime,
   onRefresh,
@@ -110,9 +121,12 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
       ? 'No lunch deduction'
       : `Lunch ${mealPolicy?.lunchStartTime || '12:00'}–${mealPolicy?.lunchEndTime || '13:00'}`;
 
-  const activeSupStatusMeta = getStatusPillMeta(
-    selectedSupervisorId ? (sheetStatuses[selectedSupervisorId]?.status || dayStatus.status) : undefined
-  );
+  const resolvedActiveStatus = selectedSupervisorId
+    ? activeTabStatus === 'approved' || activeTabStatus === 'submitted'
+      ? activeTabStatus
+      : resolveSheetDisplayStatus(sheetStatuses[selectedSupervisorId]) || dayStatus.status
+    : undefined;
+  const activeSupStatusMeta = getStatusPillMeta(resolvedActiveStatus);
 
   return (
     <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/90 dark:border-obsidian-700 shadow-xs p-3.5 sm:p-4 space-y-3">
@@ -261,12 +275,14 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
               <>
                 <option value="">Choose a supervisor…</option>
                 {supervisors.map((sup) => {
-                  const st = sheetStatuses[sup.id]?.status;
+                  const st = resolveSheetDisplayStatus(sheetStatuses[sup.id]);
                   const tag =
                     st === 'approved'
                       ? '✓ Approved'
                       : st === 'submitted'
                       ? '🔒 Submitted'
+                      : st === 'partial'
+                      ? '◐ Partial Submit'
                       : st === 'draft'
                       ? '✎ Draft'
                       : '○ Not Started';
@@ -284,9 +300,9 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${activeSupStatusMeta.badge}`}
             >
-              {dayStatus.status === 'approved' ? (
+              {resolvedActiveStatus === 'approved' ? (
                 <ShieldCheck size={12} />
-              ) : dayStatus.isLocked || dayStatus.status === 'submitted' ? (
+              ) : resolvedActiveStatus === 'submitted' ? (
                 <Lock size={12} />
               ) : (
                 <span className={`w-1.5 h-1.5 rounded-full ${activeSupStatusMeta.dot}`} />
@@ -303,7 +319,7 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
               Quick Switch:
             </span>
             {supervisors.map((sup) => {
-              const st = sheetStatuses[sup.id]?.status;
+              const st = resolveSheetDisplayStatus(sheetStatuses[sup.id]);
               const meta = getStatusPillMeta(st);
               const isSelected = sup.id === selectedSupervisorId;
               return (

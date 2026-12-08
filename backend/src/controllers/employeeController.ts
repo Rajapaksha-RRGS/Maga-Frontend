@@ -1143,10 +1143,18 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         date: targetDate,
       },
       include: {
+        employee: {
+          select: {
+            isOperator: true,
+            corporateEmployee: { select: { isOperator: true } },
+          },
+        },
         dailySheet: {
           select: {
             supervisorId: true,
             status: true,
+            laborStatus: true,
+            operatorStatus: true,
             isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
@@ -1175,10 +1183,16 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       if (!te.employeeId) continue;
       const sId = te.dailySheet?.supervisorId || '';
       const sName = te.dailySheet?.supervisor?.fullName || te.dailySheet?.supervisor?.username || 'Another Supervisor';
+      const isOpEntry = Boolean(te.employee?.isOperator || te.employee?.corporateEmployee?.isOperator);
+      const tabStatus = isOpEntry ? te.dailySheet?.operatorStatus : te.dailySheet?.laborStatus;
       const locked = Boolean(
+        te.status === 'submitted' ||
+        te.status === 'approved' ||
         te.dailySheet?.isLocked ||
         te.dailySheet?.status === 'submitted' ||
-        te.dailySheet?.status === 'approved'
+        te.dailySheet?.status === 'approved' ||
+        tabStatus === 'submitted' ||
+        tabStatus === 'approved'
       );
       const mCode = te.equipment?.corporateEquipment?.standardEquipmentNumber;
       const list = claimsMap.get(te.employeeId) || [];
@@ -1205,10 +1219,18 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         },
       },
       include: {
+        employee: {
+          select: {
+            isOperator: true,
+            corporateEmployee: { select: { isOperator: true } },
+          },
+        },
         dailySheet: {
           select: {
             supervisorId: true,
             status: true,
+            laborStatus: true,
+            operatorStatus: true,
             isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
@@ -1220,10 +1242,14 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       if (!da.employeeId) continue;
       const sId = da.dailySheet?.supervisorId || '';
       const sName = da.dailySheet?.supervisor?.fullName || da.dailySheet?.supervisor?.username || 'Supervisor';
+      const isOpAsgn = Boolean(da.employee?.isOperator || da.employee?.corporateEmployee?.isOperator);
+      const tabStatus = isOpAsgn ? da.dailySheet?.operatorStatus : da.dailySheet?.laborStatus;
       const locked = Boolean(
         da.dailySheet?.isLocked ||
         da.dailySheet?.status === 'submitted' ||
-        da.dailySheet?.status === 'approved'
+        da.dailySheet?.status === 'approved' ||
+        tabStatus === 'submitted' ||
+        tabStatus === 'approved'
       );
       const list = claimsMap.get(da.employeeId) || [];
       const existing = list.find(c => c.supervisorId === sId);
@@ -1258,6 +1284,7 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
           select: {
             supervisorId: true,
             status: true,
+            operatorStatus: true,
             isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
@@ -1277,7 +1304,9 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       const locked = Boolean(
         oa.dailySheet?.isLocked ||
         oa.dailySheet?.status === 'submitted' ||
-        oa.dailySheet?.status === 'approved'
+        oa.dailySheet?.status === 'approved' ||
+        oa.dailySheet?.operatorStatus === 'submitted' ||
+        oa.dailySheet?.operatorStatus === 'approved'
       );
       const mCode = oa.equipment?.corporateEquipment?.standardEquipmentNumber;
       const list = claimsMap.get(oa.operatorId) || [];

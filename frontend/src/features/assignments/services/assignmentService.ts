@@ -41,9 +41,33 @@ import { cacheManager } from '../../../utils/cacheManager';
 
 export interface DailySheetLockStatus {
   status: 'draft' | 'submitted' | 'approved' | string;
+  effectiveStatus?: 'draft' | 'submitted' | 'approved' | string;
+  laborStatus?: 'draft' | 'submitted' | 'approved' | string;
+  operatorStatus?: 'draft' | 'submitted' | 'approved' | string;
+  equipmentStatus?: 'draft' | 'submitted' | 'approved' | string;
   isLocked: boolean;
   submittedAt?: string | null;
   approvedAt?: string | null;
+}
+
+/**
+ * Resolve user-facing sheet status for supervisor cards/pills using backend effectiveStatus
+ * (populated tabs) and partial tab lock states.
+ */
+export function resolveSheetDisplayStatus(
+  entry?: DailySheetLockStatus
+): 'draft' | 'partial' | 'submitted' | 'approved' | undefined {
+  if (!entry) return undefined;
+  if (entry.effectiveStatus === 'approved' || entry.status === 'approved') return 'approved';
+  if (entry.effectiveStatus === 'submitted' || entry.status === 'submitted') return 'submitted';
+  if (
+    [entry.laborStatus, entry.operatorStatus, entry.equipmentStatus].some(
+      (s) => s === 'submitted' || s === 'approved'
+    )
+  ) {
+    return 'partial';
+  }
+  return entry.status === 'draft' ? 'draft' : undefined;
 }
 
 export async function getDailySheetStatuses(date: string): Promise<Record<string, DailySheetLockStatus>> {

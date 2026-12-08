@@ -367,11 +367,11 @@ export function useAdminTimeEntryWorkspace() {
       })
       .catch(() => {});
 
-    // Resolve Calendar DayType for selectedDate
+    // Resolve Calendar DayType for selectedDate (calendar API expects 0-indexed month 0..11)
     const dt = parseLocalDate(selectedDate);
     Promise.all([
       getDayTypes(),
-      getCalendarMonth(dt.getFullYear(), dt.getMonth() + 1),
+      getCalendarMonth(dt.getFullYear(), dt.getMonth()),
     ])
       .then(([dayTypes, monthEntries]) => {
         if (cancelled) return;
@@ -885,7 +885,7 @@ export function useAdminTimeEntryWorkspace() {
       setApprovalBlockError(null);
       try {
         await flushPendingSaves();
-        await supervisorStorage.submitDayToBackend(
+        const submitRes = await supervisorStorage.submitDayToBackend(
           selectedSupervisorId,
           selectedDate,
           laborers,
@@ -893,6 +893,16 @@ export function useAdminTimeEntryWorkspace() {
           equipment,
           scope
         );
+        setDayStatus((prev) => ({
+          ...prev,
+          status: submitRes.status || prev.status,
+          laborStatus: submitRes.laborStatus || prev.laborStatus,
+          operatorStatus: submitRes.operatorStatus || prev.operatorStatus,
+          equipmentStatus: submitRes.equipmentStatus || prev.equipmentStatus,
+          isLocked: submitRes.isLocked ?? prev.isLocked,
+          submittedAt: submitRes.submittedAt ?? prev.submittedAt,
+          isFallback: false,
+        }));
         const label =
           scope === 'labor'
             ? 'Labor tab'
@@ -924,22 +934,44 @@ export function useAdminTimeEntryWorkspace() {
     ]
   );
 
-  // Submit & Approve (1-Click Admin Finalization, supports per-tab scope)
+  // Submit & Approve (1-Click Admin Finalization, supports per-tab scope & already-submitted tabs)
   const handleSubmitAndApprove = useCallback(
     async (scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all') => {
       if (!selectedSupervisorId) return;
       setIsApproving(true);
       setApprovalBlockError(null);
       try {
-        await flushPendingSaves();
-        await supervisorStorage.submitDayToBackend(
-          selectedSupervisorId,
-          selectedDate,
-          laborers,
-          operators,
-          equipment,
-          scope
-        );
+        const alreadySubmittedForScope =
+          scope === 'labor'
+            ? isLaborLocked
+            : scope === 'operators'
+            ? isOperatorLocked
+            : scope === 'equipment'
+            ? isEquipmentLocked
+            : isDayLocked;
+
+        if (!alreadySubmittedForScope) {
+          await flushPendingSaves();
+          const submitRes = await supervisorStorage.submitDayToBackend(
+            selectedSupervisorId,
+            selectedDate,
+            laborers,
+            operators,
+            equipment,
+            scope
+          );
+          setDayStatus((prev) => ({
+            ...prev,
+            status: submitRes.status || prev.status,
+            laborStatus: submitRes.laborStatus || prev.laborStatus,
+            operatorStatus: submitRes.operatorStatus || prev.operatorStatus,
+            equipmentStatus: submitRes.equipmentStatus || prev.equipmentStatus,
+            isLocked: submitRes.isLocked ?? prev.isLocked,
+            submittedAt: submitRes.submittedAt ?? prev.submittedAt,
+            isFallback: false,
+          }));
+        }
+
         await approveSupervisor(selectedSupervisorId, selectedDate, scope);
         const label =
           scope === 'labor'
@@ -949,7 +981,10 @@ export function useAdminTimeEntryWorkspace() {
             : scope === 'equipment'
             ? 'Equipment tab'
             : 'Daily sheet';
-        toast.success(`${label} submitted & approved!`, { title: 'Approved' });
+        toast.success(
+          alreadySubmittedForScope ? `${label} approved!` : `${label} submitted & approved!`,
+          { title: 'Approved' }
+        );
         await Promise.all([
           loadSupervisorData(selectedSupervisorId, selectedDate, false),
           refreshSheetStatuses(selectedDate),
@@ -969,6 +1004,10 @@ export function useAdminTimeEntryWorkspace() {
     [
       selectedSupervisorId,
       selectedDate,
+      isDayLocked,
+      isLaborLocked,
+      isOperatorLocked,
+      isEquipmentLocked,
       laborers,
       operators,
       equipment,

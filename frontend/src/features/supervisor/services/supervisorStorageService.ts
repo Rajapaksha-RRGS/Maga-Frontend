@@ -10,7 +10,6 @@
  */
 
 import { apiFetch, API_URL, getCurrentTenantId } from "../../../config/api";
-import { DEFAULT_MASTER_ACTIVITY_CODES } from "../data/defaultActivityCodes";
 import type { SiteMealPolicyConfig } from "../utils/timeUtils";
 
 export interface ActivityCodeItem {
@@ -154,7 +153,7 @@ export interface OperatorEntry {
 export type EquipmentRatingUnit = 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km';
 
 export function normalizeRatingUnit(raw: string | undefined | null): EquipmentRatingUnit {
-  if (!raw) return 'mth';
+  if (!raw) return 'Hrs';
   const lower = raw.trim().toLowerCase();
   if (lower === 'day' || lower === 'days') return 'Days';
   if (lower === 'hr' || lower === 'hrs' || lower === 'hours' || lower === 'hour') return 'Hrs';
@@ -419,11 +418,10 @@ export const supervisorStorage = {
         }
       }
     } catch (err) {
-      console.warn('Backend unavailable, using bundled fallback activities:', err);
+      console.warn('Backend unavailable while loading activity codes:', err);
     }
 
-    inMemoryActivityCodes = DEFAULT_MASTER_ACTIVITY_CODES;
-    return DEFAULT_MASTER_ACTIVITY_CODES;
+    return [];
   },
 
   async resolveActivityByCode(code: string): Promise<ActivityCodeItem | undefined> {
@@ -680,9 +678,7 @@ export const supervisorStorage = {
       }
     }
 
-    const defaultDaysVal = primaryUnit === 'Days'
-      ? (initialTotal > 0 ? initialTotal : 1.0)
-      : undefined;
+    const defaultDaysVal = primaryUnit === 'Days' && initialTotal > 0 ? initialTotal : undefined;
 
     return {
       id: item.id,
@@ -918,8 +914,10 @@ export const supervisorStorage = {
         if (a.code) codeToIdMap.set(a.code.trim().toUpperCase(), a.id || '');
       });
 
-      const zidleId = codeToIdMap.get('ZIDLE') || masterActivities.find((a) => a.code.toUpperCase() === 'ZIDLE')?.id;
-      const defaultId = masterActivities[0]?.id;
+      const zidleId =
+        codeToIdMap.get('ZIDLE') ||
+        masterActivities.find((a) => a.code.toUpperCase() === 'ZIDLE')?.id ||
+        'ZIDLE';
 
       const entries = [];
       for (const lab of validLaborers) {
@@ -936,7 +934,7 @@ export const supervisorStorage = {
             if (upperCode === 'ZIDLE') continue;
 
             const actHours = Math.round(rawHours * 100) / 100;
-            const resolvedActId = codeToIdMap.get(upperCode);
+            const resolvedActId = codeToIdMap.get(upperCode) || upperCode;
             if (resolvedActId && actHours > 0) {
               entries.push({
                 employeeId: lab.id,
@@ -955,7 +953,7 @@ export const supervisorStorage = {
         }
 
         // Auto-balance Idle hours: if supervisor assigned fewer activity hours than total shift, remainder is Idle
-        if (totalShift > sumAssigned && zidleId) {
+        if (totalShift > sumAssigned) {
           const idleHours = Math.round((totalShift - sumAssigned) * 100) / 100;
           if (idleHours > 0) {
             entries.push({
@@ -972,7 +970,7 @@ export const supervisorStorage = {
         } else if (entries.filter((e) => e.employeeId === lab.id).length === 0 && (lab.inTime || lab.outTime)) {
           entries.push({
             employeeId: lab.id,
-            activityId: zidleId || defaultId,
+            activityId: zidleId,
             hours: totalShift > 0 ? totalShift : 0,
             inTime: lab.inTime || undefined,
             outTime: lab.outTime || undefined,
@@ -1163,6 +1161,10 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries }),
       });
 
+      if (res.status === 400) {
+        const errData = await res.json().catch(() => null);
+        throw new SheetValidationError(errData?.error || 'Invalid equipment log data.');
+      }
       if (res.status === 403) {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
@@ -1174,7 +1176,7 @@ export const supervisorStorage = {
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) throw err;
       console.warn('Backend sync failed for equipment:', err);
       return false;
     }

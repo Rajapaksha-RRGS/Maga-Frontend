@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check, X, Briefcase, Clock } from 'lucide-react';
 import type { ActivityCodeItem } from '../services/supervisorStorageService';
-import { DEFAULT_MASTER_ACTIVITY_CODES } from '../data/defaultActivityCodes';
 
 interface SearchableActivitySelectProps {
   value: string;
@@ -52,9 +51,7 @@ export function SearchableActivitySelect({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const options = useMemo(() => {
-    return Array.isArray(propOptions) && propOptions.length > 0
-      ? propOptions
-      : DEFAULT_MASTER_ACTIVITY_CODES;
+    return Array.isArray(propOptions) ? propOptions : [];
   }, [propOptions]);
 
   const selectedItem = useMemo(() => {

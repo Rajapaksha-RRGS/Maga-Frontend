@@ -366,12 +366,13 @@ function matchCatalogResult(
     }
   }
 
-  // Tier 1B: Exact alphanumeric code (e.g. "E-012" == "E012", "WP AB 1234" == "WP-AB-1234")
+  // Tier 1B: Exact alphanumeric code / vehicleNo / NIC (e.g. "E-012" == "E012", "WP AB 1234" == "WP-AB-1234")
   if (idAlnum) {
     const alnumMatches = catalog.filter(
       (c) =>
         alnum(c.code) === idAlnum ||
-        (tabType === 'equipment' && alnum(c.vehicleNo) === idAlnum)
+        (tabType === 'equipment' && alnum(c.vehicleNo) === idAlnum) ||
+        (tabType !== 'equipment' && c.nicNo && alnum(c.nicNo) === idAlnum)
     );
     if (alnumMatches.length === 1) {
       return { matchedId: alnumMatches[0].id, matchTier: 'exact' };
@@ -450,6 +451,11 @@ function resolveActivityCodeFromDb(
   if (!key) return undefined;
   const byCode = activityRows.find((a) => norm(a.code) === norm(rawActivity));
   if (byCode) return byCode.code;
+  const rawAlnum = alnum(rawActivity);
+  if (rawAlnum) {
+    const byAlnum = activityRows.find((a) => alnum(a.code) === rawAlnum);
+    if (byAlnum) return byAlnum.code;
+  }
   const byDesc = activityRows.find((a) => normSpaces(a.description) === key);
   if (byDesc) return byDesc.code;
   return rawActivity?.trim();
