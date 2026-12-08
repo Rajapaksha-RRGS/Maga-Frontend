@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
+import { round2 } from '../utils/timeCalculationHelper';
 
 // Helper: parse date to UTC midnight for date column
 function parseDate(dateStr: string): Date {
@@ -454,59 +455,8 @@ export const assignEmployees = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    // Prevent stealing workers who are already locked on another supervisor's submitted/approved sheet
-    const lockedElsewhere = await prisma.mF_OP_DailyAssignment.findMany({
-      where: {
-        employeeId: { in: validLaborIds },
-        dailySheet: {
-          projectId,
-          date: targetDate,
-          id: { not: dailySheet.id },
-          OR: [
-            { status: { in: ['submitted', 'approved'] } },
-            { isLocked: true },
-          ],
-        },
-      },
-      select: {
-        employee: {
-          select: {
-            callingName: true,
-            corporateEmployee: { select: { employeeCode: true, fullName: true } },
-          },
-        },
-        dailySheet: {
-          select: { supervisor: { select: { fullName: true } } },
-        },
-      },
-    });
-
-    if (lockedElsewhere.length > 0) {
-      const names = lockedElsewhere
-        .map((l) => l.employee.callingName || l.employee.corporateEmployee?.fullName || l.employee.corporateEmployee?.employeeCode)
-        .filter(Boolean)
-        .join(', ');
-      res.status(409).json({
-        error: `Cannot reassign worker(s) already locked on a submitted/approved sheet: ${names}`,
-      });
-      return;
-    }
-
-    // 1. Remove any existing assignment on the same date under other unlocked sheets in bulk
-    await prisma.mF_OP_DailyAssignment.deleteMany({
-      where: {
-        employeeId: { in: validLaborIds },
-        dailySheet: {
-          projectId,
-          date: targetDate,
-          id: { not: dailySheet.id },
-          status: 'draft',
-          isLocked: false,
-        },
-      },
-    });
-
-    // 2. Bulk insert all assignments into dailySheet in one shot
+    // Multi-supervisor shift support: assign laborers directly to this supervisor's dailySheet
+    // without removing or blocking assignments on other supervisors' sheets (time overlap is enforced on time-entry save).
     await prisma.mF_OP_DailyAssignment.createMany({
       data: validLaborIds.map((empId: string) => ({
         dailySheetId: dailySheet.id,
@@ -550,16 +500,21 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
     const dateStr = (req.query.date as string) || (req.body?.date as string);
     const supervisorId = (req.query.supervisorId as string) || (req.body?.supervisorId as string);
     const targetDate = dateStr ? parseDate(dateStr) : undefined;
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      (await getDefaultTenantId());
 
     const existingAsgn = await prisma.mF_OP_DailyAssignment.findFirst({
       where: {
         OR: [{ id }, { employeeId: id }],
-        ...(targetDate || supervisorId ? {
-          dailySheet: {
-            ...(targetDate ? { date: targetDate } : {}),
-            ...(supervisorId ? { supervisorId } : {}),
-          },
-        } : {}),
+        dailySheet: {
+          projectId,
+          ...(targetDate ? { date: targetDate } : {}),
+          ...(supervisorId ? { supervisorId } : {}),
+        },
       },
       select: {
         id: true,
@@ -569,7 +524,14 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
         },
       },
     });
+
+    if (!existingAsgn && (!targetDate || !supervisorId)) {
+      res.status(404).json({ error: 'Assignment not found for this project/supervisor.' });
+      return;
+    }
+
     const targetEmpId = existingAsgn?.employeeId || id;
+    const targetSheetId = existingAsgn?.dailySheet?.id;
 
     if (isTabLocked(existingAsgn?.dailySheet, 'labor')) {
       res.status(403).json({
@@ -578,10 +540,16 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    const sheetScopeFilter = targetSheetId
+      ? { id: targetSheetId, projectId }
+      : { projectId, ...(targetDate ? { date: targetDate } : {}), ...(supervisorId ? { supervisorId } : {}) };
+
     const lockedTimeEntry = await prisma.mF_OP_TimeEntry.findFirst({
       where: {
+        projectId,
+        ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
         ...(targetDate ? { date: targetDate } : {}),
-        ...(supervisorId ? { dailySheet: { supervisorId } } : {}),
+        ...(supervisorId && !targetSheetId ? { dailySheet: { supervisorId } } : {}),
         AND: [
           {
             OR: [
@@ -609,7 +577,7 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // 1. Delete from DailyAssignment (only unlocked draft sheets)
+    // 1. Delete from DailyAssignment ONLY on the target unlocked draft sheet
     await prisma.mF_OP_DailyAssignment.deleteMany({
       where: {
         OR: [
@@ -618,25 +586,26 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
           ...(targetEmpId ? [{ employeeId: targetEmpId }] : []),
         ],
         dailySheet: {
+          ...sheetScopeFilter,
           status: 'draft',
           isLocked: false,
-          ...(targetDate ? { date: targetDate } : {}),
-          ...(supervisorId ? { supervisorId } : {}),
         },
       },
     });
 
-    // 2. Also delete any draft time entries for this employee
+    // 2. Also delete any draft time entries ONLY on that target sheet
     await prisma.mF_OP_TimeEntry.deleteMany({
       where: {
+        projectId,
+        ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
+        ...(targetDate ? { date: targetDate } : {}),
+        ...(supervisorId && !targetSheetId ? { dailySheet: { supervisorId } } : {}),
         OR: [
           { employeeId: id },
           { id },
           ...(targetEmpId ? [{ employeeId: targetEmpId }] : []),
         ],
         status: 'draft',
-        ...(targetDate ? { date: targetDate } : {}),
-        ...(supervisorId ? { dailySheet: { supervisorId } } : {}),
       },
     });
 
@@ -682,22 +651,6 @@ export const copyGangsFromDate = async (req: Request, res: Response): Promise<vo
     let copiedCount = 0;
     let skippedLockedCount = 0;
 
-    // Pre-find workers locked on any submitted/approved sheet on tgtDateParsed
-    const lockedTargetAssignments = await prisma.mF_OP_DailyAssignment.findMany({
-      where: {
-        dailySheet: {
-          projectId,
-          date: tgtDateParsed,
-          OR: [
-            { status: { in: ['submitted', 'approved'] } },
-            { isLocked: true },
-          ],
-        },
-      },
-      select: { employeeId: true },
-    });
-    const lockedEmpIdSet = new Set(lockedTargetAssignments.map((a) => a.employeeId));
-
     for (const srcSheet of sourceSheets) {
       if (srcSheet.assignments.length === 0) continue;
 
@@ -713,10 +666,9 @@ export const copyGangsFromDate = async (req: Request, res: Response): Promise<vo
         });
       }
 
-      const eligibleAssignments = srcSheet.assignments.filter((a) => !lockedEmpIdSet.has(a.employeeId));
-      if (eligibleAssignments.length > 0) {
+      if (srcSheet.assignments.length > 0) {
         const createRes = await prisma.mF_OP_DailyAssignment.createMany({
-          data: eligibleAssignments.map((assign) => ({
+          data: srcSheet.assignments.map((assign) => ({
             dailySheetId: targetSheet.id,
             employeeId: assign.employeeId,
             isStandby: assign.isStandby,
@@ -837,6 +789,8 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         dailySheet: {
           select: {
             supervisorId: true,
+            status: true,
+            isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true } },
           },
         },
@@ -857,13 +811,21 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       outTime?: string | null;
       hours: number;
       machineCode?: string;
+      isLunchDeducted: boolean;
+      isDinnerDeducted: boolean;
+      isSheetLocked: boolean;
     }>>();
 
     for (const te of existingOpEntries) {
       if (!te.employeeId) continue;
       const sId = te.dailySheet?.supervisorId || '';
-      const sName = te.dailySheet?.supervisor?.fullName || te.dailySheet?.supervisor?.username || 'Another Supervisor sss';
+      const sName = te.dailySheet?.supervisor?.fullName || te.dailySheet?.supervisor?.username || 'Another Supervisor';
       const mCode = te.equipment?.corporateEquipment?.standardEquipmentNumber || te.equipment?.corporateEquipment?.vehicleNo;
+      const locked = Boolean(
+        te.dailySheet?.isLocked ||
+        te.dailySheet?.status === 'submitted' ||
+        te.dailySheet?.status === 'approved'
+      );
       const list = opClaimsMap.get(te.employeeId) || [];
       list.push({
         supervisorId: sId,
@@ -872,6 +834,9 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         outTime: te.outTime,
         hours: Number(te.shiftHours || te.hours || 0),
         machineCode: mCode || undefined,
+        isLunchDeducted: Boolean(te.isLunchDeducted),
+        isDinnerDeducted: Boolean(te.isDinnerDeducted),
+        isSheetLocked: locked,
       });
       opClaimsMap.set(te.employeeId, list);
     }
@@ -927,7 +892,8 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       seen.add(key);
 
       const claims = opClaimsMap.get(a.operatorId) || [];
-      const otherClaim = claims.find((c) => c.supervisorId !== supervisorId);
+      const otherClaims = claims.filter((c) => c.supervisorId !== supervisorId);
+      const otherClaim = otherClaims[0];
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
       const empEntries = myOpByEmp.get(a.operatorId);
@@ -972,6 +938,10 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         claimedInTime: otherClaim?.inTime || undefined,
         claimedOutTime: otherClaim?.outTime || undefined,
         claimedHours: otherClaim?.hours,
+        claimedShifts: otherClaims,
+        otherShiftHours: round2(otherClaims.reduce((s, c) => s + Number(c.hours || 0), 0)),
+        otherShiftLunchDeducted: otherClaims.some((c) => c.isLunchDeducted),
+        otherShiftDinnerDeducted: otherClaims.some((c) => c.isDinnerDeducted),
         claimedMachineCodes: claims.map((c) => c.machineCode).filter(Boolean),
         claimedByMe: !!myClaim || !!timeEntry,
         timeEntry,
@@ -1022,7 +992,8 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       seen.add(key);
 
       const claims = opClaimsMap.get(da.employeeId) || [];
-      const otherClaim = claims.find((c) => c.supervisorId !== supervisorId);
+      const otherClaims = claims.filter((c) => c.supervisorId !== supervisorId);
+      const otherClaim = otherClaims[0];
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
       const empEntries = myOpByEmp.get(da.employeeId);
@@ -1067,6 +1038,10 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         claimedInTime: otherClaim?.inTime || undefined,
         claimedOutTime: otherClaim?.outTime || undefined,
         claimedHours: otherClaim?.hours,
+        claimedShifts: otherClaims,
+        otherShiftHours: round2(otherClaims.reduce((s, c) => s + Number(c.hours || 0), 0)),
+        otherShiftLunchDeducted: otherClaims.some((c) => c.isLunchDeducted),
+        otherShiftDinnerDeducted: otherClaims.some((c) => c.isDinnerDeducted),
         claimedMachineCodes: claims.map((c) => c.machineCode).filter(Boolean),
         claimedByMe: !!myClaim || !!timeEntry,
         timeEntry,
@@ -1153,54 +1128,8 @@ export const assignOperators = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    // Prevent stealing operators locked on another supervisor's submitted/approved sheet
-    const lockedElsewhere = await prisma.mF_OP_DailyAssignment.findMany({
-      where: {
-        employeeId: { in: operatorIds },
-        dailySheet: {
-          projectId,
-          date: targetDate,
-          id: { not: dailySheet.id },
-          OR: [
-            { status: { in: ['submitted', 'approved'] } },
-            { isLocked: true },
-          ],
-        },
-      },
-      select: {
-        employee: {
-          select: {
-            callingName: true,
-            corporateEmployee: { select: { employeeCode: true, fullName: true } },
-          },
-        },
-      },
-    });
-    if (lockedElsewhere.length > 0) {
-      const names = lockedElsewhere
-        .map((l) => l.employee.callingName || l.employee.corporateEmployee?.fullName || l.employee.corporateEmployee?.employeeCode)
-        .filter(Boolean)
-        .join(', ');
-      res.status(409).json({
-        error: `Cannot reassign operator(s) already locked on a submitted/approved sheet: ${names}`,
-      });
-      return;
-    }
-
-    // 1. ALWAYS assign operators to the dailySheet in MF_OP_DailyAssignment in bulk!
-    await prisma.mF_OP_DailyAssignment.deleteMany({
-      where: {
-        employeeId: { in: operatorIds },
-        dailySheet: {
-          projectId,
-          date: targetDate,
-          id: { not: dailySheet.id },
-          status: 'draft',
-          isLocked: false,
-        },
-      },
-    });
-
+    // Multi-supervisor shift support: assign operators directly to this supervisor's dailySheet
+    // without removing or blocking assignments on other supervisors' sheets (time overlap is enforced on save).
     await prisma.mF_OP_DailyAssignment.createMany({
       data: operatorIds.map((opId: string) => ({
         dailySheetId: dailySheet.id,
@@ -1256,16 +1185,21 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     const dateStr = (req.query.date as string) || (req.body?.date as string);
     const supervisorId = (req.query.supervisorId as string) || (req.body?.supervisorId as string);
     const targetDate = dateStr ? parseDate(dateStr) : undefined;
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      (await getDefaultTenantId());
 
     const existingEqAsgn = await prisma.mF_OP_DailyEquipmentAssignment.findFirst({
       where: {
         OR: [{ id }, { operatorId: id }],
-        ...(targetDate || supervisorId ? {
-          dailySheet: {
-            ...(targetDate ? { date: targetDate } : {}),
-            ...(supervisorId ? { supervisorId } : {}),
-          },
-        } : {}),
+        dailySheet: {
+          projectId,
+          ...(targetDate ? { date: targetDate } : {}),
+          ...(supervisorId ? { supervisorId } : {}),
+        },
       },
       select: {
         id: true,
@@ -1277,12 +1211,11 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     const existingDailyAsgn = await prisma.mF_OP_DailyAssignment.findFirst({
       where: {
         OR: [{ id }, { employeeId: id }],
-        ...(targetDate || supervisorId ? {
-          dailySheet: {
-            ...(targetDate ? { date: targetDate } : {}),
-            ...(supervisorId ? { supervisorId } : {}),
-          },
-        } : {}),
+        dailySheet: {
+          projectId,
+          ...(targetDate ? { date: targetDate } : {}),
+          ...(supervisorId ? { supervisorId } : {}),
+        },
       },
       select: {
         id: true,
@@ -1292,6 +1225,11 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
       },
     });
 
+    if (!existingEqAsgn && !existingDailyAsgn && (!targetDate || !supervisorId)) {
+      res.status(404).json({ error: 'Operator assignment not found for this project/supervisor.' });
+      return;
+    }
+
     if (isTabLocked(existingEqAsgn?.dailySheet, 'operators') || isTabLocked(existingDailyAsgn?.dailySheet, 'operators')) {
       res.status(403).json({
         error: 'Cannot unassign operator: This operators sheet is already submitted or approved.',
@@ -1300,10 +1238,17 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     }
 
     const targetOpId = existingEqAsgn?.operatorId || existingDailyAsgn?.employeeId || id;
+    const targetSheetId = existingEqAsgn?.dailySheetId || existingDailyAsgn?.dailySheetId;
+    const sheetScopeFilter = targetSheetId
+      ? { id: targetSheetId, projectId }
+      : { projectId, ...(targetDate ? { date: targetDate } : {}), ...(supervisorId ? { supervisorId } : {}) };
+
     const lockedOpEntry = await prisma.mF_OP_TimeEntry.findFirst({
       where: {
+        projectId,
+        ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
         ...(targetDate ? { date: targetDate } : {}),
-        ...(supervisorId ? { dailySheet: { supervisorId } } : {}),
+        ...(supervisorId && !targetSheetId ? { dailySheet: { supervisorId } } : {}),
         AND: [
           {
             OR: [
@@ -1331,7 +1276,7 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // 1. Delete from DailyEquipmentAssignment (only unlocked draft sheets)
+    // 1. Delete from DailyEquipmentAssignment ONLY on target unlocked draft sheet
     await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
       where: {
         OR: [
@@ -1340,15 +1285,14 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
           ...(targetOpId ? [{ operatorId: targetOpId }] : []),
         ],
         dailySheet: {
+          ...sheetScopeFilter,
           status: 'draft',
           isLocked: false,
-          ...(targetDate ? { date: targetDate } : {}),
-          ...(supervisorId ? { supervisorId } : {}),
         },
       },
     });
 
-    // 2. Delete from DailyAssignment for this operator on unlocked draft sheets
+    // 2. Delete from DailyAssignment ONLY on target unlocked draft sheet
     await prisma.mF_OP_DailyAssignment.deleteMany({
       where: {
         OR: [
@@ -1357,25 +1301,26 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
           ...(targetOpId ? [{ employeeId: targetOpId }] : []),
         ],
         dailySheet: {
+          ...sheetScopeFilter,
           status: 'draft',
           isLocked: false,
-          ...(targetDate ? { date: targetDate } : {}),
-          ...(supervisorId ? { supervisorId } : {}),
         },
       },
     });
 
-    // 3. Also delete any draft operator time entries
+    // 3. Delete draft operator time entries ONLY on that target sheet
     await prisma.mF_OP_TimeEntry.deleteMany({
       where: {
+        projectId,
+        ...(targetSheetId ? { dailySheetId: targetSheetId } : {}),
+        ...(targetDate ? { date: targetDate } : {}),
+        ...(supervisorId && !targetSheetId ? { dailySheet: { supervisorId } } : {}),
         OR: [
           { employeeId: id },
           { id },
           ...(targetOpId ? [{ employeeId: targetOpId }] : []),
         ],
         status: 'draft',
-        ...(targetDate ? { date: targetDate } : {}),
-        ...(supervisorId ? { dailySheet: { supervisorId } } : {}),
       },
     });
 
@@ -1781,7 +1726,96 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
 };
 
 // 13. POST /api/assignments/equipment/copy
-export const copyEquipmentGangsFromDate = copyOperatorGangsFromDate;
+export const copyEquipmentGangsFromDate = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { sourceDate, targetDate, supervisorIds, overwrite = true } = req.body || {};
+    if (!sourceDate || !targetDate) {
+      res.status(400).json({ error: 'sourceDate and targetDate are required' });
+      return;
+    }
+
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      req.body.projectId ||
+      req.body.tenantId ||
+      (await getDefaultTenantId());
+
+    const srcDateParsed = parseDate(sourceDate);
+    const tgtDateParsed = parseDate(targetDate);
+
+    const sourceSheets = await prisma.mF_OP_DailySheet.findMany({
+      where: {
+        projectId,
+        date: srcDateParsed,
+        ...(Array.isArray(supervisorIds) && supervisorIds.length > 0
+          ? { supervisorId: { in: supervisorIds } }
+          : {}),
+      },
+      include: {
+        equipmentAssignments: true,
+      },
+    });
+
+    let copiedCount = 0;
+    let skippedLockedCount = 0;
+
+    for (const srcSheet of sourceSheets) {
+      if (srcSheet.equipmentAssignments.length === 0) continue;
+
+      const targetSheet = await getOrCreateDailySheet(projectId, srcSheet.supervisorId, tgtDateParsed);
+      if (isTabLocked(targetSheet, 'equipment')) {
+        skippedLockedCount++;
+        continue;
+      }
+
+      if (overwrite) {
+        await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
+          where: { dailySheetId: targetSheet.id },
+        });
+      }
+
+      for (const eqAssign of srcSheet.equipmentAssignments) {
+        await prisma.mF_OP_DailyEquipmentAssignment.upsert({
+          where: {
+            dailySheetId_equipmentId: {
+              dailySheetId: targetSheet.id,
+              equipmentId: eqAssign.equipmentId,
+            },
+          },
+          update: {
+            operatorId: eqAssign.operatorId,
+          },
+          create: {
+            dailySheetId: targetSheet.id,
+            operatorId: eqAssign.operatorId,
+            equipmentId: eqAssign.equipmentId,
+          },
+        });
+        copiedCount++;
+      }
+    }
+
+    if (copiedCount === 0 && skippedLockedCount > 0) {
+      res.status(403).json({
+        error: 'Cannot copy equipment assignments: Target supervisor equipment sheet(s) are already submitted or approved.',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      copiedCount,
+      skippedLockedCount,
+      message: skippedLockedCount > 0
+        ? `Copied ${copiedCount} equipment assignment(s). Skipped ${skippedLockedCount} locked/submitted supervisor sheet(s).`
+        : `Successfully copied ${copiedCount} equipment assignment(s) from ${sourceDate} to ${targetDate}.`,
+    });
+  } catch (error) {
+    console.error('Error copying equipment gangs:', error);
+    res.status(500).json({ error: 'Failed to copy equipment gangs' });
+  }
+};
 
 // 14. GET /api/assignments/standby-pool?date=YYYY-MM-DD
 export const getStandbyPoolForDate = async (req: Request, res: Response): Promise<void> => {

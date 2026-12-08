@@ -1,4 +1,5 @@
 import { isEmployeeExternal } from '../utils/tradeRateHelper';
+import { computeDailyPayrollBreakdown, round2 } from '../utils/timeCalculationHelper';
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
@@ -127,16 +128,18 @@ export async function getDayTypeRulesAndId(projectId: string, date: Date) {
 async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date): Promise<number> {
   const rules = await getDayTypeRulesAndId(projectId, date);
 
-  const entriesToUpdate = await prisma.mF_OP_TimeEntry.findMany({
+  const allEntriesOnDate = await prisma.mF_OP_TimeEntry.findMany({
     where: {
       projectId,
       date,
-      status: { not: 'approved' },
     },
     select: {
       id: true,
+      employeeId: true,
+      status: true,
       hours: true,
       shiftHours: true,
+      overtimeHours: true,
       employee: {
         select: {
           businessPartnerId: true,
@@ -152,41 +155,63 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
     },
   });
 
-  if (entriesToUpdate.length > 0) {
-    for (const entry of entriesToUpdate) {
-      const netHours = Number(entry.shiftHours ?? entry.hours) || 0;
-      const isExternal = isEmployeeExternal(entry.employee);
-      let otHours = 0;
+  const byEmp = new Map<string, typeof allEntriesOnDate>();
+  for (const entry of allEntriesOnDate) {
+    if (!byEmp.has(entry.employeeId)) byEmp.set(entry.employeeId, []);
+    byEmp.get(entry.employeeId)!.push(entry);
+  }
 
-      if (netHours <= 0) {
-        otHours = 0;
-      } else if (rules.isAllOvertime) {
-        otHours = netHours;
-      } else if (isExternal) {
-        const cap = rules.isSaturday ? 5.5 : 8.0;
-        otHours = netHours > cap ? Math.round((netHours - cap) * 100) / 100 : 0;
-      } else if (rules.isSaturday) {
-        // Saturday: Base standard is 5.5 hours (> 5.5 => +OT, < 5.5 => -OT)
-        otHours = Math.round((netHours - 5.5) * 100) / 100;
-      } else if (netHours > 6.0) {
-        // Weekday Full Day: Base standard is 8.0 hours (> 8 => +OT, < 8 => -OT)
-        otHours = Math.round((netHours - 8.0) * 100) / 100;
+  let updatedCount = 0;
+  for (const empEntries of byEmp.values()) {
+    const unapproved = empEntries.filter((e) => e.status !== 'approved');
+    if (unapproved.length === 0) continue;
+
+    const totalDayShift = round2(
+      empEntries.reduce((sum, e) => sum + (Number(e.shiftHours ?? e.hours) || 0), 0)
+    );
+    const isExternal = isEmployeeExternal(empEntries[0].employee);
+    const { otHours: totalDayOt } = computeDailyPayrollBreakdown(
+      totalDayShift,
+      rules.standardHoursCap,
+      rules.isAllOvertime,
+      rules.isSaturday,
+      isExternal
+    );
+
+    const approvedOt = round2(
+      empEntries.filter((e) => e.status === 'approved').reduce((sum, e) => sum + (Number(e.overtimeHours) || 0), 0)
+    );
+    const remainingOt = round2(totalDayOt - approvedOt);
+    const unapprovedShiftSum = round2(
+      unapproved.reduce((sum, e) => sum + (Number(e.shiftHours ?? e.hours) || 0), 0)
+    );
+
+    let allocatedOt = 0;
+    for (let i = 0; i < unapproved.length; i++) {
+      const entry = unapproved[i];
+      const entryShift = Number(entry.shiftHours ?? entry.hours) || 0;
+      let entryOt: number;
+      if (i === unapproved.length - 1) {
+        entryOt = round2(remainingOt - allocatedOt);
+      } else if (unapprovedShiftSum > 0) {
+        entryOt = round2((entryShift / unapprovedShiftSum) * remainingOt);
+        allocatedOt = round2(allocatedOt + entryOt);
       } else {
-        // Weekday Half Day (<= 6.0h): Base standard is 4.0 hours (> 4 => +OT, < 4 => -OT)
-        otHours = Math.round((netHours - 4.0) * 100) / 100;
+        entryOt = 0;
       }
 
       await prisma.mF_OP_TimeEntry.update({
         where: { id: entry.id },
         data: {
           effectiveDayTypeId: rules.effectiveDayTypeId,
-          overtimeHours: otHours,
+          overtimeHours: entryOt,
         },
       });
+      updatedCount++;
     }
   }
 
-  return entriesToUpdate.length;
+  return updatedCount;
 }
 
 // 1. GET /api/calendar/day-types — List all day types
@@ -220,8 +245,10 @@ export const getCalendarMonth = async (req: Request, res: Response): Promise<voi
       (req.query.tenantId as string) ||
       (await getDefaultTenantId());
 
-    const year = parseInt(req.query.year as string, 10) || new Date().getFullYear();
-    const month = parseInt(req.query.month as string, 10) ?? new Date().getMonth();
+    const parsedYear = parseInt(req.query.year as string, 10);
+    const year = Number.isInteger(parsedYear) ? parsedYear : new Date().getUTCFullYear();
+    const parsedMonth = parseInt(req.query.month as string, 10);
+    const month = Number.isInteger(parsedMonth) && parsedMonth >= 0 && parsedMonth <= 11 ? parsedMonth : new Date().getUTCMonth();
 
     const startDate = new Date(Date.UTC(year, month, 1, 0, 0, 0));
     const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

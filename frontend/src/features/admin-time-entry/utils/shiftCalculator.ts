@@ -8,6 +8,8 @@
 import type React from 'react';
 import {
   computeBreakMinutes,
+  parseHHmmToMinutes,
+  type AlreadyDeductedMeals,
   type SiteMealPolicyConfig,
 } from '../../supervisor/utils/timeUtils';
 import type { DayType } from '../../calendar/services/calendarService';
@@ -107,7 +109,8 @@ export function calculateLiveShift(
   dayRule: ResolvedDayTypeRule,
   mealPolicy?: SiteMealPolicyConfig,
   additionalHours: number = 0,
-  isExternal: boolean = false
+  isExternal: boolean = false,
+  alreadyDeducted?: AlreadyDeductedMeals
 ): ComputedShiftResult {
   if (!inTime || !outTime) {
     return {
@@ -123,9 +126,9 @@ export function calculateLiveShift(
     };
   }
 
-  const [inH, inM] = inTime.split(':').map(Number);
-  const [outH, outM] = outTime.split(':').map(Number);
-  if (isNaN(inH) || isNaN(outH)) {
+  const inMins = parseHHmmToMinutes(inTime);
+  const outMins = parseHHmmToMinutes(outTime);
+  if (inMins === null || outMins === null) {
     return {
       grossHours: 0,
       breakHours: 0,
@@ -139,8 +142,6 @@ export function calculateLiveShift(
     };
   }
 
-  const inMins = inH * 60 + (inM || 0);
-  const outMins = outH * 60 + (outM || 0);
   let grossMinutes = outMins - inMins;
   if (grossMinutes <= 0) grossMinutes += 24 * 60;
 
@@ -162,7 +163,8 @@ export function calculateLiveShift(
   const { breakMinutes, isLunchDeducted, isDinnerDeducted } = computeBreakMinutes(
     inMins,
     outMins,
-    mealPolicy
+    mealPolicy,
+    alreadyDeducted
   );
   const effectiveBreakMins = Math.min(breakMinutes, grossMinutes);
   const breakHours = Math.round((effectiveBreakMins / 60) * 100) / 100;
@@ -184,44 +186,65 @@ export function calculateLiveShift(
     };
   }
 
-  let otHours: number;
-  let regularHours: number;
-  let daysWorked: number;
-  const isSat = dayRule.isSaturday || dayRule.standardHoursCap === 5.5;
-
-  if (dayRule.isAllOvertime) {
-    otHours = shiftHours;
-    regularHours = 0;
-    daysWorked = 0;
-  } else if (isExternal) {
-    const cap = isSat ? 5.5 : 8.0;
-    regularHours = Math.min(shiftHours, cap);
-    otHours = shiftHours > cap ? Math.round((shiftHours - cap) * 100) / 100 : 0;
-    daysWorked = 0;
-  } else if (isSat) {
-    daysWorked = 1.0;
-    regularHours = Math.min(shiftHours, 5.5);
-    otHours = Math.round((shiftHours - 5.5) * 100) / 100;
-  } else if (shiftHours > 6.0) {
-    daysWorked = 1.0;
-    regularHours = Math.min(shiftHours, 8.0);
-    otHours = Math.round((shiftHours - 8.0) * 100) / 100;
-  } else {
-    daysWorked = 0.5;
-    regularHours = Math.min(shiftHours, 4.0);
-    otHours = Math.round((shiftHours - 4.0) * 100) / 100;
-  }
+  const daily = computeDailyLivePayroll(shiftHours, dayRule, isExternal);
 
   return {
     grossHours,
     breakHours,
     shiftHours,
-    regularHours,
-    otHours,
-    daysWorked,
+    regularHours: daily.regularHours,
+    otHours: daily.otHours,
+    daysWorked: daily.daysWorked,
     isLunchDeducted,
     isDinnerDeducted,
     additionalHours: safeAdd,
+  };
+}
+
+/**
+ * Day-level Payroll & OT breakdown across combined shifts (e.g. Sup A 5h + Sup B 5h = 10h).
+ */
+export function computeDailyLivePayroll(
+  totalShiftHours: number,
+  dayRule: ResolvedDayTypeRule,
+  isExternal: boolean = false
+): { regularHours: number; otHours: number; daysWorked: number } {
+  const safeShift = Math.max(0, Math.round(totalShiftHours * 100) / 100);
+  if (safeShift <= 0) {
+    return { regularHours: 0, otHours: 0, daysWorked: 0 };
+  }
+
+  const isSat = dayRule.isSaturday || dayRule.standardHoursCap === 5.5;
+
+  if (dayRule.isAllOvertime) {
+    return { regularHours: 0, otHours: safeShift, daysWorked: 0 };
+  }
+  if (isExternal) {
+    const cap = isSat ? 5.5 : 8.0;
+    return {
+      regularHours: Math.min(safeShift, cap),
+      otHours: safeShift > cap ? Math.round((safeShift - cap) * 100) / 100 : 0,
+      daysWorked: 0,
+    };
+  }
+  if (isSat) {
+    return {
+      regularHours: Math.min(safeShift, 5.5),
+      otHours: Math.round((safeShift - 5.5) * 100) / 100,
+      daysWorked: 1.0,
+    };
+  }
+  if (safeShift > 6.0) {
+    return {
+      regularHours: Math.min(safeShift, 8.0),
+      otHours: Math.round((safeShift - 8.0) * 100) / 100,
+      daysWorked: 1.0,
+    };
+  }
+  return {
+    regularHours: Math.min(safeShift, 4.0),
+    otHours: Math.round((safeShift - 4.0) * 100) / 100,
+    daysWorked: 0.5,
   };
 }
 
@@ -284,4 +307,48 @@ export function focusGridCell(tableId: string, rowIndex: number, colKey: string)
       if (el instanceof HTMLInputElement) el.select();
     }
   });
+}
+
+export type GridRowStatus = 'absent' | 'conflict' | 'done' | 'partial' | 'default';
+
+/**
+ * Returns high-contrast row and sticky identity-cell Tailwind classes for
+ * dense Admin Time Entry tables (crisp zebra striping, status border, and
+ * synchronized row + sticky-column hover highlighting).
+ */
+export function getGridRowClasses(
+  status: GridRowStatus,
+  rowIndex: number
+): { rowClass: string; stickyCellClass: string } {
+  const isOddStripe = rowIndex % 2 === 1;
+
+  const rowBgByStatus: Record<GridRowStatus, string> = {
+    absent: 'border-l-4 border-l-rose-500 bg-rose-50/45 dark:bg-rose-500/10',
+    conflict: 'border-l-4 border-l-red-500 bg-red-50/40 dark:bg-red-500/10',
+    partial: 'border-l-4 border-l-amber-400 bg-amber-50/35 dark:bg-amber-500/10',
+    done: isOddStripe
+      ? 'border-l-4 border-l-emerald-500 bg-slate-50/85 dark:bg-obsidian-850/60'
+      : 'border-l-4 border-l-emerald-500 bg-white dark:bg-obsidian-900',
+    default: isOddStripe
+      ? 'border-l-4 border-l-transparent bg-slate-50/85 dark:bg-obsidian-850/60'
+      : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
+  };
+
+  // Sticky identity cells must stay opaque so horizontally scrolled columns do not bleed through.
+  const stickyBgByStatus: Record<GridRowStatus, string> = {
+    absent: 'bg-rose-50 dark:bg-obsidian-900',
+    conflict: 'bg-red-50 dark:bg-obsidian-900',
+    partial: 'bg-amber-50 dark:bg-obsidian-900',
+    done: isOddStripe
+      ? 'bg-slate-50 dark:bg-obsidian-850'
+      : 'bg-white dark:bg-obsidian-900',
+    default: isOddStripe
+      ? 'bg-slate-50 dark:bg-obsidian-850'
+      : 'bg-white dark:bg-obsidian-900',
+  };
+
+  return {
+    rowClass: `group ${rowBgByStatus[status]} hover:bg-blue-50/75 dark:hover:bg-blue-500/15 transition-colors align-top`,
+    stickyCellClass: `px-3 py-2 sticky left-0 z-10 ${stickyBgByStatus[status]} group-hover:bg-blue-50 dark:group-hover:bg-obsidian-800 border-r border-slate-200 dark:border-obsidian-700 transition-colors`,
+  };
 }

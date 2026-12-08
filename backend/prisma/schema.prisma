@@ -540,7 +540,8 @@ model MF_OP_TimeEntry {
   activitySplits         MF_OP_LaborActivitySplit[]
   equipmentSplits        MF_OP_OperatorEquipmentSplit[]
 
-  @@unique([projectId, employeeId, date], name: "projectId_employeeId_date")
+  @@unique([dailySheetId, employeeId], name: "dailySheetId_employeeId")
+  @@index([projectId, employeeId, date])
   @@index([projectId, date])
   @@index([dailySheetId])
   @@index([employeeId])

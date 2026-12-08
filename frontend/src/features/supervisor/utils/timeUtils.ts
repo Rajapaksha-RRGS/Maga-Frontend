@@ -157,24 +157,68 @@ export interface SiteMealPolicyConfig {
   dinnerDuration?: number;
 }
 
+export interface AlreadyDeductedMeals {
+  lunch?: boolean;
+  dinner?: boolean;
+}
+
+/**
+ * Strictly parses a "HH:mm" string into minutes from 00:00 (returns null if invalid/empty).
+ */
+export function parseHHmmToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const clean = timeStr.trim();
+  const match = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null;
+  }
+  return h * 60 + m;
+}
+
+/**
+ * Returns true if two [in, out] shifts overlap in time.
+ * Supports overnight shifts (out <= in => out + 1440) and allows touching boundaries
+ * (e.g. 07:00-12:00 and 12:00-17:00 or 13:00-18:00 do NOT conflict).
+ */
+export function doShiftsOverlap(
+  inA?: string | null,
+  outA?: string | null,
+  inB?: string | null,
+  outB?: string | null
+): boolean {
+  const startA = parseHHmmToMinutes(inA);
+  const endARaw = parseHHmmToMinutes(outA);
+  const startB = parseHHmmToMinutes(inB);
+  const endBRaw = parseHHmmToMinutes(outB);
+
+  if (startA === null || endARaw === null || startB === null || endBRaw === null) {
+    return false;
+  }
+
+  const endA = endARaw <= startA ? endARaw + 24 * 60 : endARaw;
+  const endB = endBRaw <= startB ? endBRaw + 24 * 60 : endBRaw;
+
+  return startA < endB && endA > startB;
+}
+
 export function computeBreakMinutes(
   inMins: number,
   outMins: number,
-  policy?: SiteMealPolicyConfig
+  policy?: SiteMealPolicyConfig,
+  alreadyDeducted?: AlreadyDeductedMeals
 ): { breakMinutes: number; isLunchDeducted: boolean; isDinnerDeducted: boolean } {
   const lunchEnabled = policy?.lunchBreakEnabled ?? true;
   const dinnerEnabled = policy?.dinnerBreakEnabled ?? true;
 
-  const [lStartH, lStartM] = (policy?.lunchStartTime || '12:00').split(':').map(Number);
-  const [lEndH, lEndM] = (policy?.lunchEndTime || '13:00').split(':').map(Number);
-  const lunchStart = (lStartH || 12) * 60 + (lStartM || 0);
-  const lunchEnd = (lEndH || 13) * 60 + (lEndM || 0);
+  const lunchStart = parseHHmmToMinutes(policy?.lunchStartTime) ?? 12 * 60;
+  const lunchEnd = parseHHmmToMinutes(policy?.lunchEndTime) ?? 13 * 60;
   const lunchDurationMins = Math.round((policy?.lunchDuration ?? 1.0) * 60);
 
-  const [dStartH, dStartM] = (policy?.dinnerStartTime || '22:00').split(':').map(Number);
-  const [dEndH, dEndM] = (policy?.dinnerEndTime || '23:00').split(':').map(Number);
-  const dinnerStart = (dStartH || 22) * 60 + (dStartM || 0);
-  const dinnerEnd = (dEndH || 23) * 60 + (dEndM || 0);
+  const dinnerStart = parseHHmmToMinutes(policy?.dinnerStartTime) ?? 22 * 60;
+  const dinnerEnd = parseHHmmToMinutes(policy?.dinnerEndTime) ?? 23 * 60;
   const dinnerDurationMins = Math.round((policy?.dinnerDuration ?? 1.0) * 60);
 
   const calcOverlap = (wStart: number, wEnd: number): number => {
@@ -191,7 +235,7 @@ export function computeBreakMinutes(
   let isDinnerDeducted = false;
   let totalBreakMins = 0;
 
-  if (lunchEnabled) {
+  if (lunchEnabled && !alreadyDeducted?.lunch) {
     const overlap = calcOverlap(lunchStart, lunchEnd);
     if (overlap > 0) {
       isLunchDeducted = true;
@@ -199,7 +243,7 @@ export function computeBreakMinutes(
     }
   }
 
-  if (dinnerEnabled) {
+  if (dinnerEnabled && !alreadyDeducted?.dinner) {
     const overlap = calcOverlap(dinnerStart, dinnerEnd);
     if (overlap > 0) {
       isDinnerDeducted = true;
@@ -221,7 +265,8 @@ export function computeHours(
   outTime: string,
   dateStr?: string,
   mealPolicy?: SiteMealPolicyConfig,
-  additionalHours: number = 0
+  additionalHours: number = 0,
+  alreadyDeducted?: AlreadyDeductedMeals
 ): {
   shift: number;
   ot: number;
@@ -233,15 +278,12 @@ export function computeHours(
   if (!inTime || !outTime) {
     return { shift: 0, ot: 0, breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false, additionalHours: 0 };
   }
-  const [inH, inM] = inTime.split(':').map(Number);
-  const [outH, outM] = outTime.split(':').map(Number);
+  const inMins = parseHHmmToMinutes(inTime);
+  const outMins = parseHHmmToMinutes(outTime);
 
-  if (isNaN(inH) || isNaN(outH)) {
+  if (inMins === null || outMins === null) {
     return { shift: 0, ot: 0, breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false, additionalHours: 0 };
   }
-
-  const inMins = inH * 60 + (inM || 0);
-  const outMins = outH * 60 + (outM || 0);
 
   let grossMinutes = outMins - inMins;
   if (grossMinutes <= 0) {
@@ -252,8 +294,13 @@ export function computeHours(
     return { shift: 0, ot: 0, breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false, additionalHours: 0 };
   }
 
-  // Window-based Break Deductions
-  const { breakMinutes, isLunchDeducted, isDinnerDeducted } = computeBreakMinutes(inMins, outMins, mealPolicy);
+  // Window-based Break Deductions (skipping any meal already deducted on an earlier sheet today)
+  const { breakMinutes, isLunchDeducted, isDinnerDeducted } = computeBreakMinutes(
+    inMins,
+    outMins,
+    mealPolicy,
+    alreadyDeducted
+  );
   const effectiveBreakMinutes = Math.min(breakMinutes, grossMinutes);
   const netMinutes = Math.max(0, grossMinutes - effectiveBreakMinutes);
   const rawShift = Math.round((netMinutes / 60) * 100) / 100;

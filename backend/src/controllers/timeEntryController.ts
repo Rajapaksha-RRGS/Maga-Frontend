@@ -5,9 +5,30 @@ import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
 import { getDayTypeRulesAndId } from './calendarController';
 import { isEmployeeExternal } from '../utils/tradeRateHelper';
+import {
+  SiteMealPolicy,
+  AlreadyDeductedMeals,
+  DEFAULT_MEAL_POLICY,
+  round2,
+  toFiniteNumber,
+  parseHHmmToMinutes,
+  doShiftsOverlap,
+  doesCheckInConflict,
+  computeBreakHoursAndSnapshots,
+  calculateShiftAndOvertime,
+  computeDailyPayrollBreakdown,
+  computeZidleTargetHours,
+} from '../utils/timeCalculationHelper';
 
-// Re-export getDayTypeRulesAndId for backwards compatibility
-export { getDayTypeRulesAndId };
+// Re-export helpers for backwards compatibility
+export {
+  getDayTypeRulesAndId,
+  SiteMealPolicy,
+  AlreadyDeductedMeals,
+  DEFAULT_MEAL_POLICY,
+  computeBreakHoursAndSnapshots,
+  calculateShiftAndOvertime,
+};
 
 // Helper: parse date to UTC midnight for date column
 function parseDate(dateStr: string): Date {
@@ -84,9 +105,10 @@ async function upsertLaborActivitySplit(
   timeEntryId: string,
   activityCodeId: string,
   hours: number,
-  chargedBusinessPartnerId: string | null = null
+  chargedBusinessPartnerId: string | null = null,
+  db: any = prisma
 ) {
-  const existing = await prisma.mF_OP_LaborActivitySplit.findFirst({
+  const existing = await db.mF_OP_LaborActivitySplit.findFirst({
     where: {
       timeEntryId,
       activityCodeId,
@@ -96,13 +118,13 @@ async function upsertLaborActivitySplit(
   });
 
   if (existing) {
-    return prisma.mF_OP_LaborActivitySplit.update({
+    return db.mF_OP_LaborActivitySplit.update({
       where: { id: existing.id },
       data: { hours },
     });
   }
 
-  return prisma.mF_OP_LaborActivitySplit.create({
+  return db.mF_OP_LaborActivitySplit.create({
     data: {
       timeEntryId,
       activityCodeId,
@@ -117,12 +139,6 @@ function roundUtil5(val: unknown): number {
   const num = Number(val);
   if (!Number.isFinite(num)) return 0;
   return Math.round(num * 100000) / 100000;
-}
-
-function round2(val: unknown): number {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return 0;
-  return Math.round(num * 100) / 100;
 }
 
 function isHoursBasedEquipmentUnit(unit?: string | null): boolean {
@@ -164,29 +180,6 @@ function buildEquipmentUnitLookup(units: Array<{ code: string }>): (raw?: string
   };
 }
 
-// Site Meal Policy configuration
-export interface SiteMealPolicy {
-  lunchBreakEnabled: boolean;
-  lunchStartTime: string;
-  lunchEndTime: string;
-  lunchDuration: number;
-  dinnerBreakEnabled: boolean;
-  dinnerStartTime: string;
-  dinnerEndTime: string;
-  dinnerDuration: number;
-}
-
-export const DEFAULT_MEAL_POLICY: SiteMealPolicy = {
-  lunchBreakEnabled: true,
-  lunchStartTime: '12:00',
-  lunchEndTime: '13:00',
-  lunchDuration: 1.0,
-  dinnerBreakEnabled: true,
-  dinnerStartTime: '22:00',
-  dinnerEndTime: '23:00',
-  dinnerDuration: 1.0,
-};
-
 const mealPolicyCache = new Map<string, { policy: SiteMealPolicy; expiresAt: number }>();
 
 export async function getSiteMealPolicy(projectId?: string | null): Promise<SiteMealPolicy> {
@@ -224,178 +217,164 @@ export async function getSiteMealPolicy(projectId?: string | null): Promise<Site
 
     mealPolicyCache.set(projectId, { policy, expiresAt: Date.now() + 60_000 });
     return policy;
-  } catch (err) {
+  } catch {
     return DEFAULT_MEAL_POLICY;
   }
-}
-
-// Window Overlap Break Calculator:
-// Deducts lunch (default 12:00 - 13:00) and/or dinner (default 22:00 - 23:00) based on actual shift times
-export function computeBreakHoursAndSnapshots(
-  inTime?: string | null,
-  outTime?: string | null,
-  policy: SiteMealPolicy = DEFAULT_MEAL_POLICY
-): { breakHours: number; isLunchDeducted: boolean; isDinnerDeducted: boolean } {
-  if (!inTime || !outTime) {
-    return { breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false };
-  }
-
-  const [inH, inM] = inTime.split(':').map(Number);
-  const [outH, outM] = outTime.split(':').map(Number);
-  if (isNaN(inH) || isNaN(outH)) {
-    return { breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false };
-  }
-
-  const inMins = inH * 60 + (inM || 0);
-  const outMins = outH * 60 + (outM || 0);
-
-  let grossMins = outMins - inMins;
-  if (grossMins <= 0) grossMins += 24 * 60; // Overnight or 24h shift
-
-  // Parse lunch window
-  const [lStartH, lStartM] = (policy.lunchStartTime || '12:00').split(':').map(Number);
-  const [lEndH, lEndM] = (policy.lunchEndTime || '13:00').split(':').map(Number);
-  const lunchStart = (lStartH || 12) * 60 + (lStartM || 0);
-  const lunchEnd = (lEndH || 13) * 60 + (lEndM || 0);
-
-  // Parse dinner window
-  const [dStartH, dStartM] = (policy.dinnerStartTime || '22:00').split(':').map(Number);
-  const [dEndH, dEndM] = (policy.dinnerEndTime || '23:00').split(':').map(Number);
-  const dinnerStart = (dStartH || 22) * 60 + (dStartM || 0);
-  const dinnerEnd = (dEndH || 23) * 60 + (dEndM || 0);
-
-  const calcWindowOverlap = (wStart: number, wEnd: number): number => {
-    if (outMins > inMins) {
-      // Normal shift within same day
-      const overlapStart = Math.max(inMins, wStart);
-      const overlapEnd = Math.min(outMins, wEnd);
-      return Math.max(0, overlapEnd - overlapStart);
-    } else {
-      // Overnight shift crossing midnight:
-      // Segment 1: [inMins, 1440] (Day 1)
-      // Segment 2: [0, outMins]    (Day 2)
-      const seg1Overlap = Math.max(0, Math.min(1440, wEnd) - Math.max(inMins, wStart));
-      const seg2Overlap = Math.max(0, Math.min(outMins, wEnd) - Math.max(0, wStart));
-      return seg1Overlap + seg2Overlap;
-    }
-  };
-
-  let isLunchDeducted = false;
-  let isDinnerDeducted = false;
-  let totalBreak = 0;
-
-  if (policy.lunchBreakEnabled) {
-    const lunchOverlap = calcWindowOverlap(lunchStart, lunchEnd);
-    if (lunchOverlap > 0) {
-      isLunchDeducted = true;
-      totalBreak += policy.lunchDuration;
-    }
-  }
-
-  if (policy.dinnerBreakEnabled) {
-    const dinnerOverlap = calcWindowOverlap(dinnerStart, dinnerEnd);
-    if (dinnerOverlap > 0) {
-      isDinnerDeducted = true;
-      totalBreak += policy.dinnerDuration;
-    }
-  }
-
-  const grossHours = grossMins / 60;
-  totalBreak = Math.min(totalBreak, grossHours);
-
-  return {
-    breakHours: Math.round(totalBreak * 100) / 100,
-    isLunchDeducted,
-    isDinnerDeducted,
-  };
 }
 
 // Backwards-compatible helper returning total break hours
 export function computeBreakHours(
   inTime?: string | null,
   outTime?: string | null,
-  policy: SiteMealPolicy = DEFAULT_MEAL_POLICY
+  policy: SiteMealPolicy = DEFAULT_MEAL_POLICY,
+  alreadyDeducted?: AlreadyDeductedMeals
 ): number {
-  return computeBreakHoursAndSnapshots(inTime, outTime, policy).breakHours;
+  return computeBreakHoursAndSnapshots(inTime, outTime, policy, alreadyDeducted).breakHours;
 }
 
-// Helper: calculate gross shift hours, break hours, overtime, and regular hours per logic document
-export function calculateShiftAndOvertime(
-  inTime: string,
-  outTime: string,
-  standardHoursCap: number,
-  isAllOvertime: boolean,
-  isSaturday?: boolean,
-  isExternal?: boolean,
-  policy: SiteMealPolicy = DEFAULT_MEAL_POLICY,
-  additionalHours: number = 0
-): {
-  shiftHours: number;
-  otHours: number;
-  breakHours: number;
-  regularHours: number;
-  daysWorked: number;
-  isLunchDeducted: boolean;
-  isDinnerDeducted: boolean;
-  additionalHours: number;
-  grossHours: number;
-} {
-  const [inH, inM] = inTime.split(':').map(Number);
-  const [outH, outM] = outTime.split(':').map(Number);
+function getAlreadyDeductedFromEntries(
+  entries: Array<{ isLunchDeducted?: boolean | null; isDinnerDeducted?: boolean | null }>
+): AlreadyDeductedMeals {
+  return {
+    lunch: entries.some((e) => Boolean(e.isLunchDeducted)),
+    dinner: entries.some((e) => Boolean(e.isDinnerDeducted)),
+  };
+}
 
-  let diff = (outH * 60 + (outM || 0)) - (inH * 60 + (inM || 0));
-  if (diff <= 0) diff += 24 * 60;
+/**
+ * After saving or deleting entries for an employee on a date, re-evaluates draft shifts
+ * for that employee on that date so lunch/dinner breaks are deducted once across the day
+ * even if an earlier supervisor shortened or removed their shift.
+ */
+async function rebalanceDraftMealsForEmployeesOnDate(
+  projectId: string,
+  targetDate: Date,
+  employeeIds: string[],
+  mealPolicy: SiteMealPolicy,
+  dayRules: { standardHoursCap: number; isAllOvertime: boolean; isSaturday?: boolean },
+  db: any = prisma
+): Promise<void> {
+  if (employeeIds.length === 0) return;
+  const allEntries = await db.mF_OP_TimeEntry.findMany({
+    where: { projectId, date: targetDate, employeeId: { in: employeeIds } },
+    select: {
+      id: true,
+      employeeId: true,
+      inTime: true,
+      outTime: true,
+      additionalHours: true,
+      breakHours: true,
+      shiftHours: true,
+      isLunchDeducted: true,
+      isDinnerDeducted: true,
+      status: true,
+      employee: {
+        select: {
+          businessPartnerId: true,
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
+        },
+      },
+      activitySplits: {
+        include: { activityCode: { select: { code: true } } },
+      },
+    },
+    orderBy: [{ inTime: 'asc' }, { createdAt: 'asc' }],
+  });
 
-  const grossHours = Math.round((diff / 60) * 100) / 100;
-  const { breakHours, isLunchDeducted, isDinnerDeducted } = computeBreakHoursAndSnapshots(inTime, outTime, policy);
-  const rawShiftHours = Math.max(0, Math.round((grossHours - breakHours) * 100) / 100);
-  // Additional hours are added directly as effective shift hours:
-  const shiftHours = Math.max(0, Math.round((rawShiftHours + (additionalHours || 0)) * 100) / 100);
-
-  if (shiftHours <= 0) {
-    return { shiftHours: 0, otHours: 0, breakHours, regularHours: 0, daysWorked: 0, isLunchDeducted, isDinnerDeducted, additionalHours: 0, grossHours };
+  const byEmp = new Map<string, typeof allEntries>();
+  for (const e of allEntries) {
+    if (!byEmp.has(e.employeeId)) byEmp.set(e.employeeId, []);
+    byEmp.get(e.employeeId)!.push(e);
   }
 
-  let otHours = 0;
-  let regularHours = 0;
-  let daysWorked = 0;
+  for (const empList of byEmp.values()) {
+    let lunchUsed = empList.some((e: any) => e.status !== 'draft' && e.isLunchDeducted);
+    let dinnerUsed = empList.some((e: any) => e.status !== 'draft' && e.isDinnerDeducted);
 
-  const isSat = isSaturday || standardHoursCap === 5.5;
+    for (const e of empList) {
+      if (e.status !== 'draft' || !e.inTime || !e.outTime) continue;
+      const isExt = isEmployeeExternal(e.employee);
+      const calc = calculateShiftAndOvertime(
+        e.inTime,
+        e.outTime,
+        dayRules.standardHoursCap,
+        dayRules.isAllOvertime,
+        dayRules.isSaturday,
+        isExt,
+        mealPolicy,
+        toFiniteNumber(e.additionalHours, 0),
+        { lunch: lunchUsed, dinner: dinnerUsed }
+      );
+      if (calc.isLunchDeducted) lunchUsed = true;
+      if (calc.isDinnerDeducted) dinnerUsed = true;
 
-  if (isAllOvertime) {
-    // Sundays, Poya, Public Holidays: Entire work time counts directly as OT, no regular day
-    otHours = shiftHours;
-    regularHours = 0;
-    daysWorked = 0;
-  } else if (isExternal) {
-    // External / Subcontractor Labor:
-    // Billed purely on actual hours worked. No "Days" counted. No negative OT.
-    const cap = isSat ? 5.5 : 8.0;
-    regularHours = Math.min(shiftHours, cap);
-    otHours = shiftHours > cap ? Math.round((shiftHours - cap) * 100) / 100 : 0;
-    daysWorked = 0;
-  } else if (isSat) {
-    // Internal Saturday:
-    // Any attendance is counted as Full Day (1.0). Regular working hours is actual worked hours (capped at 5.5).
-    daysWorked = 1.0;
-    regularHours = Math.min(shiftHours, 5.5);
-    otHours = Math.round((shiftHours - 5.5) * 100) / 100;
-  } else {
-    // Internal Weekday:
-    if (shiftHours > 6.0) {
-      // Full Day (1.0): Base standard is 8.0 hours
-      daysWorked = 1.0;
-      regularHours = Math.min(shiftHours, 8.0);
-      otHours = Math.round((shiftHours - 8.0) * 100) / 100;
-    } else {
-      // Half Day (0.5): Base standard is 4.0 hours
-      daysWorked = 0.5;
-      regularHours = Math.min(shiftHours, 4.0);
-      otHours = Math.round((shiftHours - 4.0) * 100) / 100;
+      if (
+        round2(e.breakHours) !== calc.breakHours ||
+        Boolean(e.isLunchDeducted) !== calc.isLunchDeducted ||
+        Boolean(e.isDinnerDeducted) !== calc.isDinnerDeducted ||
+        round2(e.shiftHours) !== calc.shiftHours
+      ) {
+        await db.mF_OP_TimeEntry.update({
+          where: { id: e.id },
+          data: {
+            breakHours: calc.breakHours,
+            isLunchDeducted: calc.isLunchDeducted,
+            isDinnerDeducted: calc.isDinnerDeducted,
+            shiftHours: calc.shiftHours,
+            overtimeHours: calc.otHours,
+          },
+        });
+
+        // Rebalance labor activity splits if shiftHours changed
+        if (Array.isArray(e.activitySplits) && e.activitySplits.length > 0 && round2(e.shiftHours) !== calc.shiftHours) {
+          const zidleSplits = e.activitySplits.filter((s: any) => s.activityCode?.code?.toUpperCase() === 'ZIDLE');
+          const nonZidleSplits = e.activitySplits.filter((s: any) => s.activityCode?.code?.toUpperCase() !== 'ZIDLE');
+          const nonZidleSum = round2(nonZidleSplits.reduce((sum: number, s: any) => sum + Number(s.hours || 0), 0));
+
+          if (nonZidleSum <= calc.shiftHours) {
+            const newZidle = round2(calc.shiftHours - nonZidleSum);
+            if (zidleSplits.length > 0) {
+              if (newZidle > 0) {
+                await db.mF_OP_LaborActivitySplit.update({
+                  where: { id: zidleSplits[0].id },
+                  data: { hours: newZidle },
+                });
+              } else {
+                await db.mF_OP_LaborActivitySplit.deleteMany({
+                  where: { id: { in: zidleSplits.map((z: any) => z.id) } },
+                });
+              }
+            }
+          } else {
+            // Trim non-idle splits proportionally to fit new shiftHours and drop ZIDLE
+            if (zidleSplits.length > 0) {
+              await db.mF_OP_LaborActivitySplit.deleteMany({
+                where: { id: { in: zidleSplits.map((z: any) => z.id) } },
+              });
+            }
+            let allocated = 0;
+            for (let i = 0; i < nonZidleSplits.length; i++) {
+              const sp = nonZidleSplits[i];
+              const hrs = i === nonZidleSplits.length - 1
+                ? Math.max(0, round2(calc.shiftHours - allocated))
+                : round2((Number(sp.hours || 0) / nonZidleSum) * calc.shiftHours);
+              allocated = round2(allocated + hrs);
+              await db.mF_OP_LaborActivitySplit.update({
+                where: { id: sp.id },
+                data: { hours: hrs },
+              });
+            }
+          }
+        }
+      }
     }
   }
-
-  return { shiftHours, otHours, breakHours, regularHours, daysWorked, isLunchDeducted, isDinnerDeducted, additionalHours, grossHours };
 }
 
 async function getOrCreateDailySheet(projectId: string, supervisorId: string, date: Date) {
@@ -417,23 +396,12 @@ async function getOrCreateDailySheet(projectId: string, supervisorId: string, da
   });
 }
 
-async function getOrCreateDefaultActivityId(projectId: string): Promise<string> {
-  const existing = await prisma.mF_P_ActivityCode.findFirst({
-    where: { projectId },
-    orderBy: { code: 'asc' },
-    select: { id: true },
-  });
-  if (existing) return existing.id;
-
-  const created = await prisma.mF_P_ActivityCode.create({
-    data: {
-      projectId,
-      code: 'GEN-01',
-      description: 'General Site Works',
-    },
-    select: { id: true },
-  });
-  return created.id;
+export class ActivityCodeRequiredError extends Error {
+  statusCode = 400;
+  constructor(message = 'Activity code is required.') {
+    super(message);
+    this.name = 'ActivityCodeRequiredError';
+  }
 }
 
 export async function resolveProjectActivityId(
@@ -442,7 +410,7 @@ export async function resolveProjectActivityId(
   cache?: Map<string, string>
 ): Promise<string> {
   if (!rawActivityId || !rawActivityId.trim()) {
-    return await getOrCreateDefaultActivityId(projectId);
+    throw new ActivityCodeRequiredError('Activity code is required.');
   }
 
   const clean = rawActivityId.trim();
@@ -601,10 +569,8 @@ export async function resolveProjectActivityId(
     }
   }
 
-  // 7. Fallback: default activity for this project
-  const defId = await getOrCreateDefaultActivityId(projectId);
-  if (cache) cache.set(cacheKey, defId);
-  return defId;
+  // 7. Reject instead of silently mapping to an arbitrary default activity
+  throw new ActivityCodeRequiredError(`Unable to resolve activity code "${clean}" for this project.`);
 }
 
 // 1. GET /api/time-entries/assigned — Get assigned employees for supervisor & date
@@ -721,9 +687,13 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         outTime: true,
         hours: true,
         shiftHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         dailySheet: {
           select: {
             supervisorId: true,
+            status: true,
+            isLocked: true,
             supervisor: { select: { id: true, fullName: true, username: true, role: true } },
           },
         },
@@ -737,12 +707,20 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
       inTime?: string | null;
       outTime?: string | null;
       hours: number;
+      isLunchDeducted: boolean;
+      isDinnerDeducted: boolean;
+      isSheetLocked: boolean;
     }>>();
 
     for (const te of existingEntriesOnDate) {
       if (!te.employeeId) continue;
       const supId = te.dailySheet?.supervisorId || '';
       const supName = te.dailySheet?.supervisor?.fullName || te.dailySheet?.supervisor?.username || 'Another Supervisor';
+      const locked = Boolean(
+        te.dailySheet?.isLocked ||
+        te.dailySheet?.status === 'submitted' ||
+        te.dailySheet?.status === 'approved'
+      );
       const list = claimsMap.get(te.employeeId) || [];
       list.push({
         supervisorId: supId,
@@ -750,20 +728,24 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         inTime: te.inTime,
         outTime: te.outTime,
         hours: Number(te.shiftHours || te.hours || 0),
+        isLunchDeducted: Boolean(te.isLunchDeducted),
+        isDinnerDeducted: Boolean(te.isDinnerDeducted),
+        isSheetLocked: locked,
       });
       claimsMap.set(te.employeeId, list);
     }
 
     const result = employeePool.map((emp) => {
       const claims = claimsMap.get(emp.id) || [];
-      const otherClaim = claims.find((c) => c.supervisorId !== supervisorId);
+      const otherClaims = claims.filter((c) => c.supervisorId !== supervisorId);
+      const otherClaim = otherClaims[0];
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
       return {
         id: emp.id,
-        employeeCode: emp.corporateEmployee.employeeCode,
-        callingName: emp.callingName || emp.corporateEmployee.fullName,
-        fullName: emp.corporateEmployee.fullName,
+        employeeCode: emp.corporateEmployee?.employeeCode || '',
+        callingName: emp.callingName || emp.corporateEmployee?.fullName || 'Worker',
+        fullName: emp.corporateEmployee?.fullName || emp.callingName || '',
         tradeGroup: emp.tradeGroup?.name || 'General labour',
         businessPartner: emp.businessPartner?.name || 'Direct',
         claimedBySupervisor: otherClaim?.supervisorName,
@@ -771,6 +753,10 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         claimedInTime: otherClaim?.inTime || undefined,
         claimedOutTime: otherClaim?.outTime || undefined,
         claimedHours: otherClaim?.hours,
+        claimedShifts: otherClaims,
+        otherShiftHours: round2(otherClaims.reduce((s, c) => s + Number(c.hours || 0), 0)),
+        otherShiftLunchDeducted: otherClaims.some((c) => c.isLunchDeducted),
+        otherShiftDinnerDeducted: otherClaims.some((c) => c.isDinnerDeducted),
         claimedByMe: !!myClaim,
       };
     });
@@ -791,6 +777,11 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
       return;
     }
 
+    if (parseHHmmToMinutes(inTime) === null) {
+      res.status(400).json({ error: 'Invalid inTime format. Expected HH:mm' });
+      return;
+    }
+
     const projectId =
       req.resolvedProjectId ||
       req.resolvedTenantId ||
@@ -800,22 +791,7 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
 
     const entryDate = parseDate(date);
 
-    // Guard: Prevent edit if already submitted or approved
-    const lockedCheck = await prisma.mF_OP_TimeEntry.findFirst({
-      where: {
-        projectId,
-        date: entryDate,
-        employeeId,
-        status: { in: ['submitted', 'approved'] },
-      },
-    });
-
-    if (lockedCheck) {
-      res.status(403).json({ error: 'Cannot check in: Daily attendance is locked or approved.' });
-      return;
-    }
-
-    // Resolve supervisor
+    // Resolve supervisor & dailySheet first so locking & conflict checks are sheet-scoped
     let effectiveSupId = supervisorId;
     if (!effectiveSupId) {
       const assignment = await prisma.mF_OP_DailyAssignment.findFirst({
@@ -835,28 +811,57 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
       effectiveSupId = supUser?.id || '';
     }
 
-    const dailySheet = effectiveSupId ? await getOrCreateDailySheet(projectId, effectiveSupId, entryDate) : null;
+    if (!effectiveSupId) {
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
+    }
+
+    const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, entryDate);
     if (isTabLocked(dailySheet, 'labor')) {
       res.status(403).json({ error: 'Cannot check in: Labor sheet is already submitted or approved.' });
       return;
     }
 
-    // Check existing entries
-    const existingEntries = await prisma.mF_OP_TimeEntry.findMany({
+    const allDayEntries = await prisma.mF_OP_TimeEntry.findMany({
       where: { projectId, employeeId, date: entryDate },
+      include: {
+        dailySheet: {
+          select: {
+            supervisor: { select: { fullName: true, username: true } },
+          },
+        },
+      },
     });
+
+    const myEntries = allDayEntries.filter((e) => e.dailySheetId === dailySheet.id);
+    if (myEntries.some((e) => e.status === 'submitted' || e.status === 'approved')) {
+      res.status(403).json({ error: 'Cannot check in: Daily attendance is locked or approved.' });
+      return;
+    }
+
+    // Check check-in time conflict against OTHER supervisors' shifts on the same date
+    const conflictingOther = allDayEntries.find(
+      (oe) => oe.dailySheetId !== dailySheet.id && oe.inTime && doesCheckInConflict(inTime, oe.inTime, oe.outTime)
+    );
+    if (conflictingOther) {
+      const supName = conflictingOther.dailySheet?.supervisor?.fullName || conflictingOther.dailySheet?.supervisor?.username || 'another supervisor';
+      res.status(409).json({
+        error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflictingOther.inTime} to ${conflictingOther.outTime || '--:--'}.`,
+      });
+      return;
+    }
 
     const { effectiveDayTypeId } = await getDayTypeRulesAndId(projectId, entryDate);
 
-    if (existingEntries.length > 0) {
+    if (myEntries.length > 0) {
       await prisma.mF_OP_TimeEntry.updateMany({
-        where: { projectId, employeeId, date: entryDate },
+        where: { dailySheetId: dailySheet.id, employeeId },
         data: {
           inTime,
           effectiveDayTypeId: effectiveDayTypeId || undefined,
         },
       });
-      res.json({ success: true, employeeId, inTime, count: existingEntries.length });
+      res.json({ success: true, employeeId, inTime, count: myEntries.length });
       return;
     }
 
@@ -874,9 +879,9 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
     const created = await prisma.mF_OP_TimeEntry.create({
       data: {
         projectId,
-        dailySheetId: dailySheet?.id || null,
+        dailySheetId: dailySheet.id,
         employeeId,
-        recordedById: effectiveSupId || null,
+        recordedById: effectiveSupId,
         effectiveDayTypeId,
         date: entryDate,
         inTime,
@@ -904,6 +909,11 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    if (parseHHmmToMinutes(outTime) === null) {
+      res.status(400).json({ error: 'Invalid outTime format. Expected HH:mm' });
+      return;
+    }
+
     const projectId =
       req.resolvedProjectId ||
       req.resolvedTenantId ||
@@ -913,25 +923,7 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
 
     const entryDate = parseDate(date);
 
-    const lockedCheck = await prisma.mF_OP_TimeEntry.findFirst({
-      where: {
-        projectId,
-        date: entryDate,
-        employeeId,
-        OR: [
-          { status: { in: ['submitted', 'approved'] } },
-          { dailySheet: { isLocked: true } },
-          { dailySheet: { status: { in: ['submitted', 'approved'] } } },
-          { dailySheet: { laborStatus: { in: ['submitted', 'approved'] } } },
-        ],
-      },
-    });
-
-    if (lockedCheck) {
-      res.status(403).json({ error: 'Cannot check out: Daily attendance is locked or approved.' });
-      return;
-    }
-
+    let targetSheetId: string | null = null;
     if (supervisorId) {
       const sheet = await prisma.mF_OP_DailySheet.findUnique({
         where: {
@@ -941,35 +933,86 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
             date: entryDate,
           },
         },
-        select: { status: true, isLocked: true, laborStatus: true },
+        select: { id: true, status: true, isLocked: true, laborStatus: true },
       });
       if (isTabLocked(sheet, 'labor')) {
         res.status(403).json({ error: 'Cannot check out: Labor sheet is already submitted or approved.' });
         return;
       }
+      targetSheetId = sheet?.id || null;
     }
 
-    const existingEntries = await prisma.mF_OP_TimeEntry.findMany({
+    const allDayEntries = await prisma.mF_OP_TimeEntry.findMany({
       where: { projectId, employeeId, date: entryDate },
+      include: {
+        dailySheet: {
+          select: {
+            id: true,
+            status: true,
+            isLocked: true,
+            laborStatus: true,
+            supervisor: { select: { fullName: true, username: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
     });
 
-    if (existingEntries.length === 0) {
+    const targetEntries = targetSheetId
+      ? allDayEntries.filter((e) => e.dailySheetId === targetSheetId)
+      : allDayEntries.filter((e) => e.status === 'draft' && e.inTime && !e.outTime);
+
+    const effectiveTargetEntries = targetEntries.length > 0 ? targetEntries : (targetSheetId ? [] : allDayEntries);
+
+    if (effectiveTargetEntries.length === 0) {
       res.status(400).json({ error: 'Cannot check out: No check-in record found for this worker today.' });
       return;
     }
 
-    const inTime = existingEntries[0].inTime || null;
+    const primaryEntry = effectiveTargetEntries[0];
+    const resolvedSheetId = primaryEntry.dailySheetId || targetSheetId;
+
+    if (
+      primaryEntry.status === 'submitted' ||
+      primaryEntry.status === 'approved' ||
+      isTabLocked(primaryEntry.dailySheet, 'labor')
+    ) {
+      res.status(403).json({ error: 'Cannot check out: Daily attendance is locked or approved.' });
+      return;
+    }
+
+    const inTime = primaryEntry.inTime || null;
+    const otherSheetEntries = allDayEntries.filter((e) => e.dailySheetId !== resolvedSheetId);
+
+    if (inTime) {
+      const conflictingOther = otherSheetEntries.find((oe) =>
+        oe.inTime && oe.outTime
+          ? doShiftsOverlap(inTime, outTime, oe.inTime, oe.outTime)
+          : oe.inTime
+          ? doesCheckInConflict(oe.inTime, inTime, outTime)
+          : false
+      );
+      if (conflictingOther) {
+        const supName = conflictingOther.dailySheet?.supervisor?.fullName || conflictingOther.dailySheet?.supervisor?.username || 'another supervisor';
+        res.status(409).json({
+          error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflictingOther.inTime} to ${conflictingOther.outTime || '--:--'}.`,
+        });
+        return;
+      }
+    }
+
     let shiftHours = 0;
     let otHours = 0;
     let breakHours = 0;
     let isLunchDeducted = false;
     let isDinnerDeducted = false;
-
     let grossHours = 0;
+
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, entryDate);
+    const mealPolicy = await getSiteMealPolicy(projectId);
 
     if (inTime) {
-      const mealPolicy = await getSiteMealPolicy(projectId);
+      const alreadyDeducted = getAlreadyDeductedFromEntries(otherSheetEntries);
       const emp = await prisma.mF_P_Employee.findUnique({
         where: { id: employeeId },
         select: {
@@ -984,7 +1027,17 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
         },
       });
       const isExternal = isEmployeeExternal(emp);
-      const calc = calculateShiftAndOvertime(inTime, outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy);
+      const calc = calculateShiftAndOvertime(
+        inTime,
+        outTime,
+        standardHoursCap,
+        isAllOvertime,
+        isSaturday,
+        isExternal,
+        mealPolicy,
+        toFiniteNumber(primaryEntry.additionalHours, 0),
+        alreadyDeducted
+      );
       grossHours = calc.grossHours;
       shiftHours = calc.shiftHours;
       otHours = calc.otHours;
@@ -993,8 +1046,8 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
       isDinnerDeducted = calc.isDinnerDeducted;
     }
 
-    await prisma.mF_OP_TimeEntry.updateMany({
-      where: { projectId, employeeId, date: entryDate },
+    await prisma.mF_OP_TimeEntry.update({
+      where: { id: primaryEntry.id },
       data: {
         outTime,
         hours: grossHours,
@@ -1006,6 +1059,14 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
         effectiveDayTypeId: effectiveDayTypeId || undefined,
       },
     });
+
+    await rebalanceDraftMealsForEmployeesOnDate(
+      projectId,
+      entryDate,
+      [employeeId],
+      mealPolicy,
+      { standardHoursCap, isAllOvertime, isSaturday }
+    );
 
     res.json({ success: true, employeeId, outTime, totalHours: grossHours, shiftHours, otHours, breakHours, isLunchDeducted, isDinnerDeducted });
   } catch (error) {
@@ -1025,7 +1086,7 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
     }
 
     const numHours = parseFloat(hours);
-    if (isNaN(numHours) || numHours <= 0) {
+    if (!Number.isFinite(numHours) || numHours <= 0) {
       res.status(400).json({ error: 'Valid positive hours number is required' });
       return;
     }
@@ -1061,7 +1122,12 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       effectiveSupId = supUser?.id || '';
     }
 
-    const dailySheet = effectiveSupId ? await getOrCreateDailySheet(projectId, effectiveSupId, targetDate) : null;
+    if (!effectiveSupId) {
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
+    }
+
+    const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
     if (isTabLocked(dailySheet, 'labor')) {
       res.status(403).json({ error: 'Cannot save labor entries: Labor sheet is already submitted or approved.' });
       return;
@@ -1099,35 +1165,42 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       const empSnap = empRateMap.get(empId);
       const isExternal = Boolean(empSnap?.isExternal || empSnap?.bpId);
 
-      const existingEntries = await prisma.mF_OP_TimeEntry.findMany({
+      const allDayEmpEntries = await prisma.mF_OP_TimeEntry.findMany({
         where: { projectId, employeeId: empId, date: targetDate },
+        include: { activitySplits: { include: { activityCode: true } } },
       });
 
-      const previousHours = existingEntries.reduce((acc, curr) => acc + Number(curr.hours), 0);
-      const newTotalHours = previousHours + numHours;
+      const existingEntries = allDayEmpEntries.filter((e) => e.dailySheetId === dailySheet.id);
+      const otherSheetEntries = allDayEmpEntries.filter((e) => e.dailySheetId !== dailySheet.id);
 
       const preservedInTime = existingEntries.find((e) => e.inTime)?.inTime || null;
       const preservedOutTime = existingEntries.find((e) => e.outTime)?.outTime || null;
-      const breakHours = computeBreakHours(preservedInTime, preservedOutTime);
+      const alreadyDeducted = getAlreadyDeductedFromEntries(otherSheetEntries);
+      const breakHours = computeBreakHours(preservedInTime, preservedOutTime, mealPolicy, alreadyDeducted);
 
-      let overtimeHours = 0;
-      if (numHours <= 0) {
-        overtimeHours = 0;
-      } else if (isAllOvertime) {
-        overtimeHours = numHours;
-      } else if (isExternal) {
-        const cap = isSaturday || standardHoursCap === 5.5 ? 5.5 : 8.0;
-        overtimeHours = numHours > cap ? Math.round((numHours - cap) * 100) / 100 : 0;
-      } else if (isSaturday || standardHoursCap === 5.5) {
-        overtimeHours = Math.round((numHours - 5.5) * 100) / 100;
-      } else if (numHours > 6.0) {
-        overtimeHours = Math.round((numHours - 8.0) * 100) / 100;
-      } else {
-        overtimeHours = Math.round((numHours - 4.0) * 100) / 100;
-      }
+      const { otHours: overtimeHours } = computeDailyPayrollBreakdown(
+        numHours,
+        standardHoursCap,
+        isAllOvertime,
+        isSaturday,
+        isExternal
+      );
 
       if (existingEntries.length > 0) {
         const primary = existingEntries[0];
+
+        if (primary.inTime && primary.outTime && primary.shiftHours !== null && Number(primary.shiftHours) > 0) {
+          const otherNonZidle = (primary.activitySplits || [])
+            .filter((s) => s.activityCodeId !== resolvedActivityId && s.activityCode?.code?.toUpperCase() !== 'ZIDLE')
+            .reduce((sum, s) => sum + Number(s.hours || 0), 0);
+          if (otherNonZidle + numHours > Number(primary.shiftHours) + 0.01) {
+            res.status(400).json({
+              error: `Activity hours (${round2(otherNonZidle + numHours)}h) cannot exceed shift hours (${Number(primary.shiftHours)}h).`,
+            });
+            return;
+          }
+        }
+
         // Add or update split in MF_OP_LaborActivitySplit
         await upsertLaborActivitySplit(primary.id, resolvedActivityId, numHours, null);
 
@@ -1148,29 +1221,23 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
           where: { timeEntryId: primary.id },
         });
         const totalSplitHours = allSplits.reduce((s, x) => s + Number(x.hours || 0), 0);
-        const finalHours = totalSplitHours > 0 ? totalSplitHours : numHours;
+        const effectiveShift = primary.inTime && primary.outTime && Number(primary.shiftHours) > 0
+          ? Number(primary.shiftHours)
+          : (totalSplitHours > 0 ? totalSplitHours : numHours);
 
-        let finalOt = 0;
-        if (finalHours <= 0) {
-          finalOt = 0;
-        } else if (isAllOvertime) {
-          finalOt = finalHours;
-        } else if (isExternal) {
-          const cap = isSaturday || standardHoursCap === 5.5 ? 5.5 : 8.0;
-          finalOt = finalHours > cap ? Math.round((finalHours - cap) * 100) / 100 : 0;
-        } else if (isSaturday || standardHoursCap === 5.5) {
-          finalOt = Math.round((finalHours - 5.5) * 100) / 100;
-        } else if (finalHours > 6.0) {
-          finalOt = Math.round((finalHours - 8.0) * 100) / 100;
-        } else {
-          finalOt = Math.round((finalHours - 4.0) * 100) / 100;
-        }
+        const { otHours: finalOt } = computeDailyPayrollBreakdown(
+          effectiveShift,
+          standardHoursCap,
+          isAllOvertime,
+          isSaturday,
+          isExternal
+        );
 
         const updated = await prisma.mF_OP_TimeEntry.update({
           where: { id: primary.id },
           data: {
-            hours: finalHours,
-            shiftHours: finalHours,
+            hours: totalSplitHours > 0 ? totalSplitHours : numHours,
+            shiftHours: effectiveShift,
             overtimeHours: finalOt,
             effectiveDayTypeId: effectiveDayTypeId || undefined,
             inTime: primary.inTime || preservedInTime,
@@ -1186,15 +1253,16 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
           const created = await prisma.mF_OP_TimeEntry.create({
             data: {
               projectId,
-              dailySheetId: dailySheet?.id || null,
+              dailySheetId: dailySheet.id,
               employeeId: empId,
-              recordedById: effectiveSupId || null,
+              recordedById: effectiveSupId,
               equipmentId: validEquipmentId,
               effectiveDayTypeId,
               date: targetDate,
               inTime: preservedInTime,
               outTime: preservedOutTime,
               hours: numHours,
+              shiftHours: numHours,
               overtimeHours,
               breakHours,
               appliedDailyRate: empSnap ? empSnap.rate : null,
@@ -1209,10 +1277,9 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
           if (err?.code === 'P2002') {
             const existing = await prisma.mF_OP_TimeEntry.findUnique({
               where: {
-                projectId_employeeId_date: {
-                  projectId,
+                dailySheetId_employeeId: {
+                  dailySheetId: dailySheet.id,
                   employeeId: empId,
-                  date: targetDate,
                 },
               },
             });
@@ -1233,6 +1300,10 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
       entries: createdEntries,
     });
   } catch (error) {
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error in assignActivityBulk:', error);
     res.status(500).json({ error: 'Failed to assign activity in bulk' });
   }
@@ -1266,7 +1337,7 @@ export const getTimeEntries = async (req: Request, res: Response): Promise<void>
     if (supervisorId && typeof supervisorId === 'string') {
       where.OR = [
         { dailySheet: { supervisorId } },
-        { recordedById: supervisorId },
+        { dailySheetId: null, recordedById: supervisorId },
       ];
     }
     if (employeeId && typeof employeeId === 'string') {
@@ -1395,16 +1466,17 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
         if (effShift <= 0) continue;
 
         const splits = te.activitySplits || [];
-        const sumSplits = splits.reduce((sum, s) => sum + Number(s.hours || 0), 0);
-        const shortage = Math.round((effShift - sumSplits) * 100) / 100;
-        const hasZidle = splits.some((s) => s.activityCode?.code?.toUpperCase() === 'ZIDLE');
+        const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
+          effShift,
+          splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
+        );
 
-        if (shortage > 0.05 && !hasZidle) {
+        if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
           splitOps.push(
-            upsertLaborActivitySplit(te.id, zidleId, shortage, null),
+            upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null),
             prisma.mF_OP_TimeEntry.update({
               where: { id: te.id },
-              data: { hours: effShift },
+              data: { hours: round2(nonZidleHours + targetZidleHours) },
             })
           );
         }
@@ -1512,11 +1584,9 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
         unassignWhere.employee = buildScopeEmployeeFilter('operators');
       }
 
-      if (validEmployeeIds.length > 0) {
-        await prisma.mF_OP_DailyAssignment.deleteMany({
-          where: unassignWhere,
-        });
-      }
+      await prisma.mF_OP_DailyAssignment.deleteMany({
+        where: unassignWhere,
+      });
     }
 
     res.json({
@@ -1716,6 +1786,7 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
             activitySplits: {
               include: {
                 activityCode: { select: { id: true, code: true, description: true } },
+                chargedBusinessPartner: { select: { id: true, code: true, name: true } },
               },
             },
           },
@@ -1774,6 +1845,39 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
     const notSubmitted: any[] = [];
     const approved: any[] = [];
     const mealPolicy = await getSiteMealPolicy(projectId);
+
+    // Pre-collect all employee shifts across all supervisor sheets on this date for day-level meal & OT coordination
+    const allDayShiftsByEmp = new Map<string, Array<{
+      sheetId: string;
+      supervisorId: string;
+      supervisorName: string;
+      inTime: string;
+      outTime: string;
+      shiftHours: number;
+      isLunchDeducted: boolean;
+      isDinnerDeducted: boolean;
+    }>>();
+
+    for (const s of dailySheets) {
+      const supName = s.supervisor?.fullName || s.supervisor?.username || 'Supervisor';
+      for (const te of s.timeEntries) {
+        if (!te.employeeId) continue;
+        const sh = Number(te.shiftHours ?? te.hours ?? 0);
+        if (!te.inTime && sh <= 0) continue;
+        const list = allDayShiftsByEmp.get(te.employeeId) || [];
+        list.push({
+          sheetId: s.id,
+          supervisorId: s.supervisorId,
+          supervisorName: supName,
+          inTime: te.inTime || '',
+          outTime: te.outTime || '',
+          shiftHours: sh,
+          isLunchDeducted: Boolean(te.isLunchDeducted),
+          isDinnerDeducted: Boolean(te.isDinnerDeducted),
+        });
+        allDayShiftsByEmp.set(te.employeeId, list);
+      }
+    }
 
     for (const sheet of dailySheets) {
       const sup = sheet.supervisor;
@@ -1836,6 +1940,13 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         let isDinnerDeducted = Boolean(firstWithTimes?.isDinnerDeducted);
 
         const isExternal = isEmployeeExternal(emp);
+        const otherShifts = (allDayShiftsByEmp.get(emp.id) || []).filter((s) => s.sheetId !== sheet.id);
+        const alreadyDeducted = otherShifts.length > 0
+          ? {
+              lunch: !isLunchDeducted && otherShifts.some((s) => s.isLunchDeducted),
+              dinner: !isDinnerDeducted && otherShifts.some((s) => s.isDinnerDeducted),
+            }
+          : undefined;
 
         let grossHours = 0;
         if (inTime && outTime) {
@@ -1847,7 +1958,8 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
             dayTypeRules.isSaturday,
             isExternal,
             mealPolicy,
-            additionalHours
+            additionalHours,
+            alreadyDeducted
           );
           grossHours = calc.grossHours;
           shiftHours = calc.shiftHours;
@@ -1865,6 +1977,22 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           daysWorked = isExternal ? 0 : dayTypeRules.isAllOvertime ? 0 : (dayTypeRules.isSaturday || shiftHours > 6.0) ? 1.0 : shiftHours > 0 ? 0.5 : 0;
         }
 
+        const otherShiftHoursSum = round2(otherShifts.reduce((s, sh) => s + Number(sh.shiftHours || 0), 0));
+        const dayTotalShiftHours = round2(shiftHours + otherShiftHoursSum);
+        if (otherShifts.length > 0 && dayTotalShiftHours > 0 && shiftHours > 0) {
+          const dayPayroll = computeDailyPayrollBreakdown(
+            dayTotalShiftHours,
+            dayTypeRules.standardHoursCap,
+            dayTypeRules.isAllOvertime,
+            dayTypeRules.isSaturday,
+            isExternal
+          );
+          const ratio = shiftHours / dayTotalShiftHours;
+          regularHours = round2(dayPayroll.regularHours * ratio);
+          otHours = round2(dayPayroll.otHours * ratio);
+          daysWorked = dayPayroll.daysWorked;
+        }
+
         // Collect all activities worked across all entries
         const seenActivities = new Map<string, {
           activityCodeId?: string;
@@ -1875,7 +2003,7 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           chargedBusinessPartnerId?: string | null;
           chargedBusinessPartnerName?: string | null;
         }>();
-        let totalAllocatedHours = 0;
+        let nonZidleAllocatedHours = 0;
         for (const te of entries) {
           if (te.activitySplits && te.activitySplits.length > 0) {
             for (const s of te.activitySplits) {
@@ -1885,7 +2013,9 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
               const chargedBpId = s.chargedBusinessPartnerId || null;
               const chargedBpName = s.chargedBusinessPartner?.name || null;
               const key = `${code}::${chargedBpId || ''}`;
-              totalAllocatedHours += h;
+              if (code.toUpperCase() !== 'ZIDLE') {
+                nonZidleAllocatedHours += h;
+              }
               if (seenActivities.has(key)) {
                 seenActivities.get(key)!.hours += h;
               } else {
@@ -1903,12 +2033,12 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           }
         }
 
-        // Calculate idle hours: effective shiftHours - totalAllocatedHours
+        // Calculate idle hours: effective shiftHours - nonZidleAllocatedHours
         let idleHours = 0;
         if (seenActivities.has('ZIDLE')) {
           idleHours = seenActivities.get('ZIDLE')!.hours;
         } else if (shiftHours > 0) {
-          idleHours = Math.max(0, Math.round((shiftHours - totalAllocatedHours) * 100) / 100);
+          idleHours = Math.max(0, round2(shiftHours - nonZidleAllocatedHours));
           if (idleHours > 0) {
             seenActivities.set('ZIDLE', {
               code: 'ZIDLE',
@@ -1954,6 +2084,16 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           status: primaryStatus,
           appliedDailyRate: effectiveRate,
           hasMissingRate,
+          ...(otherShifts.length > 0 ? {
+            dayTotalShiftHours,
+            otherSupervisorShifts: otherShifts.map((s) => ({
+              supervisorId: s.supervisorId,
+              supervisorName: s.supervisorName,
+              inTime: s.inTime,
+              outTime: s.outTime,
+              shiftHours: s.shiftHours,
+            })),
+          } : {}),
         };
       });
 
@@ -2037,11 +2177,18 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
         let daysWorked = 0;
 
         const isExternal = isEmployeeExternal(op);
+        const otherOpShifts = (allDayShiftsByEmp.get(op.id) || []).filter((s) => s.sheetId !== sheet.id);
 
         const additionalHours = firstOpTe ? Number(firstOpTe.additionalHours || 0) : 0;
         let breakHours = firstOpTe ? Number(firstOpTe.breakHours || 0) : 0;
         let isLunchDeducted = Boolean(firstOpTe?.isLunchDeducted);
         let isDinnerDeducted = Boolean(firstOpTe?.isDinnerDeducted);
+        const alreadyDeducted = otherOpShifts.length > 0
+          ? {
+              lunch: !isLunchDeducted && otherOpShifts.some((s) => s.isLunchDeducted),
+              dinner: !isDinnerDeducted && otherOpShifts.some((s) => s.isDinnerDeducted),
+            }
+          : undefined;
 
         let grossHours = 0;
         if (inTime && outTime) {
@@ -2053,7 +2200,8 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
             dayTypeRules.isSaturday,
             isExternal,
             mealPolicy,
-            additionalHours
+            additionalHours,
+            alreadyDeducted
           );
           grossHours = calc.grossHours;
           shiftHours = calc.shiftHours;
@@ -2069,6 +2217,22 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           otHours = opTeList.reduce((sum, t) => sum + Number(t.overtimeHours || 0), 0);
           hours = opTeList.reduce((sum, t) => sum + Number(t.hours || 0), 0);
           daysWorked = isExternal ? 0 : dayTypeRules.isAllOvertime ? 0 : (dayTypeRules.isSaturday || shiftHours > 6.0) ? 1.0 : shiftHours > 0 ? 0.5 : 0;
+        }
+
+        const otherOpShiftSum = round2(otherOpShifts.reduce((s, sh) => s + Number(sh.shiftHours || 0), 0));
+        const dayTotalShiftHours = round2(shiftHours + otherOpShiftSum);
+        if (otherOpShifts.length > 0 && dayTotalShiftHours > 0 && shiftHours > 0) {
+          const dayPayroll = computeDailyPayrollBreakdown(
+            dayTotalShiftHours,
+            dayTypeRules.standardHoursCap,
+            dayTypeRules.isAllOvertime,
+            dayTypeRules.isSaturday,
+            isExternal
+          );
+          const ratio = shiftHours / dayTotalShiftHours;
+          hours = round2(dayPayroll.regularHours * ratio);
+          otHours = round2(dayPayroll.otHours * ratio);
+          daysWorked = dayPayroll.daysWorked;
         }
         const eqDisplay = equipmentDisplays.length > 0 ? equipmentDisplays.join(', ') : '—';
         const hasAttendance = Boolean(inTime || hours > 0 || shiftHours > 0);
@@ -2445,21 +2609,22 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       });
 
       const actCache = new Map<string, string>();
+      const zidleId = await resolveProjectActivityId('ZIDLE', projectId, actCache);
       for (const te of unapprovedEntries) {
         const effShift = Number(te.shiftHours || 0);
         if (effShift <= 0) continue;
 
         const splits = te.activitySplits || [];
-        const sumSplits = splits.reduce((sum, s) => sum + Number(s.hours || 0), 0);
-        const shortage = Math.round((effShift - sumSplits) * 100) / 100;
-        const hasZidle = splits.some((s) => s.activityCode?.code?.toUpperCase() === 'ZIDLE');
+        const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
+          effShift,
+          splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
+        );
 
-        if (shortage > 0.05 && !hasZidle) {
-          const zidleId = await resolveProjectActivityId('ZIDLE', projectId, actCache);
-          await upsertLaborActivitySplit(te.id, zidleId, shortage, null);
+        if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
+          await upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null);
           await prisma.mF_OP_TimeEntry.update({
             where: { id: te.id },
-            data: { hours: effShift, status: 'approved' },
+            data: { hours: round2(nonZidleHours + targetZidleHours), status: 'approved' },
           });
         }
       }
@@ -2600,6 +2765,7 @@ export const rejectTimeEntries = async (req: Request, res: Response): Promise<vo
 export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): Promise<void> => {
   try {
     const {
+      supervisorId,
       employeeId,
       date,
       inTime,
@@ -2616,6 +2782,15 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
       return;
     }
 
+    if (inTime && parseHHmmToMinutes(inTime) === null) {
+      res.status(400).json({ error: 'Invalid inTime format. Expected HH:mm' });
+      return;
+    }
+    if (outTime && parseHHmmToMinutes(outTime) === null) {
+      res.status(400).json({ error: 'Invalid outTime format. Expected HH:mm' });
+      return;
+    }
+
     const projectId =
       req.resolvedProjectId ||
       req.resolvedTenantId ||
@@ -2626,25 +2801,115 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
     const targetDate = parseDate(date);
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, targetDate);
     const mealPolicy = await getSiteMealPolicy(projectId);
-    const addHoursVal = additionalHours !== undefined ? parseFloat(additionalHours) : 0;
+    const addHoursVal = Math.max(0, toFiniteNumber(additionalHours, 0));
 
-    let calculatedHours = hours !== undefined ? parseFloat(hours) : 0;
-    let calculatedOt = overtimeHours !== undefined ? parseFloat(overtimeHours) : 0;
+    let calculatedHours = toFiniteNumber(hours, 0);
+    let calculatedOt = toFiniteNumber(overtimeHours, 0);
     let breakHours = 0;
     let regularHours = calculatedHours;
     let daysWorked = 0;
     let isLunchDeducted = false;
     let isDinnerDeducted = false;
 
-    const emp = await prisma.mF_P_Employee.findUnique({
-      where: { id: employeeId },
-      select: { businessPartnerId: true, corporateEmployee: { select: { corporateBusinessPartnerId: true } } },
-    });
-    const isExternal = Boolean(emp?.businessPartnerId || emp?.corporateEmployee?.corporateBusinessPartnerId);
+    const [emp, allDayEntries] = await Promise.all([
+      prisma.mF_P_Employee.findUnique({
+        where: { id: employeeId },
+        select: {
+          dailyRate: true,
+          businessPartnerId: true,
+          tradeGroup: { select: { employeeType: true } },
+          corporateEmployee: {
+            select: {
+              corporateBusinessPartnerId: true,
+              tradeGroup: { select: { employeeType: true } },
+            },
+          },
+        },
+      }),
+      prisma.mF_OP_TimeEntry.findMany({
+        where: { projectId, employeeId, date: targetDate },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          activitySplits: { include: { activityCode: true } },
+          dailySheet: {
+            select: {
+              id: true,
+              supervisorId: true,
+              supervisor: { select: { fullName: true, username: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    const isExternal = isEmployeeExternal(emp);
+
+    // Resolve the target supervisor's dailySheet strictly so we never overwrite another supervisor's shift
+    let targetDailySheetId: string | null = null;
+    if (supervisorId) {
+      const sheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
+      targetDailySheetId = sheet.id;
+    } else if (allDayEntries.length > 0 && allDayEntries[0].dailySheetId) {
+      targetDailySheetId = allDayEntries[0].dailySheetId;
+    } else {
+      const assignment = await prisma.mF_OP_DailyAssignment.findFirst({
+        where: { employeeId, dailySheet: { projectId, date: targetDate } },
+        select: { dailySheetId: true },
+      });
+      if (assignment?.dailySheetId) {
+        targetDailySheetId = assignment.dailySheetId;
+      } else {
+        const fallbackSup = await prisma.mF_P_User.findFirst({
+          where: { projectId, role: { in: ['supervisor', 'admin'] } },
+          select: { id: true },
+        });
+        if (fallbackSup) {
+          const sheet = await getOrCreateDailySheet(projectId, fallbackSup.id, targetDate);
+          targetDailySheetId = sheet.id;
+        }
+      }
+    }
+
+    if (!targetDailySheetId) {
+      res.status(400).json({ error: 'Unable to resolve supervisor daily sheet for this adjustment.' });
+      return;
+    }
+
+    const otherSheetEntries = allDayEntries.filter((e) => e.dailySheetId !== targetDailySheetId);
+    const entries = allDayEntries.filter((e) => e.dailySheetId === targetDailySheetId);
+
+    // Conflict Protection: block overlapping shifts with OTHER supervisors before mutating DB
+    if (inTime && outTime) {
+      const conflicting = otherSheetEntries.find((oe) =>
+        oe.inTime && oe.outTime
+          ? doShiftsOverlap(inTime, outTime, oe.inTime, oe.outTime)
+          : oe.inTime
+          ? doesCheckInConflict(oe.inTime, inTime, outTime)
+          : false
+      );
+      if (conflicting) {
+        const supName = conflicting.dailySheet?.supervisor?.fullName || conflicting.dailySheet?.supervisor?.username || 'another supervisor';
+        res.status(409).json({
+          error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflicting.inTime} to ${conflicting.outTime || '--:--'}.`,
+        });
+        return;
+      }
+    }
+
+    const alreadyDeducted = getAlreadyDeductedFromEntries(otherSheetEntries);
 
     let grossHours = 0;
     if (inTime && outTime) {
-      const calc = calculateShiftAndOvertime(inTime, outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy, addHoursVal);
+      const calc = calculateShiftAndOvertime(
+        inTime,
+        outTime,
+        standardHoursCap,
+        isAllOvertime,
+        isSaturday,
+        isExternal,
+        mealPolicy,
+        addHoursVal,
+        alreadyDeducted
+      );
       grossHours = calc.grossHours;
       calculatedHours = calc.shiftHours;
       calculatedOt = calc.otHours;
@@ -2656,19 +2921,23 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
     }
 
     // Resolve multiple activity splits if provided
-    let resolvedSplits: Array<{ activityCodeId: string; hours: number; chargedBusinessPartnerId: string | null }> = [];
+    const zidleId = await resolveProjectActivityId('ZIDLE', projectId);
+    const resolvedSplitsMap = new Map<string, { activityCodeId: string; hours: number; chargedBusinessPartnerId: string | null; isZidle: boolean }>();
     if (Array.isArray(activitySplits) && activitySplits.length > 0) {
       for (const sp of activitySplits) {
         const rawId = (sp.activityCodeId || sp.activityCode || '').toString().trim();
-        const spHours = parseFloat(String(sp.hours ?? 0)) || 0;
+        const spHours = round2(Math.max(0, toFiniteNumber(sp.hours, 0)));
         const chargedBpId = sp.chargedBusinessPartnerId ? String(sp.chargedBusinessPartnerId).trim() : null;
-        if (rawId) {
+        if (rawId && spHours > 0) {
           const resId = await resolveProjectActivityId(rawId, projectId);
           if (resId) {
-            resolvedSplits.push({
+            const key = `${resId}::${chargedBpId || ''}`;
+            const prev = resolvedSplitsMap.get(key);
+            resolvedSplitsMap.set(key, {
               activityCodeId: resId,
-              hours: spHours,
+              hours: round2((prev?.hours || 0) + spHours),
               chargedBusinessPartnerId: chargedBpId || null,
+              isZidle: resId === zidleId,
             });
           }
         }
@@ -2678,174 +2947,190 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
     // Resolve single activity code if provided and no splits array
     let targetActivityId: string | null = null;
     const rawActivityInput = (activityCodeId || activityCode || '').toString().trim();
-    if (rawActivityInput && resolvedSplits.length === 0) {
+    if (rawActivityInput && resolvedSplitsMap.size === 0) {
       targetActivityId = await resolveProjectActivityId(rawActivityInput, projectId);
     }
 
-    const entries = await prisma.mF_OP_TimeEntry.findMany({
-      where: { projectId, employeeId, date: targetDate },
-      orderBy: { createdAt: 'asc' },
-      include: { activitySplits: true },
-    });
+    const resolvedSplits = Array.from(resolvedSplitsMap.values());
+    if (resolvedSplits.length > 0 && calculatedHours > 0) {
+      const nonZidleSum = round2(resolvedSplits.filter((s) => !s.isZidle).reduce((sum, s) => sum + s.hours, 0));
+      if (nonZidleSum > calculatedHours + 0.01) {
+        res.status(400).json({
+          error: `Activity hours (${nonZidleSum}h) cannot exceed shift hours (${calculatedHours}h).`,
+        });
+        return;
+      }
+      // Balance remainder to ZIDLE automatically
+      const remainder = round2(calculatedHours - nonZidleSum);
+      const filtered = resolvedSplits.filter((s) => !s.isZidle);
+      if (remainder > 0) {
+        filtered.push({
+          activityCodeId: zidleId,
+          hours: remainder,
+          chargedBusinessPartnerId: null,
+          isZidle: true,
+        });
+      }
+      resolvedSplits.splice(0, resolvedSplits.length, ...filtered);
+    }
 
     let primaryEntryId: string | null = null;
 
-    if (entries.length > 0) {
-      const primary = entries.find((e) => e.activitySplits.length > 0) || entries[0];
-      const redundant = entries.filter((e) => e.id !== primary.id);
-      primaryEntryId = primary.id;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${targetDailySheetId!}))`;
 
-      // Consolidate redundant entries into primary if any exist
-      if (redundant.length > 0) {
-        for (const r of redundant) {
-          if (r.activitySplits.length > 0) {
-            await prisma.mF_OP_LaborActivitySplit.updateMany({
-              where: { timeEntryId: r.id },
-              data: { timeEntryId: primary.id },
-            });
-          }
+      if (entries.length > 0) {
+        const primary = entries.find((e) => e.activitySplits.length > 0) || entries[0];
+        const redundant = entries.filter((e) => e.id !== primary.id);
+        primaryEntryId = primary.id;
+
+        if (redundant.length > 0) {
+          const redIds = redundant.map((r) => r.id);
+          await tx.mF_OP_LaborActivitySplit.deleteMany({
+            where: { timeEntryId: { in: redIds } },
+          });
+          await tx.mF_OP_TimeEntry.deleteMany({
+            where: { id: { in: redIds } },
+          });
         }
-        const redIds = redundant.map((r) => r.id);
-        await prisma.mF_OP_LaborActivitySplit.deleteMany({
-          where: { timeEntryId: { in: redIds } },
-        });
-        await prisma.mF_OP_TimeEntry.deleteMany({
-          where: { id: { in: redIds } },
-        });
-      }
 
-      // Update primary time entry
-      await prisma.mF_OP_TimeEntry.update({
-        where: { id: primary.id },
-        data: {
-          inTime,
-          outTime,
-          breakHours,
-          isLunchDeducted,
-          isDinnerDeducted,
-          additionalHours: addHoursVal,
-          shiftHours: calculatedHours,
-          hours: grossHours || calculatedHours,
-          overtimeHours: calculatedOt,
-          effectiveDayTypeId: effectiveDayTypeId || undefined,
-          remarks: 'Adjusted by Admin',
-        },
-      });
-
-      // Update splits:
-      if (resolvedSplits.length > 0) {
-        // Admin explicitly provided multi-activity splits with hours
-        await prisma.mF_OP_LaborActivitySplit.deleteMany({
-          where: { timeEntryId: primary.id },
+        await tx.mF_OP_TimeEntry.update({
+          where: { id: primary.id },
+          data: {
+            inTime,
+            outTime,
+            breakHours,
+            isLunchDeducted,
+            isDinnerDeducted,
+            additionalHours: addHoursVal,
+            shiftHours: calculatedHours,
+            hours: grossHours || calculatedHours,
+            overtimeHours: calculatedOt,
+            effectiveDayTypeId: effectiveDayTypeId || undefined,
+            remarks: 'Adjusted by Admin',
+          },
         });
-        for (const sp of resolvedSplits) {
-          await prisma.mF_OP_LaborActivitySplit.create({
-            data: {
+
+        if (resolvedSplits.length > 0) {
+          await tx.mF_OP_LaborActivitySplit.deleteMany({
+            where: { timeEntryId: primary.id },
+          });
+          await tx.mF_OP_LaborActivitySplit.createMany({
+            data: resolvedSplits.map((sp) => ({
               id: crypto.randomUUID(),
               timeEntryId: primary.id,
               activityCodeId: sp.activityCodeId,
               chargedBusinessPartnerId: sp.chargedBusinessPartnerId,
               hours: sp.hours,
+            })),
+          });
+        } else if (targetActivityId) {
+          await tx.mF_OP_LaborActivitySplit.deleteMany({
+            where: { timeEntryId: primary.id },
+          });
+          await tx.mF_OP_LaborActivitySplit.create({
+            data: {
+              id: crypto.randomUUID(),
+              timeEntryId: primary.id,
+              activityCodeId: targetActivityId,
+              hours: calculatedHours,
             },
           });
-        }
-      } else if (targetActivityId) {
-        // Single activity code provided
-        await prisma.mF_OP_LaborActivitySplit.deleteMany({
-          where: { timeEntryId: primary.id },
-        });
-        await prisma.mF_OP_LaborActivitySplit.create({
-          data: {
-            id: crypto.randomUUID(),
-            timeEntryId: primary.id,
-            activityCodeId: targetActivityId,
-            hours: calculatedHours,
-          },
-        });
-      } else {
-        // Update splits proportionally if no explicit activity code or splits provided
-        const existingSplits = await prisma.mF_OP_LaborActivitySplit.findMany({
-          where: { timeEntryId: primary.id },
-        });
+        } else {
+          const existingSplits = await tx.mF_OP_LaborActivitySplit.findMany({
+            where: { timeEntryId: primary.id },
+          });
 
-        if (existingSplits.length > 1) {
-          const oldSplitSum = existingSplits.reduce((s, x) => s + Number(x.hours || 0), 0);
-          let allocated = 0;
-          for (let i = 0; i < existingSplits.length; i++) {
-            const split = existingSplits[i];
-            let newHours = oldSplitSum > 0
-              ? Math.round((Number(split.hours || 0) / oldSplitSum) * calculatedHours * 100) / 100
-              : Math.round((calculatedHours / existingSplits.length) * 100) / 100;
-            if (i === existingSplits.length - 1) {
-              newHours = Math.max(0, Math.round((calculatedHours - allocated) * 100) / 100);
-            } else {
-              allocated += newHours;
+          if (existingSplits.length > 1) {
+            const oldSplitSum = existingSplits.reduce((s, x) => s + Number(x.hours || 0), 0);
+            let allocated = 0;
+            for (let i = 0; i < existingSplits.length; i++) {
+              const split = existingSplits[i];
+              let newHours = oldSplitSum > 0
+                ? Math.round((Number(split.hours || 0) / oldSplitSum) * calculatedHours * 100) / 100
+                : Math.round((calculatedHours / existingSplits.length) * 100) / 100;
+              if (i === existingSplits.length - 1) {
+                newHours = Math.max(0, Math.round((calculatedHours - allocated) * 100) / 100);
+              } else {
+                allocated += newHours;
+              }
+              await tx.mF_OP_LaborActivitySplit.update({
+                where: { id: split.id },
+                data: { hours: newHours },
+              });
             }
-            await prisma.mF_OP_LaborActivitySplit.update({
-              where: { id: split.id },
-              data: { hours: newHours },
+          } else if (existingSplits.length === 1) {
+            await tx.mF_OP_LaborActivitySplit.update({
+              where: { id: existingSplits[0].id },
+              data: { hours: calculatedHours },
             });
           }
-        } else if (existingSplits.length === 1) {
-          await prisma.mF_OP_LaborActivitySplit.update({
-            where: { id: existingSplits[0].id },
-            data: { hours: calculatedHours },
-          });
         }
-      }
 
-      if (primary.dailySheetId) {
-        await prisma.mF_OP_DailySheet.update({
-          where: { id: primary.dailySheetId },
+        await tx.mF_OP_DailySheet.update({
+          where: { id: targetDailySheetId! },
           data: { updatedAt: new Date() },
         });
-      }
-    } else {
-      // Create new time entry if none existed yet
-      const created = await prisma.mF_OP_TimeEntry.create({
-        data: {
-          projectId,
-          employeeId,
-          date: targetDate,
-          effectiveDayTypeId,
-          inTime,
-          outTime,
-          hours: grossHours || calculatedHours,
-          shiftHours: calculatedHours,
-          overtimeHours: calculatedOt,
-          breakHours,
-          isLunchDeducted,
-          isDinnerDeducted,
-          additionalHours: addHoursVal,
-          status: 'submitted',
-          remarks: 'Adjusted by Admin',
-        },
-      });
-      primaryEntryId = created.id;
+      } else {
+        const snapRate = emp && Number(emp.dailyRate) > 0 ? Number(emp.dailyRate) : null;
+        const snapBpId = emp?.businessPartnerId || null;
 
-      if (resolvedSplits.length > 0) {
-        for (const sp of resolvedSplits) {
-          await prisma.mF_OP_LaborActivitySplit.create({
-            data: {
+        const created = await tx.mF_OP_TimeEntry.create({
+          data: {
+            projectId,
+            dailySheetId: targetDailySheetId,
+            employeeId,
+            recordedById: supervisorId || null,
+            date: targetDate,
+            effectiveDayTypeId,
+            inTime,
+            outTime,
+            hours: grossHours || calculatedHours,
+            shiftHours: calculatedHours,
+            overtimeHours: calculatedOt,
+            breakHours,
+            isLunchDeducted,
+            isDinnerDeducted,
+            additionalHours: addHoursVal,
+            appliedDailyRate: snapRate,
+            appliedBusinessPartnerId: snapBpId,
+            status: 'submitted',
+            remarks: 'Adjusted by Admin',
+          },
+        });
+        primaryEntryId = created.id;
+
+        if (resolvedSplits.length > 0) {
+          await tx.mF_OP_LaborActivitySplit.createMany({
+            data: resolvedSplits.map((sp) => ({
               id: crypto.randomUUID(),
               timeEntryId: created.id,
               activityCodeId: sp.activityCodeId,
               chargedBusinessPartnerId: sp.chargedBusinessPartnerId,
               hours: sp.hours,
+            })),
+          });
+        } else if (targetActivityId) {
+          await tx.mF_OP_LaborActivitySplit.create({
+            data: {
+              id: crypto.randomUUID(),
+              timeEntryId: created.id,
+              activityCodeId: targetActivityId,
+              hours: calculatedHours,
             },
           });
         }
-      } else if (targetActivityId) {
-        await prisma.mF_OP_LaborActivitySplit.create({
-          data: {
-            id: crypto.randomUUID(),
-            timeEntryId: created.id,
-            activityCodeId: targetActivityId,
-            hours: calculatedHours,
-          },
-        });
       }
-    }
+
+      await rebalanceDraftMealsForEmployeesOnDate(
+        projectId,
+        targetDate,
+        [employeeId],
+        mealPolicy,
+        { standardHoursCap, isAllOvertime, isSaturday },
+        tx
+      );
+    });
 
     // Retrieve fresh activities list
     let resultActivities: any[] = [];
@@ -3251,35 +3536,86 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
 
     // Save/update operator shift time entry
     if (operatorId && (inTime || outTime || shiftHours)) {
-      const addHoursVal = Number(additionalHours || 0);
-      let shiftHoursVal = Number(shiftHours || 0);
-      let overtimeHours = Number(otHours || 0);
+      if (inTime && parseHHmmToMinutes(inTime) === null) {
+        res.status(400).json({ error: 'Invalid inTime format. Expected HH:mm' });
+        return;
+      }
+      if (outTime && parseHHmmToMinutes(outTime) === null) {
+        res.status(400).json({ error: 'Invalid outTime format. Expected HH:mm' });
+        return;
+      }
+
+      const addHoursVal = Math.max(0, toFiniteNumber(additionalHours, 0));
+      let shiftHoursVal = toFiniteNumber(shiftHours, 0);
+      let overtimeHours = toFiniteNumber(otHours, 0);
       let breakHours = 0;
       let isLunchDeducted = false;
       let isDinnerDeducted = false;
-      let regularHours = Number(hours || 0);
+      let regularHours = toFiniteNumber(hours, 0);
 
-      // Preload operator snapshot rate and subcontractor
-      const opEmp = await prisma.mF_P_Employee.findUnique({
-        where: { id: operatorId },
-        select: {
-          dailyRate: true,
-          businessPartnerId: true,
-          tradeGroup: { select: { employeeType: true } },
-          corporateEmployee: {
-            select: {
-              corporateBusinessPartnerId: true,
-              tradeGroup: { select: { employeeType: true } },
+      // Preload operator snapshot, all entries on this date for conflict & meal checks
+      const [opEmp, allDayOpEntries] = await Promise.all([
+        prisma.mF_P_Employee.findUnique({
+          where: { id: operatorId },
+          select: {
+            dailyRate: true,
+            businessPartnerId: true,
+            tradeGroup: { select: { employeeType: true } },
+            corporateEmployee: {
+              select: {
+                corporateBusinessPartnerId: true,
+                tradeGroup: { select: { employeeType: true } },
+              },
             },
           },
-        },
-      });
+        }),
+        prisma.mF_OP_TimeEntry.findMany({
+          where: {
+            projectId,
+            employeeId: operatorId,
+            date: targetDate,
+          },
+          include: {
+            dailySheet: { select: { supervisor: { select: { fullName: true, username: true } } } },
+          },
+        }),
+      ]);
+
+      const otherSheetOpEntries = allDayOpEntries.filter((e) => e.dailySheetId !== dailySheet.id);
+      if (inTime && outTime) {
+        const conflictingOp = otherSheetOpEntries.find((oe) =>
+          oe.inTime && oe.outTime
+            ? doShiftsOverlap(inTime, outTime, oe.inTime, oe.outTime)
+            : oe.inTime
+            ? doesCheckInConflict(oe.inTime, inTime, outTime)
+            : false
+        );
+        if (conflictingOp) {
+          const supName = conflictingOp.dailySheet?.supervisor?.fullName || conflictingOp.dailySheet?.supervisor?.username || 'another supervisor';
+          res.status(409).json({
+            error: `Time conflict: Operator is already recorded by Supervisor ${supName} from ${conflictingOp.inTime} to ${conflictingOp.outTime || '--:--'}.`,
+          });
+          return;
+        }
+      }
+
       const snapRate = opEmp && Number(opEmp.dailyRate) > 0 ? Number(opEmp.dailyRate) : null;
       const snapBpId = opEmp?.businessPartnerId || null;
       const isExternal = isEmployeeExternal(opEmp);
+      const alreadyDeducted = getAlreadyDeductedFromEntries(otherSheetOpEntries);
 
       if (inTime && outTime) {
-        const calc = calculateShiftAndOvertime(inTime, outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy, addHoursVal);
+        const calc = calculateShiftAndOvertime(
+          inTime,
+          outTime,
+          standardHoursCap,
+          isAllOvertime,
+          isSaturday,
+          isExternal,
+          mealPolicy,
+          addHoursVal,
+          alreadyDeducted
+        );
         shiftHoursVal = calc.shiftHours;
         overtimeHours = calc.otHours;
         breakHours = calc.breakHours;
@@ -3292,18 +3628,13 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
         ? dailySheet.status
         : (status === 'done' ? 'draft' : (status || 'draft'));
 
-      const existingTe = await prisma.mF_OP_TimeEntry.findFirst({
-        where: {
-          projectId,
-          employeeId: operatorId,
-          date: targetDate,
-        },
-      });
+      const existingTe = allDayOpEntries.find((e) => e.dailySheetId === dailySheet.id);
 
       const teData: any = {
         projectId,
         dailySheetId: dailySheet.id,
         employeeId: operatorId,
+        recordedById: effectiveSupId || null,
         date: targetDate,
         equipmentId: validEquipmentId,
         effectiveDayTypeId,
@@ -3358,6 +3689,14 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
           },
         });
       }
+
+      await rebalanceDraftMealsForEmployeesOnDate(
+        projectId,
+        targetDate,
+        [operatorId],
+        mealPolicy,
+        { standardHoursCap, isAllOvertime, isSaturday }
+      );
     }
 
     res.json({
@@ -3399,71 +3738,45 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       effectiveSupId = supUser?.id || '';
     }
 
+    if (!effectiveSupId) {
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
+    }
+
     const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
     if (isTabLocked(dailySheet, 'operators')) {
       res.status(403).json({ error: 'Cannot save operator entries: Operators sheet is already submitted or approved.' });
       return;
     }
 
-    if (Array.isArray(activeEmployeeIds) && dailySheet) {
-      await prisma.mF_OP_TimeEntry.deleteMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          status: 'draft',
-          employeeId: { notIn: activeEmployeeIds },
-          employee: buildScopeEmployeeFilter('operators'),
-        },
-      });
-      await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          operatorId: { not: null, notIn: activeEmployeeIds },
-        },
-      });
-
-      // Synchronize MF_OP_DailyAssignment for operators on sync
-      await prisma.mF_OP_DailyAssignment.deleteMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          employeeId: { notIn: activeEmployeeIds },
-          employee: {
-            OR: [
-              { isOperator: true },
-              { corporateEmployee: { isOperator: true } },
-            ],
-          },
-        },
-      });
-
-      if (activeEmployeeIds.length > 0) {
-        await prisma.mF_OP_DailyAssignment.createMany({
-          data: activeEmployeeIds.map((opId: string) => ({
-            dailySheetId: dailySheet.id,
-            employeeId: opId,
-          })),
-          skipDuplicates: true,
-        });
-      }
+    // Deduplicate incoming entries by operatorId (latest wins)
+    const opEntryMap = new Map<string, any>();
+    for (const item of entries) {
+      const opId = item?.operatorId || item?.id;
+      if (opId) opEntryMap.set(String(opId), item);
     }
+    const dedupedEntries = Array.from(opEntryMap.entries());
+    const opIds = dedupedEntries.map(([opId]) => opId);
 
-    // Pre-load operator snapshots, equipment, and existing operator entries in parallel
-    const opIds = entries.map((e: any) => e.operatorId || e.id).filter(Boolean);
+    // Pre-load operator snapshots, equipment, and existing operator entries in parallel BEFORE mutating DB
     const [opEmployees, allEqRecords, allExistingOpDateEntries] = await Promise.all([
-      prisma.mF_P_Employee.findMany({
-        where: { id: { in: opIds } },
-        select: {
-          id: true,
-          dailyRate: true,
-          businessPartnerId: true,
-          tradeGroup: { select: { employeeType: true } },
-          corporateEmployee: {
+      opIds.length > 0
+        ? prisma.mF_P_Employee.findMany({
+            where: { id: { in: opIds } },
             select: {
-              corporateBusinessPartnerId: true,
+              id: true,
+              dailyRate: true,
+              businessPartnerId: true,
               tradeGroup: { select: { employeeType: true } },
+              corporateEmployee: {
+                select: {
+                  corporateBusinessPartnerId: true,
+                  tradeGroup: { select: { employeeType: true } },
+                },
+              },
             },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
       prisma.mF_P_Equipment.findMany({
         where: { projectId },
         select: { id: true },
@@ -3485,6 +3798,7 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
             },
           },
         },
+        orderBy: { createdAt: 'asc' },
       }),
     ]);
 
@@ -3509,12 +3823,18 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       ])
     );
 
-    const opTimeEntryOps: Promise<any>[] = [];
+    interface PreparedOpEntry {
+      opId: string;
+      primaryExistingId: string | null;
+      redundantIds: string[];
+      teData: any;
+      validSplits: Array<{ equipmentId: string; hours: number }>;
+    }
 
-    for (const item of entries) {
-      const opId = item.operatorId || item.id;
-      if (!opId) continue;
+    const preparedOps: PreparedOpEntry[] = [];
 
+    // Phase 1: Validate ALL entries & time conflicts in-memory before ANY DB write/delete
+    for (const [opId, item] of dedupedEntries) {
       const opSnap = opEmpMap.get(opId);
       const snapRate = opSnap ? opSnap.rate : null;
       const snapBpId = opSnap ? opSnap.bpId : null;
@@ -3529,124 +3849,127 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         ? item.splits
         : (Array.isArray(item.equipmentSplits) && item.equipmentSplits.length > 0 ? item.equipmentSplits : []);
 
-      // Validate all machine splits in-memory
-      const validSplits: Array<{ equipmentId: string; hours: number }> = [];
+      // Validate and consolidate machine splits by equipmentId
+      const splitByEq = new Map<string, number>();
       for (const s of rawSplits) {
         if (!s.equipmentId || s.equipmentId === 'ZXQOPRIDLE') continue;
-        if (validEquipmentSet.has(s.equipmentId) && Number(s.hours) > 0) {
-          validSplits.push({ equipmentId: s.equipmentId, hours: Number(s.hours) });
+        const splitHours = round2(toFiniteNumber(s.hours, 0));
+        if (validEquipmentSet.has(s.equipmentId) && splitHours > 0) {
+          splitByEq.set(s.equipmentId, round2((splitByEq.get(s.equipmentId) || 0) + splitHours));
         }
       }
+      if (splitByEq.size === 0 && validEquipmentId) {
+        const fallbackHrs = round2(Math.max(0, toFiniteNumber(item.hours ?? item.shiftHours, 0)));
+        splitByEq.set(validEquipmentId, fallbackHrs);
+      }
+      const validSplits = Array.from(splitByEq.entries()).map(([equipmentId, splitHrs]) => ({
+        equipmentId,
+        hours: splitHrs,
+      }));
 
-      // If no valid splits passed but single assignedEquipmentId exists:
-      if (validSplits.length === 0 && validEquipmentId) {
-        validSplits.push({ equipmentId: validEquipmentId, hours: Number(item.hours || item.shiftHours || 0) });
+      const inTime = typeof item.inTime === 'string' && item.inTime.trim() ? item.inTime.trim() : null;
+      const outTime = typeof item.outTime === 'string' && item.outTime.trim() ? item.outTime.trim() : null;
+      if (inTime && parseHHmmToMinutes(inTime) === null) {
+        res.status(400).json({ error: `Invalid inTime "${inTime}" for operator.` });
+        return;
+      }
+      if (outTime && parseHHmmToMinutes(outTime) === null) {
+        res.status(400).json({ error: `Invalid outTime "${outTime}" for operator.` });
+        return;
       }
 
-      // Operator machine assignments are recorded directly on the operator's time entry splits.
-      // Do NOT auto-create DailyEquipmentAssignment / EquipmentDailyLog records here so they do not pollute the Equipment tab or Admin Plant & Equipment logs.
-      const activeEqIds = validSplits.map((s) => s.equipmentId);
+      if (inTime || outTime || toFiniteNumber(item.shiftHours, 0) > 0 || validSplits.length > 0) {
+        let shiftHoursVal = Math.max(0, toFiniteNumber(item.shiftHours, 0));
+        let overtimeHours = toFiniteNumber(item.otHours ?? item.overtimeHours, 0);
+        let breakHours = 0;
+        let isLunchDeducted = false;
+        let isDinnerDeducted = false;
+        let regularHours = Math.max(0, toFiniteNumber(item.hours, 0));
 
-      // 2. Upsert Operator Shift Time Entry with In/Out Times
-      if (item.inTime || item.outTime || item.shiftHours || validSplits.length > 0) {
-        let shiftHoursVal: number = Number(item.shiftHours || 0);
-        let overtimeHours: number = Number(item.otHours || item.overtimeHours || 0);
-        let breakHours: number = 0;
-        let isLunchDeducted: boolean = false;
-        let isDinnerDeducted: boolean = false;
-        let regularHours: number = Number(item.hours || 0);
-
-        const addHoursVal = Number(item.additionalHours || 0);
+        const addHoursVal = Math.max(0, toFiniteNumber(item.additionalHours, 0));
         const isExternal = Boolean(opSnap?.isExternal || snapBpId);
 
-        if (item.inTime && item.outTime) {
-          // Conflict Protection in-memory: Check if operator is already booked on overlapping hours by another supervisor
-          const otherSupOpEntries = (existingOpByEmp.get(opId) || []).filter(
-            (oe) => oe.dailySheetId !== dailySheet.id && oe.inTime && oe.outTime
-          );
+        const allOpEntriesOnDate = existingOpByEmp.get(opId) || [];
+        const otherSupOpEntries = allOpEntriesOnDate.filter((oe) => oe.dailySheetId !== dailySheet.id);
 
-          const conflictingOp = otherSupOpEntries.find((oe) => {
-            if (!oe.inTime || !oe.outTime) return false;
-            return item.inTime < oe.outTime && item.outTime > oe.inTime;
-          });
+        if (inTime && outTime) {
+          const conflictingOp = otherSupOpEntries.find((oe) =>
+            oe.inTime && oe.outTime
+              ? doShiftsOverlap(inTime, outTime, oe.inTime, oe.outTime)
+              : oe.inTime
+              ? doesCheckInConflict(oe.inTime, inTime, outTime)
+              : false
+          );
 
           if (conflictingOp) {
             const supName = conflictingOp.dailySheet?.supervisor?.fullName || conflictingOp.dailySheet?.supervisor?.username || 'another supervisor';
             const eqCode = conflictingOp.equipment?.corporateEquipment?.standardEquipmentNumber || 'a machine';
             res.status(409).json({
-              error: `Time conflict: Operator is already recorded by Supervisor ${supName} on ${eqCode} from ${conflictingOp.inTime} to ${conflictingOp.outTime}. Overlapping shifts cannot overwrite existing attendance.`,
+              error: `Time conflict: Operator is already recorded by Supervisor ${supName} on ${eqCode} from ${conflictingOp.inTime} to ${conflictingOp.outTime || '--:--'}. Overlapping shifts cannot overwrite existing attendance.`,
             });
             return;
           }
 
-          const calc = calculateShiftAndOvertime(item.inTime, item.outTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy, addHoursVal);
+          const alreadyDeducted = getAlreadyDeductedFromEntries(otherSupOpEntries);
+          const calc = calculateShiftAndOvertime(
+            inTime,
+            outTime,
+            standardHoursCap,
+            isAllOvertime,
+            isSaturday,
+            isExternal,
+            mealPolicy,
+            addHoursVal,
+            alreadyDeducted
+          );
           shiftHoursVal = calc.shiftHours;
           overtimeHours = calc.otHours;
           breakHours = calc.breakHours;
           isLunchDeducted = calc.isLunchDeducted;
           isDinnerDeducted = calc.isDinnerDeducted;
           regularHours = calc.regularHours;
+        } else if (inTime) {
+          const conflictingOpen = otherSupOpEntries.find(
+            (oe) => oe.inTime && doesCheckInConflict(inTime, oe.inTime, oe.outTime)
+          );
+          if (conflictingOpen) {
+            const supName = conflictingOpen.dailySheet?.supervisor?.fullName || conflictingOpen.dailySheet?.supervisor?.username || 'another supervisor';
+            res.status(409).json({
+              error: `Time conflict: Operator is already recorded by Supervisor ${supName} from ${conflictingOpen.inTime} to ${conflictingOpen.outTime || '--:--'}.`,
+            });
+            return;
+          }
+        }
+
+        const totalSplitMachineHours = round2(validSplits.reduce((sum, s) => sum + s.hours, 0));
+        if (inTime && outTime && totalSplitMachineHours > shiftHoursVal + 0.01) {
+          res.status(400).json({
+            error: `Machine operating hours (${totalSplitMachineHours}h) cannot exceed operator shift hours (${shiftHoursVal}h).`,
+          });
+          return;
+        }
+
+        const existingSheetOpEntries = allOpEntriesOnDate.filter((oe) => oe.dailySheetId === dailySheet.id);
+        const primaryExistingTe = existingSheetOpEntries[0] || null;
+        if (primaryExistingTe && (primaryExistingTe.status === 'submitted' || primaryExistingTe.status === 'approved')) {
+          continue;
         }
 
         const teStatus = (dailySheet.status === 'submitted' || dailySheet.status === 'approved')
           ? dailySheet.status
           : (item.status === 'done' ? 'draft' : (item.status || 'draft'));
 
-        // Reconcile operator time entries: delete stale draft entries for this operator on this date under this sheet
-        // that are not part of current valid splits
-        if (activeEqIds.length > 0) {
-          await prisma.mF_OP_TimeEntry.deleteMany({
-            where: {
-              projectId,
-              dailySheetId: dailySheet.id,
-              employeeId: opId,
-              date: targetDate,
-              status: { not: 'approved' },
-              OR: [
-                { equipmentId: null },
-                { equipmentId: { notIn: activeEqIds } },
-              ],
-            },
-          });
-        } else {
-          await prisma.mF_OP_TimeEntry.deleteMany({
-            where: {
-              projectId,
-              dailySheetId: dailySheet.id,
-              employeeId: opId,
-              date: targetDate,
-              status: { not: 'approved' },
-              equipmentId: { not: null },
-            },
-          });
-        }
-
-        const existingSheetOpEntries = (existingOpByEmp.get(opId) || []).filter(
-          (oe) => oe.dailySheetId === dailySheet.id
-        );
-        const primaryExistingTe = existingSheetOpEntries[0] || (existingOpByEmp.get(opId) || [])[0];
         const primaryEquipmentId = validSplits.length > 0 ? validSplits[0].equipmentId : null;
-
-        // Clean up any historical duplicate entries for this operator on this sheet
-        if (existingSheetOpEntries.length > 1) {
-          const redundantIds = existingSheetOpEntries.slice(1).map((r) => r.id);
-          await prisma.mF_OP_OperatorEquipmentSplit.deleteMany({
-            where: { timeEntryId: { in: redundantIds } },
-          });
-          await prisma.mF_OP_TimeEntry.deleteMany({
-            where: { id: { in: redundantIds } },
-          });
-        }
-
         const teData: any = {
           projectId,
           dailySheetId: dailySheet.id,
           employeeId: opId,
+          recordedById: effectiveSupId,
           date: targetDate,
           equipmentId: primaryEquipmentId,
           effectiveDayTypeId,
-          inTime: item.inTime || null,
-          outTime: item.outTime || null,
+          inTime,
+          outTime,
           shiftHours: shiftHoursVal,
           hours: regularHours,
           overtimeHours,
@@ -3660,87 +3983,166 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
           status: teStatus,
         };
 
-        let saveOpPromise: Promise<{ parentId: string; splits: typeof validSplits }>;
-        const createOrFindOpEntry = async () => {
-          try {
-            const created = await prisma.mF_OP_TimeEntry.create({
-              data: teData,
-              select: { id: true },
-            });
-            return { parentId: created.id, splits: validSplits };
-          } catch (err: any) {
-            if (err?.code === 'P2002') {
-              const existing = await prisma.mF_OP_TimeEntry.findUnique({
-                where: {
-                  projectId_employeeId_date: {
-                    projectId,
-                    employeeId: opId,
-                    date: targetDate,
-                  },
-                },
-                select: { id: true },
-              });
-              return { parentId: existing!.id, splits: validSplits };
-            }
-            throw err;
-          }
-        };
-
-        if (primaryExistingTe) {
-          if (primaryExistingTe.status === 'submitted' || primaryExistingTe.status === 'approved') {
-            continue;
-          }
-          if (primaryExistingTe.appliedDailyRate !== null) {
-            delete teData.appliedDailyRate;
-            delete teData.appliedBusinessPartnerId;
-          }
-          saveOpPromise = prisma.mF_OP_TimeEntry.update({
-            where: { id: primaryExistingTe.id },
-            data: teData,
-            select: { id: true },
-          })
-            .then((res) => ({ parentId: res.id, splits: validSplits }))
-            .catch(async (err: any) => {
-              // Concurrent sync/delete may remove the draft row before update executes
-              if (err?.code === 'P2025') {
-                return createOrFindOpEntry();
-              }
-              throw err;
-            });
-        } else {
-          saveOpPromise = createOrFindOpEntry();
+        if (primaryExistingTe && primaryExistingTe.appliedDailyRate !== null) {
+          delete teData.appliedDailyRate;
+          delete teData.appliedBusinessPartnerId;
         }
-        opTimeEntryOps.push(saveOpPromise);
+
+        preparedOps.push({
+          opId,
+          primaryExistingId: primaryExistingTe?.id || null,
+          redundantIds: existingSheetOpEntries.slice(1).map((r) => r.id),
+          teData,
+          validSplits,
+        });
       }
     }
 
-    if (opTimeEntryOps.length > 0) {
-      const savedParents = await Promise.all(opTimeEntryOps);
-      const allParentIds = savedParents.map((p) => p.parentId).filter(Boolean);
+    // Track employees whose draft entries may be removed so meal deduplication rebalances cleanly
+    const activeOpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
+    const removedOpIds = activeOpSet
+      ? allExistingOpDateEntries
+          .filter((e) => e.dailySheetId === dailySheet.id && e.status === 'draft' && !activeOpSet.has(e.employeeId))
+          .map((e) => e.employeeId)
+      : [];
+    const affectedOpIds = Array.from(new Set([...opIds, ...removedOpIds]));
 
-      if (allParentIds.length > 0) {
-        await prisma.mF_OP_OperatorEquipmentSplit.deleteMany({
-          where: { timeEntryId: { in: allParentIds } },
-        });
+    // Phase 2: Execute all cleanup, upserts, and splits atomically inside a sheet-locked transaction
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dailySheet.id}))`;
 
-        const splitsToInsert: Array<{ id: string; timeEntryId: string; equipmentId: string; hours: number }> = [];
-        for (const sp of savedParents) {
-          for (const split of sp.splits) {
-            splitsToInsert.push({
-              id: crypto.randomUUID(),
-              timeEntryId: sp.parentId,
-              equipmentId: split.equipmentId,
-              hours: split.hours,
+        if (Array.isArray(activeEmployeeIds)) {
+          await tx.mF_OP_TimeEntry.deleteMany({
+            where: {
+              dailySheetId: dailySheet.id,
+              status: 'draft',
+              employeeId: { notIn: activeEmployeeIds },
+              employee: buildScopeEmployeeFilter('operators'),
+            },
+          });
+          await tx.mF_OP_DailyEquipmentAssignment.deleteMany({
+            where: {
+              dailySheetId: dailySheet.id,
+              operatorId: { not: null, notIn: activeEmployeeIds },
+            },
+          });
+          await tx.mF_OP_DailyAssignment.deleteMany({
+            where: {
+              dailySheetId: dailySheet.id,
+              employeeId: { notIn: activeEmployeeIds },
+              employee: {
+                OR: [
+                  { isOperator: true },
+                  { corporateEmployee: { isOperator: true } },
+                ],
+              },
+            },
+          });
+
+          if (activeEmployeeIds.length > 0) {
+            await tx.mF_OP_DailyAssignment.createMany({
+              data: activeEmployeeIds.map((opId: string) => ({
+                dailySheetId: dailySheet.id,
+                employeeId: opId,
+              })),
+              skipDuplicates: true,
             });
           }
         }
-        if (splitsToInsert.length > 0) {
-          await prisma.mF_OP_OperatorEquipmentSplit.createMany({
-            data: splitsToInsert,
+
+        const allRedundantIds = preparedOps.flatMap((p) => p.redundantIds);
+        if (allRedundantIds.length > 0) {
+          await tx.mF_OP_OperatorEquipmentSplit.deleteMany({
+            where: { timeEntryId: { in: allRedundantIds } },
+          });
+          await tx.mF_OP_TimeEntry.deleteMany({
+            where: { id: { in: allRedundantIds } },
           });
         }
-      }
-    }
+
+        const savedParents: Array<{ parentId: string; splits: Array<{ equipmentId: string; hours: number }> }> = [];
+
+        for (const prep of preparedOps) {
+          let parentId: string;
+          if (prep.primaryExistingId) {
+            try {
+              const updated = await tx.mF_OP_TimeEntry.update({
+                where: { id: prep.primaryExistingId },
+                data: prep.teData,
+                select: { id: true },
+              });
+              parentId = updated.id;
+            } catch (err: any) {
+              if (err?.code === 'P2025') {
+                const upserted = await tx.mF_OP_TimeEntry.upsert({
+                  where: {
+                    dailySheetId_employeeId: {
+                      dailySheetId: dailySheet.id,
+                      employeeId: prep.opId,
+                    },
+                  },
+                  create: prep.teData,
+                  update: prep.teData,
+                  select: { id: true },
+                });
+                parentId = upserted.id;
+              } else {
+                throw err;
+              }
+            }
+          } else {
+            const upserted = await tx.mF_OP_TimeEntry.upsert({
+              where: {
+                dailySheetId_employeeId: {
+                  dailySheetId: dailySheet.id,
+                  employeeId: prep.opId,
+                },
+              },
+              create: prep.teData,
+              update: prep.teData,
+              select: { id: true },
+            });
+            parentId = upserted.id;
+          }
+          savedParents.push({ parentId, splits: prep.validSplits });
+        }
+
+        const allParentIds = savedParents.map((p) => p.parentId).filter(Boolean);
+        if (allParentIds.length > 0) {
+          await tx.mF_OP_OperatorEquipmentSplit.deleteMany({
+            where: { timeEntryId: { in: allParentIds } },
+          });
+
+          const splitsToInsert: Array<{ id: string; timeEntryId: string; equipmentId: string; hours: number }> = [];
+          for (const sp of savedParents) {
+            for (const split of sp.splits) {
+              splitsToInsert.push({
+                id: crypto.randomUUID(),
+                timeEntryId: sp.parentId,
+                equipmentId: split.equipmentId,
+                hours: split.hours,
+              });
+            }
+          }
+          if (splitsToInsert.length > 0) {
+            await tx.mF_OP_OperatorEquipmentSplit.createMany({
+              data: splitsToInsert,
+            });
+          }
+        }
+
+        await rebalanceDraftMealsForEmployeesOnDate(
+          projectId,
+          targetDate,
+          affectedOpIds,
+          mealPolicy,
+          { standardHoursCap, isAllOvertime, isSaturday },
+          tx
+        );
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     res.json({ success: true, count: entries.length });
   } catch (error) {
@@ -3848,14 +4250,6 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
       });
     }
 
-    let cachedDefaultActId: string | null = null;
-    const getCachedDefaultActivityId = async (): Promise<string> => {
-      if (!cachedDefaultActId) {
-        cachedDefaultActId = await getOrCreateDefaultActivityId(projectId);
-      }
-      return cachedDefaultActId;
-    };
-
     // Step 1: Resolve unit, splits, and derived totalUtilization BEFORE writing daily logs
     interface PreparedEquipmentEntry {
       eqId: string;
@@ -3899,31 +4293,35 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
       const consolidatedByAct = new Map<string, number>();
       if (rawSplits.length > 0) {
         for (const split of rawSplits) {
+          const rawUtil = roundUtil5(split.utilization ?? split.hours ?? split.quantity ?? 0);
+          const utilVal = rawUtil > 0 ? rawUtil : (rawSplits.length === 1 ? directInput : 0);
+          if (utilVal <= 0) {
+            continue;
+          }
+
           let actCodeId: string | null = null;
           const rawCode = split.activityCode || split.code;
 
-          if (rawCode) {
+          if (rawCode && String(rawCode).trim()) {
             actCodeId = await resolveProjectActivityId(String(rawCode), projectId, activityResolutionCache);
           } else if (split.activityCodeId || split.activityId) {
-            const possibleId = String(split.activityCodeId || split.activityId);
-            if (!possibleId.startsWith('split-')) {
+            const possibleId = String(split.activityCodeId || split.activityId).trim();
+            if (possibleId && !possibleId.startsWith('split-') && !possibleId.startsWith('eq-split-')) {
               actCodeId = await resolveProjectActivityId(possibleId, projectId, activityResolutionCache);
             }
           }
 
           if (!actCodeId) {
-            actCodeId = await getCachedDefaultActivityId();
+            throw new ActivityCodeRequiredError('Activity code is required when equipment utilization is greater than 0.');
           }
 
-          if (actCodeId) {
-            const rawUtil = roundUtil5(split.utilization ?? split.hours ?? split.quantity ?? 0);
-            const utilVal = rawUtil > 0 ? rawUtil : (rawSplits.length === 1 ? directInput : 0);
-            if (utilVal > 0) {
-              const prev = consolidatedByAct.get(actCodeId) || 0;
-              consolidatedByAct.set(actCodeId, roundUtil5(prev + utilVal));
-            }
-          }
+          const prev = consolidatedByAct.get(actCodeId) || 0;
+          consolidatedByAct.set(actCodeId, roundUtil5(prev + utilVal));
         }
+      }
+
+      if (consolidatedByAct.size === 0 && directInput > 0) {
+        throw new ActivityCodeRequiredError('Activity code is required when equipment utilization is greater than 0.');
       }
 
       const consolidatedSplits = Array.from(consolidatedByAct.entries()).map(([activityCodeId, utilization]) => ({
@@ -4040,10 +4438,9 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
       })
     );
 
-    // Step 3: Collect activity split replacements & fallbacks
+    // Step 3: Collect activity split replacements
     const logIdsToReplace: string[] = [];
     const splitsToInsert: Array<{ dailyLogId: string; activityCodeId: string; utilization: number; hours: number | null }> = [];
-    const fallbackCandidates: Array<{ dailyLogId: string; utilization: number; isHoursBased: boolean }> = [];
 
     for (const { prep, dailyLog } of upsertedLogs) {
       if (!dailyLog) continue;
@@ -4060,53 +4457,21 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
         }
       } else if (prep.hasExplicitSplits && prep.finalTotal === 0) {
         logIdsToReplace.push(dailyLog.id);
-      } else if (prep.finalTotal > 0) {
-        fallbackCandidates.push({
-          dailyLogId: dailyLog.id,
-          utilization: prep.finalTotal,
-          isHoursBased: prep.isHoursBased,
-        });
       }
     }
 
-    // Prepare fallback default activity ID if needed (outside transaction to keep tx brief)
-    const fallbackDefaultActId = fallbackCandidates.length > 0 ? await getCachedDefaultActivityId() : null;
-
     // Step 4: Atomically replace & insert activity splits under a sheet-scoped advisory lock
-    if (logIdsToReplace.length > 0 || fallbackCandidates.length > 0) {
+    if (logIdsToReplace.length > 0) {
       await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dailySheet.id}))`;
 
-        if (logIdsToReplace.length > 0) {
-          await tx.mF_OP_EquipmentDailyLogActivity.deleteMany({
-            where: { dailyLogId: { in: logIdsToReplace } },
-          });
-        }
+        await tx.mF_OP_EquipmentDailyLogActivity.deleteMany({
+          where: { dailyLogId: { in: logIdsToReplace } },
+        });
 
-        const finalInserts = [...splitsToInsert];
-
-        if (fallbackCandidates.length > 0 && fallbackDefaultActId) {
-          const existingForFallback = await tx.mF_OP_EquipmentDailyLogActivity.findMany({
-            where: { dailyLogId: { in: fallbackCandidates.map((c) => c.dailyLogId) } },
-            select: { dailyLogId: true },
-          });
-          const hasActivitiesSet = new Set(existingForFallback.map((e) => e.dailyLogId));
-
-          for (const cand of fallbackCandidates) {
-            if (!hasActivitiesSet.has(cand.dailyLogId)) {
-              finalInserts.push({
-                dailyLogId: cand.dailyLogId,
-                activityCodeId: fallbackDefaultActId,
-                utilization: cand.utilization,
-                hours: cand.isHoursBased ? round2(cand.utilization) : null,
-              });
-            }
-          }
-        }
-
-        if (finalInserts.length > 0) {
+        if (splitsToInsert.length > 0) {
           await tx.mF_OP_EquipmentDailyLogActivity.createMany({
-            data: finalInserts,
+            data: splitsToInsert,
             skipDuplicates: true,
           });
         }
@@ -4115,6 +4480,10 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
 
     res.json({ success: true, count: dedupedEntries.length });
   } catch (error) {
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error saving equipment logs:', error);
     res.status(500).json({ error: 'Failed to save equipment logs' });
   }
@@ -4149,44 +4518,17 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       effectiveSupId = supUser?.id || '';
     }
 
-    const dailySheet = effectiveSupId ? await getOrCreateDailySheet(projectId, effectiveSupId, targetDate) : null;
+    if (!effectiveSupId) {
+      res.status(400).json({ error: 'supervisorId is required' });
+      return;
+    }
+
+    const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, targetDate);
     if (isTabLocked(dailySheet, 'labor')) {
       res.status(403).json({ error: 'Cannot save labor entries: Labor sheet is already submitted or approved.' });
       return;
     }
 
-    if (Array.isArray(activeEmployeeIds) && dailySheet) {
-      await prisma.mF_OP_TimeEntry.deleteMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          status: 'draft',
-          employeeId: { notIn: activeEmployeeIds },
-          employee: buildScopeEmployeeFilter('labor'),
-        },
-      });
-
-      // Synchronize MF_OP_DailyAssignment for laborers on sync
-      await prisma.mF_OP_DailyAssignment.deleteMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          employeeId: { notIn: activeEmployeeIds },
-          employee: {
-            isOperator: false,
-            corporateEmployee: { isOperator: false },
-          },
-        },
-      });
-
-      if (activeEmployeeIds.length > 0) {
-        await prisma.mF_OP_DailyAssignment.createMany({
-          data: activeEmployeeIds.map((empId: string) => ({
-            dailySheetId: dailySheet.id,
-            employeeId: empId,
-          })),
-          skipDuplicates: true,
-        });
-      }
-    }
     // Group incoming entries by employeeId
     const entriesByEmployee = new Map<string, typeof entries>();
     for (const item of entries) {
@@ -4198,24 +4540,26 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       entriesByEmployee.get(employeeId)!.push(item);
     }
 
-    // Pre-load labor snapshots, project activities, equipment, and existing date entries in parallel
+    // Pre-load labor snapshots, project activities, equipment, and existing date entries in parallel BEFORE any DB mutation
     const allEmpIds = Array.from(entriesByEmployee.keys());
     const [empRecords, projectActivities, allEqRecords, allExistingDateEntries] = await Promise.all([
-      prisma.mF_P_Employee.findMany({
-        where: { id: { in: allEmpIds } },
-        select: {
-          id: true,
-          dailyRate: true,
-          businessPartnerId: true,
-          tradeGroup: { select: { employeeType: true } },
-          corporateEmployee: {
+      allEmpIds.length > 0
+        ? prisma.mF_P_Employee.findMany({
+            where: { id: { in: allEmpIds } },
             select: {
-              corporateBusinessPartnerId: true,
+              id: true,
+              dailyRate: true,
+              businessPartnerId: true,
               tradeGroup: { select: { employeeType: true } },
+              corporateEmployee: {
+                select: {
+                  corporateBusinessPartnerId: true,
+                  tradeGroup: { select: { employeeType: true } },
+                },
+              },
             },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
       prisma.mF_P_ActivityCode.findMany({
         where: { projectId },
         select: { id: true, code: true },
@@ -4255,6 +4599,7 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
     const activityResolutionCache = new Map<string, string>();
     const actIdToCode = new Map<string, string>();
     for (const pa of projectActivities) {
+      activityResolutionCache.set(`${projectId}_${pa.id}`, pa.id);
       if (pa.code) {
         activityResolutionCache.set(`${projectId}_${pa.code.toUpperCase()}`, pa.id);
         actIdToCode.set(pa.id, pa.code.toUpperCase());
@@ -4273,19 +4618,42 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       existingByEmp.get(entry.employeeId)!.push(entry);
     }
 
-    const allRedundantIds: string[] = [];
-    const timeEntryOps: Promise<{ parentId: string; splits: Array<{ activityCodeId: string; chargedBusinessPartnerId: string | null; hours: number }> }>[] = [];
+    interface PreparedLaborEntry {
+      employeeId: string;
+      primaryId: string | null;
+      redundantIds: string[];
+      createData: any;
+      updateData: any;
+      splits: Array<{ activityCodeId: string; chargedBusinessPartnerId: string | null; hours: number }>;
+    }
 
+    const preparedEntries: PreparedLaborEntry[] = [];
+    const isSheetLockedOrSubmitted = dailySheet.status === 'submitted' || dailySheet.status === 'approved' || dailySheet.isLocked;
+
+    // Phase 1: Validate ALL entries, activity limits, & time overlaps in-memory BEFORE touching DB
     for (const [employeeId, empEntries] of entriesByEmployee.entries()) {
       const empSnap = empSnapMap.get(employeeId);
       const snapRate = empSnap ? empSnap.rate : null;
       const snapBpId = empSnap ? empSnap.bpId : null;
 
-      // Extract shift attributes across all activity splits for this worker
-      const finalInTime = empEntries.find((e) => e.inTime)?.inTime ?? null;
-      const finalOutTime = empEntries.find((e) => e.outTime)?.outTime ?? null;
-      const addHoursVal = Math.max(...empEntries.map((e) => Number(e.additionalHours || 0)), 0);
-      const totalActivityHours = empEntries.reduce((sum, item) => sum + (item.hours !== undefined ? parseFloat(item.hours) : 0), 0);
+      const rawInTime = empEntries.find((e) => e.inTime)?.inTime;
+      const rawOutTime = empEntries.find((e) => e.outTime)?.outTime;
+      const finalInTime = typeof rawInTime === 'string' && rawInTime.trim() ? rawInTime.trim() : null;
+      const finalOutTime = typeof rawOutTime === 'string' && rawOutTime.trim() ? rawOutTime.trim() : null;
+
+      if (finalInTime && parseHHmmToMinutes(finalInTime) === null) {
+        res.status(400).json({ error: `Invalid inTime "${finalInTime}" for employee.` });
+        return;
+      }
+      if (finalOutTime && parseHHmmToMinutes(finalOutTime) === null) {
+        res.status(400).json({ error: `Invalid outTime "${finalOutTime}" for employee.` });
+        return;
+      }
+
+      const addHoursVal = Math.max(0, ...empEntries.map((e) => toFiniteNumber(e.additionalHours, 0)));
+      const totalActivityHours = round2(
+        empEntries.reduce((sum, item) => sum + Math.max(0, toFiniteNumber(item.hours, 0)), 0)
+      );
 
       let validEquipmentId: string | null = null;
       const eqIdCandidate = empEntries.find((e) => e.equipmentId)?.equipmentId;
@@ -4294,252 +4662,364 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       }
       const combinedRemarks = empEntries.map((e) => e.remarks).filter(Boolean).join('; ') || null;
 
-      let shiftHoursVal: number | null = null;
+      const allEmpEntriesOnDate = existingByEmp.get(employeeId) || [];
+      const otherSupEntries = allEmpEntriesOnDate.filter((oe) => oe.dailySheetId !== dailySheet.id);
+
+      // Conflict Protection in-memory BEFORE any DB mutation
+      if (finalInTime && finalOutTime) {
+        const conflicting = otherSupEntries.find((oe) =>
+          oe.inTime && oe.outTime
+            ? doShiftsOverlap(finalInTime, finalOutTime, oe.inTime, oe.outTime)
+            : oe.inTime
+            ? doesCheckInConflict(oe.inTime, finalInTime, finalOutTime)
+            : false
+        );
+
+        if (conflicting) {
+          const supName = conflicting.dailySheet?.supervisor?.fullName || conflicting.dailySheet?.supervisor?.username || 'another supervisor';
+          res.status(409).json({
+            error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflicting.inTime} to ${conflicting.outTime || '--:--'}. Overlapping shifts cannot overwrite existing attendance.`,
+          });
+          return;
+        }
+      } else if (finalInTime) {
+        const conflictingOpen = otherSupEntries.find(
+          (oe) => oe.inTime && doesCheckInConflict(finalInTime, oe.inTime, oe.outTime)
+        );
+        if (conflictingOpen) {
+          const supName = conflictingOpen.dailySheet?.supervisor?.fullName || conflictingOpen.dailySheet?.supervisor?.username || 'another supervisor';
+          res.status(409).json({
+            error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflictingOpen.inTime} to ${conflictingOpen.outTime || '--:--'}.`,
+          });
+          return;
+        }
+      }
+
+      let shiftHoursVal = 0;
       let overtimeHours = 0;
       let breakHours = 0;
       let isLunchDeducted = false;
       let isDinnerDeducted = false;
       const isExternal = Boolean(empSnap?.isExternal || empSnap?.bpId);
+      const alreadyDeducted = getAlreadyDeductedFromEntries(otherSupEntries);
 
       if (finalInTime && finalOutTime) {
-        const calc = calculateShiftAndOvertime(finalInTime, finalOutTime, standardHoursCap, isAllOvertime, isSaturday, isExternal, mealPolicy, addHoursVal);
+        const calc = calculateShiftAndOvertime(
+          finalInTime,
+          finalOutTime,
+          standardHoursCap,
+          isAllOvertime,
+          isSaturday,
+          isExternal,
+          mealPolicy,
+          addHoursVal,
+          alreadyDeducted
+        );
         shiftHoursVal = calc.shiftHours;
         overtimeHours = calc.otHours;
         breakHours = calc.breakHours;
         isLunchDeducted = calc.isLunchDeducted;
         isDinnerDeducted = calc.isDinnerDeducted;
       } else {
-        const breakSnap = computeBreakHoursAndSnapshots(finalInTime, finalOutTime, mealPolicy);
+        const breakSnap = computeBreakHoursAndSnapshots(finalInTime, finalOutTime, mealPolicy, alreadyDeducted);
         breakHours = breakSnap.breakHours;
         isLunchDeducted = breakSnap.isLunchDeducted;
         isDinnerDeducted = breakSnap.isDinnerDeducted;
-        const effectiveWithAdd = Math.max(0, totalActivityHours + addHoursVal);
+        const effectiveWithAdd = Math.max(0, round2(totalActivityHours + addHoursVal));
         shiftHoursVal = effectiveWithAdd;
-        if (effectiveWithAdd <= 0) {
-          overtimeHours = 0;
-        } else if (isAllOvertime) {
-          overtimeHours = effectiveWithAdd;
-        } else if (isExternal) {
-          const cap = isSaturday || standardHoursCap === 5.5 ? 5.5 : 8.0;
-          overtimeHours = effectiveWithAdd > cap ? Math.round((effectiveWithAdd - cap) * 100) / 100 : 0;
-        } else if (isSaturday || standardHoursCap === 5.5) {
-          overtimeHours = Math.round((effectiveWithAdd - 5.5) * 100) / 100;
-        } else if (effectiveWithAdd > 6.0) {
-          overtimeHours = Math.round((effectiveWithAdd - 8.0) * 100) / 100;
-        } else {
-          overtimeHours = Math.round((effectiveWithAdd - 4.0) * 100) / 100;
-        }
+        overtimeHours = computeDailyPayrollBreakdown(
+          effectiveWithAdd,
+          standardHoursCap,
+          isAllOvertime,
+          isSaturday,
+          isExternal
+        ).otHours;
       }
 
-      // Conflict Protection in-memory: Check if worker has an active overlapping shift logged by another supervisor
-      if (finalInTime && finalOutTime) {
-        const otherSupEntries = (existingByEmp.get(employeeId) || []).filter(
-          (oe) => oe.dailySheetId !== dailySheet?.id && oe.inTime && oe.outTime
-        );
-
-        const conflicting = otherSupEntries.find(
-          (oe) => finalInTime < oe.outTime! && finalOutTime > oe.inTime!
-        );
-
-        if (conflicting) {
-          const supName = conflicting.dailySheet?.supervisor?.fullName || conflicting.dailySheet?.supervisor?.username || 'another supervisor';
-          res.status(409).json({
-            error: `Time conflict: Worker is already recorded by Supervisor ${supName} from ${conflicting.inTime} to ${conflicting.outTime}. Overlapping shifts cannot overwrite existing attendance.`,
-          });
-          return;
-        }
+      // Scope existing entries STRICTLY to this dailySheet.id (never steal another supervisor's sheet entry)
+      const sheetEntries = allEmpEntriesOnDate.filter((e) => e.dailySheetId === dailySheet.id);
+      const primary = sheetEntries[0] || null;
+      if (primary && (primary.status === 'submitted' || primary.status === 'approved')) {
+        continue;
       }
 
-      // Scope to employee and date to find existing entries in memory
-      const existingEntries = existingByEmp.get(employeeId) || [];
-      const primary = existingEntries[0];
-      const redundant = existingEntries.slice(1);
-      if (redundant.length > 0) {
-        allRedundantIds.push(...redundant.map((r) => r.id));
-      }
-
-      // Calculate splits and ZIDLE in-memory (merge duplicate activityCodeIds + chargedBusinessPartnerId)
-      let totalSavedSplitHours = 0;
-      let hasZidleExplicit = false;
-      const workerSplitsMap = new Map<string, { activityCodeId: string; chargedBusinessPartnerId: string | null; hours: number }>();
-      const addWorkerSplit = (activityCodeId: string, hours: number, chargedBusinessPartnerId: string | null = null) => {
-        const key = `${activityCodeId}::${chargedBusinessPartnerId || ''}`;
-        const prev = workerSplitsMap.get(key);
-        const nextHours = Math.round(((prev?.hours || 0) + hours) * 100) / 100;
-        workerSplitsMap.set(key, {
-          activityCodeId,
-          chargedBusinessPartnerId: chargedBusinessPartnerId || null,
-          hours: nextHours,
-        });
-        totalSavedSplitHours = Math.round((totalSavedSplitHours + hours) * 100) / 100;
-      };
-
+      // Resolve & merge splits by (activityCodeId, chargedBusinessPartnerId)
+      const workerSplitsMap = new Map<string, { activityCodeId: string; chargedBusinessPartnerId: string | null; hours: number; code: string }>();
       for (const item of empEntries) {
+        const itemHours = round2(Math.max(0, toFiniteNumber(item.hours, 0)));
+        if (itemHours <= 0) continue;
+
         const resolvedId = await resolveProjectActivityId(item.activityId, projectId, activityResolutionCache);
-        const itemHours = item.hours !== undefined ? parseFloat(item.hours) : 0;
-        const chargedBpId = item.chargedBusinessPartnerId ? String(item.chargedBusinessPartnerId).trim() : null;
-        if (itemHours > 0) {
-          const actCode = actIdToCode.get(resolvedId);
-          if (actCode === 'ZIDLE') {
-            hasZidleExplicit = true;
-          }
-
-          addWorkerSplit(resolvedId, itemHours, chargedBpId);
-        }
-      }
-
-      const isSheetLockedOrSubmitted = dailySheet?.status === 'submitted' || dailySheet?.status === 'approved' || dailySheet?.isLocked;
-      const isDone = empEntries.some((e: any) => e.status === 'done');
-
-      const effectiveShift = shiftHoursVal !== null && shiftHoursVal !== undefined ? Number(shiftHoursVal) : totalSavedSplitHours;
-      const idleShortage = !hasZidleExplicit && effectiveShift > totalSavedSplitHours
-        ? Math.round((effectiveShift - totalSavedSplitHours) * 100) / 100
-        : 0;
-
-      if (idleShortage > 0 && (isSheetLockedOrSubmitted || isDone)) {
-        addWorkerSplit(zidleId, idleShortage, null);
-      }
-
-      const workerSplits = Array.from(workerSplitsMap.values());
-
-      const finalHours = totalSavedSplitHours > 0 ? totalSavedSplitHours : totalActivityHours;
-
-      const createOrFindLaborEntry = async () => {
-        try {
-          const created = await prisma.mF_OP_TimeEntry.create({
-            data: {
-              projectId,
-              dailySheetId: dailySheet?.id || null,
-              employeeId,
-              recordedById: effectiveSupId || null,
-              date: targetDate,
-              equipmentId: validEquipmentId,
-              effectiveDayTypeId,
-              inTime: finalInTime,
-              outTime: finalOutTime,
-              hours: finalHours,
-              shiftHours: shiftHoursVal,
-              overtimeHours,
-              breakHours,
-              isLunchDeducted,
-              isDinnerDeducted,
-              additionalHours: addHoursVal,
-              appliedDailyRate: snapRate,
-              appliedBusinessPartnerId: snapBpId,
-              remarks: combinedRemarks,
-              status: 'draft',
-            },
-            select: { id: true },
+        if (!actIdToCode.has(resolvedId)) {
+          const actRec = await prisma.mF_P_ActivityCode.findUnique({
+            where: { id: resolvedId },
+            select: { code: true },
           });
-          return { parentId: created.id, splits: workerSplits };
-        } catch (err: any) {
-          if (err?.code === 'P2002') {
-            const existing = await prisma.mF_OP_TimeEntry.findUnique({
-              where: {
-                projectId_employeeId_date: {
-                  projectId,
-                  employeeId,
-                  date: targetDate,
-                },
-              },
-              select: { id: true },
-            });
-            return { parentId: existing!.id, splits: workerSplits };
-          }
-          throw err;
+          if (actRec?.code) actIdToCode.set(resolvedId, actRec.code.toUpperCase());
         }
-      };
+        const actCode = actIdToCode.get(resolvedId) || '';
+        const chargedBpId = item.chargedBusinessPartnerId ? String(item.chargedBusinessPartnerId).trim() : null;
+        const key = `${resolvedId}::${chargedBpId || ''}`;
+        const prev = workerSplitsMap.get(key);
+        workerSplitsMap.set(key, {
+          activityCodeId: resolvedId,
+          chargedBusinessPartnerId: chargedBpId || null,
+          hours: round2((prev?.hours || 0) + itemHours),
+          code: actCode,
+        });
+      }
 
-      if (primary) {
-        if (primary.status !== 'submitted' && primary.status !== 'approved') {
-          timeEntryOps.push(
-            prisma.mF_OP_TimeEntry.update({
-              where: { id: primary.id },
-              data: {
-                dailySheetId: dailySheet?.id || primary.dailySheetId || null,
-                recordedById: effectiveSupId || primary.recordedById || null,
-                effectiveDayTypeId: effectiveDayTypeId || undefined,
-                hours: finalHours,
-                shiftHours: shiftHoursVal,
-                overtimeHours,
-                breakHours,
-                isLunchDeducted,
-                isDinnerDeducted,
-                additionalHours: addHoursVal,
-                inTime: finalInTime,
-                outTime: finalOutTime,
-                equipmentId: validEquipmentId ?? primary.equipmentId,
-                remarks: combinedRemarks ?? primary.remarks,
-                ...(primary.appliedDailyRate === null && snapRate !== null ? {
-                  appliedDailyRate: snapRate,
-                  appliedBusinessPartnerId: snapBpId,
-                } : {}),
-              },
-              select: { id: true },
-            })
-              .then((res) => ({ parentId: res.id, splits: workerSplits }))
-              .catch(async (err: any) => {
-                // Concurrent sync/delete may remove the draft row before update executes
-                if (err?.code === 'P2025') {
-                  return createOrFindLaborEntry();
-                }
-                throw err;
-              })
-          );
+      const rawSplits = Array.from(workerSplitsMap.values());
+      const { nonZidleHours, targetZidleHours } = computeZidleTargetHours(shiftHoursVal, rawSplits);
+
+      // Enforce business rule: non-idle activity hours cannot exceed shift hours when clock times define shiftHours
+      if (finalInTime && finalOutTime && nonZidleHours > shiftHoursVal + 0.01) {
+        res.status(400).json({
+          error: `Activity hours (${nonZidleHours}h) cannot exceed shift hours (${shiftHoursVal}h).`,
+        });
+        return;
+      }
+
+      const finalSplits: Array<{ activityCodeId: string; chargedBusinessPartnerId: string | null; hours: number }> = [];
+
+      if (finalInTime && finalOutTime) {
+        for (const sp of rawSplits) {
+          if (sp.code !== 'ZIDLE') {
+            finalSplits.push({
+              activityCodeId: sp.activityCodeId,
+              chargedBusinessPartnerId: sp.chargedBusinessPartnerId,
+              hours: sp.hours,
+            });
+          }
+        }
+        // Whenever clock times define a completed shift (both in & out), any unallocated
+        // shortage below shiftHours automatically balances into ZIDLE.
+        if (targetZidleHours > 0) {
+          finalSplits.push({
+            activityCodeId: zidleId,
+            chargedBusinessPartnerId: null,
+            hours: targetZidleHours,
+          });
         }
       } else {
-        timeEntryOps.push(createOrFindLaborEntry());
+        for (const sp of rawSplits) {
+          finalSplits.push({
+            activityCodeId: sp.activityCodeId,
+            chargedBusinessPartnerId: sp.chargedBusinessPartnerId,
+            hours: sp.hours,
+          });
+        }
       }
-    }
 
-    const savedParents = await Promise.all(timeEntryOps);
+      const finalHours = round2(finalSplits.reduce((sum, sp) => sum + sp.hours, 0)) || totalActivityHours;
 
-    // Delete redundant entries
-    if (allRedundantIds.length > 0) {
-      await prisma.mF_OP_LaborActivitySplit.deleteMany({
-        where: { timeEntryId: { in: allRedundantIds } },
+      const createData = {
+        projectId,
+        dailySheetId: dailySheet.id,
+        employeeId,
+        recordedById: effectiveSupId,
+        date: targetDate,
+        equipmentId: validEquipmentId,
+        effectiveDayTypeId,
+        inTime: finalInTime,
+        outTime: finalOutTime,
+        hours: finalHours,
+        shiftHours: shiftHoursVal,
+        overtimeHours,
+        breakHours,
+        isLunchDeducted,
+        isDinnerDeducted,
+        additionalHours: addHoursVal,
+        appliedDailyRate: snapRate,
+        appliedBusinessPartnerId: snapBpId,
+        remarks: combinedRemarks,
+        status: 'draft',
+      };
+
+      const updateData: any = {
+        dailySheetId: dailySheet.id,
+        recordedById: effectiveSupId,
+        effectiveDayTypeId: effectiveDayTypeId || undefined,
+        hours: finalHours,
+        shiftHours: shiftHoursVal,
+        overtimeHours,
+        breakHours,
+        isLunchDeducted,
+        isDinnerDeducted,
+        additionalHours: addHoursVal,
+        inTime: finalInTime,
+        outTime: finalOutTime,
+        equipmentId: validEquipmentId ?? primary?.equipmentId,
+        remarks: combinedRemarks ?? primary?.remarks,
+        ...(primary && primary.appliedDailyRate === null && snapRate !== null
+          ? {
+              appliedDailyRate: snapRate,
+              appliedBusinessPartnerId: snapBpId,
+            }
+          : {}),
+      };
+
+      preparedEntries.push({
+        employeeId,
+        primaryId: primary?.id || null,
+        redundantIds: sheetEntries.slice(1).map((r) => r.id),
+        createData,
+        updateData,
+        splits: finalSplits,
       });
-      await prisma.mF_OP_TimeEntry.deleteMany({
-        where: { id: { in: allRedundantIds } },
-      });
     }
 
-    // Delete existing splits for all parents in a single fast query
-    const allParentIds = savedParents.map((p) => p.parentId).filter(Boolean);
-    if (allParentIds.length > 0) {
-      await prisma.mF_OP_LaborActivitySplit.deleteMany({
-        where: { timeEntryId: { in: allParentIds } },
-      });
-    }
+    const activeEmpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
+    const removedEmpIds = activeEmpSet
+      ? allExistingDateEntries
+          .filter((e) => e.dailySheetId === dailySheet.id && e.status === 'draft' && !activeEmpSet.has(e.employeeId))
+          .map((e) => e.employeeId)
+      : [];
+    const affectedEmpIds = Array.from(new Set([...allEmpIds, ...removedEmpIds]));
 
-    // Batch insert all splits in a single multi-row query
-    const splitsToInsert: Array<{
-      id: string;
-      timeEntryId: string;
-      activityCodeId: string;
-      chargedBusinessPartnerId: string | null;
-      hours: number;
-    }> = [];
-    for (const sp of savedParents) {
-      for (const split of sp.splits) {
-        splitsToInsert.push({
-          id: crypto.randomUUID(),
-          timeEntryId: sp.parentId,
-          activityCodeId: split.activityCodeId,
-          chargedBusinessPartnerId: split.chargedBusinessPartnerId || null,
-          hours: split.hours,
-        });
-      }
-    }
+    // Phase 2: Execute cleanup, upserts, and splits atomically inside a sheet-locked transaction
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dailySheet.id}))`;
 
-    if (splitsToInsert.length > 0) {
-      await prisma.mF_OP_LaborActivitySplit.createMany({
-        data: splitsToInsert,
-      });
-    }
+        if (Array.isArray(activeEmployeeIds)) {
+          await tx.mF_OP_TimeEntry.deleteMany({
+            where: {
+              dailySheetId: dailySheet.id,
+              status: 'draft',
+              employeeId: { notIn: activeEmployeeIds },
+              employee: buildScopeEmployeeFilter('labor'),
+            },
+          });
+
+          await tx.mF_OP_DailyAssignment.deleteMany({
+            where: {
+              dailySheetId: dailySheet.id,
+              employeeId: { notIn: activeEmployeeIds },
+              employee: {
+                isOperator: false,
+                corporateEmployee: { isOperator: false },
+              },
+            },
+          });
+
+          if (activeEmployeeIds.length > 0) {
+            await tx.mF_OP_DailyAssignment.createMany({
+              data: activeEmployeeIds.map((empId: string) => ({
+                dailySheetId: dailySheet.id,
+                employeeId: empId,
+              })),
+              skipDuplicates: true,
+            });
+          }
+        }
+
+        const allRedundantIds = preparedEntries.flatMap((p) => p.redundantIds);
+        if (allRedundantIds.length > 0) {
+          await tx.mF_OP_LaborActivitySplit.deleteMany({
+            where: { timeEntryId: { in: allRedundantIds } },
+          });
+          await tx.mF_OP_TimeEntry.deleteMany({
+            where: { id: { in: allRedundantIds } },
+          });
+        }
+
+        const savedParents: Array<{ parentId: string; splits: PreparedLaborEntry['splits'] }> = [];
+        for (const prep of preparedEntries) {
+          let parentId: string;
+          if (prep.primaryId) {
+            try {
+              const updated = await tx.mF_OP_TimeEntry.update({
+                where: { id: prep.primaryId },
+                data: prep.updateData,
+                select: { id: true },
+              });
+              parentId = updated.id;
+            } catch (err: any) {
+              if (err?.code === 'P2025') {
+                const upserted = await tx.mF_OP_TimeEntry.upsert({
+                  where: {
+                    dailySheetId_employeeId: {
+                      dailySheetId: dailySheet.id,
+                      employeeId: prep.employeeId,
+                    },
+                  },
+                  create: prep.createData,
+                  update: prep.updateData,
+                  select: { id: true },
+                });
+                parentId = upserted.id;
+              } else {
+                throw err;
+              }
+            }
+          } else {
+            const upserted = await tx.mF_OP_TimeEntry.upsert({
+              where: {
+                dailySheetId_employeeId: {
+                  dailySheetId: dailySheet.id,
+                  employeeId: prep.employeeId,
+                },
+              },
+              create: prep.createData,
+              update: prep.updateData,
+              select: { id: true },
+            });
+            parentId = upserted.id;
+          }
+          savedParents.push({ parentId, splits: prep.splits });
+        }
+
+        const allParentIds = savedParents.map((p) => p.parentId).filter(Boolean);
+        if (allParentIds.length > 0) {
+          await tx.mF_OP_LaborActivitySplit.deleteMany({
+            where: { timeEntryId: { in: allParentIds } },
+          });
+        }
+
+        const splitsToInsert: Array<{
+          id: string;
+          timeEntryId: string;
+          activityCodeId: string;
+          chargedBusinessPartnerId: string | null;
+          hours: number;
+        }> = [];
+        for (const sp of savedParents) {
+          for (const split of sp.splits) {
+            splitsToInsert.push({
+              id: crypto.randomUUID(),
+              timeEntryId: sp.parentId,
+              activityCodeId: split.activityCodeId,
+              chargedBusinessPartnerId: split.chargedBusinessPartnerId || null,
+              hours: split.hours,
+            });
+          }
+        }
+
+        if (splitsToInsert.length > 0) {
+          await tx.mF_OP_LaborActivitySplit.createMany({
+            data: splitsToInsert,
+          });
+        }
+
+        await rebalanceDraftMealsForEmployeesOnDate(
+          projectId,
+          targetDate,
+          affectedEmpIds,
+          mealPolicy,
+          { standardHoursCap, isAllOvertime, isSaturday },
+          tx
+        );
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     res.json({ success: true, count: entries.length });
   } catch (error) {
+    if (error instanceof ActivityCodeRequiredError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     console.error('Error saving bulk labor time entries:', error);
     res.status(500).json({ error: 'Failed to save labor time entries' });
   }

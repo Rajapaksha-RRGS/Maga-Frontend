@@ -21,6 +21,7 @@ import {
   Clock,
   Filter,
   CheckCircle2,
+  AlertTriangle,
   Lock,
   Plus,
   Trash2,
@@ -37,10 +38,12 @@ import type {
 } from '../services/supervisorStorageService';
 import {
   computeHours,
+  doShiftsOverlap,
   formatHourWithClockText,
   sumHhmm,
   hhmmToMinutes,
-  minutesToHhmm
+  minutesToHhmm,
+  type SiteMealPolicyConfig
 } from '../utils/timeUtils';
 import { TimeInput24 } from '../../../components/TimeInput24';
 
@@ -73,6 +76,7 @@ export function OperatorEntryView({
   const effectiveSupervisorId = supervisorId || user?.id || '';
   const [isOperatorPoolModalOpen, setIsOperatorPoolModalOpen] = useState(false);
   const [isPoolMode, setIsPoolMode] = useState(false);
+  const [mealPolicy, setMealPolicy] = useState<SiteMealPolicyConfig | undefined>(undefined);
   const [sitePoolEquipment, setSitePoolEquipment] = useState<SitePoolEquipmentItem[]>([]);
 
   useEffect(() => {
@@ -83,6 +87,10 @@ export function OperatorEntryView({
         }
       })
       .catch((err) => console.warn('Could not load site pool equipment for operators:', err));
+
+    supervisorStorage.fetchSiteMealPolicy(projectId)
+      .then(setMealPolicy)
+      .catch(() => {});
   }, [projectId, selectedDate]);
 
   // Available equipment options from Site Equipment Pool (Standalone, decoupled from equipment logs)
@@ -305,8 +313,9 @@ export function OperatorEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        o.additionalHours || 0
+        mealPolicy,
+        o.additionalHours || 0,
+        { lunch: o.otherShiftLunchDeducted, dinner: o.otherShiftDinnerDeducted }
       );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
@@ -345,8 +354,9 @@ export function OperatorEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        workerAdd
+        mealPolicy,
+        workerAdd,
+        { lunch: o.otherShiftLunchDeducted, dinner: o.otherShiftDinnerDeducted }
       );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
@@ -379,16 +389,17 @@ export function OperatorEntryView({
     if (selectedOperatorIds.length === 0) return;
 
     const addVal = parseFloat(batchAdditionalHours) || 0;
-    const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
-      batchInTime,
-      batchOutTime,
-      selectedDate,
-      undefined,
-      addVal
-    );
-
     const updated = operators.map((o) => {
       if (!selectedOperatorIds.includes(o.id)) return o;
+
+      const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
+        batchInTime,
+        batchOutTime,
+        selectedDate,
+        mealPolicy,
+        addVal,
+        { lunch: o.otherShiftLunchDeducted, dinner: o.otherShiftDinnerDeducted }
+      );
 
       const splits = (o.equipmentSplits && o.equipmentSplits.length === 1)
         ? [{ ...o.equipmentSplits[0], hours: shift || 8.0 }]
@@ -431,8 +442,9 @@ export function OperatorEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        addVal
+        mealPolicy,
+        addVal,
+        { lunch: o.otherShiftLunchDeducted, dinner: o.otherShiftDinnerDeducted }
       );
       let splits = o.equipmentSplits || [];
       if (splits.length === 1 && shift > 0) {
@@ -462,8 +474,9 @@ export function OperatorEntryView({
       inTime,
       outTime,
       selectedDate,
-      undefined,
-      addVal
+      mealPolicy,
+      addVal,
+      { lunch: op?.otherShiftLunchDeducted, dinner: op?.otherShiftDinnerDeducted }
     );
     const updated = operators.map((o) => {
       if (o.id !== id) return o;
@@ -1165,12 +1178,36 @@ export function OperatorEntryView({
                       )}
                     </div>
 
-                    {operator.claimedBySupervisor && !operator.claimedByMe && (
-                      <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
-                        <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>Logged by Sup. {operator.claimedBySupervisor} ({operator.claimedInTime || '--:--'} - {operator.claimedOutTime || '--:--'}{operator.claimedMachineCodes && operator.claimedMachineCodes.length > 0 ? ` on ${operator.claimedMachineCodes.join(', ')}` : ''})</span>
-                      </div>
-                    )}
+                    {(() => {
+                      const otherShifts = (operator.claimedShifts && operator.claimedShifts.length > 0)
+                        ? operator.claimedShifts
+                        : (operator.claimedBySupervisor && !operator.claimedByMe
+                            ? [{ supervisorId: operator.claimedSupervisorId || '', supervisorName: operator.claimedBySupervisor, inTime: operator.claimedInTime, outTime: operator.claimedOutTime, hours: Number(operator.claimedHours || 0) }]
+                            : []);
+                      if (otherShifts.length === 0) return null;
+                      const overlaps = operator.inTime && operator.outTime
+                        ? otherShifts.filter((c) => doShiftsOverlap(operator.inTime, operator.outTime, c.inTime, c.outTime))
+                        : [];
+                      if (overlaps.length > 0) {
+                        return (
+                          <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-[10px] text-rose-900 dark:text-rose-200 font-semibold">
+                            <AlertTriangle size={10} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                            <span>
+                              Time overlaps {overlaps.map((c) => `Sup. ${c.supervisorName} (${c.inTime || '--:--'} - ${c.outTime || '--:--'})`).join(', ')}
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
+                          <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>
+                            Other shift: {otherShifts.map((c) => `Sup. ${c.supervisorName} (${c.inTime || '--:--'} - ${c.outTime || '--:--'})`).join(', ')}
+                            {operator.claimedMachineCodes && operator.claimedMachineCodes.length > 0 ? ` on ${operator.claimedMachineCodes.join(', ')}` : ''}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Top-Right Controls: Remove & Expand Chevron */}

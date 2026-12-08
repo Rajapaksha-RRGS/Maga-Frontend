@@ -9,6 +9,8 @@ import {
 import { 
   supervisorStorage, 
   DayLockedError,
+  TimeConflictError,
+  SheetValidationError,
   type LaborerEntry, 
   type OperatorEntry, 
   type EquipmentLogEntry, 
@@ -462,6 +464,10 @@ export default function SupervisorMobileApp() {
       } catch (err: any) {
         if (err instanceof DayLockedError) {
           await handleLockedSyncRejection(err.message);
+        } else if (err instanceof TimeConflictError) {
+          toast.error(err.message, { title: 'Time Conflict' });
+        } else if (err instanceof SheetValidationError) {
+          toast.error(err.message, { title: 'Validation Error' });
         } else {
           console.warn('Auto-save laborers error:', err);
         }
@@ -489,6 +495,10 @@ export default function SupervisorMobileApp() {
       } catch (err: any) {
         if (err instanceof DayLockedError) {
           await handleLockedSyncRejection(err.message);
+        } else if (err instanceof TimeConflictError) {
+          toast.error(err.message, { title: 'Time Conflict' });
+        } else if (err instanceof SheetValidationError) {
+          toast.error(err.message, { title: 'Validation Error' });
         } else {
           console.warn('Auto-save operators error:', err);
         }

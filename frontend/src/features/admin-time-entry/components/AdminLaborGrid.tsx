@@ -42,11 +42,15 @@ import {
   hhmmToMinutes,
   minutesToHhmm,
   sumHhmm,
+  doShiftsOverlap,
+  type AlreadyDeductedMeals,
   type SiteMealPolicyConfig,
 } from '../../supervisor/utils/timeUtils';
 import {
   calculateLiveShift,
+  computeDailyLivePayroll,
   focusGridCell,
+  getGridRowClasses,
   handleGridCellVerticalKeyDown,
   isExternalPartnerName,
   type ResolvedDayTypeRule,
@@ -182,6 +186,25 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
       .filter((a) => a.hours > 0 || a.activityCode === '');
   };
 
+  const getWorkerOtherShifts = (w: LaborerEntry) => {
+    if (w.claimedShifts && w.claimedShifts.length > 0) return w.claimedShifts;
+    if (w.claimedBySupervisor && !w.claimedByMe) {
+      return [{
+        supervisorId: w.claimedSupervisorId || '',
+        supervisorName: w.claimedBySupervisor,
+        inTime: w.claimedInTime,
+        outTime: w.claimedOutTime,
+        hours: Number(w.claimedHours || 0),
+      }];
+    }
+    return [];
+  };
+
+  const getWorkerAlreadyDeducted = (w: LaborerEntry): AlreadyDeductedMeals => ({
+    lunch: Boolean(w.otherShiftLunchDeducted),
+    dinner: Boolean(w.otherShiftDinnerDeducted),
+  });
+
   const updateWorkerTime = (
     workerId: string,
     inTime: string,
@@ -192,7 +215,15 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
       if (l.id !== workerId) return l;
       const addVal = additionalHours !== undefined ? Math.max(0, additionalHours) : l.additionalHours || 0;
       const isExt = isExternalPartnerName(l.businessPartner);
-      const calc = calculateLiveShift(inTime, outTime, dayRule, mealPolicy, addVal, isExt);
+      const calc = calculateLiveShift(
+        inTime,
+        outTime,
+        dayRule,
+        mealPolicy,
+        addVal,
+        isExt,
+        getWorkerAlreadyDeducted(l)
+      );
       const activities = trimActivitiesToShift(l.activities, calc.shiftHours);
 
       return {
@@ -325,7 +356,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
       dayRule,
       mealPolicy,
       prev.additionalHours || 0,
-      isExt
+      isExt,
+      getWorkerAlreadyDeducted(curr)
     );
     const clonedSplits: ActivitySplit[] = prev.activities.map((a, idx) => ({
       id: `split-${Date.now()}-${curr.id}-${idx}`,
@@ -462,23 +494,25 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <span className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2.5 py-1 rounded-lg">
-            <span>Enter ↓ Next Row</span>
-            <span>·</span>
-            <span>Ctrl+D Copy Above</span>
-            <span>·</span>
-            <span>↑↓ ±15m</span>
-          </span>
-
           {!isDayLocked && (
-            <button
-              type="button"
-              onClick={onOpenPoolModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
-            >
-              <Plus size={14} />
-              <span>Add Labor</span>
-            </button>
+            <>
+              <span className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2.5 py-1 rounded-lg">
+                <span>Enter ↓ Next Row</span>
+                <span>·</span>
+                <span>Ctrl+D Copy Above</span>
+                <span>·</span>
+                <span>↑↓ ±15m</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={onOpenPoolModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>Add Labor</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -511,10 +545,10 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   <th className="px-2 py-2.5 w-20 text-center">+Add (h)</th>
                   <th className="px-2.5 py-2.5 w-32 text-center">Shift & OT</th>
                   <th className="px-3 py-2.5 min-w-[340px]">Activity Allocation & Idle</th>
-                  <th className="px-2.5 py-2.5 w-28 text-right">Actions</th>
+                  {!isDayLocked && <th className="px-2.5 py-2.5 w-28 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700">
                 {filteredLaborers.map((worker, rowIdx) => {
                   const isDone = !worker.isAbsent && Boolean(worker.inTime && worker.outTime);
                   const isPartial = !worker.isAbsent && Boolean(worker.inTime && !worker.outTime);
@@ -527,7 +561,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                           dayRule,
                           mealPolicy,
                           worker.additionalHours || 0,
-                          isExternal
+                          isExternal,
+                          getWorkerAlreadyDeducted(worker)
                         )
                       : null;
                   const effectiveShift = liveShift ? liveShift.shiftHours : worker.shiftHours || 0;
@@ -537,28 +572,45 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   const remHours = minutesToHhmm(remMinutes);
                   const overMinutes = Math.max(0, hhmmToMinutes(actSum) - hhmmToMinutes(effectiveShift));
                   const isOver = overMinutes > 0 && effectiveShift > 0;
-                  const hasConflict = Boolean(worker.claimedBySupervisor && !worker.claimedByMe);
-                  const isRowLocked = isDayLocked || hasConflict;
+                  const otherShifts = getWorkerOtherShifts(worker);
+                  const otherShiftHrs = Number(
+                    worker.otherShiftHours ??
+                    otherShifts.reduce((s, c) => s + (Number(c.hours) || 0), 0)
+                  );
+                  const overlappingClaims =
+                    worker.inTime && worker.outTime
+                      ? otherShifts.filter((c) =>
+                          doShiftsOverlap(worker.inTime, worker.outTime, c.inTime, c.outTime)
+                        )
+                      : [];
+                  const hasConflict = overlappingClaims.length > 0;
+                  const isRowLocked = isDayLocked;
+                  const combinedShift = Math.round((effectiveShift + otherShiftHrs) * 100) / 100;
+                  const dayCombinedPayroll =
+                    otherShiftHrs > 0 && effectiveShift > 0
+                      ? computeDailyLivePayroll(combinedShift, dayRule, isExternal)
+                      : null;
 
-                  const rowStripe = worker.isAbsent
-                    ? 'border-l-4 border-l-rose-400 bg-rose-50/25 dark:bg-rose-500/10'
+                  const rowStatus = worker.isAbsent
+                    ? 'absent'
                     : hasConflict
-                    ? 'border-l-4 border-l-red-500 bg-red-50/20 dark:bg-red-500/10'
+                    ? 'conflict'
                     : isDone
-                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
+                    ? 'done'
                     : isPartial
-                    ? 'border-l-4 border-l-amber-400 bg-amber-50/15 dark:bg-amber-500/10'
-                    : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900';
+                    ? 'partial'
+                    : 'default';
+                  const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
 
                   return (
-                    <tr key={worker.id} className={`${rowStripe} hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top`}>
+                    <tr key={worker.id} className={rowClass}>
                       {/* # */}
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400 tabular-nums">
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Worker Column */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
+                      <td className={stickyCellClass}>
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -581,11 +633,14 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                 </span>
                               )}
                             </div>
-                            {hasConflict && (
+                            {hasConflict ? (
                               <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-[10px] font-semibold text-red-800 dark:text-red-300 flex-wrap">
-                                <Lock size={10} className="text-red-600 dark:text-red-400 shrink-0" />
+                                <AlertTriangle size={10} className="text-red-600 dark:text-red-400 shrink-0" />
                                 <span>
-                                  Claimed by {worker.claimedBySupervisor} ({worker.claimedInTime || '--'}–{worker.claimedOutTime || '--'})
+                                  Time overlaps{' '}
+                                  {overlappingClaims
+                                    .map((c) => `${c.supervisorName} (${c.inTime || '--'}–${c.outTime || '--'})`)
+                                    .join(', ')}
                                 </span>
                                 {!isDayLocked && (
                                   <button
@@ -598,7 +653,17 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                   </button>
                                 )}
                               </div>
-                            )}
+                            ) : otherShifts.length > 0 ? (
+                              <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300 flex-wrap">
+                                <Users size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span>
+                                  Other shift:{' '}
+                                  {otherShifts
+                                    .map((c) => `${c.supervisorName} (${c.inTime || '--'}–${c.outTime || '--'})`)
+                                    .join(', ')}
+                                </span>
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       </td>
@@ -634,7 +699,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                 data-grid-cell={`${TABLE_ID}:${rowIdx}:in`}
                                 onKeyDown={(e) => handleCtrlD(e, rowIdx, 'in')}
                                 aria-label={`In time for ${worker.callingName}`}
-                                className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
+                                className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100/80 dark:disabled:bg-obsidian-850 disabled:text-slate-700 dark:disabled:text-zinc-300"
                               />
                               {!worker.inTime && !worker.outTime && !isRowLocked && (
                                 <div className="flex items-center gap-1">
@@ -668,7 +733,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
                               onKeyDown={(e) => handleCtrlD(e, rowIdx, 'out')}
                               aria-label={`Out time for ${worker.callingName}`}
-                              className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
+                              className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100/80 dark:disabled:bg-obsidian-850 disabled:text-slate-700 dark:disabled:text-zinc-300"
                             />
                           </td>
 
@@ -693,7 +758,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               onKeyDown={(e) => handleCtrlD(e, rowIdx, 'add')}
                               placeholder="0"
                               aria-label={`Additional hours for ${worker.callingName}`}
-                              className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-xs font-mono font-bold text-center text-amber-900 dark:text-amber-200 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
+                              className="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-xs font-mono font-bold text-center text-amber-900 dark:text-amber-200 disabled:bg-slate-100/80 dark:disabled:bg-obsidian-850 disabled:text-slate-700 dark:disabled:text-zinc-300"
                             />
                           </td>
 
@@ -726,7 +791,20 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                       (-L)
                                     </span>
                                   )}
+                                  {liveShift?.isDinnerDeducted && (
+                                    <span className="text-slate-400 dark:text-zinc-400" title="Dinner break deducted">
+                                      (-D)
+                                    </span>
+                                  )}
                                 </div>
+                                {dayCombinedPayroll && (
+                                  <span
+                                    className="text-[9px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-500/30 whitespace-nowrap"
+                                    title={`Combined day shift across supervisors: ${combinedShift}h -> ${dayCombinedPayroll.regularHours}h Normal, ${dayCombinedPayroll.otHours}h OT`}
+                                  >
+                                    Day: {combinedShift}h ({dayCombinedPayroll.otHours > 0 ? `+${dayCombinedPayroll.otHours}` : dayCombinedPayroll.otHours}h OT)
+                                  </span>
+                                )}
                               </div>
                             ) : (
                               <span className="text-[11px] text-slate-300 dark:text-zinc-600 font-mono">—</span>
@@ -910,8 +988,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                       )}
 
                       {/* Actions */}
-                      <td className="px-2 py-2 text-right">
-                        {!isDayLocked && (
+                      {!isDayLocked && (
+                        <td className="px-2 py-2 text-right">
                           <div className="inline-flex items-center gap-1">
                             {rowIdx > 0 && !worker.isAbsent && !isRowLocked && (
                               <button
@@ -942,8 +1020,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                               <Trash2 size={13} />
                             </button>
                           </div>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

@@ -2,6 +2,13 @@ import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import { getDefaultProjectId, getDefaultTenantId } from '../utils/tenantHelper';
 import { isExternalEmployeeType, isEmployeeExternal, pickRateFromPriceModel } from '../utils/tradeRateHelper';
+import {
+  computeDailyPayrollBreakdown,
+  computeBreakHoursAndSnapshots,
+  parseHHmmToMinutes,
+  round2,
+  toFiniteNumber,
+} from '../utils/timeCalculationHelper';
 
 function buildEmployeeTypeWhere(employeeType?: string) {
   if (!employeeType) return undefined;
@@ -336,6 +343,150 @@ function computeAttendanceHoursAndOt(
   return { workHours: shiftHours, otHours: ot };
 }
 
+interface DayEntryMetricInput {
+  inTime?: string | null;
+  outTime?: string | null;
+  shiftHours?: unknown;
+  overtimeHours?: unknown;
+  breakHours?: unknown;
+  hours?: unknown;
+  isLunchDeducted?: boolean | null;
+  isDinnerDeducted?: boolean | null;
+}
+
+/**
+ * Computes effective work hours, total break hours, and day-level OT/normal/days breakdown
+ * across 1 or more shifts on the same day for a single employee.
+ * Multi-shift days (e.g. Sup A 07:00-12:00 + Sup B 13:00-18:00) sum all shiftHours first
+ * before applying day-type payroll/OT rules.
+ */
+function computeDayEntriesShiftAndBreakdown(
+  dayEntries: DayEntryMetricInput[],
+  dayRule: DayTypeRuleInfo,
+  isExternal = false
+): {
+  perEntryWorkHours: number[];
+  totalWorkHours: number;
+  otHours: number;
+  regularHours: number;
+  daysWorked: number;
+  totalBreakHours: number;
+} {
+  if (!dayEntries || dayEntries.length === 0) {
+    return {
+      perEntryWorkHours: [],
+      totalWorkHours: 0,
+      otHours: 0,
+      regularHours: 0,
+      daysWorked: 0,
+      totalBreakHours: 0,
+    };
+  }
+
+  let alreadyLunch = dayEntries.some((e) => Boolean(e.isLunchDeducted));
+  let alreadyDinner = dayEntries.some((e) => Boolean(e.isDinnerDeducted));
+  let totalBreakHours = 0;
+
+  const perEntryWorkHours = dayEntries.map((entry) => {
+    const hasShiftField = entry.shiftHours !== null && entry.shiftHours !== undefined;
+    const rawShift = hasShiftField ? Number(entry.shiftHours) : NaN;
+    const rawHours = toFiniteNumber(entry.hours, 0);
+    const hasBreakField = entry.breakHours !== null && entry.breakHours !== undefined;
+    const rawBreak = hasBreakField ? Number(entry.breakHours) : NaN;
+
+    if (Number.isFinite(rawBreak) && rawBreak > 0) {
+      totalBreakHours = round2(totalBreakHours + rawBreak);
+    }
+
+    if (Number.isFinite(rawShift) && rawShift > 0) {
+      return round2(rawShift);
+    }
+    if (Number.isFinite(rawShift) && rawShift === 0 && !entry.inTime && !entry.outTime) {
+      return rawHours > 0 ? round2(rawHours) : 0;
+    }
+
+    if (entry.inTime && entry.outTime) {
+      const inMins = parseHHmmToMinutes(entry.inTime);
+      const outMins = parseHHmmToMinutes(entry.outTime);
+      if (inMins !== null && outMins !== null) {
+        let diffMins = outMins - inMins;
+        if (diffMins <= 0) diffMins += 24 * 60;
+        let breakHrs = Number.isFinite(rawBreak) && rawBreak >= 0 ? rawBreak : 0;
+        if (breakHrs === 0 && !Number.isFinite(rawShift)) {
+          const snap = computeBreakHoursAndSnapshots(entry.inTime, entry.outTime, undefined, {
+            lunch: alreadyLunch,
+            dinner: alreadyDinner,
+          });
+          breakHrs = snap.breakHours;
+          if (snap.isLunchDeducted) alreadyLunch = true;
+          if (snap.isDinnerDeducted) alreadyDinner = true;
+          totalBreakHours = round2(totalBreakHours + breakHrs);
+        }
+        const netHours = Math.max(0, round2(diffMins / 60 - breakHrs));
+        return netHours;
+      }
+    }
+
+    return round2(rawHours);
+  });
+
+  const totalWorkHours = round2(perEntryWorkHours.reduce((sum, h) => sum + h, 0));
+
+  // If there is only a single DB entry and it already holds an approved/stored OT value
+  // on a non-AllOvertime, standard weekday, keep the stored OT for legacy exactness.
+  if (dayEntries.length === 1) {
+    const single = dayEntries[0];
+    const hasStoredShift = single.shiftHours !== null && single.shiftHours !== undefined;
+    const hasStoredOt = single.overtimeHours !== null && single.overtimeHours !== undefined;
+    const breakdown = computeDailyPayrollBreakdown(
+      totalWorkHours,
+      dayRule.standardCap,
+      dayRule.isAllOvertime,
+      dayRule.isSaturday,
+      isExternal
+    );
+
+    if (hasStoredShift && hasStoredOt && !dayRule.isAllOvertime && !dayRule.isSaturday && !isExternal) {
+      const storedOt = round2(Number(single.overtimeHours));
+      return {
+        perEntryWorkHours,
+        totalWorkHours,
+        otHours: storedOt,
+        regularHours: breakdown.regularHours,
+        daysWorked: breakdown.daysWorked,
+        totalBreakHours,
+      };
+    }
+
+    return {
+      perEntryWorkHours,
+      totalWorkHours,
+      otHours: breakdown.otHours,
+      regularHours: breakdown.regularHours,
+      daysWorked: breakdown.daysWorked,
+      totalBreakHours,
+    };
+  }
+
+  // Multi-supervisor shift day: ALWAYS aggregate totalWorkHours before payroll/OT rules
+  const breakdown = computeDailyPayrollBreakdown(
+    totalWorkHours,
+    dayRule.standardCap,
+    dayRule.isAllOvertime,
+    dayRule.isSaturday,
+    isExternal
+  );
+
+  return {
+    perEntryWorkHours,
+    totalWorkHours,
+    otHours: breakdown.otHours,
+    regularHours: breakdown.regularHours,
+    daysWorked: breakdown.daysWorked,
+    totalBreakHours,
+  };
+}
+
 function buildEmployeeFilter(
   workerType?: string,
   businessPartner?: string,
@@ -419,6 +570,9 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         date: true,
         inTime: true,
         outTime: true,
+        breakHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
         hours: true,
@@ -427,11 +581,13 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
             callingName: true,
             status: true,
             isOperator: true,
+            businessPartnerId: true,
             corporateEmployee: {
               select: {
                 employeeCode: true,
                 fullName: true,
                 status: true,
+                corporateBusinessPartnerId: true,
                 tradeGroup: { select: { name: true, employeeType: true } },
                 corporateBusinessPartner: { select: { name: true, status: true } },
               },
@@ -452,6 +608,9 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
     const empDailyMap = new Map<string, Map<string, Array<{
       inTime?: string | null;
       outTime?: string | null;
+      breakHours?: any;
+      isLunchDeducted?: boolean;
+      isDinnerDeducted?: boolean;
       shiftHours?: any;
       overtimeHours?: any;
       hours?: any;
@@ -479,6 +638,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         : null;
 
       if (!empInfoMap.has(empId)) {
+        const isExt = Boolean(entry.appliedBusinessPartner) || isEmployeeExternal(emp);
         empInfoMap.set(empId, {
           employeeId: empId,
           employeeCode: corp.employeeCode || '',
@@ -487,6 +647,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
           tradeGroup: emp.tradeGroup?.name || corp.tradeGroup?.name || (emp.isOperator ? 'Operator' : 'Labor'),
           businessPartner: effectiveBp?.name || corp.corporateBusinessPartner?.name || 'Direct / Maga',
           employeeType: emp.tradeGroup?.employeeType || corp.tradeGroup?.employeeType || '',
+          isExternal: isExt,
           isEmployeeApproved: isEmployeeActive,
           isPartnerApproved: isPartnerActive,
           isPayable,
@@ -505,6 +666,9 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
       dayMap.get(dateKey)!.push({
         inTime: entry.inTime,
         outTime: entry.outTime,
+        breakHours: entry.breakHours,
+        isLunchDeducted: entry.isLunchDeducted,
+        isDinnerDeducted: entry.isDinnerDeducted,
         shiftHours: entry.shiftHours,
         overtimeHours: entry.overtimeHours,
         hours: entry.hours,
@@ -609,22 +773,10 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         totalDays += 1;
         const firstEntry = dayEntries[0];
         const dayRule = resolveDayTypeRule(dateKey, calendarMap, firstEntry?.effectiveDayType);
-        const { standardCap, isAllOvertime } = dayRule;
-
-        const inTime = dayEntries.find((e) => e.inTime)?.inTime;
-        const outTime = dayEntries.find((e) => e.outTime)?.outTime;
-        const activitySum = dayEntries.reduce((s, e) => s + (Number(e.shiftHours ?? e.hours) || 0), 0);
-        const precomputedShift = dayEntries.find((e) => e.shiftHours !== null && e.shiftHours !== undefined)?.shiftHours;
-        const precomputedOt = dayEntries.find((e) => e.overtimeHours !== null && e.overtimeHours !== undefined)?.overtimeHours;
-
-        const { workHours, otHours } = computeAttendanceHoursAndOt(
-          inTime,
-          outTime,
-          activitySum,
-          standardCap,
-          isAllOvertime,
-          precomputedShift !== undefined && precomputedShift !== null ? Number(precomputedShift) : null,
-          precomputedOt !== undefined && precomputedOt !== null ? Number(precomputedOt) : null
+        const { totalWorkHours: workHours, otHours } = computeDayEntriesShiftAndBreakdown(
+          dayEntries,
+          dayRule,
+          Boolean(empInfo?.isExternal)
         );
 
         totalEffectiveHours += workHours;
@@ -706,6 +858,9 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
         date: true,
         inTime: true,
         outTime: true,
+        breakHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
         hours: true,
@@ -794,21 +949,9 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
       for (const [dateKey, dayEntries] of dayMap.entries()) {
         const firstEntry = dayEntries[0];
         const dayRule = resolveDayTypeRule(dateKey, calendarMap, firstEntry?.effectiveDayType);
-        const { standardCap, isAllOvertime } = dayRule;
-        const inTime = dayEntries.find((e) => e.inTime)?.inTime;
-        const outTime = dayEntries.find((e) => e.outTime)?.outTime;
-        const activitySum = dayEntries.reduce((s, e) => s + (Number(e.shiftHours ?? e.hours) || 0), 0);
-        const precomputedShift = dayEntries.find((e) => e.shiftHours !== null)?.shiftHours;
-        const precomputedOt = dayEntries.find((e) => e.overtimeHours !== null)?.overtimeHours;
-
-        const { workHours, otHours } = computeAttendanceHoursAndOt(
-          inTime,
-          outTime,
-          activitySum,
-          standardCap,
-          isAllOvertime,
-          precomputedShift !== undefined && precomputedShift !== null ? Number(precomputedShift) : null,
-          precomputedOt !== undefined && precomputedOt !== null ? Number(precomputedOt) : null,
+        const { totalWorkHours: workHours, otHours } = computeDayEntriesShiftAndBreakdown(
+          dayEntries,
+          dayRule,
           isExternal
         );
 
@@ -1133,26 +1276,10 @@ function computeErpDayMetrics(groupEntries: any[], calendarMap?: Map<string, Day
   const first = groupEntries[0];
   const dateKey = first.date.toISOString().split('T')[0];
   const dayRule = resolveDayTypeRule(dateKey, calendarMap, first?.effectiveDayType);
+  const isExternal = isEmployeeExternal(first.employee);
 
-  const inTime = groupEntries.find((e) => e.inTime)?.inTime;
-  const outTime = groupEntries.find((e) => e.outTime)?.outTime;
-  let shiftEffectiveHours =
-    Number(groupEntries.find((e) => e.shiftHours !== null && Number(e.shiftHours) > 0)?.shiftHours) || 0;
-
-  const inH = parseTimeToHours(inTime);
-  const outH = parseTimeToHours(outTime);
-
-  if (shiftEffectiveHours === 0 && inH !== null && outH !== null) {
-    let grossH = outH - inH;
-    if (grossH < 0) grossH += 24;
-    let breakH = Number(groupEntries.find((e) => e.breakHours !== null)?.breakHours) || 0;
-    if (breakH === 0) {
-      if (grossH >= 5.0) breakH += 1.0;
-      const isPast11PM = outH >= inH ? outH >= 23.0 : inH <= 23.0 || outH >= 23.0;
-      if (isPast11PM) breakH += 1.0;
-    }
-    shiftEffectiveHours = Math.max(0, Math.round((grossH - breakH) * 100) / 100);
-  }
+  const dayBreakdown = computeDayEntriesShiftAndBreakdown(groupEntries, dayRule, isExternal);
+  const shiftEffectiveHours = dayBreakdown.totalWorkHours;
 
   let totalDayHours = 0;
   for (const entry of groupEntries) {
@@ -1164,44 +1291,22 @@ function computeErpDayMetrics(groupEntries: any[], calendarMap?: Map<string, Day
       totalDayHours += Number(entry.shiftHours ?? entry.hours) || 0;
     }
   }
+  totalDayHours = round2(totalDayHours);
 
   const idleHours =
     shiftEffectiveHours > 0 && totalDayHours < shiftEffectiveHours
-      ? Math.round((shiftEffectiveHours - totalDayHours) * 100) / 100
+      ? round2(shiftEffectiveHours - totalDayHours)
       : 0;
 
-  const effectiveForOt = shiftEffectiveHours > 0 ? shiftEffectiveHours : totalDayHours;
-  const isExternal = isEmployeeExternal(first.employee);
-
-  let otHours = 0;
-
-  // 1. ALL OVERTIME DAYS (Poya, Sunday, Public Holiday):
-  // 100% of hours worked are Overtime without any baseline deduction!
-  if (dayRule.isAllOvertime) {
-    otHours = effectiveForOt;
-  } else {
-    // 2. NORMAL DAY OR SATURDAY:
-    const storedOt = groupEntries.find(
-      (e) => e.overtimeHours !== null && e.overtimeHours !== undefined
-    )?.overtimeHours;
-
-    // Use stored approved OT if valid for standard day, otherwise fallback to calculation
-    if (storedOt !== null && storedOt !== undefined && !dayRule.isSaturday && !isExternal) {
-      otHours = Number(storedOt);
-    } else {
-      if (effectiveForOt <= 0) {
-        otHours = 0;
-      } else if (isExternal) {
-        const cap = dayRule.isSaturday ? 5.5 : 8.0;
-        otHours = effectiveForOt > cap ? Math.round((effectiveForOt - cap) * 100) / 100 : 0;
-      } else if (dayRule.isSaturday) {
-        otHours = Math.round((effectiveForOt - 5.5) * 100) / 100;
-      } else if (effectiveForOt > 6.0) {
-        otHours = Math.round((effectiveForOt - 8.0) * 100) / 100;
-      } else {
-        otHours = Math.round((effectiveForOt - 4.0) * 100) / 100;
-      }
-    }
+  let otHours = dayBreakdown.otHours;
+  if (shiftEffectiveHours <= 0 && totalDayHours > 0) {
+    otHours = computeDailyPayrollBreakdown(
+      totalDayHours,
+      dayRule.standardCap,
+      dayRule.isAllOvertime,
+      dayRule.isSaturday,
+      isExternal
+    ).otHours;
   }
 
   return { dateKey, dayRule, shiftEffectiveHours, totalDayHours, idleHours, otHours };
@@ -1246,6 +1351,8 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         inTime: true,
         outTime: true,
         breakHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
         hours: true,
@@ -1253,11 +1360,13 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         employee: {
           select: {
             callingName: true,
+            businessPartnerId: true,
             tradeGroup: { select: { employeeType: true } },
             corporateEmployee: {
               select: {
                 employeeCode: true,
                 fullName: true,
+                corporateBusinessPartnerId: true,
                 tradeGroup: { select: { employeeType: true } },
               },
             },
@@ -1525,13 +1634,24 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         inTime: true,
         outTime: true,
         breakHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
         hours: true,
         employee: {
           select: {
             callingName: true,
-            corporateEmployee: { select: { employeeCode: true, fullName: true } },
+            businessPartnerId: true,
+            tradeGroup: { select: { employeeType: true } },
+            corporateEmployee: {
+              select: {
+                employeeCode: true,
+                fullName: true,
+                corporateBusinessPartnerId: true,
+                tradeGroup: { select: { employeeType: true } },
+              },
+            },
             businessPartner: { select: { name: true } },
           },
         },
@@ -1570,15 +1690,22 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
     let grandOtHours = 0;
     let grandTotalHours = 0;
 
-    for (const [key, groupEntries] of grouped.entries()) {
+    for (const [key, rawGroupEntries] of grouped.entries()) {
+      const groupEntries = [...rawGroupEntries].sort((a, b) => {
+        const ma = parseHHmmToMinutes(a.inTime);
+        const mb = parseHHmmToMinutes(b.inTime);
+        return (ma ?? 9999) - (mb ?? 9999);
+      });
       const first = groupEntries[0];
       const dateKey = first.date.toISOString().split('T')[0];
 
-      // Resolve In / Out time
-      const inTime = groupEntries.find((e) => e.inTime)?.inTime || '—';
-      const outTime = groupEntries.find((e) => e.outTime)?.outTime || '—';
+      // Resolve In / Out time across all shifts on the day
+      const inTimes = groupEntries.map((e) => e.inTime).filter(Boolean) as string[];
+      const outTimes = groupEntries.map((e) => e.outTime).filter(Boolean) as string[];
+      const inTime = inTimes.length > 0 ? inTimes.join(', ') : '—';
+      const outTime = outTimes.length > 0 ? outTimes.join(', ') : '—';
 
-      // Activities breakdown (support multi-activity splits)
+      // Activities breakdown (support multi-activity splits across all sheets)
       const activitiesMap = new Map<string, { code: string; description: string; hours: number }>();
       for (const e of groupEntries) {
         if (e.activitySplits && e.activitySplits.length > 0) {
@@ -1605,76 +1732,51 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         ? activities.map((a) => `${a.code} (${a.hours.toFixed(1)}h)`).join(', ')
         : '—';
 
-      let breakHours = Number(groupEntries.find((e) => e.breakHours !== null)?.breakHours) || 0;
-      if (breakHours === 0 && inTime !== '—' && outTime !== '—') {
-        const [inH, inM] = inTime.split(':').map(Number);
-        const [outH, outM] = outTime.split(':').map(Number);
-        const inMins = inH * 60 + (inM || 0);
-        const outMins = outH * 60 + (outM || 0);
-        let diffMins = outMins - inMins;
-        if (diffMins <= 0) diffMins += 24 * 60;
-        if (diffMins >= 300) breakHours += 1.0;
-        const isPast11PM = diffMins >= 720 || (
-          (outMins >= inMins)
-            ? (outMins >= 23 * 60)
-            : (inMins <= 23 * 60 || outMins >= 23 * 60)
-        );
-        if (isPast11PM) breakHours += 1.0;
-      }
-
-      let totalDayHours = activities.reduce((sum, a) => sum + a.hours, 0) ||
-        groupEntries.reduce((sum, e) => sum + (Number(e.shiftHours ?? e.hours) || 0), 0);
-
-      if (totalDayHours === 0 && inTime !== '—' && outTime !== '—') {
-        const [inH, inM] = inTime.split(':').map(Number);
-        const [outH, outM] = outTime.split(':').map(Number);
-        let diffMins = (outH * 60 + outM) - (inH * 60 + inM);
-        if (diffMins <= 0) diffMins += 24 * 60;
-        if (diffMins > 0) {
-          const grossHours = Math.round((diffMins / 60) * 100) / 100;
-          totalDayHours = Math.max(0, Math.round((grossHours - breakHours) * 100) / 100);
-        }
-      }
-
       const dayRule = resolveDayTypeRule(dateKey, calendarMap, first.effectiveDayType);
-      const { standardCap, isAllOvertime } = dayRule;
-      let workHours = 0;
-      let otHours = 0;
+      const isExternal = Boolean(first.appliedBusinessPartner) || isEmployeeExternal(first.employee);
+      const dayBreakdown = computeDayEntriesShiftAndBreakdown(groupEntries, dayRule, isExternal);
+      const breakHours = dayBreakdown.totalBreakHours;
 
-      if (isAllOvertime) {
-        workHours = 0;
-        otHours = totalDayHours;
-      } else {
-        const explicitOt = groupEntries.reduce((s, e) => s + (Number(e.overtimeHours) || 0), 0);
-        if (first.overtimeHours !== null && first.overtimeHours !== undefined) {
-          otHours = Math.min(totalDayHours, explicitOt);
-          workHours = Math.max(0, totalDayHours - otHours);
-        } else {
-          workHours = Math.min(totalDayHours, standardCap);
-          otHours = totalDayHours > standardCap ? totalDayHours - standardCap : 0;
-        }
-      }
+      const activityTotal = round2(activities.reduce((sum, a) => sum + a.hours, 0));
+      let totalDayHours = dayBreakdown.totalWorkHours > 0 ? dayBreakdown.totalWorkHours : activityTotal;
 
-      workHours = Math.round(workHours * 100) / 100;
-      otHours = Math.round(otHours * 100) / 100;
-      const totalHours = Math.round(totalDayHours * 100) / 100;
+      const otHours = round2(
+        groupEntries.length === 1 && !dayRule.isAllOvertime && !dayRule.isSaturday && !isExternal && first.overtimeHours !== null && first.overtimeHours !== undefined
+          ? Math.min(totalDayHours, dayBreakdown.otHours)
+          : Math.max(0, dayBreakdown.otHours)
+      );
+      const workHours = dayRule.isAllOvertime
+        ? 0
+        : round2(Math.max(0, totalDayHours - (otHours > 0 ? otHours : 0)));
+      const totalHours = round2(totalDayHours);
 
       grandWorkHours += workHours;
       grandOtHours += otHours;
       grandTotalHours += totalHours;
 
-      const supervisorObj = first.dailySheet?.supervisor || first.recordedBy;
-      const supervisorName = supervisorObj?.fullName ||
-        (supervisorObj?.username ? `@${supervisorObj.username}` : 'Site Supervisor');
+      const supNames = Array.from(
+        new Set(
+          groupEntries
+            .map((e) => {
+              const sup = e.dailySheet?.supervisor || e.recordedBy;
+              return sup?.fullName || (sup?.username ? `@${sup.username}` : null);
+            })
+            .filter(Boolean) as string[]
+        )
+      );
+      const supervisorName = supNames.length > 0 ? supNames.join(' + ') : 'Site Supervisor';
 
       let totalGrossHours = 0;
-      if (inTime !== '—' && outTime !== '—') {
-        const [inH, inM] = inTime.split(':').map(Number);
-        const [outH, outM] = outTime.split(':').map(Number);
-        let diffMins = (outH * 60 + (outM || 0)) - (inH * 60 + (inM || 0));
-        if (diffMins <= 0) diffMins += 24 * 60;
-        totalGrossHours = Math.round((diffMins / 60) * 100) / 100;
+      for (const e of groupEntries) {
+        const inM = parseHHmmToMinutes(e.inTime);
+        const outM = parseHHmmToMinutes(e.outTime);
+        if (inM !== null && outM !== null) {
+          let diffMins = outM - inM;
+          if (diffMins <= 0) diffMins += 24 * 60;
+          totalGrossHours += diffMins / 60;
+        }
       }
+      totalGrossHours = round2(totalGrossHours);
 
       items.push({
         id: `rc-${key}`,
@@ -1890,11 +1992,15 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         date: true,
         inTime: true,
         outTime: true,
+        breakHours: true,
+        isLunchDeducted: true,
+        isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
         hours: true,
         appliedDailyRate: true,
         appliedBusinessPartnerId: true,
+        dailySheet: { select: { supervisorId: true } },
         equipment: {
           select: {
             corporateEquipment: {
@@ -2023,40 +2129,31 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         let eqCode: string | null = null;
 
         if (dayEntries.length > 0) {
-          const first = dayEntries[0];
-          inTimeStr = first.inTime || '-';
-          outTimeStr = first.outTime || '-';
-          const eqCorp = first.equipment?.corporateEquipment;
+          const sortedEntries = [...dayEntries].sort((a, b) => {
+            const ma = parseHHmmToMinutes(a.inTime);
+            const mb = parseHHmmToMinutes(b.inTime);
+            return (ma ?? 9999) - (mb ?? 9999);
+          });
+          const first = sortedEntries[0];
+          const inList = sortedEntries.map((e) => e.inTime).filter(Boolean) as string[];
+          const outList = sortedEntries.map((e) => e.outTime).filter(Boolean) as string[];
+          inTimeStr = inList.length > 0 ? inList.join(', ') : '-';
+          outTimeStr = outList.length > 0 ? outList.join(', ') : '-';
+          const eqCorp = sortedEntries.find((e) => e.equipment)?.equipment?.corporateEquipment;
           eqCode = eqCorp?.standardEquipmentNumber || eqCorp?.vehicleNo || null;
 
-          // For multi-activity split rows (e.g. 6h Act A + 7h Act B = 13h):
-          // Activity hours should be summed, but shiftHours and overtimeHours are daily attributes
-          // and must NOT be multiplied/summed across splits, otherwise OT gets duplicated!
-          const sumActivityHours = dayEntries.reduce((s, e) => s + (Number(e.shiftHours ?? e.hours) || 0), 0);
-          const sumShiftHours = Number(first.shiftHours) > 0 ? Number(first.shiftHours) : sumActivityHours;
-          const sumOtHours = Math.max(...dayEntries.map((e) => Number(e.overtimeHours) || 0));
-
-          // Compute Days worked per logic document:
-          // External workers: 0 Days (subcontractor labor is billed by hours, not payroll days).
-          // Internal Saturday: Any attendance = 1.0 Day; Weekday > 6h = 1.0 Day; Weekday <= 6h = 0.5 Day; Sunday/Holiday = 0.0 Days
-          const isExternalWorker = Boolean(emp.businessPartnerId || emp.corporateEmployee?.corporateBusinessPartnerId);
+          // Aggregate all supervisor shifts for the employee on this day BEFORE applying payroll/OT rules
+          const isExternalWorker = Boolean(
+            emp.businessPartnerId ||
+            emp.corporateEmployee?.corporateBusinessPartnerId ||
+            isEmployeeExternal(emp)
+          );
           const dayRule = resolveDayTypeRule(dateStr, calendarMap, first?.effectiveDayType);
-          if (isExternalWorker) {
-            dayWorked = 0;
-          } else if (sumShiftHours <= 0 && sumOtHours === 0) {
-            dayWorked = 0;
-          } else if (dayRule.isAllOvertime) {
-            dayWorked = 0;
-          } else if (dayRule.isSaturday) {
-            dayWorked = 1.0;
-          } else if (sumShiftHours > 6.0) {
-            dayWorked = 1.0;
-          } else if (sumShiftHours > 0) {
-            dayWorked = 0.5;
-          }
+          const dayBreakdown = computeDayEntriesShiftAndBreakdown(sortedEntries, dayRule, isExternalWorker);
 
-          dayOt = Math.round(sumOtHours * 100) / 100;
-          const daySnapEntry = dayEntries.find(
+          dayWorked = dayBreakdown.daysWorked;
+          dayOt = Math.round(dayBreakdown.otHours * 100) / 100;
+          const daySnapEntry = sortedEntries.find(
             (e) => e.appliedDailyRate !== null && Number(e.appliedDailyRate) > 0
           );
           const dayDailyRate = daySnapEntry ? Number(daySnapEntry.appliedDailyRate) : dailyRateVal;
@@ -3651,11 +3748,15 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
       return pickRateFromPriceModel(priceModel, effectiveType, effectiveSkill) ?? 0;
     };
 
-    const computeEntryLaborCost = (
-      entry: {
+    const computeDayGroupLaborCosts = <
+      T extends {
+        employeeId: string;
         date: Date;
         inTime: string | null;
         outTime: string | null;
+        breakHours?: unknown;
+        isLunchDeducted?: boolean;
+        isDinnerDeducted?: boolean;
         hours: unknown;
         shiftHours: unknown;
         overtimeHours: unknown;
@@ -3667,39 +3768,81 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
           tradeGroup?: { employeeType?: any; skillLevel?: any } | null;
           corporateEmployee?: { tradeGroup?: { employeeType?: any; skillLevel?: any } | null } | null;
         };
-      },
+      }
+    >(
+      entriesList: T[],
       calMap: Map<string, DayTypeRuleInfo>
     ) => {
-      const dateKey = entry.date.toISOString().split('T')[0];
-      const dayRule = resolveDayTypeRule(dateKey, calMap, entry.effectiveDayType);
-      const empType = entry.employee.tradeGroup?.employeeType || entry.employee.corporateEmployee?.tradeGroup?.employeeType || 'INTERNAL';
-      const skillLevel = entry.employee.tradeGroup?.skillLevel || entry.employee.corporateEmployee?.tradeGroup?.skillLevel || 'SKILLED';
-      const { workHours, otHours } = computeAttendanceHoursAndOt(
-        entry.inTime,
-        entry.outTime,
-        Number(entry.hours || 0),
-        dayRule.standardCap,
-        dayRule.isAllOvertime,
-        entry.shiftHours !== null && entry.shiftHours !== undefined ? Number(entry.shiftHours) : null,
-        entry.overtimeHours !== null && entry.overtimeHours !== undefined ? Number(entry.overtimeHours) : null,
-        isExternalEmployeeType(empType)
-      );
-      const dailyRate = resolveEffectiveDailyRate(entry.appliedDailyRate, entry.employee);
-      const hourlyRate = dailyRate / 8;
-      const normalHours = dayRule.isAllOvertime ? 0 : Math.max(0, workHours - otHours);
-      const regularCost = normalHours * hourlyRate;
-      const otCost = otHours * hourlyRate * dayRule.rateMultiplier;
-      return {
-        dateKey,
-        empType: String(empType),
-        skillLevel: String(skillLevel),
-        workHours,
-        normalHours,
-        otHours,
-        regularCost,
-        otCost,
-        totalCost: regularCost + otCost,
-      };
+      const empDayGroups = new Map<string, T[]>();
+      for (const e of entriesList) {
+        const dKey = e.date.toISOString().split('T')[0];
+        const k = `${e.employeeId}___${dKey}`;
+        if (!empDayGroups.has(k)) empDayGroups.set(k, []);
+        empDayGroups.get(k)!.push(e);
+      }
+
+      const results: Array<{
+        entry: T;
+        dateKey: string;
+        empType: string;
+        skillLevel: string;
+        workHours: number;
+        normalHours: number;
+        otHours: number;
+        regularCost: number;
+        otCost: number;
+        totalCost: number;
+      }> = [];
+
+      for (const dayEntries of empDayGroups.values()) {
+        const first = dayEntries[0];
+        const dateKey = first.date.toISOString().split('T')[0];
+        const dayRule = resolveDayTypeRule(dateKey, calMap, first.effectiveDayType);
+        const empType =
+          first.employee.tradeGroup?.employeeType ||
+          first.employee.corporateEmployee?.tradeGroup?.employeeType ||
+          'INTERNAL';
+        const skillLevel =
+          first.employee.tradeGroup?.skillLevel ||
+          first.employee.corporateEmployee?.tradeGroup?.skillLevel ||
+          'SKILLED';
+        const isExt = isExternalEmployeeType(empType);
+
+        const dayBreakdown = computeDayEntriesShiftAndBreakdown(dayEntries, dayRule, isExt);
+        const dayWorkHours = dayBreakdown.totalWorkHours;
+        const dayOtHours = dayBreakdown.otHours;
+        const dayNormalHours = dayRule.isAllOvertime ? 0 : Math.max(0, round2(dayWorkHours - dayOtHours));
+
+        const totalPerEntry = dayBreakdown.perEntryWorkHours.reduce((s, h) => s + h, 0);
+
+        for (let idx = 0; idx < dayEntries.length; idx++) {
+          const entry = dayEntries[idx];
+          const entryWork = dayBreakdown.perEntryWorkHours[idx] || 0;
+          const ratio = totalPerEntry > 0 ? entryWork / totalPerEntry : 1 / dayEntries.length;
+
+          const entryNormal = dayNormalHours * ratio;
+          const entryOt = dayOtHours * ratio;
+          const dailyRate = resolveEffectiveDailyRate(entry.appliedDailyRate, entry.employee);
+          const hourlyRate = dailyRate / 8;
+          const regularCost = entryNormal * hourlyRate;
+          const otCost = entryOt * hourlyRate * dayRule.rateMultiplier;
+
+          results.push({
+            entry,
+            dateKey,
+            empType: String(empType),
+            skillLevel: String(skillLevel),
+            workHours: entryWork,
+            normalHours: entryNormal,
+            otHours: entryOt,
+            regularCost,
+            otCost,
+            totalCost: regularCost + otCost,
+          });
+        }
+      }
+
+      return results;
     };
 
     const computeEquipLogUtil = (log: any): number => {
@@ -3757,9 +3900,10 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
       return bpMap.get(partnerId)!;
     };
 
-    // 1. Process current period labor entries
-    for (const entry of timeEntries) {
-      const calc = computeEntryLaborCost(entry, currentCalendarMap);
+    // 1. Process current period labor entries aggregated by employee + day
+    const computedCurrentEntries = computeDayGroupLaborCosts(timeEntries, currentCalendarMap);
+    for (const calc of computedCurrentEntries) {
+      const entry = calc.entry;
       regularLaborCost += calc.regularCost;
       otLaborCost += calc.otCost;
       totalLaborHours += calc.workHours;
@@ -3903,10 +4047,10 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
       eqAgg.cost += cost;
     }
 
-    // 3. Previous period totals for trend comparison
+    // 3. Previous period totals for trend comparison (day-aggregated per employee)
     let prevLaborCost = 0;
-    for (const entry of prevTimeEntries) {
-      prevLaborCost += computeEntryLaborCost(entry, prevCalendarMap).totalCost;
+    for (const calc of computeDayGroupLaborCosts(prevTimeEntries, prevCalendarMap)) {
+      prevLaborCost += calc.totalCost;
     }
     let prevEquipmentCost = 0;
     for (const asgn of prevEquipAssignments) {

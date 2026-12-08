@@ -89,7 +89,7 @@ export function SiteOperatorPoolModal({
     return Array.from(trades).sort();
   }, [poolOperators]);
 
-  const isLockedByOther = (op: any) => Boolean(op.claimedSheetLocked && !op.claimedByMe);
+  const isLockedByOther = (_op: any) => false;
 
   const mostRecentGang = pastOperatorsGangs[0];
   const recentAvailableCount = useMemo(() => {
@@ -120,6 +120,10 @@ export function SiteOperatorPoolModal({
     claimedHours: op.claimedHours,
     claimedMachineCodes: op.claimedMachineCodes,
     claimedByMe: op.claimedByMe,
+    claimedShifts: op.claimedShifts || [],
+    otherShiftHours: Number(op.otherShiftHours ?? (!op.claimedByMe && op.claimedHours ? op.claimedHours : 0)),
+    otherShiftLunchDeducted: Boolean(op.otherShiftLunchDeducted),
+    otherShiftDinnerDeducted: Boolean(op.otherShiftDinnerDeducted),
   });
 
   const handleDirectAddPastGang = (pg: { date: string; dayName: string; operatorIds: string[]; operatorCount: number; operators: OperatorEntry[] }) => {
@@ -508,13 +512,12 @@ export function SiteOperatorPoolModal({
                         </p>
                       )}
 
-                      {/* Claimed / Shared Info */}
+                      {/* Booked Shift Context (Non-blocking: non-overlapping multi-supervisor shifts allowed) */}
                       {op.claimedBySupervisor && !op.claimedByMe && (
-                        <div className={`flex items-center gap-1 text-[10px] font-semibold pt-0.5 ${isLockedElsewhere ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                          <Lock size={10} className={isLockedElsewhere ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'} />
+                        <div className="flex items-center gap-1 text-[10px] font-semibold pt-0.5 text-amber-700 dark:text-amber-300">
+                          <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
                           <span>
-                            {isLockedElsewhere ? 'Locked (Submitted) by ' : 'Logged by '}
-                            Sup. {op.claimedBySupervisor} ({op.claimedInTime || '--:--'} - {op.claimedOutTime || '--:--'}{op.claimedMachineCodes && op.claimedMachineCodes.length > 0 ? ` on ${op.claimedMachineCodes.join(', ')}` : ''})
+                            Shift booked: Sup. {op.claimedBySupervisor} ({op.claimedInTime || '--:--'} - {op.claimedOutTime || '--:--'}{op.claimedMachineCodes && op.claimedMachineCodes.length > 0 ? ` on ${op.claimedMachineCodes.join(', ')}` : ''}){isLockedElsewhere ? ' · Submitted' : ''}
                           </span>
                         </div>
                       )}

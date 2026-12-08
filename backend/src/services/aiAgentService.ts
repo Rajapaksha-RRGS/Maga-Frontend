@@ -52,10 +52,51 @@ export interface AiDashboardReport {
   followUpPrompts: string[];
 }
 
+export interface AiDashboardProgressStep {
+  id: string;
+  label: string;
+  detail?: string;
+  status: 'active' | 'done' | 'error';
+}
+
 export interface AiDashboardResult {
   report: AiDashboardReport;
   toolsUsed: string[];
   model: string;
+  steps?: AiDashboardProgressStep[];
+}
+
+const TOOL_ACTION_LABELS: Record<string, string> = {
+  get_project_overview: 'Reading project overview',
+  query_employees: 'Fetching employee records',
+  query_equipment: 'Fetching equipment fleet',
+  query_time_entries_and_hours: 'Querying labor & OT hours',
+  query_daily_sheets_and_approvals: 'Checking daily sheets & approvals',
+  query_equipment_logs: 'Querying equipment daily logs',
+  query_activity_work_summary: 'Analyzing activity work summary',
+  query_business_partners_and_rates: 'Checking partners & rates',
+  query_transfers: 'Checking employee & equipment transfers',
+  query_calendar_days: 'Reading project calendar',
+  query_supervisor_activity_summary: 'Analyzing supervisor activities',
+  run_readonly_sql: 'Running read-only SQL analytics',
+};
+
+function formatToolDetail(args: Record<string, unknown>): string | undefined {
+  const parts: string[] = [];
+  if (typeof args.startDate === 'string' && typeof args.endDate === 'string') {
+    parts.push(`${args.startDate} to ${args.endDate}`);
+  } else if (typeof args.date === 'string') {
+    parts.push(args.date);
+  } else if (typeof args.month === 'string') {
+    parts.push(args.month);
+  }
+  if (typeof args.status === 'string' && args.status) {
+    parts.push(args.status);
+  }
+  if (typeof args.trade === 'string' && args.trade) {
+    parts.push(args.trade);
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -407,7 +448,8 @@ function normalizeDashboardReport(raw: unknown, fallbackPrompt: string): AiDashb
 
 export async function generateAiDashboardReport(
   prompt: string,
-  context: AiAgentContext
+  context: AiAgentContext,
+  onProgress?: (step: AiDashboardProgressStep) => void
 ): Promise<AiDashboardResult> {
   const { configured, model } = getGeminiConfigStatus();
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -421,6 +463,16 @@ export async function generateAiDashboardReport(
   const ai = new GoogleGenAI({ apiKey });
   const tools = getToolsForRole(context.role);
   const baseSystem = buildSystemInstruction(context);
+  const recordedSteps: AiDashboardProgressStep[] = [];
+  const emitStep = (step: AiDashboardProgressStep) => {
+    const idx = recordedSteps.findIndex((s) => s.id === step.id);
+    if (idx >= 0) {
+      recordedSteps[idx] = step;
+    } else {
+      recordedSteps.push(step);
+    }
+    onProgress?.(step);
+  };
 
   const gatheringInstruction = [
     baseSystem,
@@ -440,6 +492,13 @@ export async function generateAiDashboardReport(
 
   const toolsUsed = new Set<string>();
 
+  emitStep({
+    id: 'plan',
+    label: 'Planning database queries',
+    detail: context.projectName || (context.role === 'super_admin' ? 'All Projects' : undefined),
+    status: 'active',
+  });
+
   // Phase 1: Multi-turn database tool calling
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await ai.models.generateContent({
@@ -451,6 +510,15 @@ export async function generateAiDashboardReport(
         tools: [{ functionDeclarations: tools }],
       },
     });
+
+    if (round === 0) {
+      emitStep({
+        id: 'plan',
+        label: 'Planned database queries',
+        detail: context.projectName || (context.role === 'super_admin' ? 'All Projects' : undefined),
+        status: 'done',
+      });
+    }
 
     const functionCalls = response.functionCalls;
     const modelContent = response.candidates?.[0]?.content;
@@ -470,15 +538,19 @@ export async function generateAiDashboardReport(
     }
 
     const functionResponseParts: Part[] = await Promise.all(
-      functionCalls.map(async (fc) => {
+      functionCalls.map(async (fc, callIdx) => {
         const toolName = fc.name || 'unknown_tool';
+        const args = (fc.args as Record<string, unknown>) || {};
+        const stepId = `tool-${round}-${callIdx}-${toolName}`;
+        const label = TOOL_ACTION_LABELS[toolName] || `Querying ${toolName}`;
+        const detail = formatToolDetail(args);
+
         toolsUsed.add(toolName);
+        emitStep({ id: stepId, label, detail, status: 'active' });
+
         try {
-          const output = await executeAiTool(
-            toolName,
-            (fc.args as Record<string, unknown>) || {},
-            context
-          );
+          const output = await executeAiTool(toolName, args, context);
+          emitStep({ id: stepId, label, detail, status: 'done' });
           return {
             functionResponse: {
               id: fc.id,
@@ -488,6 +560,7 @@ export async function generateAiDashboardReport(
           };
         } catch (toolError) {
           const msg = toolError instanceof Error ? toolError.message : 'Tool execution failed';
+          emitStep({ id: stepId, label, detail: msg, status: 'error' });
           return {
             functionResponse: {
               id: fc.id,
@@ -506,6 +579,12 @@ export async function generateAiDashboardReport(
   }
 
   // Phase 2: Synthesize strict JSON dashboard specification from verified tool outputs
+  emitStep({
+    id: 'synthesize',
+    label: 'Analyzing results & building charts',
+    status: 'active',
+  });
+
   const synthesisInstruction = [
     baseSystem,
     '',
@@ -514,6 +593,7 @@ export async function generateAiDashboardReport(
     '- Use ONLY numbers and entities observed in the tool outputs. Never invent numbers.',
     '- Write title, executiveSummary, insights, and followUpPrompts in the same language as the user prompt (English, Sinhala, or Singlish).',
     '- Choose the best chart types (bar for comparisons, line/area for dates/trends, pie for share/distribution). Keep chart labels concise so they display cleanly.',
+    '- Keep all descriptive text minimal and concise: executiveSummary 1-2 short sentences, short 1-line insights, and omit or keep KPI/chart/table subtitles to a few words.',
     '- Ensure every point.values array has the exact same length as chart.series.',
     '- If no records match the prompt, return empty charts/tables and clearly explain why in executiveSummary.',
   ].join('\n');
@@ -555,9 +635,16 @@ export async function generateAiDashboardReport(
     };
   }
 
+  emitStep({
+    id: 'synthesize',
+    label: 'Generated KPIs, charts & tables',
+    status: 'done',
+  });
+
   return {
     report: normalizeDashboardReport(parsed, prompt.trim()),
     toolsUsed: Array.from(toolsUsed),
     model,
+    steps: recordedSteps,
   };
 }

@@ -1693,13 +1693,12 @@ async function main() {
           });
         }
 
-        // Step 3: Upsert into MF_OP_TimeEntry with unique composite key (projectId, employeeId, date)
+        // Step 3: Upsert into MF_OP_TimeEntry with unique composite key (dailySheetId, employeeId)
         const upsertedTe = await prisma.mF_OP_TimeEntry.upsert({
           where: {
-            projectId_employeeId_date: {
-              projectId: project.id,
+            dailySheetId_employeeId: {
+              dailySheetId: dailySheetId!,
               employeeId: localEmp.id,
-              date: targetUtcDate,
             },
           },
           update: {

@@ -31,7 +31,10 @@ import {
   type OperatorEntry,
   type SitePoolEquipmentItem,
 } from '../../supervisor/services/supervisorStorageService';
-import { handleGridCellVerticalKeyDown } from '../utils/shiftCalculator';
+import {
+  getGridRowClasses,
+  handleGridCellVerticalKeyDown,
+} from '../utils/shiftCalculator';
 
 interface AdminEquipmentGridProps {
   equipment: EquipmentLogEntry[];
@@ -426,10 +429,10 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   <th className="px-2 py-2.5 w-24 text-center">Fuel (L)</th>
                   <th className="px-3 py-2.5 min-w-[300px]">Activity Splits</th>
                   <th className="px-2.5 py-2.5 w-36">Remarks</th>
-                  <th className="px-2 py-2.5 w-14 text-right">Del</th>
+                  {!isDayLocked && <th className="px-2 py-2.5 w-14 text-right">Del</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700">
                 {filteredEquipment.map((eq, rowIdx) => {
                   const unit = normalizeRatingUnit(eq.primaryUnit || eq.activeUnit);
                   const qtyVal = getPrimaryValue(eq, unit);
@@ -459,22 +462,19 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   const isMileageInvalid =
                     (eq.endMileage ?? 0) > 0 && (eq.endMileage ?? 0) < (eq.startMileage ?? 0);
 
+                  const { rowClass, stickyCellClass } = getGridRowClasses(
+                    isDone ? 'done' : 'default',
+                    rowIdx
+                  );
+
                   return (
-                    <tr
-                      key={eq.id}
-                      className={[
-                        'hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top',
-                        isDone
-                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
-                          : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
-                      ].join(' ')}
-                    >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400">
+                    <tr key={eq.id} className={rowClass}>
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Equipment Identity */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
+                      <td className={stickyCellClass}>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-bold text-slate-900 dark:text-zinc-50">{eq.code}</span>
                           <span
@@ -793,8 +793,8 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                       </td>
 
                       {/* Remove */}
-                      <td className="px-2 py-2 text-right">
-                        {!isDayLocked && (
+                      {!isDayLocked && (
+                        <td className="px-2 py-2 text-right">
                           <button
                             type="button"
                             onClick={() => requestRemove(eq)}
@@ -803,8 +803,8 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                           >
                             <Trash2 size={13} />
                           </button>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

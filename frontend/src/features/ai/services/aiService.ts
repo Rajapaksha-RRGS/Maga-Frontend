@@ -1,4 +1,4 @@
-import api from '../../../config/api';
+import api, { API_URL, apiFetch } from '../../../config/api';
 
 export interface AiChatMessage {
   id: string;
@@ -66,10 +66,18 @@ export interface AiDashboardReport {
   followUpPrompts: string[];
 }
 
+export interface AiDashboardProgressStep {
+  id: string;
+  label: string;
+  detail?: string;
+  status: 'active' | 'done' | 'error';
+}
+
 export interface AiDashboardResponse {
   report: AiDashboardReport;
   toolsUsed: string[];
   model: string;
+  steps?: AiDashboardProgressStep[];
   scope: 'global' | 'project';
   projectName?: string;
   generatedAt: string;
@@ -97,5 +105,70 @@ export const aiService = {
       prompt,
     });
     return res.data;
+  },
+
+  async generateDashboardStream(
+    prompt: string,
+    onStep: (step: AiDashboardProgressStep) => void,
+    signal?: AbortSignal
+  ): Promise<AiDashboardResponse> {
+    const res = await apiFetch(`${API_URL}/ai/dashboard/stream`, {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
+      signal,
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(
+        errData?.message || errData?.error || `Request failed with status ${res.status}`
+      );
+    }
+
+    if (!res.body) {
+      return this.generateDashboard(prompt);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalResult: AiDashboardResponse | null = null;
+
+    const processLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const evt = JSON.parse(trimmed) as
+        | { type: 'step'; step: AiDashboardProgressStep }
+        | { type: 'result'; data: AiDashboardResponse }
+        | { type: 'error'; error: string };
+
+      if (evt.type === 'step') {
+        onStep(evt.step);
+      } else if (evt.type === 'result') {
+        finalResult = evt.data;
+      } else if (evt.type === 'error') {
+        throw new Error(evt.error || 'Failed to generate AI report.');
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        processLine(line);
+      }
+    }
+
+    if (buffer.trim()) {
+      processLine(buffer);
+    }
+
+    if (!finalResult) {
+      throw new Error('Report stream ended without a final result.');
+    }
+    return finalResult;
   },
 };

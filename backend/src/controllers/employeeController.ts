@@ -1095,7 +1095,10 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
     const supervisorId = req.query.supervisorId as string;
     const typeFilter = req.query.type as 'labor' | 'operator' | 'all';
     
-    let targetDate = new Date();
+    let targetDate = (() => {
+      const now = new Date();
+      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    })();
     if (dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
       targetDate = new Date(Date.UTC(y, m - 1, d));
@@ -1163,6 +1166,8 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       inTime?: string | null;
       outTime?: string | null;
       hours: number;
+      isLunchDeducted: boolean;
+      isDinnerDeducted: boolean;
       machineCode?: string;
     }>>();
 
@@ -1184,6 +1189,8 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         inTime: te.inTime,
         outTime: te.outTime,
         hours: Number(te.shiftHours || te.hours || 0),
+        isLunchDeducted: Boolean(te.isLunchDeducted),
+        isDinnerDeducted: Boolean(te.isDinnerDeducted),
         machineCode: mCode,
       });
       claimsMap.set(te.employeeId, list);
@@ -1230,6 +1237,8 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
           inTime: null,
           outTime: null,
           hours: 0,
+          isLunchDeducted: false,
+          isDinnerDeducted: false,
         });
         claimsMap.set(da.employeeId, list);
       }
@@ -1283,6 +1292,8 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
           inTime: null,
           outTime: null,
           hours: 0,
+          isLunchDeducted: false,
+          isDinnerDeducted: false,
           machineCode: mCode,
         });
         claimsMap.set(oa.operatorId, list);
@@ -1291,8 +1302,9 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
 
     const formatted = employees.map((emp) => {
       const claims = claimsMap.get(emp.id) || [];
-      const lockedOtherClaim = claims.find((c) => c.supervisorId !== supervisorId && c.isSheetLocked);
-      const otherClaim = lockedOtherClaim || claims.find((c) => c.supervisorId !== supervisorId);
+      const otherClaims = claims.filter((c) => c.supervisorId !== supervisorId);
+      const lockedOtherClaim = otherClaims.find((c) => c.isSheetLocked);
+      const otherClaim = lockedOtherClaim || otherClaims[0];
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
       const effectiveTg = emp.tradeGroup || emp.corporateEmployee.tradeGroup;
@@ -1321,6 +1333,9 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         claimedInTime: otherClaim?.inTime || undefined,
         claimedOutTime: otherClaim?.outTime || undefined,
         claimedHours: otherClaim?.hours,
+        claimedShifts: otherClaims,
+        otherShiftLunchDeducted: otherClaims.some((c) => c.isLunchDeducted),
+        otherShiftDinnerDeducted: otherClaims.some((c) => c.isDinnerDeducted),
         claimedMachineCodes: claims.map((c) => c.machineCode).filter(Boolean),
         claimedByMe: Boolean(myClaim),
       };

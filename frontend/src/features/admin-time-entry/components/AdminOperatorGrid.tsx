@@ -19,6 +19,7 @@ import {
   PauseCircle,
   HardHat,
   ArrowRightLeft,
+  AlertTriangle,
 } from 'lucide-react';
 import { TimeInput24 } from '../../../components/TimeInput24';
 import ConfirmDialog from '../../../components/ConfirmDialog';
@@ -34,10 +35,14 @@ import {
   hhmmToMinutes,
   minutesToHhmm,
   sumHhmm,
+  doShiftsOverlap,
+  type AlreadyDeductedMeals,
   type SiteMealPolicyConfig,
 } from '../../supervisor/utils/timeUtils';
 import {
   calculateLiveShift,
+  computeDailyLivePayroll,
+  getGridRowClasses,
   handleGridCellVerticalKeyDown,
   type ResolvedDayTypeRule,
 } from '../utils/shiftCalculator';
@@ -137,6 +142,25 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
       .map((o) => o.callingName || o.employeeNumber);
   };
 
+  const getOpOtherShifts = (o: OperatorEntry) => {
+    if (o.claimedShifts && o.claimedShifts.length > 0) return o.claimedShifts;
+    if (o.claimedBySupervisor && !o.claimedByMe) {
+      return [{
+        supervisorId: o.claimedSupervisorId || '',
+        supervisorName: o.claimedBySupervisor,
+        inTime: o.claimedInTime,
+        outTime: o.claimedOutTime,
+        hours: Number(o.claimedHours || 0),
+      }];
+    }
+    return [];
+  };
+
+  const getOpAlreadyDeducted = (o: OperatorEntry): AlreadyDeductedMeals => ({
+    lunch: Boolean(o.otherShiftLunchDeducted),
+    dinner: Boolean(o.otherShiftDinnerDeducted),
+  });
+
   const updateOperatorTime = (
     opId: string,
     inTime: string,
@@ -146,7 +170,15 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
     const updated = operators.map((o) => {
       if (o.id !== opId) return o;
       const addVal = additionalHours !== undefined ? Math.max(0, additionalHours) : o.additionalHours || 0;
-      const calc = calculateLiveShift(inTime, outTime, dayRule, mealPolicy, addVal, false);
+      const calc = calculateLiveShift(
+        inTime,
+        outTime,
+        dayRule,
+        mealPolicy,
+        addVal,
+        false,
+        getOpAlreadyDeducted(o)
+      );
       let splits = o.equipmentSplits || [];
       if (splits.length === 1 && calc.shiftHours > 0) {
         splits = [{ ...splits[0], hours: calc.shiftHours }];
@@ -332,10 +364,10 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                   <th className="px-3 py-2.5 min-w-[330px]">Machines Operated</th>
                   <th className="px-2.5 py-2.5 w-32 text-center">Op Idle</th>
                   <th className="px-2.5 py-2.5 w-36">Notes</th>
-                  <th className="px-2.5 py-2.5 w-20 text-right">Actions</th>
+                  {!isDayLocked && <th className="px-2.5 py-2.5 w-20 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
+              <tbody className="divide-y divide-slate-200 dark:divide-obsidian-700">
                 {filteredOperators.map((op, rowIdx) => {
                   const isDone = Boolean(op.inTime && op.outTime);
                   const liveShift =
@@ -346,7 +378,8 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                           dayRule,
                           mealPolicy,
                           op.additionalHours || 0,
-                          false
+                          false,
+                          getOpAlreadyDeducted(op)
                         )
                       : null;
                   const effectiveShift = liveShift ? liveShift.shiftHours : op.shiftHours || 0;
@@ -358,27 +391,36 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                     hhmmToMinutes(effectiveShift) - hhmmToMinutes(operatingHours)
                   );
                   const idleHours = minutesToHhmm(idleMins);
-                  const hasConflict = Boolean(op.claimedBySupervisor && !op.claimedByMe);
-                  const isRowLocked = isDayLocked || hasConflict;
+                  const otherShifts = getOpOtherShifts(op);
+                  const otherShiftHrs = Number(
+                    op.otherShiftHours ??
+                    otherShifts.reduce((s, c) => s + (Number(c.hours) || 0), 0)
+                  );
+                  const overlappingClaims =
+                    op.inTime && op.outTime
+                      ? otherShifts.filter((c) =>
+                          doShiftsOverlap(op.inTime, op.outTime, c.inTime, c.outTime)
+                        )
+                      : [];
+                  const hasConflict = overlappingClaims.length > 0;
+                  const isRowLocked = isDayLocked;
+                  const combinedShift = Math.round((effectiveShift + otherShiftHrs) * 100) / 100;
+                  const dayCombinedPayroll =
+                    otherShiftHrs > 0 && effectiveShift > 0
+                      ? computeDailyLivePayroll(combinedShift, dayRule, false)
+                      : null;
+
+                  const rowStatus = hasConflict ? 'conflict' : isDone ? 'done' : 'default';
+                  const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
 
                   return (
-                    <tr
-                      key={op.id}
-                      className={[
-                        'hover:bg-blue-50/25 dark:hover:bg-blue-500/15 transition-colors align-top',
-                        hasConflict
-                          ? 'border-l-4 border-l-red-500 bg-red-50/20 dark:bg-red-500/10'
-                          : isDone
-                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/10 dark:bg-emerald-500/10'
-                          : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
-                      ].join(' ')}
-                    >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-400 dark:text-zinc-400">
+                    <tr key={op.id} className={rowClass}>
+                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
 
                       {/* Sticky Operator Identity */}
-                      <td className="px-3 py-2 sticky left-0 z-10 bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-xs border-r border-slate-100 dark:border-obsidian-700">
+                      <td className={stickyCellClass}>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-slate-900 dark:text-zinc-50">{op.callingName}</span>
                           {isDone && <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
@@ -390,11 +432,14 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                           <span>·</span>
                           <span className="truncate">{op.designation}</span>
                         </div>
-                        {hasConflict && (
+                        {hasConflict ? (
                           <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 text-[10px] font-semibold text-red-800 dark:text-red-300 flex-wrap">
-                            <Lock size={10} className="text-red-600 dark:text-red-400 shrink-0" />
+                            <AlertTriangle size={10} className="text-red-600 dark:text-red-400 shrink-0" />
                             <span>
-                              Claimed by {op.claimedBySupervisor} ({op.claimedInTime || '--'}–{op.claimedOutTime || '--'})
+                              Time overlaps{' '}
+                              {overlappingClaims
+                                .map((c) => `${c.supervisorName} (${c.inTime || '--'}–${c.outTime || '--'})`)
+                                .join(', ')}
                             </span>
                             {!isDayLocked && (
                               <button
@@ -407,7 +452,17 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               </button>
                             )}
                           </div>
-                        )}
+                        ) : otherShifts.length > 0 ? (
+                          <div className="mt-1 inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300 flex-wrap">
+                            <HardHat size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span>
+                              Other shift:{' '}
+                              {otherShifts
+                                .map((c) => `${c.supervisorName} (${c.inTime || '--'}–${c.outTime || '--'})`)
+                                .join(', ')}
+                            </span>
+                          </div>
+                        ) : null}
                       </td>
 
                       {/* In Time */}
@@ -518,6 +573,14 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                 }`}
                               >
                                 {effectiveOt > 0 ? `+${effectiveOt}h OT` : `${effectiveOt}h OT`}
+                              </span>
+                            )}
+                            {dayCombinedPayroll && (
+                              <span
+                                className="text-[9px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-500/30 whitespace-nowrap"
+                                title={`Combined day shift across supervisors: ${combinedShift}h -> ${dayCombinedPayroll.regularHours}h Normal, ${dayCombinedPayroll.otHours}h OT`}
+                              >
+                                Day: {combinedShift}h ({dayCombinedPayroll.otHours > 0 ? `+${dayCombinedPayroll.otHours}` : dayCombinedPayroll.otHours}h OT)
                               </span>
                             )}
                           </div>
@@ -643,8 +706,8 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       </td>
 
                       {/* Actions */}
-                      <td className="px-2 py-2 text-right">
-                        {!isDayLocked && (
+                      {!isDayLocked && (
+                        <td className="px-2 py-2 text-right">
                           <div className="inline-flex items-center gap-1">
                             {rowIdx > 0 && !isRowLocked && (
                               <button
@@ -665,8 +728,8 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                               <Trash2 size={13} />
                             </button>
                           </div>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

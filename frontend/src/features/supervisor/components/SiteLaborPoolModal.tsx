@@ -144,7 +144,7 @@ export function SiteLaborPoolModal({
     });
   };
 
-  const isLockedByOther = (w: any) => Boolean(w.claimedSheetLocked && !w.claimedByMe);
+  const isLockedByOther = (_w: any) => false;
 
   const mostRecentGang = pastGangs[0];
   const recentAvailableCount = useMemo(() => {
@@ -207,6 +207,10 @@ export function SiteLaborPoolModal({
       claimedOutTime: w.claimedOutTime,
       claimedHours: w.claimedHours,
       claimedByMe: w.claimedByMe,
+      claimedShifts: w.claimedShifts || [],
+      otherShiftHours: Number(w.otherShiftHours ?? (!w.claimedByMe && w.claimedHours ? w.claimedHours : 0)),
+      otherShiftLunchDeducted: Boolean(w.otherShiftLunchDeducted),
+      otherShiftDinnerDeducted: Boolean(w.otherShiftDinnerDeducted),
     }));
 
     onAddLaborers(newEntries);
@@ -234,6 +238,10 @@ export function SiteLaborPoolModal({
       claimedOutTime: worker.claimedOutTime,
       claimedHours: worker.claimedHours,
       claimedByMe: worker.claimedByMe,
+      claimedShifts: worker.claimedShifts || [],
+      otherShiftHours: Number(worker.otherShiftHours ?? (!worker.claimedByMe && worker.claimedHours ? worker.claimedHours : 0)),
+      otherShiftLunchDeducted: Boolean(worker.otherShiftLunchDeducted),
+      otherShiftDinnerDeducted: Boolean(worker.otherShiftDinnerDeducted),
     };
     onAddLaborers([newEntry]);
   };
@@ -569,13 +577,12 @@ export function SiteLaborPoolModal({
                         )}
                       </div>
 
-                      {/* Claimed Context Badge */}
+                      {/* Booked Shift Context Badge (Non-blocking: multiple supervisors can add non-overlapping shifts) */}
                       {worker.claimedBySupervisor && !worker.claimedByMe && (
-                        <div className={`mt-1 flex items-center gap-1 text-[10px] font-semibold ${isLockedElsewhere ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                          <Lock size={10} className={isLockedElsewhere ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'} />
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                          <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
                           <span>
-                            {isLockedElsewhere ? 'Locked (Submitted) by ' : 'Logged by '}
-                            Sup. {worker.claimedBySupervisor} ({worker.claimedInTime || '--:--'} - {worker.claimedOutTime || '--:--'})
+                            Shift booked: Sup. {worker.claimedBySupervisor} ({worker.claimedInTime || '--:--'} - {worker.claimedOutTime || '--:--'}){isLockedElsewhere ? ' · Submitted' : ''}
                           </span>
                         </div>
                       )}

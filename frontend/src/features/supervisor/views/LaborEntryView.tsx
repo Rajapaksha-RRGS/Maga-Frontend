@@ -37,13 +37,15 @@ import {
 } from '../services/supervisorStorageService';
 import {
   computeHours,
+  doShiftsOverlap,
   formatHhmm,
   formatHourWithClockText,
   formatClockMinutes,
   getTimeInputHint,
   sumHhmm,
   hhmmToMinutes,
-  minutesToHhmm
+  minutesToHhmm,
+  type SiteMealPolicyConfig
 } from '../utils/timeUtils';
 
 interface LaborEntryViewProps {
@@ -66,15 +68,21 @@ interface BatchActivityItem {
 }
 
 // Helper to get effective shift hours for a worker in current context
-function getWorkerEffectiveShift(worker: LaborerEntry, referenceOutTime: string, selectedDate?: string): { shift: number; ot: number; hasIn: boolean; breakHours?: number; isLunchDeducted?: boolean; isDinnerDeducted?: boolean; additionalHours?: number } {
+function getWorkerEffectiveShift(
+  worker: LaborerEntry,
+  referenceOutTime: string,
+  selectedDate?: string,
+  mealPolicy?: SiteMealPolicyConfig
+): { shift: number; ot: number; hasIn: boolean; breakHours?: number; isLunchDeducted?: boolean; isDinnerDeducted?: boolean; additionalHours?: number } {
   if (!worker.inTime) return { shift: 0, ot: 0, hasIn: false };
   const outTime = worker.outTime || referenceOutTime;
   const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted, additionalHours } = computeHours(
     worker.inTime,
     outTime,
     selectedDate,
-    undefined,
-    worker.additionalHours || 0
+    mealPolicy,
+    worker.additionalHours || 0,
+    { lunch: worker.otherShiftLunchDeducted, dinner: worker.otherShiftDinnerDeducted }
   );
   return { shift, ot, hasIn: true, breakHours, isLunchDeducted, isDinnerDeducted, additionalHours };
 }
@@ -93,12 +101,17 @@ export function LaborEntryView({
   const effectiveSupervisorId = propSupervisorId || user?.id || '';
   const [isLaborPoolModalOpen, setIsLaborPoolModalOpen] = useState(false);
   const [isPoolMode, setIsPoolMode] = useState(false);
+  const [mealPolicy, setMealPolicy] = useState<SiteMealPolicyConfig | undefined>(undefined);
   const [subcontractors, setSubcontractors] = useState<Array<{ id: string; code: string; name: string; type?: string | null }>>([]);
 
   useEffect(() => {
     supervisorStorage.isLaborPoolModeEnabled(projectId)
       .then(setIsPoolMode)
       .catch(() => setIsPoolMode(false));
+
+    supervisorStorage.fetchSiteMealPolicy(projectId)
+      .then(setMealPolicy)
+      .catch(() => {});
 
     apiFetch(`${API_URL}/business-partners?status=active&type=subcontractor`)
       .then((res) => (res.ok ? res.json() : []))
@@ -160,8 +173,8 @@ export function LaborEntryView({
 
   // Initial computed shift for default 07:00 - 17:00
   const defaultBatchShift = useMemo(() => {
-    return computeHours('07:00', '17:00', selectedDate).shift || 9.0;
-  }, [selectedDate]);
+    return computeHours('07:00', '17:00', selectedDate, mealPolicy).shift || 9.0;
+  }, [selectedDate, mealPolicy]);
 
   const [targetShiftHours, setTargetShiftHours] = useState<number>(defaultBatchShift);
   const [showShiftMismatchModal, setShowShiftMismatchModal] = useState<boolean>(false);
@@ -316,8 +329,9 @@ export function LaborEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        l.additionalHours || 0
+        mealPolicy,
+        l.additionalHours || 0,
+        { lunch: l.otherShiftLunchDeducted, dinner: l.otherShiftDinnerDeducted }
       );
 
       const isComplete = inTime && outTime && l.activities.length > 0;
@@ -346,16 +360,17 @@ export function LaborEntryView({
     if (targetIds.length === 0) return;
 
     const addVal = parseFloat(batchAdditionalHours) || 0;
-    const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
-      batchInTime,
-      batchOutTime,
-      selectedDate,
-      undefined,
-      addVal
-    );
-
     const updated = laborers.map((l) => {
       if (!targetIds.includes(l.id)) return l;
+
+      const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
+        batchInTime,
+        batchOutTime,
+        selectedDate,
+        mealPolicy,
+        addVal,
+        { lunch: l.otherShiftLunchDeducted, dinner: l.otherShiftDinnerDeducted }
+      );
 
       const newSplits: ActivitySplit[] = batchActivities
         .filter((ba) => ba.activityCode && ba.activityCode.trim() !== '')
@@ -394,7 +409,7 @@ export function LaborEntryView({
     if (newAddStr !== undefined) setBatchAdditionalHours(newAddStr);
 
     const addVal = parseFloat(addStr) || 0;
-    const { shift } = computeHours(newInTime, newOutTime, selectedDate, undefined, addVal);
+    const { shift } = computeHours(newInTime, newOutTime, selectedDate, mealPolicy, addVal);
     if (shift > 0) {
       setTargetShiftHours(shift);
       setBatchActivities((prev) => {
@@ -532,7 +547,7 @@ export function LaborEntryView({
     // Group selected workers by effective shift hours
     const selectedShiftGroups: Record<string, LaborerEntry[]> = {};
     selectedWorkers.forEach((w) => {
-      const info = getWorkerEffectiveShift(w, batchOutTime, selectedDate);
+      const info = getWorkerEffectiveShift(w, batchOutTime, selectedDate, mealPolicy);
       const key = !info.hasIn ? 'pending_in' : `${formatHhmm(info.shift)}h`;
       if (!selectedShiftGroups[key]) selectedShiftGroups[key] = [];
       selectedShiftGroups[key].push(w);
@@ -561,8 +576,9 @@ export function LaborEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        workerAddVal
+        mealPolicy,
+        workerAddVal,
+        { lunch: l.otherShiftLunchDeducted, dinner: l.otherShiftDinnerDeducted }
       );
 
       // Map batch activities to laborer splits (only valid activity codes)
@@ -608,8 +624,9 @@ export function LaborEntryView({
         inTime,
         outTime,
         selectedDate,
-        undefined,
-        addVal
+        mealPolicy,
+        addVal,
+        { lunch: l.otherShiftLunchDeducted, dinner: l.otherShiftDinnerDeducted }
       );
 
       // Preserve supervisor's entered activities; only trim if activities exceed shift
@@ -655,8 +672,9 @@ export function LaborEntryView({
       inTime,
       outTime,
       selectedDate,
-      undefined,
-      addVal
+      mealPolicy,
+      addVal,
+      { lunch: laborer?.otherShiftLunchDeducted, dinner: laborer?.otherShiftDinnerDeducted }
     );
     const updated = laborers.map((l) => {
       if (l.id !== id) return l;
@@ -1501,12 +1519,35 @@ export function LaborEntryView({
                       </span>
                     </div>
 
-                    {worker.claimedBySupervisor && !worker.claimedByMe && (
-                      <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
-                        <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>Logged by Sup. {worker.claimedBySupervisor} ({worker.claimedInTime || '--:--'} - {worker.claimedOutTime || '--:--'})</span>
-                      </div>
-                    )}
+                    {(() => {
+                      const otherShifts = (worker.claimedShifts && worker.claimedShifts.length > 0)
+                        ? worker.claimedShifts
+                        : (worker.claimedBySupervisor && !worker.claimedByMe
+                            ? [{ supervisorId: worker.claimedSupervisorId || '', supervisorName: worker.claimedBySupervisor, inTime: worker.claimedInTime, outTime: worker.claimedOutTime, hours: Number(worker.claimedHours || 0) }]
+                            : []);
+                      if (otherShifts.length === 0) return null;
+                      const overlaps = worker.inTime && worker.outTime
+                        ? otherShifts.filter((c) => doShiftsOverlap(worker.inTime, worker.outTime, c.inTime, c.outTime))
+                        : [];
+                      if (overlaps.length > 0) {
+                        return (
+                          <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-[10px] text-rose-900 dark:text-rose-200 font-semibold">
+                            <AlertTriangle size={10} className="text-rose-600 dark:text-rose-400 shrink-0" />
+                            <span>
+                              Time overlaps {overlaps.map((c) => `Sup. ${c.supervisorName} (${c.inTime || '--:--'} - ${c.outTime || '--:--'})`).join(', ')}
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="mt-1 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 font-semibold">
+                          <Lock size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>
+                            Other shift: {otherShifts.map((c) => `Sup. ${c.supervisorName} (${c.inTime || '--:--'} - ${c.outTime || '--:--'})`).join(', ')}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Top-Right Controls: Absent Badge & Expand Chevron */}

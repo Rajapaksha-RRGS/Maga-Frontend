@@ -21,6 +21,7 @@ import {
   supervisorStorage,
   DayLockedError,
   TimeConflictError,
+  SheetValidationError,
   normalizeRatingUnit,
   type ActivityCodeItem,
   type LaborerEntry,
@@ -558,6 +559,8 @@ export function useAdminTimeEntryWorkspace() {
               void loadSupervisorData(supId, dateSnap, false);
             } else if (err instanceof TimeConflictError) {
               toast.error(err.message, { title: 'Time Conflict' });
+            } else if (err instanceof SheetValidationError) {
+              toast.error(err.message, { title: 'Validation Error' });
             }
             setSaveState('error');
           }
@@ -606,6 +609,8 @@ export function useAdminTimeEntryWorkspace() {
               void loadSupervisorData(supId, dateSnap, false);
             } else if (err instanceof TimeConflictError) {
               toast.error(err.message, { title: 'Time Conflict' });
+            } else if (err instanceof SheetValidationError) {
+              toast.error(err.message, { title: 'Validation Error' });
             }
             setSaveState('error');
           }
@@ -654,6 +659,8 @@ export function useAdminTimeEntryWorkspace() {
               void loadSupervisorData(supId, dateSnap, false);
             } else if (err instanceof TimeConflictError) {
               toast.error(err.message, { title: 'Time Conflict' });
+            } else if (err instanceof SheetValidationError) {
+              toast.error(err.message, { title: 'Validation Error' });
             }
             setSaveState('error');
           }

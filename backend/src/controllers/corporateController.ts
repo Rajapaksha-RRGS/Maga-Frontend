@@ -630,26 +630,23 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
 // ── 3C. GET /api/corporate/transfers/pending (Pending requests for project) ───
 export const getPendingCorporateTransfers = async (req: Request, res: Response): Promise<void> => {
   try {
-    const rawProjectId =
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.headers['x-tenant-id'] as string) ||
-      (req.headers['x-project-id'] as string);
+    const isSuperAdmin = req.user?.role === 'super_admin';
 
-    const isSuperAdmin =
-      req.user?.role === 'super_admin' ||
-      rawProjectId === 'GLOBAL' ||
-      rawProjectId === 'superadmin' ||
-      (req.headers['x-tenant-id'] === 'superadmin');
+    const rawProjectId = isSuperAdmin
+      ? ((req.query.projectId as string) ||
+          (req.query.tenantId as string) ||
+          req.resolvedProjectId ||
+          req.resolvedTenantId ||
+          (req.headers['x-tenant-id'] as string) ||
+          (req.headers['x-project-id'] as string))
+      : (req.resolvedProjectId || req.resolvedTenantId || req.user?.tenantId);
 
     const allProjects = await prisma.mF_P_Project.findMany({
       select: { id: true, projectCode: true, projectName: true, subdomain: true },
     });
 
     let targetProjectId: string | undefined = undefined;
-    if (rawProjectId && !isSuperAdmin) {
+    if (rawProjectId && rawProjectId !== 'GLOBAL' && rawProjectId !== 'superadmin') {
       const resolved = resolveProjectByCode(rawProjectId, allProjects);
       targetProjectId = resolved?.id || rawProjectId;
     }
@@ -774,28 +771,20 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
     }
 
     // Security Check: Only the source project (fromProject) or SuperAdmin can approve/release
-    const rawRequesterProject =
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.headers['x-tenant-id'] as string) ||
-      (req.headers['x-project-id'] as string);
-
-    const isSuperAdmin =
-      req.user?.role === 'super_admin' ||
-      rawRequesterProject === 'GLOBAL' ||
-      rawRequesterProject === 'superadmin' ||
-      (req.headers['x-tenant-id'] === 'superadmin');
+    const isSuperAdmin = req.user?.role === 'super_admin';
 
     if (!isSuperAdmin) {
+      const rawRequesterProject =
+        req.resolvedProjectId ||
+        req.resolvedTenantId ||
+        req.user?.tenantId;
       const allProjects = await prisma.mF_P_Project.findMany({
         select: { id: true, projectCode: true, projectName: true, subdomain: true },
       });
       const resolved = resolveProjectByCode(rawRequesterProject || '', allProjects);
       const requesterId = resolved?.id || rawRequesterProject;
 
-      if (transfer.fromProjectId && transfer.fromProjectId !== requesterId) {
+      if (!requesterId || (transfer.fromProjectId && transfer.fromProjectId !== requesterId)) {
         res.status(403).json({
           error: `Unauthorized: Only project ${transfer.fromProject?.projectCode || 'the releasing site'} or Super Admin can release this employee.`,
         });
@@ -950,29 +939,21 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
     }
 
     // Security Check: Only the involved project sites or Super Admin can reject or cancel
-    const rawRequesterProject =
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.headers['x-tenant-id'] as string) ||
-      (req.headers['x-project-id'] as string);
-
-    const isSuperAdmin =
-      req.user?.role === 'super_admin' ||
-      rawRequesterProject === 'GLOBAL' ||
-      rawRequesterProject === 'superadmin' ||
-      (req.headers['x-tenant-id'] === 'superadmin');
+    const isSuperAdmin = req.user?.role === 'super_admin';
 
     if (!isSuperAdmin) {
+      const rawRequesterProject =
+        req.resolvedProjectId ||
+        req.resolvedTenantId ||
+        req.user?.tenantId;
       const allProjects = await prisma.mF_P_Project.findMany({
         select: { id: true, projectCode: true, projectName: true, subdomain: true },
       });
       const resolved = resolveProjectByCode(rawRequesterProject || '', allProjects);
       const requesterId = resolved?.id || rawRequesterProject;
 
-      const isReleasingSite = transfer.fromProjectId && transfer.fromProjectId === requesterId;
-      const isRequestingSite = transfer.toProjectId === requesterId;
+      const isReleasingSite = Boolean(requesterId && transfer.fromProjectId && transfer.fromProjectId === requesterId);
+      const isRequestingSite = Boolean(requesterId && transfer.toProjectId === requesterId);
 
       if (!isReleasingSite && !isRequestingSite) {
         res.status(403).json({

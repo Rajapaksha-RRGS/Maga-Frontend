@@ -11,6 +11,7 @@
 
 import { apiFetch, API_URL, getCurrentTenantId } from "../../../config/api";
 import { DEFAULT_MASTER_ACTIVITY_CODES } from "../data/defaultActivityCodes";
+import type { SiteMealPolicyConfig } from "../utils/timeUtils";
 
 export interface ActivityCodeItem {
   id?: string;
@@ -33,6 +34,25 @@ export class TimeConflictError extends Error {
     super(message);
     this.name = 'TimeConflictError';
   }
+}
+
+export class SheetValidationError extends Error {
+  constructor(message: string = 'Validation error while saving daily entries.') {
+    super(message);
+    this.name = 'SheetValidationError';
+  }
+}
+
+export interface ClaimedShiftInfo {
+  supervisorId: string;
+  supervisorName: string;
+  inTime?: string | null;
+  outTime?: string | null;
+  hours: number;
+  isLunchDeducted?: boolean;
+  isDinnerDeducted?: boolean;
+  isSheetLocked?: boolean;
+  machineCode?: string;
 }
 
 export type TimeSheetScope = 'labor' | 'operators' | 'equipment' | 'all';
@@ -86,6 +106,10 @@ export interface LaborerEntry {
   claimedOutTime?: string;
   claimedHours?: number;
   claimedByMe?: boolean;
+  claimedShifts?: ClaimedShiftInfo[];
+  otherShiftHours?: number;
+  otherShiftLunchDeducted?: boolean;
+  otherShiftDinnerDeducted?: boolean;
 }
 
 export interface OperatorEquipmentSplit {
@@ -121,6 +145,10 @@ export interface OperatorEntry {
   claimedHours?: number;
   claimedMachineCodes?: string[];
   claimedByMe?: boolean;
+  claimedShifts?: ClaimedShiftInfo[];
+  otherShiftHours?: number;
+  otherShiftLunchDeducted?: boolean;
+  otherShiftDinnerDeducted?: boolean;
 }
 
 export type EquipmentRatingUnit = 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km';
@@ -751,6 +779,10 @@ export const supervisorStorage = {
             claimedOutTime: emp.claimedOutTime,
             claimedHours: emp.claimedHours,
             claimedByMe: emp.claimedByMe,
+            claimedShifts: emp.claimedShifts || [],
+            otherShiftHours: Number(emp.otherShiftHours || 0),
+            otherShiftLunchDeducted: Boolean(emp.otherShiftLunchDeducted),
+            otherShiftDinnerDeducted: Boolean(emp.otherShiftDinnerDeducted),
           };
         });
 
@@ -817,6 +849,10 @@ export const supervisorStorage = {
             claimedHours: asgn.claimedHours,
             claimedMachineCodes: asgn.claimedMachineCodes,
             claimedByMe: asgn.claimedByMe,
+            claimedShifts: asgn.claimedShifts || [],
+            otherShiftHours: Number(asgn.otherShiftHours || 0),
+            otherShiftLunchDeducted: Boolean(asgn.otherShiftLunchDeducted),
+            otherShiftDinnerDeducted: Boolean(asgn.otherShiftDinnerDeducted),
           };
         });
         return mapped;
@@ -895,13 +931,12 @@ export const supervisorStorage = {
             const rawHours = Number(act.hours) || 0;
             if (rawHours <= 0) continue;
 
-            let actHours = rawHours;
-            if (totalShift > 0 && sumAssigned + actHours > totalShift) {
-              actHours = Math.max(0, totalShift - sumAssigned);
-            }
-
             if (!act.activityCode || !act.activityCode.trim()) continue;
-            const resolvedActId = codeToIdMap.get(act.activityCode.trim().toUpperCase());
+            const upperCode = act.activityCode.trim().toUpperCase();
+            if (upperCode === 'ZIDLE') continue;
+
+            const actHours = Math.round(rawHours * 100) / 100;
+            const resolvedActId = codeToIdMap.get(upperCode);
             if (resolvedActId && actHours > 0) {
               entries.push({
                 employeeId: lab.id,
@@ -914,7 +949,7 @@ export const supervisorStorage = {
                 additionalHours: lab.additionalHours || 0,
                 status: lab.status || 'draft',
               });
-              sumAssigned += actHours;
+              sumAssigned = Math.round((sumAssigned + actHours) * 100) / 100;
             }
           }
         }
@@ -955,6 +990,10 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
       });
 
+      if (res.status === 400) {
+        const errData = await res.json().catch(() => null);
+        throw new SheetValidationError(errData?.error || 'Invalid labor time entry data.');
+      }
       if (res.status === 403) {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
@@ -966,7 +1005,9 @@ export const supervisorStorage = {
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) {
+        throw err;
+      }
       console.warn('Backend sync failed for laborers:', err);
       return false;
     }
@@ -1019,6 +1060,10 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
       });
 
+      if (res.status === 400) {
+        const errData = await res.json().catch(() => null);
+        throw new SheetValidationError(errData?.error || 'Invalid operator time entry data.');
+      }
       if (res.status === 403) {
         const errData = await res.json().catch(() => null);
         throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
@@ -1030,7 +1075,9 @@ export const supervisorStorage = {
 
       return res.ok;
     } catch (err) {
-      if (err instanceof DayLockedError || err instanceof TimeConflictError) throw err;
+      if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) {
+        throw err;
+      }
       console.warn('Backend sync failed for operators:', err);
       return false;
     }
@@ -1305,5 +1352,40 @@ export const supervisorStorage = {
     }
 
     return [];
+  },
+
+  async fetchSiteMealPolicy(projectId?: string): Promise<SiteMealPolicyConfig> {
+    const fallback: SiteMealPolicyConfig = {
+      lunchBreakEnabled: true,
+      lunchStartTime: '12:00',
+      lunchEndTime: '13:00',
+      lunchDuration: 1.0,
+      dinnerBreakEnabled: true,
+      dinnerStartTime: '22:00',
+      dinnerEndTime: '23:00',
+      dinnerDuration: 1.0,
+    };
+    const resolvedId =
+      projectId && projectId !== 'site-default'
+        ? projectId
+        : this.getActiveSite().id || getCurrentTenantId();
+    if (!resolvedId || resolvedId === 'site-default') return fallback;
+    try {
+      const res = await apiFetch(`${API_URL}/tenants/${encodeURIComponent(resolvedId)}`);
+      if (!res.ok) return fallback;
+      const tenant = await res.json();
+      return {
+        lunchBreakEnabled: tenant?.lunchBreakEnabled ?? true,
+        lunchStartTime: tenant?.lunchStartTime || '12:00',
+        lunchEndTime: tenant?.lunchEndTime || '13:00',
+        lunchDuration: tenant?.lunchDurationHours ?? 1.0,
+        dinnerBreakEnabled: tenant?.dinnerBreakEnabled ?? true,
+        dinnerStartTime: tenant?.dinnerStartTime || '22:00',
+        dinnerEndTime: tenant?.dinnerEndTime || '23:00',
+        dinnerDuration: tenant?.dinnerDurationHours ?? 1.0,
+      };
+    } catch {
+      return fallback;
+    }
   },
 };
