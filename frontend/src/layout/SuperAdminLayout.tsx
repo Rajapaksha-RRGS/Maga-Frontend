@@ -20,6 +20,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import magaLogo from '../assets/maga-logo-47321F1221-seeklogo.com.png';
 import SuperAdminHeader from './SuperAdminHeader';
+import FloatingAiAssistant from '../features/ai/components/FloatingAiAssistant';
 import {
   LayoutDashboard,
   Users,
@@ -35,7 +36,6 @@ import {
   HardHat,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   LineChart,
 } from 'lucide-react';
 
@@ -74,7 +74,6 @@ const NAV_SECTIONS: NavSection[] = [
     sectionLabel: 'OPERATIONS',
     items: [
       { label: 'Transfers', to: '/super-admin/transfers', icon: <GitMerge size={17} /> },
-      { label: 'AI Assistant', to: '/super-admin/ai-assistant', icon: <Sparkles size={17} /> },
       { label: 'AI Reports', to: '/super-admin/ai-reports', icon: <LineChart size={17} /> },
     ],
   },
@@ -316,6 +315,9 @@ export default function SuperAdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* ── Draggable Floating AI Assistant Orb ─────────────────────────── */}
+      <FloatingAiAssistant theme="super_admin" />
     </div>
   );
 }

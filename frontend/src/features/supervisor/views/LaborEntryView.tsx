@@ -690,9 +690,11 @@ export function LaborEntryView({
     const updated = laborers.map((l) => {
       if (l.id !== id) return l;
 
-      // Preserve supervisor's entered activities; only trim if activities exceed shift
+      // Preserve supervisor's entered activities; zero hours if shift completely cleared, or trim if exceeding shift
       let activities = [...l.activities];
-      if (shift > 0) {
+      if (!inTime && !outTime && addVal === 0) {
+        activities = activities.map((a) => ({ ...a, hours: 0 }));
+      } else if (shift > 0) {
         let runningMins = 0;
         const maxMins = hhmmToMinutes(shift);
         activities = activities.map((a) => {

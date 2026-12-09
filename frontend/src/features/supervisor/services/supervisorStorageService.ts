@@ -908,16 +908,8 @@ export const supervisorStorage = {
   async syncLaborersToBackend(supervisorId: string, date: string, laborers: LaborerEntry[]): Promise<boolean> {
     try {
       const validLaborers = laborers.filter((l) => !l.isAbsent);
-      const masterActivities = await this.getActivityCodes();
-      const codeToIdMap = new Map<string, string>();
-      masterActivities.forEach((a) => {
-        if (a.code) codeToIdMap.set(a.code.trim().toUpperCase(), a.id || '');
-      });
-
-      const zidleId =
-        codeToIdMap.get('ZIDLE') ||
-        masterActivities.find((a) => a.code.toUpperCase() === 'ZIDLE')?.id ||
-        'ZIDLE';
+      
+      const zidleId ="ZIDLE";
 
       const entries = [];
       for (const lab of validLaborers) {
@@ -934,11 +926,11 @@ export const supervisorStorage = {
             if (upperCode === 'ZIDLE') continue;
 
             const actHours = Math.round(rawHours * 100) / 100;
-            const resolvedActId = codeToIdMap.get(upperCode) || upperCode;
-            if (resolvedActId && actHours > 0) {
+            
+            if ( actHours > 0) {
               entries.push({
                 employeeId: lab.id,
-                activityId: resolvedActId,
+                activityId: upperCode,
                 hours: actHours,
                 chargedBusinessPartnerId: act.chargedBusinessPartnerId || null,
                 inTime: lab.inTime || undefined,
@@ -1111,12 +1103,8 @@ export const supervisorStorage = {
             }
           }
         }
-        const normalizedSplits = consolidatedSplitsMap.size > 0
-          ? Array.from(consolidatedSplitsMap.values())
-          : undefined;
-        const splitsSum = normalizedSplits
-          ? round5(normalizedSplits.reduce((acc, s) => acc + s.utilization, 0))
-          : 0;
+        const normalizedSplits = Array.from(consolidatedSplitsMap.values());
+        const splitsSum = round5(normalizedSplits.reduce((acc, s) => acc + s.utilization, 0));
 
         let directTotal = 0;
         if (pUnit === 'km') directTotal = round5(eq.totalMileage || 0);
@@ -1130,7 +1118,7 @@ export const supervisorStorage = {
         return {
           id: eq.id,
           equipmentId: eq.id,
-          operatorId: eq.operatorId || undefined,
+          ...(eq.operatorId !== undefined ? { operatorId: eq.operatorId || null } : {}),
           unitCode: pUnit,
           primaryUnit: pUnit,
           totalUtilization: effectiveTotal,
@@ -1148,7 +1136,7 @@ export const supervisorStorage = {
           totalMileage: pUnit === 'km' ? effectiveTotal : Number(eq.totalMileage || 0),
           startMileage: eq.startMileage !== undefined ? Number(eq.startMileage) : undefined,
           endMileage: eq.endMileage !== undefined ? Number(eq.endMileage) : undefined,
-          remarks: eq.remarks || undefined,
+          remarks: eq.remarks ? eq.remarks : null,
           status: eq.status || 'draft',
           splits: normalizedSplits,
           activitySplits: normalizedSplits,

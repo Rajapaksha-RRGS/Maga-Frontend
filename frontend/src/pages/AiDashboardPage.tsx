@@ -362,7 +362,7 @@ export default function AiDashboardPage() {
   const templates = isSA ? SUPER_ADMIN_TEMPLATES : ADMIN_TEMPLATES;
   const scopeLabel =
     status?.projectName || (isSA ? 'All Projects' : tenantName || 'Active Project');
-  const firstName = user?.name?.trim().split(/\s+/)[0] || '';
+  const firstName = (user?.fullName || user?.username)?.trim().split(/\s+/)[0] || '';
 
   const handleNewReport = () => {
     if (isGenerating) return;

@@ -455,6 +455,11 @@ function resolveActivityCodeFromDb(
   if (rawAlnum) {
     const byAlnum = activityRows.find((a) => alnum(a.code) === rawAlnum);
     if (byAlnum) return byAlnum.code;
+    const byPrefixAlnum = activityRows.find((a) => {
+      const codeAlnum = alnum(a.code);
+      return codeAlnum.length >= 6 && rawAlnum.startsWith(codeAlnum);
+    });
+    if (byPrefixAlnum) return byPrefixAlnum.code;
   }
   const byDesc = activityRows.find((a) => normSpaces(a.description) === key);
   if (byDesc) return byDesc.code;
@@ -498,8 +503,13 @@ export const parseTimesheetPhoto = async (req: Request, res: Response): Promise<
         ? ''
         : `\nKnown site activity codes (code|description):\n${activityLines}\n`;
 
+    const matrixActivityRule =
+      rawTabType === 'operators'
+        ? ''
+        : `- Activity codes (IMPORTANT for matrix/cross-tab sheets): Many site timesheets list Activity Codes and Descriptions in column headers at the top of the grid, and mark each row's assignment with a checkmark (✓), tick, dot, or hours in the column underneath that header. Trace every row's ✓ / tick / mark straight up to its column header's Activity Code (ignoring dot vs hyphen formatting differences like "10.40.10.00" vs "10-40-10-00") and match it to the exact code from Known site activity codes.\n`;
+
     const prompt = `You are reading a construction site daily timesheet photo for tab: "${rawTabType}".
-Extract every data row from the table/sheet in the image accurately.
+Extract every data row from the table/sheet in the image accurately. Note that the photo may occasionally be rotated sideways; always orient yourself by the printed headers and table lines.
 
 Known active site ${rawTabType} directory (${
       rawTabType === 'equipment' ? 'code|vehicleNo|name|unit' : 'code|callingName|fullName|trade'
@@ -509,11 +519,13 @@ ${activityPromptSection}
 Strict extraction rules:
 - Only put a directory "code" into "identifier" when the row clearly matches that entry by code or full/calling name. Do NOT guess when unsure; instead transcribe the exact text written in the photo so the system can flag it for review.
 - Put the person or machine name written in the photo in "name".
-- Convert all times to 24-hour "HH:mm" format (e.g., "08:00", "17:30"). On daytime shifts, an Out time like "5.00" or "5:30" means "17:00" or "17:30".
+- Times ("inTime" and "outTime") — TRANSCRIBE LITERALLY in 24-hour "HH:mm" format:
+  * Extended and night shifts are very common on site (e.g., "20:00", "21:30", "22:00", "23:00", "00:00"). If the sheet writes "22.00" or "23.00", transcribe "22:00" or "23:00" literally — NEVER alter or normalize "22:00"/"23:00" down to "17:00" or "18:00".
+  * Only add 12 hours when a daytime Out time is clearly written as a single 12-hour digit from 1 to 7 (e.g., "5.00" -> "17:00").
+  * If a row uses ditto marks (e.g. ", //, do) for In/Out or Activity, inherit the value from the row directly above.
 - If a worker is marked Absent / A / AB / X, set isAbsent = true and omit inTime/outTime.
-- For activity codes, match to the exact code from Known site activity codes when clearly recognizable.
-- For the equipment tab, put numeric usage (hours, days, area, or mileage) in "quantity" and meter/mileage readings in "startMeter" / "endMeter".
-- Set "confidence" to "high" (clear text), "medium" (slightly messy), or "low" (blurry, crossed-out, or overwritten). If "low", briefly explain in "issueNote" (e.g. "crossed-out time").
+${matrixActivityRule}- For the equipment tab, put numeric usage (hours, days, area, or mileage) in "quantity" and meter/mileage readings in "startMeter" / "endMeter".
+- Set "confidence" to "high" (clear text), "medium" (slightly messy, faint, or ditto-inferred), or "low" (blurry, crossed-out, or overwritten). If "medium" or "low", briefly explain in "issueNote" (e.g. "faint Out time" or "crossed-out tick").
 - Only include values clearly visible in the image; omit unreadable or blank fields.`.trim();
 
     const base64Image = req.file.buffer.toString('base64');
@@ -538,7 +550,7 @@ Strict extraction rules:
             },
           ],
           generationConfig: {
-            temperature: 0.1,
+            temperature: 0,
             responseMimeType: 'application/json',
             responseSchema: {
               type: 'OBJECT',

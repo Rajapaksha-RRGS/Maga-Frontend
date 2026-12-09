@@ -138,6 +138,7 @@ export function getGeminiConfigStatus(): { configured: boolean; model: string } 
   };
 }
 
+// promet eka build kramu deta thawa one dewal ewa ekathu karagamu thawa hadagamu api 
 function buildSystemInstruction(context: AiAgentContext): string {
   const todayColombo = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Colombo',

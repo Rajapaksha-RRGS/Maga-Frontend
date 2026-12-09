@@ -33,6 +33,8 @@ interface InlineComboboxProps {
   accentTone?: 'blue' | 'red' | 'amber';
   onAfterSelect?: () => void;
   'aria-label'?: string;
+  'data-grid-cell'?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
 }
 
 const MAX_RECENT = 5;
@@ -73,6 +75,8 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
   accentTone = 'blue',
   onAfterSelect,
   'aria-label': ariaLabel,
+  'data-grid-cell': dataGridCell,
+  onKeyDown: externalOnKeyDown,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -190,6 +194,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
       triggerRef.current?.focus();
     } else if (e.key === 'ArrowDown') {
@@ -226,6 +231,7 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
         disabled={disabled}
         aria-label={ariaLabel || placeholder}
         aria-expanded={isOpen}
+        data-grid-cell={dataGridCell}
         title={
           selectedOption
             ? selectedOption.label && selectedOption.label !== selectedOption.code
@@ -236,6 +242,8 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
         onClick={() => (isOpen ? setIsOpen(false) : openDropdown())}
         onKeyDown={(e) => {
           if (disabled) return;
+          externalOnKeyDown?.(e);
+          if (e.defaultPrevented) return;
           if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
             openDropdown();
           }

@@ -14,7 +14,6 @@ import {
   Plus,
   Copy,
   Trash2,
-  Lock,
   CheckCircle2,
   PauseCircle,
   HardHat,
@@ -180,7 +179,9 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
         getOpAlreadyDeducted(o)
       );
       let splits = o.equipmentSplits || [];
-      if (splits.length === 1 && calc.shiftHours > 0) {
+      if (!inTime && !outTime && addVal === 0) {
+        splits = splits.map((s) => ({ ...s, hours: 0 }));
+      } else if (splits.length === 1 && calc.shiftHours > 0) {
         splits = [{ ...splits[0], hours: calc.shiftHours }];
       }
       return {

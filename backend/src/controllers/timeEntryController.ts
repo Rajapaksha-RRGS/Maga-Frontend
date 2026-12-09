@@ -4099,14 +4099,21 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       }
     }
 
-    // Track employees whose draft entries may be removed so meal deduplication rebalances cleanly
+    // Track employees whose draft entries were removed or cleared so meal deduplication rebalances cleanly
+    const preparedOpIdSet = new Set(preparedOps.map((p) => p.opId));
+    const preparedOpIds = Array.from(preparedOpIdSet);
     const activeOpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
-    const removedOpIds = activeOpSet
+    const clearedOrRemovedOpIds = activeOpSet
       ? allExistingOpDateEntries
-          .filter((e) => e.dailySheetId === dailySheet.id && e.status === 'draft' && !activeOpSet.has(e.employeeId))
+          .filter(
+            (e) =>
+              e.dailySheetId === dailySheet.id &&
+              e.status === 'draft' &&
+              (!activeOpSet.has(e.employeeId) || !preparedOpIdSet.has(e.employeeId))
+          )
           .map((e) => e.employeeId)
       : [];
-    const affectedOpIds = Array.from(new Set([...opIds, ...removedOpIds]));
+    const affectedOpIds = Array.from(new Set([...opIds, ...clearedOrRemovedOpIds]));
 
     // Phase 2: Execute all cleanup, upserts, and splits atomically inside a sheet-locked transaction
     await prisma.$transaction(
@@ -4118,7 +4125,7 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
             where: {
               dailySheetId: dailySheet.id,
               status: 'draft',
-              employeeId: { notIn: activeEmployeeIds },
+              ...(preparedOpIds.length > 0 ? { employeeId: { notIn: preparedOpIds } } : {}),
               employee: buildScopeEmployeeFilter('operators'),
             },
           });
@@ -4371,6 +4378,7 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
       const unitLower = (resolvedUnitCode || rawUnit || 'hrs').toLowerCase();
       const isHoursBased = isHoursBasedEquipmentUnit(unitLower);
 
+      const hasExplicitSplitsField = Array.isArray(item.activitySplits) || Array.isArray(item.splits);
       const rawSplits = (Array.isArray(item.activitySplits) && item.activitySplits.length > 0)
         ? item.activitySplits
         : (Array.isArray(item.splits) && item.splits.length > 0)
@@ -4448,7 +4456,7 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
         unitLower,
         isHoursBased,
         finalTotal,
-        hasExplicitSplits: rawSplits.length > 0,
+        hasExplicitSplits: hasExplicitSplitsField,
         consolidatedSplits,
         shouldPersistLog: hasAnyData,
       });
@@ -4458,7 +4466,9 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
     const upsertedLogs = await Promise.all(
       preparedEntries.map(async (prep) => {
         const { eqId, item, resolvedUnitCode, unitLower, isHoursBased, finalTotal, shouldPersistLog } = prep;
-        const explicitOpId = item.operatorId || null;
+        const hasOperatorIdField =
+          Object.prototype.hasOwnProperty.call(item, 'operatorId') && item.operatorId !== undefined;
+        const explicitOpId = hasOperatorIdField ? (item.operatorId || null) : undefined;
 
         const assignment = await prisma.mF_OP_DailyEquipmentAssignment.upsert({
           where: {
@@ -4467,12 +4477,10 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
               equipmentId: eqId,
             },
           },
-          update: {
-            operatorId: explicitOpId,
-          },
+          update: explicitOpId !== undefined ? { operatorId: explicitOpId } : {},
           create: {
             dailySheetId: dailySheet.id,
-            operatorId: explicitOpId,
+            operatorId: explicitOpId ?? null,
             equipmentId: eqId,
           },
         });
@@ -4967,12 +4975,17 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
     }
 
     const activeEmpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
-    const removedEmpIds = activeEmpSet
+    const clearedOrRemovedEmpIds = activeEmpSet
       ? allExistingDateEntries
-          .filter((e) => e.dailySheetId === dailySheet.id && e.status === 'draft' && !activeEmpSet.has(e.employeeId))
+          .filter(
+            (e) =>
+              e.dailySheetId === dailySheet.id &&
+              e.status === 'draft' &&
+              (!activeEmpSet.has(e.employeeId) || !entriesByEmployee.has(e.employeeId))
+          )
           .map((e) => e.employeeId)
       : [];
-    const affectedEmpIds = Array.from(new Set([...allEmpIds, ...removedEmpIds]));
+    const affectedEmpIds = Array.from(new Set([...allEmpIds, ...clearedOrRemovedEmpIds]));
 
     // Phase 2: Execute cleanup, upserts, and splits atomically inside a sheet-locked transaction
     await prisma.$transaction(
@@ -4984,7 +4997,7 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
             where: {
               dailySheetId: dailySheet.id,
               status: 'draft',
-              employeeId: { notIn: activeEmployeeIds },
+              ...(allEmpIds.length > 0 ? { employeeId: { notIn: allEmpIds } } : {}),
               employee: buildScopeEmployeeFilter('labor'),
             },
           });

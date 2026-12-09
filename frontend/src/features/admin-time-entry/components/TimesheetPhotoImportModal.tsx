@@ -152,6 +152,62 @@ interface TimesheetPhotoImportModalProps {
 const norm = (val?: string | null) => (val || '').trim().toLowerCase();
 const round5 = (n: number): number => (Number.isFinite(n) ? Math.round(n * 100000) / 100000 : 0);
 
+async function rotateImageFile(file: File, degrees: number): Promise<File> {
+  const normalizedDeg = ((degrees % 360) + 360) % 360;
+  if (normalizedDeg === 0) return file;
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to load image for rotation'));
+      el.src = objectUrl;
+    });
+
+    const swapAxes = normalizedDeg === 90 || normalizedDeg === 270;
+    const canvas = document.createElement('canvas');
+    canvas.width = swapAxes ? img.naturalHeight : img.naturalWidth;
+    canvas.height = swapAxes ? img.naturalWidth : img.naturalHeight;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((normalizedDeg * Math.PI) / 180);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+    const outType =
+      file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg';
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, outType, 0.95)
+    );
+    if (!blob) return file;
+
+    return new File([blob], file.name, { type: outType, lastModified: Date.now() });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+const PHOTO_GRID_TABLE_ID = 'photo-import-grid';
+type PhotoGridColKey =
+  | 'use'
+  | 'match'
+  | 'abs'
+  | 'in'
+  | 'out'
+  | 'qty'
+  | 'startMtr'
+  | 'endMtr'
+  | 'activity';
+
+const PHOTO_GRID_COLUMNS: Record<ScanTabType, PhotoGridColKey[]> = {
+  labor: ['use', 'match', 'abs', 'in', 'out', 'activity'],
+  operators: ['use', 'match', 'abs', 'in', 'out'],
+  equipment: ['use', 'match', 'qty', 'startMtr', 'endMtr', 'activity'],
+};
+
 export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps> = ({
   isOpen,
   onClose,
@@ -173,11 +229,13 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const originalImageFileRef = useRef<File | null>(null);
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [isRotating, setIsRotating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [reviewRows, setReviewRows] = useState<ReviewRow[] | null>(null);
   const [siteCatalog, setSiteCatalog] = useState<SiteCatalogItem[]>([]);
@@ -191,6 +249,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
+    originalImageFileRef.current = null;
     setImageFile(null);
     setPreviewUrl(null);
     setReviewRows(null);
@@ -198,6 +257,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     setPhotoZoom(100);
     setPhotoRotation(0);
     setIsScanning(false);
+    setIsRotating(false);
     setIsApplying(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -212,6 +272,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
     }
+    originalImageFileRef.current = file;
     const nextUrl = URL.createObjectURL(file);
     previewUrlRef.current = nextUrl;
     setImageFile(file);
@@ -219,6 +280,28 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     setReviewRows(null);
     setPhotoZoom(100);
     setPhotoRotation(0);
+  };
+
+  const handleRotatePhoto = async () => {
+    const baseFile = originalImageFileRef.current || imageFile;
+    if (!baseFile || isRotating || isScanning || isApplying) return;
+    const nextDeg = (photoRotation + 90) % 360;
+    setIsRotating(true);
+    try {
+      const nextFile = nextDeg === 0 ? baseFile : await rotateImageFile(baseFile, nextDeg);
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      const nextUrl = URL.createObjectURL(nextFile);
+      previewUrlRef.current = nextUrl;
+      setImageFile(nextFile);
+      setPreviewUrl(nextUrl);
+      setPhotoRotation(nextDeg);
+    } catch {
+      toast.error('Could not rotate image.');
+    } finally {
+      setIsRotating(false);
+    }
   };
 
   // Reset state when modal closes or active tab changes
@@ -255,6 +338,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape' && !isScanning && !isApplying) {
         onClose();
       }
@@ -382,7 +466,15 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     const key = norm(rawCode);
     if (!key) return '';
     const exact = activityOptions.find((a) => norm(a.code) === key);
-    return exact ? exact.code : (rawCode || '').trim();
+    if (exact) return exact.code;
+    const keyAlnum = key.replace(/[^a-z0-9]/g, '');
+    if (keyAlnum) {
+      const byAlnum = activityOptions.find(
+        (a) => a.code.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === keyAlnum
+      );
+      if (byAlnum) return byAlnum.code;
+    }
+    return (rawCode || '').trim();
   };
 
   const handleScanPhoto = async () => {
@@ -474,6 +566,94 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     const unmatched = reviewRows.filter((r) => !r.targetId).length;
     return { total, ready, fromDb, warnings, skipped, suggested, unmatched };
   }, [reviewRows, inGridIds, activeTab, validActivityCodes]);
+
+  const filteredReviewRows = useMemo(() => {
+    if (!reviewRows) return [];
+    return reviewRows.filter((r) => {
+      if (rowFilter === 'warnings') {
+        return getRowWarnings(r, activeTab, validActivityCodes).length > 0;
+      }
+      if (rowFilter === 'skipped') return !r.include || !r.targetId;
+      if (rowFilter === 'ready') return r.include && Boolean(r.targetId);
+      return true;
+    });
+  }, [reviewRows, rowFilter, activeTab, validActivityCodes]);
+
+  const focusPhotoCell = (rowIdx: number, colKey: PhotoGridColKey): boolean => {
+    const el = document.querySelector<HTMLElement>(
+      `[data-grid-cell="${PHOTO_GRID_TABLE_ID}:${rowIdx}:${colKey}"]`
+    );
+    if (!el) return false;
+    if ('disabled' in el && (el as HTMLInputElement | HTMLButtonElement).disabled) {
+      return false;
+    }
+    el.focus();
+    if (el instanceof HTMLInputElement && el.type !== 'checkbox') {
+      el.select();
+    }
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
+  };
+
+  const movePhotoCell = (
+    rowIdx: number,
+    colKey: PhotoGridColKey,
+    dRow: number,
+    dCol: number
+  ): boolean => {
+    if (dRow !== 0) {
+      for (let r = rowIdx + dRow; r >= 0 && r < filteredReviewRows.length; r += dRow) {
+        if (focusPhotoCell(r, colKey)) return true;
+      }
+      return false;
+    }
+    if (dCol !== 0) {
+      const cols = PHOTO_GRID_COLUMNS[activeTab];
+      const startIdx = cols.indexOf(colKey);
+      if (startIdx === -1) return false;
+      for (let c = startIdx + dCol; c >= 0 && c < cols.length; c += dCol) {
+        if (focusPhotoCell(rowIdx, cols[c])) return true;
+      }
+      return false;
+    }
+    return false;
+  };
+
+  const handlePhotoGridKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLButtonElement>,
+    rowIdx: number,
+    colKey: PhotoGridColKey
+  ) => {
+    if (e.key === 'Enter') {
+      if (e.currentTarget instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      movePhotoCell(rowIdx, colKey, e.shiftKey ? -1 : 1, 0);
+      return;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      movePhotoCell(rowIdx, colKey, e.key === 'ArrowDown' ? 1 : -1, 0);
+      return;
+    }
+
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (e.currentTarget instanceof HTMLInputElement && e.currentTarget.type === 'text') {
+        const val = e.currentTarget.value;
+        const start = e.currentTarget.selectionStart;
+        const end = e.currentTarget.selectionEnd;
+        const allSelected = start === 0 && end === val.length;
+        const atBoundary =
+          dir === -1 ? start === 0 && end === 0 : start === val.length && end === val.length;
+        if (!e.ctrlKey && !e.altKey && !allSelected && !atBoundary) {
+          return;
+        }
+      }
+      e.preventDefault();
+      movePhotoCell(rowIdx, colKey, 0, dir);
+    }
+  };
 
   const buildLaborerFromCatalog = (id: string): LaborerEntry | null => {
     const c = siteCatalogMap.get(id);
@@ -846,12 +1026,16 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     activeTab === 'equipment' ? 7 : activeTab === 'labor' ? 8 : 7;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2 sm:p-4">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs ${
+        isReviewMode ? 'p-0' : 'p-2 sm:p-4'
+      }`}
+    >
       <div
-        className={`bg-white dark:bg-obsidian-900 w-full rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xl overflow-hidden flex flex-col transition-all ${
+        className={`bg-white dark:bg-obsidian-900 w-full overflow-hidden flex flex-col transition-all ${
           isReviewMode
-            ? 'max-w-[96vw] xl:max-w-7xl h-[90vh]'
-            : 'max-w-3xl max-h-[92vh]'
+            ? 'h-full max-w-none rounded-none border-0 shadow-none'
+            : 'max-w-3xl max-h-[92vh] rounded-2xl border border-slate-200 dark:border-obsidian-700 shadow-2xl'
         }`}
       >
         {/* Header */}
@@ -956,7 +1140,17 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      disabled={isScanning || isApplying}
+                      disabled={isScanning || isApplying || isRotating}
+                      onClick={handleRotatePhoto}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
+                      title="Rotate 90° clockwise before scanning"
+                    >
+                      <RotateCw size={12} />
+                      <span>Rotate 90°</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isScanning || isApplying || isRotating}
                       onClick={() => fileInputRef.current?.click()}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer disabled:opacity-50"
                     >
@@ -1008,7 +1202,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
           /* Split-View Review Workspace (Left: Sticky Zoomable Photo, Right: Structured Review Grid) */
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
             {/* Left Pane: Original Photo Viewer */}
-            <div className="lg:w-[40%] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 flex flex-col min-h-[220px] max-h-[38vh] lg:max-h-none">
+            <div className="lg:w-[38%] xl:w-[40%] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 flex flex-col min-h-[220px] max-h-[38vh] lg:max-h-none">
               <div className="px-3.5 py-2 border-b border-slate-200 dark:border-obsidian-700 flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-obsidian-900/80">
                 <div className="flex items-center gap-1">
                   <button
@@ -1039,9 +1233,10 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPhotoRotation((r) => (r + 90) % 360)}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-                    title="Rotate 90°"
+                    disabled={isRotating || isScanning || isApplying}
+                    onClick={handleRotatePhoto}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-100 dark:hover:bg-obsidian-800 text-slate-600 dark:text-zinc-300 cursor-pointer disabled:opacity-40"
+                    title="Rotate 90° (applied on Re-Scan)"
                   >
                     <RotateCw size={13} />
                   </button>
@@ -1077,7 +1272,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                 </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-auto p-3 flex items-start justify-center bg-slate-100/70 dark:bg-obsidian-950/60">
+              <div className="flex-1 min-h-0 overflow-auto p-3 bg-slate-100/70 dark:bg-obsidian-950/60">
                 {previewUrl && (
                   <img
                     src={previewUrl}
@@ -1085,16 +1280,15 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     style={{
                       width: `${photoZoom}%`,
                       maxWidth: photoZoom > 100 ? 'none' : '100%',
-                      transform: `rotate(${photoRotation}deg)`,
                     }}
-                    className="rounded-lg shadow-sm border border-slate-200 dark:border-obsidian-700 object-contain transition-transform duration-150 origin-center"
+                    className="mx-auto block rounded-lg shadow-sm border border-slate-200 dark:border-obsidian-700 object-contain transition-all duration-150"
                   />
                 )}
               </div>
             </div>
 
             {/* Right Pane: Structured Review Grid */}
-            <div className="lg:w-[60%] flex-1 min-h-0 flex flex-col p-4 gap-3 overflow-hidden">
+            <div className="lg:w-[62%] xl:w-[60%] flex-1 min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <button
@@ -1238,16 +1432,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
-                      {reviewRows
-                        .filter((r) => {
-                          if (rowFilter === 'warnings') {
-                            return getRowWarnings(r, activeTab, validActivityCodes).length > 0;
-                          }
-                          if (rowFilter === 'skipped') return !r.include || !r.targetId;
-                          if (rowFilter === 'ready') return r.include && Boolean(r.targetId);
-                          return true;
-                        })
-                        .map((row) => {
+                      {filteredReviewRows.map((row, rowIdx) => {
                           const isMatched = Boolean(row.targetId);
                           const isAlreadyInGrid = isMatched && inGridIds.has(row.targetId);
                           const rowWarnings = getRowWarnings(row, activeTab, validActivityCodes);
@@ -1266,12 +1451,14 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
                           return (
                             <React.Fragment key={row.rowKey}>
-                              <tr className={rowBg}>
+                              <tr className={`${rowBg} scroll-mt-10 scroll-mb-2`}>
                                 <td className="px-2.5 py-2 text-center align-middle">
                                   <input
                                     type="checkbox"
                                     disabled={!isMatched}
                                     checked={row.include}
+                                    data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:use`}
+                                    onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'use')}
                                     onChange={(e) =>
                                       updateReviewRow(row.rowKey, { include: e.target.checked })
                                     }
@@ -1331,6 +1518,11 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         placeholder="Pick matching row…"
                                         compact
                                         accentTone={row.matchTier === 'suggested' || !isMatched ? 'amber' : 'blue'}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:match`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'match')}
+                                        onAfterSelect={() =>
+                                          requestAnimationFrame(() => focusPhotoCell(rowIdx, 'match'))
+                                        }
                                       />
                                     </div>
                                     {row.matchTier === 'suggested' && isMatched && (
@@ -1360,13 +1552,15 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         type="number"
                                         step="any"
                                         value={row.quantity ?? ''}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:qty`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'qty')}
                                         onChange={(e) =>
                                           updateReviewRow(row.rowKey, {
                                             quantity: e.target.value === '' ? undefined : Number(e.target.value),
                                           })
                                         }
                                         placeholder="0"
-                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 scroll-mt-10"
                                       />
                                     </td>
                                     <td className="px-2 py-2 align-middle">
@@ -1374,13 +1568,15 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         type="number"
                                         step="any"
                                         value={row.startMeter ?? ''}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:startMtr`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'startMtr')}
                                         onChange={(e) =>
                                           updateReviewRow(row.rowKey, {
                                             startMeter: e.target.value === '' ? undefined : Number(e.target.value),
                                           })
                                         }
                                         placeholder="—"
-                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 scroll-mt-10"
                                       />
                                     </td>
                                     <td className="px-2 py-2 align-middle">
@@ -1388,13 +1584,15 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         type="number"
                                         step="any"
                                         value={row.endMeter ?? ''}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:endMtr`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'endMtr')}
                                         onChange={(e) =>
                                           updateReviewRow(row.rowKey, {
                                             endMeter: e.target.value === '' ? undefined : Number(e.target.value),
                                           })
                                         }
                                         placeholder="—"
-                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 scroll-mt-10"
                                       />
                                     </td>
                                     <td className="px-2.5 py-2 align-middle">
@@ -1407,6 +1605,11 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         placeholder="Activity…"
                                         compact
                                         codeOnlyTrigger
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:activity`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'activity')}
+                                        onAfterSelect={() =>
+                                          requestAnimationFrame(() => focusPhotoCell(rowIdx, 'activity'))
+                                        }
                                         accentTone={
                                           row.activityCode && !validActivityCodes.has(row.activityCode)
                                             ? 'amber'
@@ -1421,6 +1624,8 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                       <input
                                         type="checkbox"
                                         checked={Boolean(row.isAbsent)}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:abs`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'abs')}
                                         onChange={(e) =>
                                           updateReviewRow(row.rowKey, {
                                             isAbsent: e.target.checked,
@@ -1435,22 +1640,26 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                       <TimeInput24
                                         disabled={Boolean(row.isAbsent)}
                                         value={row.inTime || ''}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:in`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'in')}
                                         onChange={(val) =>
                                           updateReviewRow(row.rowKey, { inTime: val })
                                         }
                                         placeholder="HH:mm"
-                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 scroll-mt-10"
                                       />
                                     </td>
                                     <td className="px-2 py-2 align-middle">
                                       <TimeInput24
                                         disabled={Boolean(row.isAbsent)}
                                         value={row.outTime || ''}
+                                        data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:out`}
+                                        onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'out')}
                                         onChange={(val) =>
                                           updateReviewRow(row.rowKey, { outTime: val })
                                         }
                                         placeholder="HH:mm"
-                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850"
+                                        className="w-full px-2 py-1 text-xs font-mono bg-white dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-md focus:outline-none focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 scroll-mt-10"
                                       />
                                     </td>
                                     <td className="px-2 py-2 text-right font-mono align-middle whitespace-nowrap">
@@ -1484,6 +1693,11 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                           placeholder="Activity…"
                                           compact
                                           codeOnlyTrigger
+                                          data-grid-cell={`${PHOTO_GRID_TABLE_ID}:${rowIdx}:activity`}
+                                          onKeyDown={(e) => handlePhotoGridKeyDown(e, rowIdx, 'activity')}
+                                          onAfterSelect={() =>
+                                            requestAnimationFrame(() => focusPhotoCell(rowIdx, 'activity'))
+                                          }
                                           accentTone={
                                             row.activityCode && !validActivityCodes.has(row.activityCode)
                                               ? 'amber'
@@ -1531,9 +1745,16 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] text-slate-400 dark:text-zinc-400">
-            Review extracted values alongside the photo before applying to the grid
-          </span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 dark:text-zinc-400">
+            <span>Review extracted values alongside the photo before applying to the grid</span>
+            {isReviewMode && filteredReviewRows.length > 0 && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-md">
+                <span>← ↑ ↓ → Move Cell</span>
+                <span>·</span>
+                <span>Enter ↓ Next Row</span>
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"

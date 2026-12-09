@@ -52,6 +52,23 @@ const TABLE_ID = 'admin-equipment-grid';
 const round5 = (n: number): number => (Number.isFinite(n) ? Math.round(n * 100000) / 100000 : 0);
 const fmtQty = (n: number): string => Number(round5(n).toFixed(5)).toString();
 
+function buildUnitQuantityPatch(unit: EquipmentRatingUnit, value: number): Partial<EquipmentLogEntry> {
+  const safe = Math.max(0, round5(value));
+  switch (unit) {
+    case 'Days':
+    case 'mth':
+      return { daysValue: safe };
+    case 'Hrs':
+      return { hoursValue: safe, netHours: safe, workingHours: safe };
+    case 'EX.hrs':
+      return { extraHoursValue: safe };
+    case 'm2':
+      return { areaValue: safe };
+    case 'km':
+      return { totalMileage: safe };
+  }
+}
+
 function getPrimaryValue(eq: EquipmentLogEntry, unit: EquipmentRatingUnit): number {
   switch (unit) {
     case 'Days':
@@ -194,16 +211,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
         splits = [{ ...splits[0], utilization: safe, unit }];
       }
 
-      const patch: Partial<EquipmentLogEntry> =
-        unit === 'Days' || unit === 'mth'
-          ? { daysValue: safe }
-          : unit === 'Hrs'
-          ? { hoursValue: safe, netHours: safe, workingHours: safe }
-          : unit === 'EX.hrs'
-          ? { extraHoursValue: safe }
-          : unit === 'm2'
-          ? { areaValue: safe }
-          : { totalMileage: safe };
+      const patch = buildUnitQuantityPatch(unit, safe);
 
       return {
         ...eq,
@@ -297,17 +305,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
       });
       const sum = round5(splits.reduce((acc, s) => acc + (Number(s.utilization) || 0), 0));
       const qtyPatch: Partial<EquipmentLogEntry> =
-        patch.utilization !== undefined
-          ? unit === 'Days' || unit === 'mth'
-            ? { daysValue: sum }
-            : unit === 'Hrs'
-            ? { hoursValue: sum, netHours: sum, workingHours: sum }
-            : unit === 'EX.hrs'
-            ? { extraHoursValue: sum }
-            : unit === 'm2'
-            ? { areaValue: sum }
-            : { totalMileage: sum }
-          : {};
+        patch.utilization !== undefined ? buildUnitQuantityPatch(unit, sum) : {};
 
       return {
         ...eq,
@@ -322,9 +320,14 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
   const removeActivitySplit = (eqId: string, splitId: string) => {
     const updated = equipment.map((eq) => {
       if (eq.id !== eqId) return eq;
+      const unit = normalizeRatingUnit(eq.primaryUnit || eq.activeUnit);
+      const nextSplits = (eq.activitySplits || []).filter((s) => s.id !== splitId);
+      const sum = round5(nextSplits.reduce((acc, s) => acc + (Number(s.utilization) || 0), 0));
       return {
         ...eq,
-        activitySplits: (eq.activitySplits || []).filter((s) => s.id !== splitId),
+        ...buildUnitQuantityPatch(unit, sum),
+        activitySplits: nextSplits,
+        status: (sum > 0 ? 'draft' : 'pending') as 'draft' | 'pending' | 'done',
       };
     });
     onChangeEquipment(updated);

@@ -30,11 +30,9 @@ import {
   Sun,
   Sunset,
   Moon,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications, type NotificationItem } from '../context/NotificationContext';
-import AiAssistantDrawer from '../features/ai/components/AiAssistantDrawer';
 import ThemeToggle from '../components/ThemeToggle';
 import InstallAppButton from '../components/InstallAppButton';
 
@@ -49,7 +47,6 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -141,7 +138,6 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
   const { text: greetingText, Icon: GreetingIcon } = getGreeting();
 
   return (
-    <>
     <header className="h-[56px] bg-white dark:bg-obsidian-900 border-b border-violet-100 dark:border-obsidian-700 px-4 md:px-6 flex items-center justify-between z-20 flex-shrink-0 select-none shadow-sm shadow-violet-900/5 dark:shadow-none transition-colors">
 
       {/* ── Left: Mobile Toggle & Page Context ─────────────────────── */}
@@ -191,22 +187,6 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
 
         {/* Install Desktop App (visible only when browser allows install) */}
         <InstallAppButton variant="header" />
-
-        {/* Mäga AI Assistant Trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            setAiDrawerOpen(true);
-            setNotifOpen(false);
-            setUserMenuOpen(false);
-          }}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-500/20 border border-violet-200/80 dark:border-violet-500/30 transition-colors cursor-pointer"
-          title="Ask Mäga AI Assistant"
-          aria-label="Open Mäga AI Assistant"
-        >
-          <Sparkles size={14} className="text-[#C9A84C]" />
-          <span className="hidden sm:inline">Mäga AI</span>
-        </button>
 
         {/* Notification Bell */}
         <div className="relative" ref={notifRef}>
@@ -337,11 +317,5 @@ export default function SuperAdminHeader({ onOpenMobileNav }: Props) {
         </div>
       </div>
     </header>
-    <AiAssistantDrawer
-      open={aiDrawerOpen}
-      onClose={() => setAiDrawerOpen(false)}
-      theme="super_admin"
-    />
-    </>
   );
 }

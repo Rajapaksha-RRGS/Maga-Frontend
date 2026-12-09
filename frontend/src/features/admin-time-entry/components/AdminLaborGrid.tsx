@@ -18,7 +18,6 @@ import {
   Copy,
   UserX,
   Trash2,
-  Lock,
   CheckCircle2,
   PauseCircle,
   AlertTriangle,
@@ -224,7 +223,10 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         isExt,
         getWorkerAlreadyDeducted(l)
       );
-      const activities = trimActivitiesToShift(l.activities, calc.shiftHours);
+      const activities =
+        !inTime && !outTime && addVal === 0
+          ? l.activities.map((a) => ({ ...a, hours: 0 }))
+          : trimActivitiesToShift(l.activities, calc.shiftHours);
 
       return {
         ...l,

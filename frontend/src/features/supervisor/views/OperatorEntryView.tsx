@@ -462,7 +462,9 @@ export function OperatorEntryView({
         { lunch: o.otherShiftLunchDeducted, dinner: o.otherShiftDinnerDeducted }
       );
       let splits = o.equipmentSplits || [];
-      if (splits.length === 1 && shift > 0) {
+      if (!inTime && !outTime && addVal === 0) {
+        splits = splits.map((s) => ({ ...s, hours: 0 }));
+      } else if (splits.length === 1 && shift > 0) {
         splits = [{ ...splits[0], hours: shift }];
       }
       const isComplete = Boolean(inTime && outTime);
@@ -496,7 +498,9 @@ export function OperatorEntryView({
     const updated = operators.map((o) => {
       if (o.id !== id) return o;
       let splits = o.equipmentSplits || [];
-      if (splits.length === 1 && shift > 0) {
+      if (!inTime && !outTime && addVal === 0) {
+        splits = splits.map((s) => ({ ...s, hours: 0 }));
+      } else if (splits.length === 1 && shift > 0) {
         splits = [{ ...splits[0], hours: shift }];
       }
       const isComplete = Boolean(inTime && outTime);

@@ -15,7 +15,7 @@ import {
   UserCheck,
   Loader2,
   ChevronRight,
-  Sparkles,
+  
   Images,
 } from 'lucide-react';
 import { useAdminTimeEntryWorkspace } from '../features/admin-time-entry/hooks/useAdminTimeEntryWorkspace';
