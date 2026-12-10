@@ -23,7 +23,7 @@ interface ProcessedTimeEntry {
   date: string;
   inTime: string;
   outTime: string;
-  grossHours: number; // Stored in TimeEntry.hours (Out - In)
+  grossHours: number; // Derived from Out - In clock times
   breakHours: number; // Stored in TimeEntry.breakHours
   shiftHours: number; // Stored in TimeEntry.shiftHours (Effective Worked Hours)
   additionalHours: number;

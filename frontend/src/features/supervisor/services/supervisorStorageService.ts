@@ -729,7 +729,7 @@ export const supervisorStorage = {
 
           const backendInTime = myEntries[0]?.inTime || '';
           const backendOutTime = myEntries[0]?.outTime || '';
-          const backendShift = Number(myEntries[0]?.shiftHours || myEntries.reduce((sum: number, e: any) => sum + (Number(e.hours) || 0), 0));
+          const backendShift = Number(myEntries[0]?.shiftHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.shiftHours) || 0), 0));
           const backendOt = Number(myEntries[0]?.overtimeHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.overtimeHours) || 0), 0));
           
           const backendActivities: ActivitySplit[] = (myEntries[0]?.activitySplits || []).map((s: any, idx: number) => ({
@@ -913,7 +913,14 @@ export const supervisorStorage = {
 
       const entries = [];
       for (const lab of validLaborers) {
-        const totalShift = Number(lab.shiftHours) || 0;
+        if (!lab.inTime && lab.outTime) {
+          const workerLabel = lab.callingName || lab.employeeCode || lab.id;
+          throw new SheetValidationError(
+            `Out time cannot be recorded without an In time for ${workerLabel}.`
+          );
+        }
+
+        const totalShift = lab.inTime && lab.outTime ? Number(lab.shiftHours) || 0 : 0;
         let sumAssigned = 0;
 
         if (lab.activities && lab.activities.length > 0) {
@@ -921,7 +928,12 @@ export const supervisorStorage = {
             const rawHours = Number(act.hours) || 0;
             if (rawHours <= 0) continue;
 
-            if (!act.activityCode || !act.activityCode.trim()) continue;
+            if (!act.activityCode || !act.activityCode.trim()) {
+              const workerLabel = lab.callingName || lab.employeeCode || lab.id;
+              throw new SheetValidationError(
+                `Please select an activity code for ${workerLabel} (${rawHours}h entered without an activity code).`
+              );
+            }
             const upperCode = act.activityCode.trim().toUpperCase();
             if (upperCode === 'ZIDLE') continue;
 
@@ -1009,7 +1021,13 @@ export const supervisorStorage = {
       const entries = [];
 
       for (const op of validOps) {
-        const shiftHours = Number(op.shiftHours) || 0;
+        if (!op.inTime && op.outTime) {
+          const opLabel = op.callingName || op.employeeNumber || op.id;
+          throw new SheetValidationError(
+            `Out time cannot be recorded without an In time for operator ${opLabel}.`
+          );
+        }
+        const shiftHours = op.inTime && op.outTime ? Number(op.shiftHours) || 0 : 0;
         const splits = (op.equipmentSplits && op.equipmentSplits.length > 0)
           ? op.equipmentSplits
               .filter((s) => Boolean(s.equipmentId && s.equipmentId !== 'ZXQOPRIDLE'))

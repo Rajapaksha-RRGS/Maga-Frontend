@@ -509,7 +509,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
       where,
       _count: { id: true },
       _sum: {
-        hours: true,
+        shiftHours: true,
         overtimeHours: true,
         additionalHours: true,
         breakHours: true,
@@ -519,7 +519,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
       by: ['status'],
       where,
       _count: { id: true },
-      _sum: { hours: true, overtimeHours: true },
+      _sum: { shiftHours: true, overtimeHours: true },
     }),
     prisma.mF_OP_TimeEntry.findMany({
       where,
@@ -529,7 +529,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
         date: true,
         inTime: true,
         outTime: true,
-        hours: true,
+        shiftHours: true,
         overtimeHours: true,
         additionalHours: true,
         status: true,
@@ -552,7 +552,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
   return {
     totals: {
       totalEntries: aggregates._count.id,
-      totalNormalHours: toNum(aggregates._sum.hours),
+      totalShiftHours: toNum(aggregates._sum.shiftHours),
       totalOvertimeHours: toNum(aggregates._sum.overtimeHours),
       totalAdditionalHours: toNum(aggregates._sum.additionalHours),
       totalBreakHours: toNum(aggregates._sum.breakHours),
@@ -560,7 +560,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
     statusBreakdown: statusBreakdown.map((s) => ({
       status: s.status,
       entries: s._count.id,
-      hours: toNum(s._sum.hours),
+      shiftHours: toNum(s._sum.shiftHours),
       overtimeHours: toNum(s._sum.overtimeHours),
     })),
     entries: rows.map((r) => ({
@@ -575,7 +575,7 @@ async function queryTimeEntriesAndHours(context: AiAgentContext, args: Record<st
       rateMultiplier: toNum(r.effectiveDayType.rateMultiplier),
       inTime: r.inTime,
       outTime: r.outTime,
-      hours: toNum(r.hours),
+      shiftHours: toNum(r.shiftHours),
       overtimeHours: toNum(r.overtimeHours),
       additionalHours: toNum(r.additionalHours),
       appliedDailyRate: toNum(r.appliedDailyRate ?? r.employee.dailyRate),
@@ -1067,7 +1067,7 @@ async function querySupervisorActivitySummary(context: AiAgentContext, args: Rec
       _count: { select: { assignments: true, equipmentAssignments: true } },
       timeEntries: {
         select: {
-          hours: true,
+          shiftHours: true,
           overtimeHours: true,
           additionalHours: true,
           activitySplits: {
@@ -1187,7 +1187,7 @@ async function querySupervisorActivitySummary(context: AiAgentContext, args: Rec
 
     for (const te of sheet.timeEntries) {
       bucket.timeEntriesCount += 1;
-      bucket.totalNormalHours += toNum(te.hours);
+      bucket.totalNormalHours += toNum(te.shiftHours);
       bucket.totalOvertimeHours += toNum(te.overtimeHours);
       bucket.totalAdditionalHours += toNum(te.additionalHours);
 
@@ -1254,7 +1254,7 @@ async function querySupervisorActivitySummary(context: AiAgentContext, args: Rec
     where: orphanEntryWhere,
     take: 200,
     select: {
-      hours: true,
+      shiftHours: true,
       overtimeHours: true,
       additionalHours: true,
       project: { select: { projectCode: true, projectName: true } },
@@ -1278,7 +1278,7 @@ async function querySupervisorActivitySummary(context: AiAgentContext, args: Rec
       te.project.projectName
     );
     bucket.timeEntriesCount += 1;
-    bucket.totalNormalHours += toNum(te.hours);
+    bucket.totalNormalHours += toNum(te.shiftHours);
     bucket.totalOvertimeHours += toNum(te.overtimeHours);
     bucket.totalAdditionalHours += toNum(te.additionalHours);
 

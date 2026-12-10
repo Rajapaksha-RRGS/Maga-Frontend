@@ -485,11 +485,12 @@ export function OperatorEntryView({
   };
 
   const handleIndividualTimeChange = (id: string, inTime: string, outTime: string) => {
+    const safeOutTime = inTime ? outTime : '';
     const op = operators.find((o) => o.id === id);
     const addVal = op?.additionalHours || 0;
     const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
       inTime,
-      outTime,
+      safeOutTime,
       selectedDate,
       mealPolicy,
       addVal,
@@ -498,16 +499,16 @@ export function OperatorEntryView({
     const updated = operators.map((o) => {
       if (o.id !== id) return o;
       let splits = o.equipmentSplits || [];
-      if (!inTime && !outTime && addVal === 0) {
+      if (!inTime && !safeOutTime && addVal === 0) {
         splits = splits.map((s) => ({ ...s, hours: 0 }));
       } else if (splits.length === 1 && shift > 0) {
         splits = [{ ...splits[0], hours: shift }];
       }
-      const isComplete = Boolean(inTime && outTime);
+      const isComplete = Boolean(inTime && safeOutTime);
       return {
         ...o,
         inTime,
-        outTime,
+        outTime: safeOutTime,
         shiftHours: shift,
         otHours: ot,
         breakHours,
@@ -1294,16 +1295,16 @@ export function OperatorEntryView({
                         <LogOut size={11} /> Out:
                       </span>
                       <TimeInput24
-                        disabled={isDayLocked}
+                        disabled={isDayLocked || !operator.inTime}
                         value={operator.outTime || ''}
                         onChange={(val) => handleIndividualTimeChange(operator.id, operator.inTime, val)}
                         className={[
-                          'w-[64px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-blue-500 bg-transparent cursor-pointer',
+                          'w-[64px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-blue-500 bg-transparent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
                           operator.outTime
                             ? 'text-blue-800 dark:text-blue-200 font-mono'
                             : 'text-slate-400 dark:text-slate-500'
                         ].join(' ')}
-                        title={operator.outTime ? 'Out-Time (24H: click to edit)' : 'Click to enter Out-Time (24H)'}
+                        title={!operator.inTime ? 'Enter In-Time first' : operator.outTime ? 'Out-Time (24H: click to edit)' : 'Click to enter Out-Time (24H)'}
                       />
                       {!operator.outTime && !isDayLocked && (
                         <button

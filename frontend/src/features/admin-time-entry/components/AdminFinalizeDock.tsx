@@ -21,6 +21,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import ConfirmDialog from '../../../components/ConfirmDialog';
+import { toast } from '../../../context/ToastContext';
 import type {
   EquipmentLogEntry,
   LaborerEntry,
@@ -99,9 +100,45 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
   const doneLabor = activeLabor.filter((l) => l.inTime && l.outTime).length;
   const totalLaborHours = sumHhmm(activeLabor.map((l) => l.shiftHours));
   const totalLaborOt = sumHhmm(activeLabor.map((l) => l.otHours));
+  const incompleteLabor = activeLabor.filter(
+    (l) => (l.inTime && !l.outTime) || (!l.inTime && l.outTime)
+  );
+  const laborMissingActivity = activeLabor.some((l) =>
+    (l.activities || []).some((a) => Number(a.hours) > 0 && !a.activityCode?.trim())
+  );
 
   const doneOperators = operators.filter((o) => o.inTime && o.outTime).length;
   const totalOperatorHours = sumHhmm(operators.map((o) => o.shiftHours));
+  const incompleteOperators = operators.filter(
+    (o) => (o.inTime && !o.outTime) || (!o.inTime && o.outTime)
+  );
+
+  const activeTabIncomplete =
+    activeTab === 'labor'
+      ? incompleteLabor.map((l) => l.callingName || l.employeeCode || 'Worker')
+      : activeTab === 'operators'
+      ? incompleteOperators.map((o) => o.callingName || o.employeeNumber || 'Operator')
+      : [];
+
+  const handleRequestAction = (mode: 'submit' | 'approve') => {
+    if (activeTabIncomplete.length > 0) {
+      const preview = activeTabIncomplete.slice(0, 3).join(', ');
+      const extra = activeTabIncomplete.length > 3 ? ` +${activeTabIncomplete.length - 3} more` : '';
+      toast.error(
+        `${activeTabIncomplete.length} worker(s) have incomplete In/Out times (${preview}${extra}). Enter Out time or clear their In time before ${mode === 'approve' ? 'approving' : 'submitting'}.`,
+        { title: 'Incomplete In/Out Time' }
+      );
+      return;
+    }
+    if (activeTab === 'labor' && laborMissingActivity) {
+      toast.error(
+        'Please select an activity code for all rows that have allocated hours before finalizing.',
+        { title: 'Missing Activity Code' }
+      );
+      return;
+    }
+    setConfirmMode(mode);
+  };
 
   const loggedEquipment = equipment.filter(
     (e) =>
@@ -212,7 +249,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
               {!isActiveTabApproved && (
                 <button
                   type="button"
-                  onClick={() => setConfirmMode('approve')}
+                  onClick={() => handleRequestAction('approve')}
                   disabled={isApproving || isReopening}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
@@ -245,7 +282,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
 
               <button
                 type="button"
-                onClick={() => setConfirmMode('submit')}
+                onClick={() => handleRequestAction('submit')}
                 disabled={isSubmitting || isApproving}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
               >
@@ -255,7 +292,7 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
 
               <button
                 type="button"
-                onClick={() => setConfirmMode('approve')}
+                onClick={() => handleRequestAction('approve')}
                 disabled={isSubmitting || isApproving}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs shadow-emerald-600/20 transition-all cursor-pointer"
               >

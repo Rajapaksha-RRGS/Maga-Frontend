@@ -1202,7 +1202,7 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         isSheetLocked: locked,
         inTime: te.inTime,
         outTime: te.outTime,
-        hours: Number(te.shiftHours || te.hours || 0),
+        hours: Number(te.shiftHours || 0),
         isLunchDeducted: Boolean(te.isLunchDeducted),
         isDinnerDeducted: Boolean(te.isDinnerDeducted),
         machineCode: mCode,

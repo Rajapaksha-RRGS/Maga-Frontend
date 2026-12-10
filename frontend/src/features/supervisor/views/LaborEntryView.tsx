@@ -677,11 +677,12 @@ export function LaborEntryView({
   };
 
   const handleIndividualTimeChange = (id: string, inTime: string, outTime: string) => {
+    const safeOutTime = inTime ? outTime : '';
     const laborer = laborers.find((l) => l.id === id);
     const addVal = laborer?.additionalHours || 0;
     const { shift, ot, breakHours, isLunchDeducted, isDinnerDeducted } = computeHours(
       inTime,
-      outTime,
+      safeOutTime,
       selectedDate,
       mealPolicy,
       addVal,
@@ -692,7 +693,7 @@ export function LaborEntryView({
 
       // Preserve supervisor's entered activities; zero hours if shift completely cleared, or trim if exceeding shift
       let activities = [...l.activities];
-      if (!inTime && !outTime && addVal === 0) {
+      if (!inTime && !safeOutTime && addVal === 0) {
         activities = activities.map((a) => ({ ...a, hours: 0 }));
       } else if (shift > 0) {
         let runningMins = 0;
@@ -713,7 +714,7 @@ export function LaborEntryView({
       return {
         ...l,
         inTime,
-        outTime,
+        outTime: safeOutTime,
         shiftHours: shift,
         otHours: ot,
         breakHours,
@@ -721,7 +722,7 @@ export function LaborEntryView({
         isDinnerDeducted,
         activities,
         isAbsent: inTime ? false : l.isAbsent,
-        status: (inTime && outTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
+        status: (inTime && safeOutTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
         lastSavedAt: `Saved: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
       };
     });
@@ -1636,16 +1637,16 @@ export function LaborEntryView({
                           <LogOut size={11} /> Out:
                         </span>
                         <TimeInput24
-                          disabled={isDayLocked}
+                          disabled={isDayLocked || !worker.inTime}
                           value={worker.outTime || ''}
                           onChange={(val) => handleIndividualTimeChange(worker.id, worker.inTime, val)}
                           className={[
-                            'w-[64px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-blue-500 bg-transparent cursor-pointer',
+                            'w-[64px] text-xs font-bold rounded-lg px-0.5 py-0.5 border-0 transition-all text-center focus:outline-none focus:ring-1 focus:ring-blue-500 bg-transparent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
                             worker.outTime
                               ? 'text-slate-800 dark:text-slate-100 font-mono'
                               : 'text-slate-400 dark:text-slate-500'
                           ].join(' ')}
-                          title={worker.outTime ? 'Out-Time (24H: click to edit)' : 'Click to enter Out-Time (24H)'}
+                          title={!worker.inTime ? 'Enter In-Time first' : worker.outTime ? 'Out-Time (24H: click to edit)' : 'Click to enter Out-Time (24H)'}
                         />
                         {!worker.outTime && !isDayLocked && (
                           <button

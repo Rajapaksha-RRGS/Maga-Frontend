@@ -349,7 +349,6 @@ interface DayEntryMetricInput {
   shiftHours?: unknown;
   overtimeHours?: unknown;
   breakHours?: unknown;
-  hours?: unknown;
   isLunchDeducted?: boolean | null;
   isDinnerDeducted?: boolean | null;
 }
@@ -390,7 +389,6 @@ function computeDayEntriesShiftAndBreakdown(
   const perEntryWorkHours = dayEntries.map((entry) => {
     const hasShiftField = entry.shiftHours !== null && entry.shiftHours !== undefined;
     const rawShift = hasShiftField ? Number(entry.shiftHours) : NaN;
-    const rawHours = toFiniteNumber(entry.hours, 0);
     const hasBreakField = entry.breakHours !== null && entry.breakHours !== undefined;
     const rawBreak = hasBreakField ? Number(entry.breakHours) : NaN;
 
@@ -402,7 +400,7 @@ function computeDayEntriesShiftAndBreakdown(
       return round2(rawShift);
     }
     if (Number.isFinite(rawShift) && rawShift === 0 && !entry.inTime && !entry.outTime) {
-      return rawHours > 0 ? round2(rawHours) : 0;
+      return 0;
     }
 
     if (entry.inTime && entry.outTime) {
@@ -427,7 +425,7 @@ function computeDayEntriesShiftAndBreakdown(
       }
     }
 
-    return round2(rawHours);
+    return 0;
   });
 
   const totalWorkHours = round2(perEntryWorkHours.reduce((sum, h) => sum + h, 0));
@@ -575,7 +573,6 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         employee: {
           select: {
             callingName: true,
@@ -613,7 +610,6 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
       isDinnerDeducted?: boolean;
       shiftHours?: any;
       overtimeHours?: any;
-      hours?: any;
       effectiveDayType?: any;
     }>>>();
     const empInfoMap = new Map<string, any>();
@@ -671,7 +667,6 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         isDinnerDeducted: entry.isDinnerDeducted,
         shiftHours: entry.shiftHours,
         overtimeHours: entry.overtimeHours,
-        hours: entry.hours,
         effectiveDayType: entry.effectiveDayType,
       });
     }
@@ -756,7 +751,6 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
               outTime: null,
               shiftHours: logWorkHours,
               overtimeHours: 0,
-              hours: logWorkHours,
             },
           ]);
         }
@@ -863,7 +857,6 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
         isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         employee: {
           select: {
             callingName: true,
@@ -1048,7 +1041,6 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
         outTime: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         appliedDailyRate: true,
         employee: {
           select: {
@@ -1104,7 +1096,7 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
       const bpName = effectiveBp?.name || 'Direct / Maga';
       const empId = entry.employeeId;
       // entry.shiftHours represents the actual effective worked hours (Gross - breaks + additional).
-      const hours = Number(entry.shiftHours ?? entry.hours ?? 0);
+      const hours = Number(entry.shiftHours ?? 0);
 
       const isEmployeeActive = entry.employee.status === 'active' && entry.employee.corporateEmployee.status === 'active';
       const isPartnerActive = !effectiveBp || effectiveBp.status === 'active';
@@ -1288,7 +1280,7 @@ function computeErpDayMetrics(groupEntries: any[], calendarMap?: Map<string, Day
         totalDayHours += Number(split.hours) || 0;
       }
     } else {
-      totalDayHours += Number(entry.shiftHours ?? entry.hours) || 0;
+      totalDayHours += Number(entry.shiftHours) || 0;
     }
   }
   totalDayHours = round2(totalDayHours);
@@ -1355,7 +1347,6 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         remarks: true,
         employee: {
           select: {
@@ -1525,7 +1516,6 @@ export const getReportFilterOptions = async (req: Request, res: Response): Promi
           breakHours: true,
           shiftHours: true,
           overtimeHours: true,
-          hours: true,
           activitySplits: {
             select: {
               hours: true,
@@ -1638,7 +1628,6 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         employee: {
           select: {
             callingName: true,
@@ -1999,7 +1988,6 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
         isDinnerDeducted: true,
         shiftHours: true,
         overtimeHours: true,
-        hours: true,
         appliedDailyRate: true,
         appliedBusinessPartnerId: true,
         dailySheet: { select: { supervisorId: true } },
@@ -2283,7 +2271,7 @@ export const getReportsHubStats = async (req: Request, res: Response): Promise<v
           date: { gte: startOfMonth, lte: endOfMonth },
           employee: { isOperator: false },
         },
-        _sum: { hours: true, shiftHours: true, overtimeHours: true },
+        _sum: { shiftHours: true, overtimeHours: true },
       }),
       prisma.mF_OP_TimeEntry.aggregate({
         where: {
@@ -2292,7 +2280,7 @@ export const getReportsHubStats = async (req: Request, res: Response): Promise<v
           date: { gte: startOfMonth, lte: endOfMonth },
           employee: { isOperator: true },
         },
-        _sum: { hours: true, shiftHours: true, overtimeHours: true },
+        _sum: { shiftHours: true, overtimeHours: true },
       }),
       prisma.mF_OP_DailyEquipmentAssignment.count({
         where: {
@@ -2307,8 +2295,8 @@ export const getReportsHubStats = async (req: Request, res: Response): Promise<v
       }),
     ]);
 
-    const laborTotalHours = Number(laborHoursAgg._sum.shiftHours) || (Number(laborHoursAgg._sum.hours) || 0);
-    const operatorTotalHours = Number(operatorHoursAgg._sum.shiftHours) || (Number(operatorHoursAgg._sum.hours) || 0);
+    const laborTotalHours = Number(laborHoursAgg._sum.shiftHours) || 0;
+    const operatorTotalHours = Number(operatorHoursAgg._sum.shiftHours) || 0;
 
     res.json({
       labor: {
@@ -2948,7 +2936,6 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
         equipmentId: true,
         overtimeHours: true,
         shiftHours: true,
-        hours: true,
         remarks: true,
         employee: {
           select: {
@@ -3157,7 +3144,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
           const eqCode = te.equipment.corporateEquipment?.standardEquipmentNumber || te.equipment.corporateEquipment?.vehicleNo || "EQUIP";
           const cond = (te.equipment.condition || "DRY").toUpperCase();
           const unit = (te.equipment.meterUnitCode || te.equipment.corporateEquipment?.unit || "hrs").toLowerCase();
-          const h = Number(te.shiftHours || te.hours) || 0;
+          const h = Number(te.shiftHours) || 0;
 
           if (dayData.machines.has(eqCode)) {
             dayData.machines.get(eqCode)!.hours += h;
@@ -3375,7 +3362,6 @@ export const getSubcontractorDeductionReport = async (req: Request, res: Respons
             inTime: true,
             outTime: true,
             shiftHours: true,
-            hours: true,
             overtimeHours: true,
             appliedDailyRate: true,
             effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
@@ -3472,7 +3458,7 @@ export const getSubcontractorDeductionReport = async (req: Request, res: Respons
 
       const splitHours = Number(sp.hours || 0);
       const totalDaySplitHours = te.activitySplits.reduce((sum, s) => sum + Number(s.hours || 0), 0);
-      const dayShiftHours = Number(te.shiftHours ?? te.hours ?? totalDaySplitHours);
+      const dayShiftHours = Number(te.shiftHours ?? totalDaySplitHours);
       const denom = totalDaySplitHours > 0 ? totalDaySplitHours : dayShiftHours;
       const proportion = denom > 0 ? Math.min(1, splitHours / denom) : 1;
 
@@ -3757,7 +3743,6 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
         breakHours?: unknown;
         isLunchDeducted?: boolean;
         isDinnerDeducted?: boolean;
-        hours: unknown;
         shiftHours: unknown;
         overtimeHours: unknown;
         appliedDailyRate: unknown;
@@ -4258,7 +4243,6 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
           isDinnerDeducted: true,
           shiftHours: true,
           overtimeHours: true,
-          hours: true,
           remarks: true,
           equipmentId: true,
           employee: {
@@ -4526,7 +4510,7 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
                   const eqCode = e.equipment.corporateEquipment?.standardEquipmentNumber || e.equipment.corporateEquipment?.vehicleNo || 'EQUIP';
                   const eqName = e.equipment.corporateEquipment?.equipmentName || eqCode;
                   const unit = e.equipment.meterUnitCode || e.equipment.corporateEquipment?.unit || '';
-                  const h = round2(Number(e.shiftHours || e.hours) || 0);
+                  const h = round2(Number(e.shiftHours) || 0);
                   rawAllocatedSum += h;
                   addRowHours(`EQ___${eqCode}`, 'equipment', eqCode, eqName, unit, empId, h);
                 } else if (e.dailySheetId && opAssignmentMap.has(`${e.dailySheetId}___${empId}`)) {
@@ -4534,7 +4518,7 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
                   const eqCode = eq.corporateEquipment?.standardEquipmentNumber || eq.corporateEquipment?.vehicleNo || 'EQUIP';
                   const eqName = eq.corporateEquipment?.equipmentName || eqCode;
                   const unit = eq.meterUnitCode || eq.corporateEquipment?.unit || '';
-                  const h = round2(Number(e.shiftHours || e.hours) || 0);
+                  const h = round2(Number(e.shiftHours) || 0);
                   rawAllocatedSum += h;
                   addRowHours(`EQ___${eqCode}`, 'equipment', eqCode, eqName, unit, empId, h);
                 } else if (e.activitySplits && e.activitySplits.length > 0) {

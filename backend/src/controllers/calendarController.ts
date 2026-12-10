@@ -142,7 +142,6 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
       id: true,
       employeeId: true,
       status: true,
-      hours: true,
       shiftHours: true,
       overtimeHours: true,
       employee: {
@@ -174,7 +173,7 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
     if (unapproved.length === 0) continue;
 
     const totalDayShift = round2(
-      empEntries.reduce((sum, e) => sum + (Number(e.shiftHours ?? e.hours) || 0), 0)
+      empEntries.reduce((sum, e) => sum + (Number(e.shiftHours) || 0), 0)
     );
     const isExternal = isEmployeeExternal(empEntries[0].employee);
     const { otHours: totalDayOt } = computeDailyPayrollBreakdown(
@@ -190,13 +189,13 @@ async function recalculateUnapprovedEntriesForDate(projectId: string, date: Date
     );
     const remainingOt = round2(totalDayOt - approvedOt);
     const unapprovedShiftSum = round2(
-      unapproved.reduce((sum, e) => sum + (Number(e.shiftHours ?? e.hours) || 0), 0)
+      unapproved.reduce((sum, e) => sum + (Number(e.shiftHours) || 0), 0)
     );
 
     let allocatedOt = 0;
     for (let i = 0; i < unapproved.length; i++) {
       const entry = unapproved[i];
-      const entryShift = Number(entry.shiftHours ?? entry.hours) || 0;
+      const entryShift = Number(entry.shiftHours) || 0;
       let entryOt: number;
       if (i === unapproved.length - 1) {
         entryOt = round2(remainingOt - allocatedOt);

@@ -735,7 +735,6 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         employeeId: true,
         inTime: true,
         outTime: true,
-        hours: true,
         shiftHours: true,
         isLunchDeducted: true,
         isDinnerDeducted: true,
@@ -777,7 +776,7 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         supervisorName: supName,
         inTime: te.inTime,
         outTime: te.outTime,
-        hours: Number(te.shiftHours || te.hours || 0),
+        hours: Number(te.shiftHours || 0),
         isLunchDeducted: Boolean(te.isLunchDeducted),
         isDinnerDeducted: Boolean(te.isDinnerDeducted),
         isSheetLocked: locked,
@@ -942,7 +941,7 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
         effectiveDayTypeId,
         date: entryDate,
         inTime,
-        hours: 0,
+        shiftHours: 0,
         overtimeHours: 0,
         appliedDailyRate: snapDailyRate,
         appliedBusinessPartnerId: snapBpId,
@@ -1058,11 +1057,11 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
     }
 
     let shiftHours = 0;
+    let grossHours = 0;
     let otHours = 0;
     let breakHours = 0;
     let isLunchDeducted = false;
     let isDinnerDeducted = false;
-    let grossHours = 0;
 
     const { effectiveDayTypeId, standardHoursCap, isAllOvertime, isSaturday } = await getDayTypeRulesAndId(projectId, entryDate);
     const mealPolicy = await getSiteMealPolicy(projectId);
@@ -1108,7 +1107,6 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
       where: { id: primaryEntry.id },
       data: {
         outTime,
-        hours: grossHours,
         breakHours,
         isLunchDeducted,
         isDinnerDeducted,
@@ -1291,7 +1289,6 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
         const updated = await prisma.mF_OP_TimeEntry.update({
           where: { id: primary.id },
           data: {
-            hours: totalSplitHours > 0 ? totalSplitHours : numHours,
             shiftHours: effectiveShift,
             overtimeHours: finalOt,
             effectiveDayTypeId: effectiveDayTypeId || undefined,
@@ -1316,7 +1313,6 @@ export const assignActivityBulk = async (req: Request, res: Response): Promise<v
               date: targetDate,
               inTime: preservedInTime,
               outTime: preservedOutTime,
-              hours: numHours,
               shiftHours: numHours,
               overtimeHours,
               breakHours,
@@ -1414,7 +1410,6 @@ export const getTimeEntries = async (req: Request, res: Response): Promise<void>
         date: true,
         inTime: true,
         outTime: true,
-        hours: true,
         overtimeHours: true,
         shiftHours: true,
         breakHours: true,
@@ -1498,8 +1493,15 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
             include: {
               employee: {
                 select: {
+                  callingName: true,
                   isOperator: true,
-                  corporateEmployee: { select: { isOperator: true } },
+                  corporateEmployee: {
+                    select: {
+                      employeeCode: true,
+                      fullName: true,
+                      isOperator: true,
+                    },
+                  },
                 },
               },
               activitySplits: {
@@ -1508,6 +1510,32 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
             },
           })
         : [];
+
+    if (includeLabor || includeOperators) {
+      const incompleteEntries = sheetEntries.filter(
+        (te) => (te.inTime && !te.outTime) || (!te.inTime && te.outTime)
+      );
+      if (incompleteEntries.length > 0) {
+        const names = incompleteEntries
+          .slice(0, 5)
+          .map((te) => {
+            const name =
+              te.employee?.callingName ||
+              te.employee?.corporateEmployee?.fullName ||
+              'Worker';
+            const code = te.employee?.corporateEmployee?.employeeCode;
+            return code ? `${name} (${code})` : name;
+          })
+          .join(', ');
+        const extra =
+          incompleteEntries.length > 5 ? ` +${incompleteEntries.length - 5} more` : '';
+        res.status(400).json({
+          error: `Cannot submit: ${incompleteEntries.length} worker(s) have incomplete In/Out times (${names}${extra}). Please enter Out time or clear incomplete check-ins before submitting.`,
+          code: 'INCOMPLETE_TIME_ENTRY',
+        });
+        return;
+      }
+    }
 
     if (sheetEntries.length > 0) {
       const actCache = new Map<string, string>();
@@ -1522,18 +1550,14 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
         if (effShift <= 0) continue;
 
         const splits = te.activitySplits || [];
-        const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
+        const { existingZidleHours, targetZidleHours } = computeZidleTargetHours(
           effShift,
           splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
         );
 
         if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
           splitOps.push(
-            upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null),
-            prisma.mF_OP_TimeEntry.update({
-              where: { id: te.id },
-              data: { hours: round2(nonZidleHours + targetZidleHours) },
-            })
+            upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null)
           );
         }
       }
@@ -1620,7 +1644,7 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
     if (includeLabor || includeOperators) {
       const workedEmpIds = new Set(
         sheetEntries
-          .filter((te) => te.employeeId && (te.inTime || Number(te.hours || 0) > 0 || Number(te.shiftHours || 0) > 0))
+          .filter((te) => te.employeeId && (te.inTime || Number(te.shiftHours || 0) > 0))
           .map((te) => te.employeeId)
       );
       const eqAssignedOpIds = includeOperators
@@ -1923,7 +1947,7 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
       const supName = s.supervisor?.fullName || s.supervisor?.username || 'Supervisor';
       for (const te of s.timeEntries) {
         if (!te.employeeId) continue;
-        const sh = Number(te.shiftHours ?? te.hours ?? 0);
+        const sh = Number(te.shiftHours ?? 0);
         if (!te.inTime && sh <= 0) continue;
         const list = allDayShiftsByEmp.get(te.employeeId) || [];
         list.push({
@@ -2031,11 +2055,20 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           isLunchDeducted = calc.isLunchDeducted;
           isDinnerDeducted = calc.isDinnerDeducted;
         } else if (entries.length > 0) {
-          grossHours = entries.reduce((sum: number, e: any) => sum + Number(e.hours || e.shiftHours || 0), 0);
-          shiftHours = entries.reduce((sum: number, e: any) => sum + Number(e.shiftHours ?? e.hours ?? 0), 0);
-          otHours = entries.reduce((sum: number, e: any) => sum + Number(e.overtimeHours || 0), 0);
-          regularHours = entries.reduce((sum: number, e: any) => sum + Number(e.hours || 0), 0);
-          daysWorked = isExternal ? 0 : dayTypeRules.isAllOvertime ? 0 : (dayTypeRules.isSaturday || shiftHours > 6.0) ? 1.0 : shiftHours > 0 ? 0.5 : 0;
+          shiftHours = entries.reduce((sum: number, e: any) => sum + Number(e.shiftHours || 0), 0);
+          grossHours = shiftHours;
+          const fallbackPayroll = computeDailyPayrollBreakdown(
+            shiftHours,
+            dayTypeRules.standardHoursCap,
+            dayTypeRules.isAllOvertime,
+            dayTypeRules.isSaturday,
+            isExternal
+          );
+          otHours = entries.some((e: any) => Number(e.overtimeHours || 0) > 0)
+            ? entries.reduce((sum: number, e: any) => sum + Number(e.overtimeHours || 0), 0)
+            : fallbackPayroll.otHours;
+          regularHours = fallbackPayroll.regularHours;
+          daysWorked = fallbackPayroll.daysWorked;
         }
 
         const otherShiftHoursSum = round2(otherShifts.reduce((s, sh) => s + Number(sh.shiftHours || 0), 0));
@@ -2277,11 +2310,20 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           isLunchDeducted = calc.isLunchDeducted;
           isDinnerDeducted = calc.isDinnerDeducted;
         } else if (opTeList.length > 0) {
-          grossHours = opTeList.reduce((sum, t) => sum + Number(t.hours || t.shiftHours || 0), 0);
-          shiftHours = opTeList.reduce((sum, t) => sum + Number(t.shiftHours ?? t.hours ?? 0), 0);
-          otHours = opTeList.reduce((sum, t) => sum + Number(t.overtimeHours || 0), 0);
-          hours = opTeList.reduce((sum, t) => sum + Number(t.hours || 0), 0);
-          daysWorked = isExternal ? 0 : dayTypeRules.isAllOvertime ? 0 : (dayTypeRules.isSaturday || shiftHours > 6.0) ? 1.0 : shiftHours > 0 ? 0.5 : 0;
+          shiftHours = opTeList.reduce((sum, t) => sum + Number(t.shiftHours || 0), 0);
+          grossHours = shiftHours;
+          const fallbackPayroll = computeDailyPayrollBreakdown(
+            shiftHours,
+            dayTypeRules.standardHoursCap,
+            dayTypeRules.isAllOvertime,
+            dayTypeRules.isSaturday,
+            isExternal
+          );
+          otHours = opTeList.some((t) => Number(t.overtimeHours || 0) > 0)
+            ? opTeList.reduce((sum, t) => sum + Number(t.overtimeHours || 0), 0)
+            : fallbackPayroll.otHours;
+          hours = fallbackPayroll.regularHours;
+          daysWorked = fallbackPayroll.daysWorked;
         }
 
         const otherOpShiftSum = round2(otherOpShifts.reduce((s, sh) => s + Number(sh.shiftHours || 0), 0));
@@ -2600,12 +2642,52 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
     }
 
     if (includeLabor || includeOperators) {
+      const incompleteApproveEntries = await prisma.mF_OP_TimeEntry.findMany({
+        where: {
+          ...scopedEntryWhere,
+          OR: [
+            { AND: [{ inTime: { not: null } }, { outTime: null }] },
+            { AND: [{ inTime: null }, { outTime: { not: null } }] },
+          ],
+        },
+        select: {
+          employeeId: true,
+          employee: {
+            select: {
+              callingName: true,
+              corporateEmployee: { select: { employeeCode: true, fullName: true } },
+            },
+          },
+        },
+      });
+      if (incompleteApproveEntries.length > 0) {
+        const names = incompleteApproveEntries
+          .slice(0, 5)
+          .map((te) => {
+            const name =
+              te.employee?.callingName ||
+              te.employee?.corporateEmployee?.fullName ||
+              'Worker';
+            const code = te.employee?.corporateEmployee?.employeeCode;
+            return code ? `${name} (${code})` : name;
+          })
+          .join(', ');
+        const extra =
+          incompleteApproveEntries.length > 5
+            ? ` +${incompleteApproveEntries.length - 5} more`
+            : '';
+        res.status(400).json({
+          error: `Cannot approve daily sheet: ${incompleteApproveEntries.length} worker(s) have incomplete In/Out times (${names}${extra}). Please complete Out times before approving.`,
+          code: 'INCOMPLETE_TIME_ENTRY',
+        });
+        return;
+      }
+
       // Validate daily rates for all attended entries in scope before approving (Method 2: Flag & Block at Approval)
       const unratedEntries = await prisma.mF_OP_TimeEntry.findMany({
         where: {
           ...scopedEntryWhere,
           OR: [
-            { hours: { gt: 0 } },
             { shiftHours: { gt: 0 } },
             { inTime: { not: null } },
           ],
@@ -2704,17 +2786,13 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
           if (effShift <= 0) continue;
 
           const splits = te.activitySplits || [];
-          const { nonZidleHours, existingZidleHours, targetZidleHours } = computeZidleTargetHours(
+          const { existingZidleHours, targetZidleHours } = computeZidleTargetHours(
             effShift,
             splits.map((s) => ({ hours: s.hours, code: s.activityCode?.code }))
           );
 
           if (targetZidleHours > 0 && Math.abs(targetZidleHours - existingZidleHours) > 0.005) {
             await upsertLaborActivitySplit(te.id, zidleId, targetZidleHours, null);
-            await prisma.mF_OP_TimeEntry.update({
-              where: { id: te.id },
-              data: { hours: round2(nonZidleHours + targetZidleHours), status: 'approved' },
-            });
           }
         }
       }
@@ -2887,6 +2965,10 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
       res.status(400).json({ error: 'Invalid outTime format. Expected HH:mm' });
       return;
     }
+    if (!inTime && outTime) {
+      res.status(400).json({ error: 'Out time cannot be recorded without an In time.' });
+      return;
+    }
 
     const projectId = await resolveStrictProjectId(req, supervisorId);
 
@@ -2895,8 +2977,8 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
     const mealPolicy = await getSiteMealPolicy(projectId);
     const addHoursVal = Math.max(0, toFiniteNumber(additionalHours, 0));
 
-    let calculatedHours = toFiniteNumber(hours, 0);
-    let calculatedOt = toFiniteNumber(overtimeHours, 0);
+    let calculatedHours = inTime && outTime ? toFiniteNumber(hours, 0) : 0;
+    let calculatedOt = inTime && outTime ? toFiniteNumber(overtimeHours, 0) : 0;
     let breakHours = 0;
     let regularHours = calculatedHours;
     let daysWorked = 0;
@@ -3092,7 +3174,6 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
             isDinnerDeducted,
             additionalHours: addHoursVal,
             shiftHours: calculatedHours,
-            hours: grossHours || calculatedHours,
             overtimeHours: calculatedOt,
             effectiveDayTypeId: effectiveDayTypeId || undefined,
             remarks: 'Adjusted by Admin',
@@ -3173,7 +3254,6 @@ export const adminAdjustWorkerTimeEntry = async (req: Request, res: Response): P
             effectiveDayTypeId,
             inTime,
             outTime,
-            hours: grossHours || calculatedHours,
             shiftHours: calculatedHours,
             overtimeHours: calculatedOt,
             breakHours,
@@ -3643,14 +3723,18 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
         res.status(400).json({ error: 'Invalid outTime format. Expected HH:mm' });
         return;
       }
+      if (!inTime && outTime) {
+        res.status(400).json({ error: 'Out time cannot be recorded without an In time.' });
+        return;
+      }
 
       const addHoursVal = Math.max(0, toFiniteNumber(additionalHours, 0));
-      let shiftHoursVal = toFiniteNumber(shiftHours, 0);
-      let overtimeHours = toFiniteNumber(otHours, 0);
+      let shiftHoursVal = 0;
+      let overtimeHours = 0;
       let breakHours = 0;
       let isLunchDeducted = false;
       let isDinnerDeducted = false;
-      let regularHours = toFiniteNumber(hours, 0);
+      let regularHours = 0;
 
       // Preload operator snapshot, all entries on this date for conflict & meal checks
       const [opEmp, allDayOpEntries] = await Promise.all([
@@ -3745,7 +3829,6 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
         inTime: inTime || null,
         outTime: outTime || null,
         shiftHours: shiftHoursVal,
-        hours: regularHours,
         overtimeHours,
         breakHours,
         isLunchDeducted,
@@ -3978,14 +4061,18 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
         res.status(400).json({ error: `Invalid outTime "${outTime}" for operator.` });
         return;
       }
+      if (!inTime && outTime) {
+        res.status(400).json({ error: 'Out time cannot be recorded without an In time.' });
+        return;
+      }
 
       if (inTime || outTime || toFiniteNumber(item.shiftHours, 0) > 0 || validSplits.length > 0) {
-        let shiftHoursVal = Math.max(0, toFiniteNumber(item.shiftHours, 0));
-        let overtimeHours = toFiniteNumber(item.otHours ?? item.overtimeHours, 0);
+        let shiftHoursVal = 0;
+        let overtimeHours = 0;
         let breakHours = 0;
         let isLunchDeducted = false;
         let isDinnerDeducted = false;
-        let regularHours = Math.max(0, toFiniteNumber(item.hours, 0));
+        let regularHours = 0;
 
         const addHoursVal = Math.max(0, toFiniteNumber(item.additionalHours, 0));
         const isExternal = Boolean(opSnap?.isExternal);
@@ -4072,7 +4159,6 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
           inTime,
           outTime,
           shiftHours: shiftHoursVal,
-          hours: regularHours,
           overtimeHours,
           breakHours,
           isLunchDeducted,
@@ -4632,7 +4718,15 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
     const entriesByEmployee = new Map<string, typeof entries>();
     for (const item of entries) {
       const { employeeId, activityId } = item;
-      if (!employeeId || !activityId) continue;
+      if (!employeeId) continue;
+      const rawHours = toFiniteNumber(item.hours, 0);
+      if (!activityId || !String(activityId).trim()) {
+        if (rawHours > 0) {
+          res.status(400).json({ error: 'Activity code is required for all allocated activity hours.' });
+          return;
+        }
+        continue;
+      }
       if (!entriesByEmployee.has(employeeId)) {
         entriesByEmployee.set(employeeId, []);
       }
@@ -4754,6 +4848,10 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         res.status(400).json({ error: `Invalid outTime "${finalOutTime}" for employee.` });
         return;
       }
+      if (!finalInTime && finalOutTime) {
+        res.status(400).json({ error: 'Out time cannot be recorded without an In time.' });
+        return;
+      }
 
       const addHoursVal = Math.max(0, ...empEntries.map((e) => toFiniteNumber(e.additionalHours, 0)));
       const totalActivityHours = round2(
@@ -4826,19 +4924,12 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         isLunchDeducted = calc.isLunchDeducted;
         isDinnerDeducted = calc.isDinnerDeducted;
       } else {
-        const breakSnap = computeBreakHoursAndSnapshots(finalInTime, finalOutTime, mealPolicy, alreadyDeducted);
-        breakHours = breakSnap.breakHours;
-        isLunchDeducted = breakSnap.isLunchDeducted;
-        isDinnerDeducted = breakSnap.isDinnerDeducted;
-        const effectiveWithAdd = Math.max(0, round2(totalActivityHours + addHoursVal));
-        shiftHoursVal = effectiveWithAdd;
-        overtimeHours = computeDailyPayrollBreakdown(
-          effectiveWithAdd,
-          standardHoursCap,
-          isAllOvertime,
-          isSaturday,
-          isExternal
-        ).otHours;
+        // Without both In & Out clock times (e.g. morning check-in draft), never fabricate shift/OT hours
+        shiftHoursVal = 0;
+        overtimeHours = 0;
+        breakHours = 0;
+        isLunchDeducted = false;
+        isDinnerDeducted = false;
       }
 
       // Scope existing entries STRICTLY to this dailySheet.id (never steal another supervisor's sheet entry)
@@ -4916,8 +5007,6 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         }
       }
 
-      const finalHours = round2(finalSplits.reduce((sum, sp) => sum + sp.hours, 0)) || totalActivityHours;
-
       const createData = {
         projectId,
         dailySheetId: dailySheet.id,
@@ -4928,7 +5017,6 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         effectiveDayTypeId,
         inTime: finalInTime,
         outTime: finalOutTime,
-        hours: finalHours,
         shiftHours: shiftHoursVal,
         overtimeHours,
         breakHours,
@@ -4945,7 +5033,6 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
         dailySheetId: dailySheet.id,
         recordedById: effectiveSupId,
         effectiveDayTypeId: effectiveDayTypeId || undefined,
-        hours: finalHours,
         shiftHours: shiftHoursVal,
         overtimeHours,
         breakHours,

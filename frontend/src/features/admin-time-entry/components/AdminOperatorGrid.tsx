@@ -166,12 +166,13 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
     outTime: string,
     additionalHours?: number
   ) => {
+    const safeOutTime = inTime ? outTime : '';
     const updated = operators.map((o) => {
       if (o.id !== opId) return o;
       const addVal = additionalHours !== undefined ? Math.max(0, additionalHours) : o.additionalHours || 0;
       const calc = calculateLiveShift(
         inTime,
-        outTime,
+        safeOutTime,
         dayRule,
         mealPolicy,
         addVal,
@@ -179,7 +180,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
         getOpAlreadyDeducted(o)
       );
       let splits = o.equipmentSplits || [];
-      if (!inTime && !outTime && addVal === 0) {
+      if (!inTime && !safeOutTime && addVal === 0) {
         splits = splits.map((s) => ({ ...s, hours: 0 }));
       } else if (splits.length === 1 && calc.shiftHours > 0) {
         splits = [{ ...splits[0], hours: calc.shiftHours }];
@@ -187,7 +188,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
       return {
         ...o,
         inTime,
-        outTime,
+        outTime: safeOutTime,
         additionalHours: addVal,
         shiftHours: calc.shiftHours,
         otHours: calc.otHours,
@@ -195,7 +196,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
         isLunchDeducted: calc.isLunchDeducted,
         isDinnerDeducted: calc.isDinnerDeducted,
         equipmentSplits: splits,
-        status: (inTime && outTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
+        status: (inTime && safeOutTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
       };
     });
     onChangeOperators(updated);
@@ -511,18 +512,20 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       {/* Out Time */}
                       <td className="px-1.5 py-1.5 text-center">
                         <TimeInput24
-                          disabled={isRowLocked}
+                          disabled={isRowLocked || !op.inTime}
                           value={op.outTime || ''}
                           onChange={(val) => updateOperatorTime(op.id, op.inTime || '', val)}
                           data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
                           onKeyDown={(e) => {
                             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isRowLocked) {
                               e.preventDefault();
-                              updateOperatorTime(op.id, op.inTime || '', filteredOperators[rowIdx - 1].outTime || '');
+                              if (!op.inTime) return;
+                              updateOperatorTime(op.id, op.inTime, filteredOperators[rowIdx - 1].outTime || '');
                               return;
                             }
                             handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'out', filteredOperators.length);
                           }}
+                          title={!op.inTime ? 'Enter In time first' : undefined}
                           aria-label={`Out time for ${op.callingName}`}
                           className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                         />

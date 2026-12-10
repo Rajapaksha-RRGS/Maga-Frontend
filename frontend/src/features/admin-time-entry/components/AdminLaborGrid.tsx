@@ -210,13 +210,14 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
     outTime: string,
     additionalHours?: number
   ) => {
+    const safeOutTime = inTime ? outTime : '';
     const updated = laborers.map((l) => {
       if (l.id !== workerId) return l;
       const addVal = additionalHours !== undefined ? Math.max(0, additionalHours) : l.additionalHours || 0;
       const isExt = isExternalPartnerName(l.businessPartner);
       const calc = calculateLiveShift(
         inTime,
-        outTime,
+        safeOutTime,
         dayRule,
         mealPolicy,
         addVal,
@@ -224,14 +225,14 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         getWorkerAlreadyDeducted(l)
       );
       const activities =
-        !inTime && !outTime && addVal === 0
+        !inTime && !safeOutTime && addVal === 0
           ? l.activities.map((a) => ({ ...a, hours: 0 }))
           : trimActivitiesToShift(l.activities, calc.shiftHours);
 
       return {
         ...l,
         inTime,
-        outTime,
+        outTime: safeOutTime,
         additionalHours: addVal,
         shiftHours: calc.shiftHours,
         otHours: calc.otHours,
@@ -240,7 +241,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         isDinnerDeducted: calc.isDinnerDeducted,
         activities,
         isAbsent: inTime ? false : l.isAbsent,
-        status: (inTime && outTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
+        status: (inTime && safeOutTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
       };
     });
     onChangeLaborers(updated);
@@ -403,7 +404,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
       if (colKey === 'in') {
         updateWorkerTime(curr.id, prev.inTime || '', curr.outTime || '');
       } else if (colKey === 'out') {
-        updateWorkerTime(curr.id, curr.inTime || '', prev.outTime || '');
+        if (!curr.inTime) return;
+        updateWorkerTime(curr.id, curr.inTime, prev.outTime || '');
       } else if (colKey === 'add') {
         updateWorkerTime(curr.id, curr.inTime || '', curr.outTime || '', prev.additionalHours || 0);
       }
@@ -729,11 +731,12 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                           {/* Out Time */}
                           <td className="px-1.5 py-1.5 text-center">
                             <TimeInput24
-                              disabled={isRowLocked}
+                              disabled={isRowLocked || !worker.inTime}
                               value={worker.outTime || ''}
                               onChange={(val) => updateWorkerTime(worker.id, worker.inTime || '', val)}
                               data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
                               onKeyDown={(e) => handleCtrlD(e, rowIdx, 'out')}
+                              title={!worker.inTime ? 'Enter In time first' : undefined}
                               aria-label={`Out time for ${worker.callingName}`}
                               className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 disabled:bg-slate-100/80 dark:disabled:bg-obsidian-850 disabled:text-slate-700 dark:disabled:text-zinc-300"
                             />
@@ -818,6 +821,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                             <div className="space-y-1.5">
                               {worker.activities.map((act, splitIdx) => {
                                 const hint = getTimeInputHint(act.hours);
+                                const isMissingActivityCode = act.hours > 0 && !act.activityCode.trim();
                                 const isBackChargeOpen =
                                   Boolean(act.chargedBusinessPartnerId) ||
                                   openBackChargeIds.has(act.id);
@@ -828,13 +832,14 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                       <InlineCombobox
                                         compact
                                         codeOnlyTrigger
+                                        accentTone={isMissingActivityCode ? 'red' : undefined}
                                         disabled={isRowLocked}
                                         value={act.activityCode}
                                         onChange={(code) =>
                                           updateActivityRow(worker.id, act.id, { activityCode: code })
                                         }
                                         options={activityComboOptions}
-                                        placeholder="Select activity…"
+                                        placeholder={isMissingActivityCode ? 'Select code *' : 'Select activity…'}
                                         recentStorageKey="maga_recent_activities_v1"
                                         onAfterSelect={() =>
                                           focusGridCell(TABLE_ID, rowIdx, `act-hrs-${splitIdx}`)

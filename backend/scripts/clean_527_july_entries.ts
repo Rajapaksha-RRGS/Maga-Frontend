@@ -75,7 +75,7 @@ async function main() {
         { recordedById: supervisor.id },
       ],
     },
-    select: { id: true, date: true, employeeId: true, hours: true, shiftHours: true },
+    select: { id: true, date: true, employeeId: true, shiftHours: true },
   });
   const timeEntryIds = timeEntries.map((t) => t.id);
 

@@ -950,7 +950,6 @@ async function main() {
           data: {
             inTime: entry.inTime,
             outTime: entry.outTime,
-            hours: entry.hours,
             overtimeHours: entry.otHours,
             shiftHours: entry.hours,
             status: 'approved',
@@ -968,7 +967,6 @@ async function main() {
             date: yesterdayUtc,
             inTime: entry.inTime,
             outTime: entry.outTime,
-            hours: entry.hours,
             overtimeHours: entry.otHours,
             shiftHours: entry.hours,
             status: 'approved',

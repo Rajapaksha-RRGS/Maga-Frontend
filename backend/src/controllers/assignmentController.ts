@@ -895,7 +895,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         supervisorName: sName,
         inTime: te.inTime,
         outTime: te.outTime,
-        hours: Number(te.shiftHours || te.hours || 0),
+        hours: Number(te.shiftHours || 0),
         machineCode: mCode || undefined,
         isLunchDeducted: Boolean(te.isLunchDeducted),
         isDinnerDeducted: Boolean(te.isDinnerDeducted),
@@ -964,7 +964,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       const timeEntry = firstTe ? {
         inTime: firstTe.inTime || undefined,
         outTime: firstTe.outTime || undefined,
-        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.hours || 0), 0),
+        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
         otHours: Math.max(...empEntries!.map((e) => Number(e.overtimeHours || 0))),
         assignedEquipmentId: firstTe.equipmentId || a.equipmentId || undefined,
         equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
@@ -976,7 +976,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
           : empEntries!.filter((e) => e.equipmentId).map((e) => ({
               id: e.id,
               equipmentId: e.equipmentId!,
-              hours: Number(e.hours || e.shiftHours || 0),
+              hours: Number(e.shiftHours || 0),
             })),
         status: firstTe.status,
         notes: firstTe.remarks || '',
@@ -1064,7 +1064,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       const timeEntry = firstTe ? {
         inTime: firstTe.inTime || undefined,
         outTime: firstTe.outTime || undefined,
-        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.hours || 0), 0),
+        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
         otHours: Math.max(...empEntries!.map((e) => Number(e.overtimeHours || 0))),
         assignedEquipmentId: firstTe.equipmentId || undefined,
         equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
@@ -1076,7 +1076,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
           : empEntries!.filter((e) => e.equipmentId).map((e) => ({
               id: e.id,
               equipmentId: e.equipmentId!,
-              hours: Number(e.hours || e.shiftHours || 0),
+              hours: Number(e.shiftHours || 0),
             })),
         status: firstTe.status,
         notes: firstTe.remarks || '',
@@ -1122,7 +1122,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         const timeEntry = {
           inTime: firstTe.inTime || undefined,
           outTime: firstTe.outTime || undefined,
-          shiftHours: Number(firstTe.shiftHours || 0) || empEntries.reduce((sum, e) => sum + Number(e.hours || 0), 0),
+          shiftHours: Number(firstTe.shiftHours || 0) || empEntries.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
           otHours: Math.max(...empEntries.map((e) => Number(e.overtimeHours || 0))),
           assignedEquipmentId: firstTe.equipmentId || undefined,
           equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
@@ -1134,7 +1134,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
             : empEntries.filter((e) => e.equipmentId).map((e) => ({
                 id: e.id,
                 equipmentId: e.equipmentId!,
-                hours: Number(e.hours || e.shiftHours || 0),
+                hours: Number(e.shiftHours || 0),
               })),
           status: firstTe.status,
           notes: firstTe.remarks || '',

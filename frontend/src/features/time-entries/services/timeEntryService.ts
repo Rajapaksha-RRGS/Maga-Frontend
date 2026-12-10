@@ -134,7 +134,7 @@ export interface BackendTimeEntry {
   date: string;
   inTime: string | null;
   outTime: string | null;
-  hours: number | string;
+  shiftHours: number | string | null;
   overtimeHours: number | string;
   remarks: string | null;
   status: 'draft' | 'submitted' | 'approved';

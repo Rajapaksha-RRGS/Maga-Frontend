@@ -167,6 +167,42 @@ export function DailySummaryView({
     completedLaborers < totalLaborers ||
     operatorsMissingTime > 0;
 
+  const incompleteLaborers = (laborers || []).filter(
+    (l) => !l.isAbsent && ((l.inTime && !l.outTime) || (!l.inTime && l.outTime))
+  );
+  const incompleteOperators = (operators || []).filter(
+    (o) => (o.inTime && !o.outTime) || (!o.inTime && o.outTime)
+  );
+  const laborMissingActivity = (laborers || []).some(
+    (l) =>
+      !l.isAbsent &&
+      (l.activities || []).some((a) => Number(a.hours) > 0 && !a.activityCode?.trim())
+  );
+  const hasBlockingIncomplete =
+    incompleteLaborers.length > 0 || incompleteOperators.length > 0 || laborMissingActivity;
+
+  const handleOpenSubmitConfirm = () => {
+    if (incompleteLaborers.length > 0 || incompleteOperators.length > 0) {
+      const names = [...incompleteLaborers, ...incompleteOperators]
+        .slice(0, 3)
+        .map((w) => w.callingName || 'Worker')
+        .join(', ');
+      toast.error(
+        `Cannot submit: ${incompleteLaborers.length + incompleteOperators.length} worker(s) have incomplete In/Out times (${names}). Enter Out time or clear In time first.`,
+        { title: 'Incomplete Check-Ins' }
+      );
+      return;
+    }
+    if (laborMissingActivity) {
+      toast.error(
+        'Please select an activity code for all labor rows with allocated hours before submitting.',
+        { title: 'Missing Activity Code' }
+      );
+      return;
+    }
+    setShowConfirmModal(true);
+  };
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleConfirmSubmit = async () => {
@@ -470,7 +506,30 @@ export function DailySummaryView({
       {/* ── Submit & Lock Day Action Button ──────────────────────────────────── */}
       {!isDayLocked && (
         <div className="pt-2">
-          {hasPendingItems && (
+          {hasBlockingIncomplete && (
+            <div className="mb-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex items-start gap-2 text-xs text-rose-800 dark:text-rose-200">
+              <AlertTriangle size={15} className="text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Action required before submitting:</p>
+                {incompleteLaborers.length > 0 && (
+                  <p className="mt-0.5">
+                    • {incompleteLaborers.length} laborer(s) checked in without Out time
+                  </p>
+                )}
+                {incompleteOperators.length > 0 && (
+                  <p className="mt-0.5">
+                    • {incompleteOperators.length} operator(s) checked in without Out time
+                  </p>
+                )}
+                {laborMissingActivity && (
+                  <p className="mt-0.5">
+                    • Some labor activity hours are missing an activity code
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {hasPendingItems && !hasBlockingIncomplete && (
             <div className="mb-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
               <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <div>
@@ -501,7 +560,7 @@ export function DailySummaryView({
 
           <button
             type="button"
-            onClick={() => setShowConfirmModal(true)}
+            onClick={handleOpenSubmitConfirm}
             disabled={isSubmitting}
             className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99]"
           >

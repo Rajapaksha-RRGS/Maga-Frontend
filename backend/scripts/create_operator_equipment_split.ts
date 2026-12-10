@@ -33,7 +33,7 @@ async function main() {
       gen_random_uuid()::text,
       te."time_entry_id",
       te."equipment_id",
-      COALESCE(te."hours", te."shift_hours", 0.00),
+      COALESCE(te."shift_hours", 0.00),
       NOW()
     FROM "MF_L_TIME_ENTRY" te
     WHERE te."equipment_id" IS NOT NULL
