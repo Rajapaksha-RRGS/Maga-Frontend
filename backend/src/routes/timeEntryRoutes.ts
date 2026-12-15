@@ -17,6 +17,7 @@ import {
   saveBulkOperatorEntries,
   saveBulkEquipmentLogs,
   saveBulkLaborTimeEntries,
+  getUsualTimePairsHandler,
 } from '../controllers/timeEntryController';
 import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 import multer from 'multer';
@@ -51,6 +52,7 @@ const handlePhotoUpload = (req: Request, res: Response, next: NextFunction) => {
 
 // Routes
 router.get('/assigned', getAssignedEmployees);
+router.get('/usual-times', getUsualTimePairsHandler);
 router.get('/', getTimeEntries);
 router.post('/check-in', checkInEmployee);
 router.post('/check-out', checkOutEmployee);

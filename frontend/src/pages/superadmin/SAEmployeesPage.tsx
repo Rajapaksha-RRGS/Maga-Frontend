@@ -1,10 +1,3 @@
-/**
- * SAEmployeesPage.tsx — Super Admin: Global Employee Master
- *
- * Central Corporate Labour Catalog (MF_G_EMPLOYEE).
- * Allows Super Admin to view the entire workforce across all sites,
- * register new global employees, batch import, and track project locations.
- */
 import { useState, useEffect } from 'react';
 import {
   Users,
@@ -30,6 +23,8 @@ import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import { TopUpErrorView } from '../../components/TopUpErrorView';
 import SearchableTradeGroupSelect from '../../components/SearchableTradeGroupSelect';
+import SearchableTradeGroupFilter from '../../components/SearchableTradeGroupFilter';
+import SearchablePartnerSelect from '../../components/SearchablePartnerSelect';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
@@ -118,7 +113,7 @@ interface CorporateEmployeeItem {
   fullName: string;
   nicNo: string;
   epfNo?: string;
-  dailyRate: number;
+  
   isOperator: boolean;
   status: string;
   tradeGroupId?: string;
@@ -267,7 +262,7 @@ export default function SAEmployeesPage() {
     setEditNic(emp.nicNo || '');
     setEditEpf(emp.epfNo || '');
     setEditTradeGroupId(emp.tradeGroupId || (tradeGroups.find(t => t.name === emp.tradeGroup)?.id || ''));
-    setEditDailyRate(String(emp.dailyRate ?? 1400));
+    
     setEditIsOperator(Boolean(emp.isOperator));
     setEditPartnerId(emp.businessPartnerId || (emp.businessPartnerCode ? (partners.find(p => p.code === emp.businessPartnerCode)?.id || '') : ''));
     setEditStatus(emp.status || 'active');
@@ -818,7 +813,7 @@ export default function SAEmployeesPage() {
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">NIC / EPF</th>
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type / Partner</th>
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Trade Group</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Daily Rate</th>
+                
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Current Site</th>
                 <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Status</th>
                 <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Actions</th>
@@ -873,23 +868,15 @@ export default function SAEmployeesPage() {
                   </select>
                 </th>
                 <th className="px-3 py-2 text-left font-normal">
-                  <select
+                  <SearchableTradeGroupFilter
+                    compact
                     aria-label="Filter by trade group"
                     value={tradeGroupFilter}
-                    onChange={(e) => setTradeGroupFilter(e.target.value)}
-                    className={`w-full min-w-[140px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 ${
-                      tradeGroupFilter !== 'all'
-                        ? 'border-violet-400 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/10 text-violet-950 dark:text-violet-300 font-medium'
-                        : 'border-slate-200 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850/70 text-slate-700 dark:text-zinc-200'
-                    }`}
-                  >
-                    <option value="all">All Trade Groups</option>
-                    {tradeGroups.map((tg) => (
-                      <option key={tg.id} value={tg.id}>
-                        {tg.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setTradeGroupFilter}
+                    options={tradeGroups.map((tg) => ({ value: tg.id, label: tg.name }))}
+                    allValue="all"
+                    allLabel="All Trade Groups"
+                  />
                 </th>
                 <th className="px-3 py-2 text-right font-normal text-[11px] text-slate-400 dark:text-zinc-400 select-none">
                   —
@@ -1011,9 +998,7 @@ export default function SAEmployeesPage() {
                         {emp.tradeGroup}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right text-xs font-medium text-slate-700 dark:text-zinc-200 tabular-nums">
-                      {emp.dailyRate.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-                    </td>
+                    
                     <td className="px-4 py-3 text-xs">
                       {emp.activeProject || emp.currentProject ? (
                         <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-500/10 text-black-700 border-2px px-2 py-0.5 rounded font-semibold text-[11px]" title={emp.activeProject?.projectName || emp.currentProject?.projectName}>
@@ -1347,19 +1332,17 @@ export default function SAEmployeesPage() {
                 </div>
                 <div>
                   {isAddExternal ? (
-                    <Select
-                      label="Business Partner / Contractor"
-                      required
-                      value={formPartnerId}
-                      onChange={(e) => setFormPartnerId(e.target.value)}
-                    >
-                      <option value="">-- Choose Business Partner * --</option>
-                      {partners.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.code} - {p.name}
-                        </option>
-                      ))}
-                    </Select>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
+                        Business Partner / Contractor <span className="text-red-500">*</span>
+                      </label>
+                      <SearchablePartnerSelect
+                        value={formPartnerId}
+                        options={partners}
+                        required
+                        onChange={(selectedId) => setFormPartnerId(selectedId)}
+                      />
+                    </div>
                   ) : (
                     <div>
                       <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employer / Entity</label>
@@ -1519,19 +1502,15 @@ export default function SAEmployeesPage() {
               {/* Business Partner (conditional if Supply) */}
               {isEditExternal && (
                 <div className="bg-purple-50/50 dark:bg-purple-500/10 p-3 rounded-lg border border-purple-100 dark:border-purple-500/30">
-                  <Select
-                    label="Select Subcontractor / Partner"
-                    required={isEditExternal}
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
+                    Select Subcontractor / Partner <span className="text-red-500">*</span>
+                  </label>
+                  <SearchablePartnerSelect
                     value={editPartnerId}
-                    onChange={(e) => setEditPartnerId(e.target.value)}
-                  >
-                    <option value="">-- Choose Business Partner * --</option>
-                    {partners.map((bp) => (
-                      <option key={bp.id} value={bp.id}>
-                        {bp.code} - {bp.name}
-                      </option>
-                    ))}
-                  </Select>
+                    options={partners}
+                    required={isEditExternal}
+                    onChange={(selectedId) => setEditPartnerId(selectedId)}
+                  />
                 </div>
               )}
 

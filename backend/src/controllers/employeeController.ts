@@ -19,6 +19,7 @@ import {
   validateExternalTradeRatesPayload,
   saveExternalTradeRatesAndSyncEmployees,
 } from '../utils/externalTradeRateHelper';
+import { getEffectiveCorporateEmployeeIdsForSite } from '../utils/transferEffectiveHelper';
 import { count, error } from 'console';
 
 // Re-export getDefaultTenantId for backwards compatibility
@@ -166,38 +167,8 @@ export const getAllEmployees = async (req: Request, res: Response): Promise<void
     // Date-effective filtering for transfer boundaries
     if (date && typeof date === 'string') {
       const targetDate = parseDate(date);
-
-      // Find employees who were transferred AWAY from this project on or before targetDate
-      const transferredAway = await prisma.mF_G_EmployeeTransfer.findMany({
-        where: {
-          fromProjectId: projectId,
-          startDate: { lte: targetDate },
-          OR: [
-            { endDate: null },
-            { endDate: { gt: targetDate } },
-          ],
-        },
-        select: { corporateEmployeeId: true },
-      });
-      const excludedCorpIds = new Set(transferredAway.map((t) => t.corporateEmployeeId));
-
-      // Re-include any employees transferred back into this project covering targetDate
-      const transferredBack = await prisma.mF_G_EmployeeTransfer.findMany({
-        where: {
-          toProjectId: projectId,
-          startDate: { lte: targetDate },
-          OR: [
-            { endDate: null },
-            { endDate: { gte: targetDate } },
-          ],
-        },
-        select: { corporateEmployeeId: true },
-      });
-      transferredBack.forEach((t) => excludedCorpIds.delete(t.corporateEmployeeId));
-
-      if (excludedCorpIds.size > 0) {
-        where.corporateEmployeeId = { notIn: Array.from(excludedCorpIds) };
-      }
+      const effectiveCorpIds = await getEffectiveCorporateEmployeeIdsForSite(projectId, targetDate);
+      where.corporateEmployeeId = { in: Array.from(effectiveCorpIds) };
 
       // If status filter is passed with date, allow active or transferred employees who were valid on that date
       if (status && status !== 'all') {
@@ -869,24 +840,8 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
     });
 
     if (!corpEmp) {
-      const resolvedTgId = await resolveTradeGroup(tradeGroup);
-      const defaultTg = resolvedTgId ? null : await prisma.mF_G_TradeGroup.findFirst({ where: { code: 'MUS' } });
-      const finalTgId = resolvedTgId || defaultTg?.id;
-      if (!finalTgId) {
-        res.status(400).json({ error: 'Trade Group is required to register corporate employee' });
-        return;
-      }
-
-      corpEmp = await prisma.mF_G_Employee.create({
-        data: {
-          employeeCode: cleanCode || `EMP${Date.now().toString().slice(-4)}`,
-          fullName: fullName?.trim() || callingName.trim(),
-          nicNo: cleanNic,
-          epfNo: epfNo?.trim() || null,
-          tradeGroupId: finalTgId,
-          status: 'active',
-        },
-      });
+      res.status(404).json({ error: 'Corporate employee not found. Transfer requires an existing Corporate Master record.' });
+      return;
     }
 
     // 2. Identify previous active site assignment
@@ -946,10 +901,10 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
       });
 
       // Resolve business partner and trade group for target site
-      const targetBpId = await resolveOrCreateBusinessPartner(targetProjectId, {
-        name: businessPartnerName || 'Mäga Engineering (Direct)',
-      });
-      const targetTradeGroupId = await resolveTradeGroup(tradeGroup);
+      const targetBpId = businessPartnerName
+        ? await resolveOrCreateBusinessPartner(targetProjectId, { name: businessPartnerName })
+        : corpEmp.corporateBusinessPartnerId || null;
+      const targetTradeGroupId = (await resolveTradeGroup(tradeGroup)) || corpEmp.tradeGroupId;
 
       // Resolve daily rate: explicit input -> corporate employee rate -> project trade rate (no silent 1400 default)
       let resolvedSiteDailyRate: number | null = null;
@@ -1110,10 +1065,12 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       ? false 
       : undefined;
 
+    const effectiveCorpIds = await getEffectiveCorporateEmployeeIdsForSite(projectId, targetDate);
+
     const employees = await prisma.mF_P_Employee.findMany({
       where: {
         projectId,
-        status: { in: ['active', 'pending_approval'] },
+        corporateEmployeeId: { in: Array.from(effectiveCorpIds) },
         ...(isOperatorFilter !== undefined
           ? isOperatorFilter
             ? { OR: [{ isOperator: true }, { corporateEmployee: { isOperator: true } }] }

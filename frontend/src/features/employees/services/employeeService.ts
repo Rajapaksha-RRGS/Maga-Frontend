@@ -166,7 +166,7 @@ export async function getById(id: string): Promise<Employee | undefined> {
   });
 }
 
-/** Create employee on backend */
+
 export async function create(data: EmployeeFormData): Promise<Employee> {
   const response = await apiFetch(`${API_URL}/employees`, {
     method: 'POST',

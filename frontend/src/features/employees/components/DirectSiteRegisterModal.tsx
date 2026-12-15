@@ -13,6 +13,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import {
   X,
   UserPlus,
@@ -367,23 +368,23 @@ export default function DirectSiteRegisterModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <Select
-              label="Trade Group"
-              required
-              value={tradeGroupId}
-              onChange={(e) => handleTradeGroupChange(e.target.value)}
-              disabled={isLoadingTradeGroups}
-            >
-              {isLoadingTradeGroups ? (
-                <option value="">Loading Trade Groups from Master...</option>
-              ) : (
-                tradeGroups.map((tg) => (
-                  <option key={tg.id} value={tg.id}>
-                    {tg.code} — {tg.name} ({formatEmployeeTypeLabel(tg.employeeType)} · {normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})
-                  </option>
-                ))
-              )}
-            </Select>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">
+                Trade Group <span className="text-red-500">*</span>
+              </label>
+              <SearchableTradeGroupFilter
+                aria-label="Trade Group"
+                value={tradeGroupId}
+                onChange={handleTradeGroupChange}
+                options={tradeGroups.map((tg) => ({
+                  value: tg.id,
+                  label: `${tg.code} — ${tg.name} (${formatEmployeeTypeLabel(tg.employeeType)} · ${normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'})`,
+                }))}
+                allValue=""
+                allLabel={isLoadingTradeGroups ? 'Loading Trade Groups from Master...' : 'Select Trade Group...'}
+                searchPlaceholder="Search trade group..."
+              />
+            </div>
 
             <Input
               label={usesPriceModel ? 'Daily Rate (LKR — From Price Model)' : 'Daily Rate (LKR — Internal Direct)'}

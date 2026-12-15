@@ -1,14 +1,3 @@
-/**
- * DataTable.tsx
- *
- * Generic typed table component — visible on md+ only (hidden below md).
- * Mobile counterpart is CardList.tsx.
- *
- * Styled per design-system.json:
- *   bg-white rounded-lg border border-slate-200, no shadow
- *   Header: bg-slate-50 text-xs uppercase tracking-wide text-slate-500
- *   Rows: text-sm text-slate-800, hover:bg-slate-50
- */
 import type { ReactNode } from 'react';
 
 export interface Column<T> {

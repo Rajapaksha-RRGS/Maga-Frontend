@@ -78,6 +78,12 @@ export interface ActivitySplit {
   chargedBusinessPartnerName?: string | null;
 }
 
+export interface UsualTimePair {
+  inTime: string;
+  outTime: string;
+  count?: number;
+}
+
 export interface LaborerEntry {
   id: string;
   callingName: string;
@@ -109,6 +115,7 @@ export interface LaborerEntry {
   otherShiftHours?: number;
   otherShiftLunchDeducted?: boolean;
   otherShiftDinnerDeducted?: boolean;
+  usualTimePairs?: UsualTimePair[];
 }
 
 export interface OperatorEquipmentSplit {
@@ -148,6 +155,7 @@ export interface OperatorEntry {
   otherShiftHours?: number;
   otherShiftLunchDeducted?: boolean;
   otherShiftDinnerDeducted?: boolean;
+  usualTimePairs?: UsualTimePair[];
 }
 
 export type EquipmentRatingUnit = 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km';
@@ -712,6 +720,26 @@ export const supervisorStorage = {
   },
 
   // ── 4. Assigned Laborers & Time Entries (Direct from Database) ───────────
+  async fetchUsualTimePairs(
+    employeeIds: string[],
+    supervisorId?: string
+  ): Promise<Record<string, UsualTimePair[]>> {
+    const uniqueIds = Array.from(new Set(employeeIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return {};
+    try {
+      const supParam = supervisorId ? `&supervisorId=${encodeURIComponent(supervisorId)}` : '';
+      const res = await apiFetch(
+        `${API_URL}/time-entries/usual-times?employeeIds=${encodeURIComponent(uniqueIds.join(','))}${supParam}`
+      );
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (error) {
+      console.warn('Could not fetch usual time pairs:', error);
+    }
+    return {};
+  },
+
   async getAssignedEmployees(supervisorId: string, date: string): Promise<LaborerEntry[]> {
     try {
       const [resAssigned, resEntries] = await Promise.all([
@@ -779,6 +807,7 @@ export const supervisorStorage = {
             otherShiftHours: Number(emp.otherShiftHours || 0),
             otherShiftLunchDeducted: Boolean(emp.otherShiftLunchDeducted),
             otherShiftDinnerDeducted: Boolean(emp.otherShiftDinnerDeducted),
+            usualTimePairs: Array.isArray(emp.usualTimePairs) ? emp.usualTimePairs : [],
           };
         });
 
@@ -849,6 +878,7 @@ export const supervisorStorage = {
             otherShiftHours: Number(asgn.otherShiftHours || 0),
             otherShiftLunchDeducted: Boolean(asgn.otherShiftLunchDeducted),
             otherShiftDinnerDeducted: Boolean(asgn.otherShiftDinnerDeducted),
+            usualTimePairs: Array.isArray(asgn.usualTimePairs) ? asgn.usualTimePairs : [],
           };
         });
         return mapped;

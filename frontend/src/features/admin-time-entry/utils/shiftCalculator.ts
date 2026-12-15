@@ -351,3 +351,66 @@ export function getGridRowClasses(
     stickyCellClass: `px-3 py-2 sticky left-0 z-10 ${stickyBgByStatus[status]} group-hover:bg-blue-50 dark:group-hover:bg-obsidian-800 border-r border-slate-200 dark:border-obsidian-700 transition-colors`,
   };
 }
+
+export interface QuickTimePreset {
+  inTime: string;
+  outTime: string;
+  label: string;
+  isUsual: boolean;
+  count?: number;
+}
+
+const DEFAULT_QUICK_TIME_PAIRS: ReadonlyArray<{ inTime: string; outTime: string }> = [
+  { inTime: '07:00', outTime: '17:00' },
+  { inTime: '08:00', outTime: '17:00' },
+];
+
+function formatCompactTime(hhmm: string): string {
+  const [hh, mm] = hhmm.split(':');
+  if (!mm || mm === '00') return hh;
+  return `${hh}:${mm}`;
+}
+
+/**
+ * Returns up to 2 quick-fill (inTime, outTime) presets for an employee,
+ * prioritizing their most frequently recorded historical pairs and falling back
+ * to standard 07–17 / 08–17 shifts when history has fewer than 2 entries.
+ */
+export function getQuickTimePresets(
+  usualTimePairs?: Array<{ inTime: string; outTime: string; count?: number }>
+): QuickTimePreset[] {
+  const presets: QuickTimePreset[] = [];
+  const seen = new Set<string>();
+
+  for (const pair of usualTimePairs || []) {
+    if (presets.length >= 2) break;
+    const inTime = (pair.inTime || '').trim();
+    const outTime = (pair.outTime || '').trim();
+    if (!inTime || !outTime) continue;
+    const key = `${inTime}-${outTime}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    presets.push({
+      inTime,
+      outTime,
+      label: `${formatCompactTime(inTime)}–${formatCompactTime(outTime)}`,
+      isUsual: true,
+      count: pair.count,
+    });
+  }
+
+  for (const def of DEFAULT_QUICK_TIME_PAIRS) {
+    if (presets.length >= 2) break;
+    const key = `${def.inTime}-${def.outTime}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    presets.push({
+      inTime: def.inTime,
+      outTime: def.outTime,
+      label: `${formatCompactTime(def.inTime)}–${formatCompactTime(def.outTime)}`,
+      isUsual: false,
+    });
+  }
+
+  return presets;
+}

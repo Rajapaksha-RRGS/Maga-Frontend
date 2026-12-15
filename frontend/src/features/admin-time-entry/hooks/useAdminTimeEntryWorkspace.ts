@@ -739,12 +739,16 @@ export function useAdminTimeEntryWorkspace() {
       const toAdd = newLaborers.filter((l) => !existingIds.has(l.id));
       if (toAdd.length === 0) return;
       try {
-        await assignmentService.assign(
-          selectedDate,
-          selectedSupervisorId,
-          toAdd.map((l) => l.id)
-        );
-        updateLaborers((prev) => [...prev, ...withDefaultLaborActivity(toAdd)]);
+        const ids = toAdd.map((l) => l.id);
+        const [, usualMap] = await Promise.all([
+          assignmentService.assign(selectedDate, selectedSupervisorId, ids),
+          supervisorStorage.fetchUsualTimePairs(ids, selectedSupervisorId),
+        ]);
+        const enriched = withDefaultLaborActivity(toAdd).map((l) => ({
+          ...l,
+          usualTimePairs: usualMap[l.id] || l.usualTimePairs || [],
+        }));
+        updateLaborers((prev) => [...prev, ...enriched]);
         toast.success(`Added ${toAdd.length} laborer(s) to sheet.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add laborers to supervisor sheet.'));
@@ -773,12 +777,16 @@ export function useAdminTimeEntryWorkspace() {
       const toAdd = newOps.filter((o) => !existingIds.has(o.id));
       if (toAdd.length === 0) return;
       try {
-        await assignmentService.assignOperators(
-          selectedDate,
-          selectedSupervisorId,
-          toAdd.map((o) => o.id)
-        );
-        updateOperators((prev) => [...prev, ...toAdd]);
+        const ids = toAdd.map((o) => o.id);
+        const [, usualMap] = await Promise.all([
+          assignmentService.assignOperators(selectedDate, selectedSupervisorId, ids),
+          supervisorStorage.fetchUsualTimePairs(ids, selectedSupervisorId),
+        ]);
+        const enriched = toAdd.map((o) => ({
+          ...o,
+          usualTimePairs: usualMap[o.id] || o.usualTimePairs || [],
+        }));
+        updateOperators((prev) => [...prev, ...enriched]);
         toast.success(`Added ${toAdd.length} operator(s) to sheet.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add operators to supervisor sheet.'));

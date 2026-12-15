@@ -422,6 +422,11 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
       resolvedFromProjectId = prevActiveSite?.projectId || null;
     }
 
+    if (resolvedFromProjectId && resolvedFromProjectId === toProjectId) {
+      res.status(400).json({ error: 'Employee cannot be transferred to the same project.' });
+      return;
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       // 1. Close any existing open transfers
       await tx.mF_G_EmployeeTransfer.updateMany({
@@ -471,10 +476,11 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
           },
         },
         update: {
-          callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
           status: 'active',
           dailyRate: targetSiteDailyRate,
           tradeGroupId: corpEmp.tradeGroupId,
+          businessPartnerId: corpEmp.corporateBusinessPartnerId,
+          isOperator: corpEmp.isOperator,
         },
         create: {
           projectId: toProjectId,
@@ -483,6 +489,8 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
           status: 'active',
           dailyRate: targetSiteDailyRate,
           tradeGroupId: corpEmp.tradeGroupId,
+          businessPartnerId: corpEmp.corporateBusinessPartnerId,
+          isOperator: corpEmp.isOperator,
         },
       });
 
@@ -546,6 +554,15 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
     const targetProj = resolveProjectByCode(targetInput, allProjects);
     if (!targetProj) {
       res.status(404).json({ error: 'Target project not found' });
+      return;
+    }
+
+    // Check if employee is already active on target project
+    const alreadyOnTarget = await prisma.mF_P_Employee.findFirst({
+      where: { corporateEmployeeId: resolvedCorpId, projectId: targetProj.id, status: 'active' },
+    });
+    if (alreadyOnTarget) {
+      res.status(409).json({ error: 'Employee is already active on the target project.' });
       return;
     }
 
@@ -765,8 +782,13 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
       return;
     }
 
-    if (transfer.status === 'active') {
-      res.status(400).json({ error: 'Transfer has already been approved and is active.' });
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be rejected because its current status is '${transfer.status}'.` });
+      return;
+    }
+
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be approved because its current status is '${transfer.status}'.` });
       return;
     }
 
@@ -849,7 +871,6 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
           },
         },
         update: {
-          callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
           dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
@@ -935,6 +956,11 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
 
     if (!transfer) {
       res.status(404).json({ error: 'Transfer request not found' });
+      return;
+    }
+
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be rejected because its current status is '${transfer.status}'.` });
       return;
     }
 
@@ -1092,8 +1118,13 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
       return;
     }
 
-    if (transfer.status === 'active') {
-      res.status(400).json({ error: 'This transfer has already been approved and executed.' });
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be declined because its current status is '${transfer.status}'.` });
+      return;
+    }
+
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be approved because its current status is '${transfer.status}'.` });
       return;
     }
 
@@ -1153,7 +1184,6 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
           },
         },
         update: {
-          callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
           status: 'active',
           dailyRate: targetSiteDailyRate,
           tradeGroupId: corporateEmployee.tradeGroupId,
@@ -1250,6 +1280,11 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
       return;
     }
 
+    if (transfer.status !== 'pending_approval') {
+      res.status(400).json({ error: `Transfer cannot be declined because its current status is '${transfer.status}'.` });
+      return;
+    }
+
     const updated = await prisma.mF_G_EmployeeTransfer.update({
       where: { id },
       data: {
@@ -1328,7 +1363,7 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
           fullName: true,
           nicNo: true,
           epfNo: true,
-          dailyRate: true,
+          
           isOperator: true,
           status: true,
           tradeGroupId: true,
@@ -1358,7 +1393,7 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
       fullName: emp.fullName,
       nicNo: emp.nicNo,
       epfNo: emp.epfNo,
-      dailyRate: emp.dailyRate !== null && emp.dailyRate !== undefined ? Number(emp.dailyRate) : 0,
+      
       isOperator: emp.isOperator,
       status: emp.status,
       tradeGroupId: emp.tradeGroupId,
@@ -3000,6 +3035,16 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       codes.length > 0
         ? prisma.mF_G_Employee.findMany({
             where: { employeeCode: { in: codes } },
+            include: {
+              currentProject: { select: { id: true, projectCode: true, projectName: true } },
+              projectEmployees: {
+                where: { status: 'active' },
+                select: {
+                  projectId: true,
+                  project: { select: { id: true, projectCode: true, projectName: true } },
+                },
+              },
+            },
           })
         : Promise.resolve([]),
     ]);
@@ -3219,6 +3264,25 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
           suggestion: 'Provide a valid Project Code (e.g. PRJ531, PRJ001) or leave it blank for Head Office pool.',
         });
         continue;
+      }
+
+      const existing = existingMap.get(code);
+      if (existing && resolvedProj) {
+        const activeOtherProject = existing.projectEmployees.find((pe) => pe.projectId !== resolvedProj.id)?.project;
+        const currentOtherProject =
+          existing.currentProjectId && existing.currentProjectId !== resolvedProj.id ? existing.currentProject : null;
+        const conflictProject = activeOtherProject || currentOtherProject;
+        if (conflictProject) {
+          errors.push({
+            row: rowNum,
+            code,
+            name,
+            field: 'Current Working Project',
+            reason: `Employee '${code}' is currently active in project '${conflictProject.projectCode}' (${conflictProject.projectName}).`,
+            suggestion: `Use the Employee Transfer flow to transfer '${code}' from '${conflictProject.projectCode}' to '${resolvedProj.projectCode}' with an effective date.`,
+          });
+          continue;
+        }
       }
 
       ops.push({

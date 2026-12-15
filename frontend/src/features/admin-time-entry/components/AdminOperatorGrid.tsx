@@ -42,6 +42,7 @@ import {
   calculateLiveShift,
   computeDailyLivePayroll,
   getGridRowClasses,
+  getQuickTimePresets,
   handleGridCellVerticalKeyDown,
   type ResolvedDayTypeRule,
 } from '../utils/shiftCalculator';
@@ -488,22 +489,25 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                           />
                           {!op.inTime && !op.outTime && !isRowLocked && (
                             <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => updateOperatorTime(op.id, '07:00', '17:00')}
-                                className="px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer"
-                                title="Quick fill 07:00 - 17:00"
-                              >
-                                07–17
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => updateOperatorTime(op.id, '08:00', '17:00')}
-                                className="px-1 py-0 rounded bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 text-[9px] leading-4 font-bold border border-slate-200 dark:border-obsidian-700 cursor-pointer"
-                                title="Quick fill 08:00 - 17:00"
-                              >
-                                08–17
-                              </button>
+                              {getQuickTimePresets(op.usualTimePairs).map((preset, idx) => (
+                                <button
+                                  key={`${preset.inTime}-${preset.outTime}`}
+                                  type="button"
+                                  onClick={() => updateOperatorTime(op.id, preset.inTime, preset.outTime)}
+                                  className={
+                                    idx === 0
+                                      ? 'px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer'
+                                      : 'px-1 py-0 rounded bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-zinc-200 text-[9px] leading-4 font-bold border border-slate-200 dark:border-obsidian-700 cursor-pointer'
+                                  }
+                                  title={
+                                    preset.isUsual && preset.count
+                                      ? `Usual shift: ${preset.inTime} - ${preset.outTime} (${preset.count}×)`
+                                      : `Quick fill ${preset.inTime} - ${preset.outTime}`
+                                  }
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>

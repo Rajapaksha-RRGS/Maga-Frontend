@@ -3,6 +3,7 @@
  */
 import { X } from 'lucide-react';
 import Select from '../../../components/Select';
+import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 
 interface EmployeeFiltersProps {
   businessPartners: string[];
@@ -33,17 +34,14 @@ export default function EmployeeFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select
-        id="filter-tg"
+      <SearchableTradeGroupFilter
         value={tradeGroupFilter}
-        onChange={(e) => onTradeGroupChange(e.target.value)}
+        onChange={onTradeGroupChange}
+        options={tradeGroups}
+        allValue=""
+        allLabel="All trade groups"
         aria-label="Filter by trade group"
-      >
-        <option value="">All trade groups</option>
-        {tradeGroups.map((tg) => (
-          <option key={tg} value={tg}>{tg}</option>
-        ))}
-      </Select>
+      />
 
       {onStatusChange && (
         <Select

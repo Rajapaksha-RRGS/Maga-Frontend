@@ -9,6 +9,7 @@ import {
   isExternalBusinessPartner,
   resolveSiteEmployeeDailyRate,
 } from '../utils/tradeRateHelper';
+import { validateEmployeesEffectiveOnSite } from '../utils/transferEffectiveHelper';
 
 async function resolveSnapshotEmployeeDailyRate(
   projectId: string,
@@ -617,6 +618,102 @@ export async function resolveProjectActivityId(
   throw new ActivityCodeRequiredError(`Unable to resolve activity code "${clean}" for this project.`);
 }
 
+export interface UsualTimePair {
+  inTime: string;
+  outTime: string;
+  count: number;
+}
+
+/**
+ * Computes the top-N most frequently recorded (inTime, outTime) pairs per employee
+ * within a project, breaking frequency ties by most recent entry date.
+ */
+export async function getUsualTimePairsForEmployees(
+  projectId: string,
+  employeeIds: string[],
+  limit = 2
+): Promise<Map<string, UsualTimePair[]>> {
+  const result = new Map<string, UsualTimePair[]>();
+  const uniqueIds = Array.from(new Set(employeeIds.filter(Boolean)));
+  if (!projectId || uniqueIds.length === 0 || limit <= 0) return result;
+
+  const grouped = await prisma.mF_OP_TimeEntry.groupBy({
+    by: ['employeeId', 'inTime', 'outTime'],
+    where: {
+      projectId,
+      employeeId: { in: uniqueIds },
+      inTime: { not: null },
+      outTime: { not: null },
+      status: { not: 'rejected' },
+    },
+    _count: { _all: true },
+    _max: { date: true },
+  });
+
+  const byEmployee = new Map<string, Array<{ inTime: string; outTime: string; count: number; lastDate: number }>>();
+
+  for (const row of grouped) {
+    const inTime = (row.inTime || '').trim();
+    const outTime = (row.outTime || '').trim();
+    if (!inTime || !outTime) continue;
+
+    const list = byEmployee.get(row.employeeId) || [];
+    list.push({
+      inTime,
+      outTime,
+      count: row._count._all,
+      lastDate: row._max.date ? row._max.date.getTime() : 0,
+    });
+    byEmployee.set(row.employeeId, list);
+  }
+
+  for (const [empId, pairs] of byEmployee.entries()) {
+    pairs.sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return b.lastDate - a.lastDate;
+    });
+    result.set(
+      empId,
+      pairs.slice(0, limit).map(({ inTime, outTime, count }) => ({ inTime, outTime, count }))
+    );
+  }
+
+  return result;
+}
+
+// GET /api/time-entries/usual-times?employeeIds=id1,id2&supervisorId=...
+export const getUsualTimePairsHandler = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawIds = String(req.query.employeeIds || '');
+    const employeeIds = rawIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (employeeIds.length === 0) {
+      res.json({});
+      return;
+    }
+
+    const supervisorId = (req.query.supervisorId as string) || undefined;
+    const projectId = await resolveStrictProjectId(req, supervisorId);
+    const map = await getUsualTimePairsForEmployees(projectId, employeeIds);
+
+    const payload: Record<string, UsualTimePair[]> = {};
+    for (const [empId, pairs] of map.entries()) {
+      payload[empId] = pairs;
+    }
+    res.json(payload);
+  } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    console.error('Error fetching usual time pairs:', error);
+    res.status(500).json({ error: 'Failed to fetch usual time pairs' });
+  }
+};
+
 // 1. GET /api/time-entries/assigned — Get assigned employees for supervisor & date
 export const getAssignedEmployees = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -784,6 +881,11 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
       claimsMap.set(te.employeeId, list);
     }
 
+    const usualTimesMap = await getUsualTimePairsForEmployees(
+      projectId,
+      employeePool.map((e) => e.id)
+    );
+
     const result = employeePool.map((emp) => {
       const claims = claimsMap.get(emp.id) || [];
       const otherClaims = claims.filter((c) => c.supervisorId !== supervisorId);
@@ -810,6 +912,7 @@ export const getAssignedEmployees = async (req: Request, res: Response): Promise
         otherShiftLunchDeducted: otherClaims.some((c) => c.isLunchDeducted),
         otherShiftDinnerDeducted: otherClaims.some((c) => c.isDinnerDeducted),
         claimedByMe: !!myClaim,
+        usualTimePairs: usualTimesMap.get(emp.id) || [],
       };
     });
 
@@ -863,6 +966,16 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
     const dailySheet = await getOrCreateDailySheet(projectId, effectiveSupId, entryDate);
     if (isTabLocked(dailySheet, 'labor')) {
       res.status(403).json({ error: 'Cannot check in: Labor sheet is already submitted or approved.' });
+      return;
+    }
+
+    const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, [employeeId], entryDate);
+    if (!effectiveCheck.valid) {
+      const first = effectiveCheck.invalidEmployees[0];
+      res.status(403).json({
+        error: `Cannot check in ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+        invalidEmployees: effectiveCheck.invalidEmployees,
+      });
       return;
     }
 
@@ -1474,17 +1587,17 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
     }
 
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
-
+// laborlage ekakdha balanna normalizationScipe function eka haraha 
     const includeLabor = scope === 'all' || scope === 'labor';
     const includeOperators = scope === 'all' || scope === 'operators';
+    
+        const timeEntryScopeWhere: Record<string, any> = { dailySheetId: dailySheet.id };
+        if (scope === 'labor') {
+          timeEntryScopeWhere.employee = buildScopeEmployeeFilter('labor');
+        } else if (scope === 'operators') {
+          timeEntryScopeWhere.employee = buildScopeEmployeeFilter('operators');
+        }
     const includeEquipment = scope === 'all' || scope === 'equipment';
-
-    const timeEntryScopeWhere: Record<string, any> = { dailySheetId: dailySheet.id };
-    if (scope === 'labor') {
-      timeEntryScopeWhere.employee = buildScopeEmployeeFilter('labor');
-    } else if (scope === 'operators') {
-      timeEntryScopeWhere.employee = buildScopeEmployeeFilter('operators');
-    }
 
     const sheetEntries =
       includeLabor || includeOperators
@@ -3666,6 +3779,18 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    if (operatorId) {
+      const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, [operatorId], targetDate);
+      if (!effectiveCheck.valid) {
+        const first = effectiveCheck.invalidEmployees[0];
+        res.status(403).json({
+          error: `Cannot save operator entry for ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+          invalidEmployees: effectiveCheck.invalidEmployees,
+        });
+        return;
+      }
+    }
+
     // Resolve an equipment
     let rawEqId = assignedEquipmentId;
     let validEquipmentId: string | null = null;
@@ -3935,6 +4060,18 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
     }
     const dedupedEntries = Array.from(opEntryMap.entries());
     const opIds = dedupedEntries.map(([opId]) => opId);
+
+    if (opIds.length > 0) {
+      const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, opIds, targetDate);
+      if (!effectiveCheck.valid) {
+        const first = effectiveCheck.invalidEmployees[0];
+        res.status(403).json({
+          error: `Cannot save operator entry for ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+          invalidEmployees: effectiveCheck.invalidEmployees,
+        });
+        return;
+      }
+    }
 
     // Pre-load operator snapshots, equipment, and existing operator entries in parallel BEFORE mutating DB
     const [opEmployees, allEqRecords, allExistingOpDateEntries] = await Promise.all([
@@ -4735,6 +4872,17 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
 
     // Pre-load labor snapshots, project activities, equipment, and existing date entries in parallel BEFORE any DB mutation
     const allEmpIds = Array.from(entriesByEmployee.keys());
+    if (allEmpIds.length > 0) {
+      const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, allEmpIds, targetDate);
+      if (!effectiveCheck.valid) {
+        const first = effectiveCheck.invalidEmployees[0];
+        res.status(403).json({
+          error: `Cannot save time entry for ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+          invalidEmployees: effectiveCheck.invalidEmployees,
+        });
+        return;
+      }
+    }
     const [empRecords, projectActivities, allEqRecords, allExistingDateEntries] = await Promise.all([
       allEmpIds.length > 0
         ? prisma.mF_P_Employee.findMany({

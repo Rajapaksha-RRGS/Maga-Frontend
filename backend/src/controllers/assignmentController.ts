@@ -4,10 +4,12 @@ import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
 import { round2 } from '../utils/timeCalculationHelper';
 import { getDayTypeRulesAndId } from './calendarController';
+import { validateEmployeesEffectiveOnSite } from '../utils/transferEffectiveHelper';
 import {
   getSiteMealPolicy,
   rebalanceDraftMealsForEmployeesOnDate,
   computeEffectiveSheetStatus,
+  getUsualTimePairsForEmployees,
 } from './timeEntryController';
 
 // Helper: parse date to UTC midnight for date column
@@ -498,6 +500,16 @@ export const assignEmployees = async (req: Request, res: Response): Promise<void
       return;
     }
 
+    const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, validLaborIds, targetDate);
+    if (!effectiveCheck.valid) {
+      const first = effectiveCheck.invalidEmployees[0];
+      res.status(403).json({
+        error: `Cannot assign ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+        invalidEmployees: effectiveCheck.invalidEmployees,
+      });
+      return;
+    }
+
     // Multi-supervisor shift support: assign laborers directly to this supervisor's dailySheet
     // without removing or blocking assignments on other supervisors' sheets (time overlap is enforced on time-entry save).
     await prisma.mF_OP_DailyAssignment.createMany({
@@ -947,6 +959,34 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       myOpByEmp.get(me.employeeId)!.push(me);
     }
 
+    const buildOperatorTimeEntry = (empEntries: typeof myOpEntries, fallbackEquipmentId?: string) => {
+      const firstTe = empEntries[0];
+      return {
+        inTime: firstTe.inTime || undefined,
+        outTime: firstTe.outTime || undefined,
+        shiftHours: Number(firstTe.shiftHours || 0) || empEntries.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
+        otHours: Math.max(...empEntries.map((e) => Number(e.overtimeHours || 0))),
+        additionalHours: Math.max(...empEntries.map((e) => Number(e.additionalHours || 0))),
+        breakHours: Number(firstTe.breakHours || 0),
+        isLunchDeducted: Boolean(firstTe.isLunchDeducted),
+        isDinnerDeducted: Boolean(firstTe.isDinnerDeducted),
+        assignedEquipmentId: firstTe.equipmentId || fallbackEquipmentId || undefined,
+        equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
+          ? (firstTe as any).equipmentSplits.map((s: any) => ({
+              id: s.id,
+              equipmentId: s.equipmentId,
+              hours: Number(s.hours || 0),
+            }))
+          : empEntries.filter((e) => e.equipmentId).map((e) => ({
+              id: e.id,
+              equipmentId: e.equipmentId!,
+              hours: Number(e.shiftHours || 0),
+            })),
+        status: firstTe.status,
+        notes: firstTe.remarks || '',
+      };
+    };
+
     // Map pre-assignments
     for (const a of assignments) {
       if (!a.operator || !a.operatorId) continue;
@@ -960,27 +1000,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       const myClaim = claims.find((c) => c.supervisorId === supervisorId);
 
       const empEntries = myOpByEmp.get(a.operatorId);
-      const firstTe = empEntries && empEntries.length > 0 ? empEntries[0] : null;
-      const timeEntry = firstTe ? {
-        inTime: firstTe.inTime || undefined,
-        outTime: firstTe.outTime || undefined,
-        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
-        otHours: Math.max(...empEntries!.map((e) => Number(e.overtimeHours || 0))),
-        assignedEquipmentId: firstTe.equipmentId || a.equipmentId || undefined,
-        equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
-          ? (firstTe as any).equipmentSplits.map((s: any) => ({
-              id: s.id,
-              equipmentId: s.equipmentId,
-              hours: Number(s.hours || 0),
-            }))
-          : empEntries!.filter((e) => e.equipmentId).map((e) => ({
-              id: e.id,
-              equipmentId: e.equipmentId!,
-              hours: Number(e.shiftHours || 0),
-            })),
-        status: firstTe.status,
-        notes: firstTe.remarks || '',
-      } : undefined;
+      const timeEntry = empEntries && empEntries.length > 0 ? buildOperatorTimeEntry(empEntries, a.equipmentId) : undefined;
 
       formatted.push({
         id: a.id,
@@ -1061,26 +1081,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
 
       const empEntries = myOpByEmp.get(da.employeeId);
       const firstTe = empEntries && empEntries.length > 0 ? empEntries[0] : null;
-      const timeEntry = firstTe ? {
-        inTime: firstTe.inTime || undefined,
-        outTime: firstTe.outTime || undefined,
-        shiftHours: Number(firstTe.shiftHours || 0) || empEntries!.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
-        otHours: Math.max(...empEntries!.map((e) => Number(e.overtimeHours || 0))),
-        assignedEquipmentId: firstTe.equipmentId || undefined,
-        equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
-          ? (firstTe as any).equipmentSplits.map((s: any) => ({
-              id: s.id,
-              equipmentId: s.equipmentId,
-              hours: Number(s.hours || 0),
-            }))
-          : empEntries!.filter((e) => e.equipmentId).map((e) => ({
-              id: e.id,
-              equipmentId: e.equipmentId!,
-              hours: Number(e.shiftHours || 0),
-            })),
-        status: firstTe.status,
-        notes: firstTe.remarks || '',
-      } : undefined;
+      const timeEntry = empEntries && empEntries.length > 0 ? buildOperatorTimeEntry(empEntries) : undefined;
 
       formatted.push({
         id: da.id,
@@ -1119,26 +1120,7 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
         seen.add(key);
 
         const firstTe = empEntries[0];
-        const timeEntry = {
-          inTime: firstTe.inTime || undefined,
-          outTime: firstTe.outTime || undefined,
-          shiftHours: Number(firstTe.shiftHours || 0) || empEntries.reduce((sum, e) => sum + Number(e.shiftHours || 0), 0),
-          otHours: Math.max(...empEntries.map((e) => Number(e.overtimeHours || 0))),
-          assignedEquipmentId: firstTe.equipmentId || undefined,
-          equipmentSplits: ((firstTe as any).equipmentSplits && (firstTe as any).equipmentSplits.length > 0)
-            ? (firstTe as any).equipmentSplits.map((s: any) => ({
-                id: s.id,
-                equipmentId: s.equipmentId,
-                hours: Number(s.hours || 0),
-              }))
-            : empEntries.filter((e) => e.equipmentId).map((e) => ({
-                id: e.id,
-                equipmentId: e.equipmentId!,
-                hours: Number(e.shiftHours || 0),
-              })),
-          status: firstTe.status,
-          notes: firstTe.remarks || '',
-        };
+        const timeEntry = buildOperatorTimeEntry(empEntries);
 
         formatted.push({
           id: `op-entry-${firstTe.id}`,
@@ -1160,7 +1142,16 @@ export const getOperatorAssignmentsForDate = async (req: Request, res: Response)
       }
     }
 
-    res.json(formatted);
+    const usualTimesMap = await getUsualTimePairsForEmployees(
+      projectId,
+      formatted.map((item) => item.operatorId)
+    );
+    const enriched = formatted.map((item) => ({
+      ...item,
+      usualTimePairs: usualTimesMap.get(item.operatorId) || [],
+    }));
+
+    res.json(enriched);
   } catch (error) {
     console.error('Error fetching operator assignments:', error);
     res.status(500).json({ error: 'Failed to fetch operator assignments' });
@@ -1187,6 +1178,16 @@ export const assignOperators = async (req: Request, res: Response): Promise<void
     if (isTabLocked(dailySheet, 'operators')) {
       res.status(403).json({
         error: 'Cannot assign operators: This supervisor\'s operators sheet for this date is already submitted or approved.',
+      });
+      return;
+    }
+
+    const effectiveCheck = await validateEmployeesEffectiveOnSite(projectId, operatorIds, targetDate);
+    if (!effectiveCheck.valid) {
+      const first = effectiveCheck.invalidEmployees[0];
+      res.status(403).json({
+        error: `Cannot assign operator ${first.employeeCode} (${first.fullName}): ${first.reason}`,
+        invalidEmployees: effectiveCheck.invalidEmployees,
       });
       return;
     }

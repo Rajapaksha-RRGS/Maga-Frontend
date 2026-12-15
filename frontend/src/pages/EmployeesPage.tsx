@@ -1,11 +1,3 @@
-/**
- * EmployeesPage.tsx
- *
- * Admin employee management page. Assembles feature components —
- * no business logic here (all in useEmployees hook per spec rule).
- *
- * Responsive: DataTable on md+, CardList below md.
- */
 import { useState, useEffect, useMemo } from 'react';
 import {
   ArrowRightLeft,
@@ -36,7 +28,6 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 import type { CorporateEmployee } from '../features/master-import/services/corporateMasterService';
 import type { Employee } from '../features/employees/services/employeeService';
-import * as employeeService from '../features/employees/services/employeeService';
 import type { BusinessPartner } from '../features/business-partners/services/businessPartnerService';
 import * as businessPartnerService from '../features/business-partners/services/businessPartnerService';
 import { isExternalEmployeeTypeClient } from '../utils/employeeTypes';
@@ -257,23 +248,15 @@ export default function EmployeesPage() {
         startDate: startDate || new Date().toISOString().split('T')[0],
         remarks: remarks || 'Transfer requested via Site Admin Portal',
       });
-    } catch (err: any) {
-      console.warn('Fallback direct transfer notice:', err);
-      await employeeService.transferEmployee({
-        employeeCode: item.employeeCode,
-        callingName: item.callingName,
-        fullName: item.fullName,
-        nicNo: item.nicNo,
-        businessPartnerName: item.businessPartner,
-        tradeGroup: item.tradeGroup,
-        dailyRate: item.dailyRate,
-        epfNo: item.epfNo,
-      });
-    }
 
-    // Refresh active employees in project view
-    await refresh();
-    await fetchPendingTransfers();
+      // Refresh active employees in project view
+      await refresh();
+      await fetchPendingTransfers();
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || err?.message || 'Failed to submit transfer request';
+      showFeedback('error', msg);
+      throw err;
+    }
   };
 
   const fetchPartners = async () => {

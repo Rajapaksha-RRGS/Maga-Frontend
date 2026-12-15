@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { Lock, FileText, Search, X } from 'lucide-react';
 import DataTable, { type Column } from '../../../components/DataTable';
+import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import StatusBadge from '../../../components/StatusBadge';
 import { getFileUrl } from '../../../config/api';
 import type { Employee } from '../services/employeeService';
@@ -115,23 +116,15 @@ export default function EmployeeTable({
         accessor: 'tradeGroup',
         filterRender: onTradeGroupChange
           ? () => (
-              <select
+              <SearchableTradeGroupFilter
+                compact
                 aria-label="Filter by trade group"
                 value={tradeGroupFilter}
-                onChange={(e) => onTradeGroupChange(e.target.value)}
-                className={`w-full min-w-[125px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
-                  tradeGroupFilter
-                    ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
-                    : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200'
-                }`}
-              >
-                <option value="">All Trades</option>
-                {tradeGroups.map((tg) => (
-                  <option key={tg} value={tg}>
-                    {tg}
-                  </option>
-                ))}
-              </select>
+                onChange={onTradeGroupChange}
+                options={tradeGroups}
+                allValue=""
+                allLabel="All Trades"
+              />
             )
           : undefined,
         render: (e) => {
@@ -179,23 +172,16 @@ export default function EmployeeTable({
         accessor: 'businessPartner',
         filterRender: onBusinessPartnerChange
           ? () => (
-              <select
+              <SearchableTradeGroupFilter
+                compact
                 aria-label="Filter by business partner"
                 value={businessPartnerFilter}
-                onChange={(e) => onBusinessPartnerChange(e.target.value)}
-                className={`w-full min-w-[130px] h-8 px-2 text-xs rounded-lg border transition-colors cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
-                  businessPartnerFilter
-                    ? 'border-blue-400 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 text-blue-950 dark:text-blue-300 font-medium'
-                    : 'border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-700 dark:text-zinc-200'
-                }`}
-              >
-                <option value="">All Partners</option>
-                {businessPartners.map((bp) => (
-                  <option key={bp} value={bp}>
-                    {bp}
-                  </option>
-                ))}
-              </select>
+                onChange={onBusinessPartnerChange}
+                options={businessPartners}
+                allValue=""
+                allLabel="All Partners"
+                searchPlaceholder="Search partner..."
+              />
             )
           : undefined,
         render: (e) => {
