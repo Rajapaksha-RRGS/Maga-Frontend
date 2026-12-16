@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch, API_URL } from '../../../config/api';
 import { useAuth } from '../../../context/AuthContext';
 import { toast } from '../../../context/ToastContext';
@@ -28,6 +29,7 @@ import {
 import { SearchableActivitySelect } from '../components/SearchableActivitySelect';
 import { SearchableSubcontractorSelect } from '../components/SearchableSubcontractorSelect';
 import { SiteLaborPoolModal } from '../components/SiteLaborPoolModal';
+import { invalidateSiteLaborPool } from '../hooks/useSiteLaborPoolQueries';
 import { TimeInput24 } from '../../../components/TimeInput24';
 import { 
   supervisorStorage,
@@ -98,6 +100,7 @@ export function LaborEntryView({
   supervisorId: propSupervisorId,
 }: LaborEntryViewProps) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const effectiveSupervisorId = propSupervisorId || user?.id || '';
   const [isLaborPoolModalOpen, setIsLaborPoolModalOpen] = useState(false);
   const [isPoolMode, setIsPoolMode] = useState(false);
@@ -142,6 +145,7 @@ export function LaborEntryView({
             effectiveSupervisorId,
             toAdd.map((nl) => nl.id)
           );
+          void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
         } catch (err: unknown) {
           toast.error(
             getErrorMessage(
@@ -859,9 +863,14 @@ export function LaborEntryView({
 
     // Real-time backend unassign
     if (selectedDate) {
-      assignmentService.unassign(selectedDate, laborerId, effectiveSupervisorId).catch((err: any) => {
-        console.warn('[LaborEntryView] Background unassign error:', err);
-      });
+      assignmentService
+        .unassign(selectedDate, laborerId, effectiveSupervisorId)
+        .then(() => {
+          void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
+        })
+        .catch((err: any) => {
+          console.warn('[LaborEntryView] Background unassign error:', err);
+        });
     }
   };
 
@@ -879,10 +888,14 @@ export function LaborEntryView({
 
       // Real-time backend unassign for each
       if (selectedDate) {
-        idsToRemove.forEach((id) => {
-          assignmentService.unassign(selectedDate, id, effectiveSupervisorId).catch((err: any) => {
-            console.warn('[LaborEntryView] Background batch unassign error:', err);
-          });
+        void Promise.all(
+          idsToRemove.map((id) =>
+            assignmentService.unassign(selectedDate, id, effectiveSupervisorId).catch((err: any) => {
+              console.warn('[LaborEntryView] Background batch unassign error:', err);
+            })
+          )
+        ).then(() => {
+          void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
         });
       }
     }

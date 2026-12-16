@@ -15,7 +15,8 @@ import Input from '../../../components/Input';
 import Button from '../../../components/Button';
 import FormErrorBanner from '../../../components/FormErrorBanner';
 import { UserCheck, UserX } from 'lucide-react';
-import api from '../../../config/api';
+import api, { getCurrentTenantId } from '../../../config/api';
+import { cacheManager } from '../../../utils/cacheManager';
 import {
   type EmployeeTypeValue,
   type SkillLevelValue,
@@ -32,7 +33,7 @@ interface EmployeeFormProps {
   /** If provided, form is in edit mode for this employee */
   employee?: Employee | null;
   businessPartners?: BusinessPartner[];
-  onSave: (data: EmployeeFormData) => Promise<void>;
+  onSave: (data: EmployeeFormData | Partial<EmployeeFormData>) => Promise<void>;
   onDeactivate?: (id: string) => Promise<void>;
   onActivate?: (id: string) => Promise<void>;
   onCancel: () => void;
@@ -66,22 +67,43 @@ export default function EmployeeForm({
     Array<{ id: string; name: string; code: string; employeeType?: string; skillLevel?: string }>
   >([]);
   const [projectPriceModel, setProjectPriceModel] = useState<ProjectPriceModel | null>(null);
+  const [internalTradeRates, setInternalTradeRates] = useState<
+    Array<{ tradeGroupId: string; code: string; name: string; dailyRate: number }>
+  >([]);
 
-  // Fetch trade groups and project-level price model
+  const tenantId = getCurrentTenantId() || 'default';
+
+  // Fetch trade groups and project-level price model + internal trade rates (cached to avoid redundant requests on modal open)
   useEffect(() => {
     let isMounted = true;
     Promise.all([
-      api.get('/corporate/trade-groups'),
-      api.get('/employees/trade-rates').catch(() => ({ data: { rate: null } })),
+      cacheManager.fetchWithCache(
+        'corporate:trade-groups',
+        () => api.get('/corporate/trade-groups').then((res) => res.data?.items ?? res.data ?? []),
+        60_000
+      ),
+      cacheManager.fetchWithCache(
+        `employees:trade-rates:${tenantId}`,
+        () =>
+          api
+            .get('/employees/trade-rates')
+            .then((res) => ({
+              rate: res.data?.rate ?? null,
+              internalRates: Array.isArray(res.data?.internalRates) ? res.data.internalRates : [],
+            }))
+            .catch(() => ({ rate: null, internalRates: [] })),
+        15_000
+      ),
     ])
-      .then(([tgRes, rateRes]) => {
+      .then(([tgList, rateBundle]) => {
         if (!isMounted) return;
-        setAvailableTradeGroups(tgRes.data?.items ?? tgRes.data ?? []);
-        setProjectPriceModel(rateRes.data?.rate ?? null);
+        setAvailableTradeGroups(tgList);
+        setProjectPriceModel(rateBundle.rate);
+        setInternalTradeRates(rateBundle.internalRates);
       })
       .catch((err) => console.error('Failed to load trade groups for EmployeeForm:', err));
     return () => { isMounted = false; };
-  }, []);
+  }, [tenantId]);
 
   const findTradeGroupMatch = (tgValue: string) =>
     availableTradeGroups.find(
@@ -100,6 +122,19 @@ export default function EmployeeForm({
   const isExternalTrade = isExternalEmployeeTypeClient(derivedEmployeeType);
   const usesPriceModel = isPriceModelEmployeeTypeClient(derivedEmployeeType);
 
+  const findInternalTradeRate = (tg: { id: string; code: string; name: string } | undefined): number | null => {
+    if (!tg) return null;
+    const match = internalTradeRates.find(
+      (r) =>
+        r.tradeGroupId === tg.id ||
+        r.code.toLowerCase() === tg.code.toLowerCase() ||
+        r.name.toLowerCase() === tg.name.toLowerCase()
+    );
+    if (!match) return null;
+    const val = Number(match.dailyRate);
+    return Number.isFinite(val) && val > 0 ? val : null;
+  };
+
   const applyProjectRate = (tgValue: string) => {
     const matched = findTradeGroupMatch(tgValue);
     if (!matched) return;
@@ -108,9 +143,18 @@ export default function EmployeeForm({
     if (!isExternalEmployeeTypeClient(empType)) {
       setBusinessPartnerId('');
     }
-    const rate = pickProjectTradeRateClient(projectPriceModel, empType, skill);
-    if (rate !== null) {
-      setDailyRate(String(rate));
+    if (isPriceModelEmployeeTypeClient(empType)) {
+      const rate = pickProjectTradeRateClient(projectPriceModel, empType, skill);
+      if (rate !== null) {
+        setDailyRate(String(rate));
+      }
+      setResetToTradeGroupRate(false);
+      return;
+    }
+    const internalRate = findInternalTradeRate(matched);
+    if (internalRate !== null) {
+      setDailyRate(String(internalRate));
+      setResetToTradeGroupRate(false);
     }
   };
 
@@ -184,20 +228,78 @@ export default function EmployeeForm({
     if (isExternalTrade && !businessPartnerId) return;
     const selectedPartner = isExternalTrade ? partners.find((p) => p.id === businessPartnerId) : undefined;
 
+    const isEditMode = Boolean(employee);
+    const nextEmployeeCode = employeeCode.trim();
+    const nextCallingName = callingName.trim() || nextEmployeeCode || 'Worker';
+    const nextFullName = fullName.trim() || callingName.trim() || nextEmployeeCode || 'Worker';
+    const nextTradeGroup = tradeGroup.trim();
+    const nextNicNo = nicNo.trim();
+    const nextEpfNo = epfNo.trim();
+    const nextDailyRate = parseFloat(dailyRate) || 0;
+    const nextBpId = isExternalTrade ? (businessPartnerId || undefined) : undefined;
+
+    if (isEditMode && employee) {
+      // Corporate master fields (employeeCode, fullName, nicNo, epfNo) are read-only for Site Admins
+      const patch: Partial<EmployeeFormData> = {};
+      if (nextCallingName !== (employee.callingName || '').trim()) {
+        patch.callingName = nextCallingName;
+      }
+      const tradeGroupChanged = nextTradeGroup !== (employee.tradeGroup || '').trim();
+      if (tradeGroupChanged) {
+        patch.tradeGroup = nextTradeGroup;
+      }
+      if (status !== (employee.status || 'active')) {
+        patch.status = status;
+      }
+      if (tradeGroupChanged || (nextBpId || '') !== (employee.businessPartnerId || '')) {
+        if (isExternalTrade) {
+          patch.businessPartnerId = nextBpId;
+          patch.businessPartner = selectedPartner?.name || 'Mäga Engineering (Direct)';
+        } else if (employee.businessPartnerId) {
+          patch.businessPartnerId = '';
+        }
+      }
+      const standardInternalRate = !usesPriceModel ? findInternalTradeRate(matchedTradeGroup) : null;
+      if (
+        resetToTradeGroupRate ||
+        (tradeGroupChanged && !usesPriceModel && standardInternalRate !== null && nextDailyRate === standardInternalRate)
+      ) {
+        patch.resetToTradeGroupRate = true;
+      } else if (!usesPriceModel && nextDailyRate !== Number(employee.dailyRate ?? 0)) {
+        patch.dailyRate = nextDailyRate;
+      }
+
+      if (Object.keys(patch).length === 0) {
+        onCancel();
+        return;
+      }
+
+      setIsSaving(true);
+      setError(null);
+      try {
+        await onSave(patch);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to save employee');
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
     try {
       await onSave({
         employeeCode: employeeCode.trim() || undefined,
-        callingName: callingName.trim() || employeeCode.trim() || 'Worker',
-        fullName: fullName.trim() || callingName.trim() || employeeCode.trim() || 'Worker',
-        businessPartnerId: isExternalTrade ? (businessPartnerId || undefined) : undefined,
+        callingName: nextCallingName,
+        fullName: nextFullName,
+        businessPartnerId: nextBpId,
         businessPartner: selectedPartner?.name || 'Mäga Engineering (Direct)',
-        tradeGroup: tradeGroup.trim(),
-        nicNo: nicNo.trim(),
-        dailyRate: parseFloat(dailyRate) || 0,
+        tradeGroup: nextTradeGroup,
+        nicNo: nextNicNo,
+        dailyRate: nextDailyRate,
         ...(resetToTradeGroupRate ? { resetToTradeGroupRate: true } : {}),
-        epfNo: epfNo.trim() || undefined,
+        epfNo: nextEpfNo || undefined,
         status: status,
       });
     } catch (err) {
@@ -297,6 +399,8 @@ export default function EmployeeForm({
         type="text"
         value={nicNo}
         onChange={(e) => setNicNo(e.target.value)}
+        disabled={Boolean(employee)}
+        hint={employee ? 'Corporate master field — managed by Head Office' : undefined}
         placeholder="e.g. 961173612V / 200531503866"
       />
 
@@ -350,6 +454,8 @@ export default function EmployeeForm({
           type="text"
           value={employeeCode}
           onChange={(e) => setEmployeeCode(e.target.value)}
+          disabled={Boolean(employee)}
+          hint={employee ? 'Managed by Head Office' : undefined}
           className="font-mono"
           placeholder="e.g. HK030, HI258"
         />
@@ -359,6 +465,8 @@ export default function EmployeeForm({
           type="text"
           value={epfNo}
           onChange={(e) => setEpfNo(e.target.value)}
+          disabled={Boolean(employee)}
+          hint={employee ? 'Managed by Head Office' : undefined}
           className="font-mono"
           placeholder="EPF No (optional)"
         />
@@ -380,6 +488,8 @@ export default function EmployeeForm({
           type="text"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
+          disabled={Boolean(employee)}
+          hint={employee ? 'Managed by Head Office' : undefined}
           placeholder="Full name"
         />
       </div>

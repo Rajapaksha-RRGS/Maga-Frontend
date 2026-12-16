@@ -5,6 +5,7 @@ import { getDefaultTenantId } from '../utils/tenantHelper';
 import {
   isExternalEmployeeType,
   isPriceModelEmployeeType,
+  pickRateFromPriceModel,
   resolveProjectTradeRate,
   validateProjectTradeRatesPayload,
   saveProjectTradeRatesAndSyncEmployees,
@@ -19,7 +20,11 @@ import {
   validateExternalTradeRatesPayload,
   saveExternalTradeRatesAndSyncEmployees,
 } from '../utils/externalTradeRateHelper';
-import { getEffectiveCorporateEmployeeIdsForSite } from '../utils/transferEffectiveHelper';
+import {
+  getEffectiveCorporateEmployeeIdsForSite,
+  getTransfersByCorporateIds,
+  isEmployeeEffectiveOnSiteForDate,
+} from '../utils/transferEffectiveHelper';
 import { count, error } from 'console';
 
 // Re-export getDefaultTenantId for backwards compatibility
@@ -268,14 +273,23 @@ export const getEmployeeById = async (req: Request, res: Response): Promise<void
   }
 };
 
-// Helper: Resolve or create a Corporate Trade Group
-async function resolveTradeGroup(tradeGroupName?: string, tradeGroupId?: string): Promise<string | null> {
+interface ResolvedTradeGroupDetails {
+  id: string;
+  employeeType: any;
+  skillLevel: any;
+}
+
+// Helper: Resolve or create a Corporate Trade Group (returns classification fields too)
+async function resolveTradeGroupDetails(
+  tradeGroupName?: string,
+  tradeGroupId?: string
+): Promise<ResolvedTradeGroupDetails | null> {
   if (tradeGroupId && tradeGroupId.length > 20) {
     const foundById = await prisma.mF_G_TradeGroup.findUnique({
       where: { id: tradeGroupId },
-      select: { id: true },
+      select: { id: true, employeeType: true, skillLevel: true },
     });
-    if (foundById) return foundById.id;
+    if (foundById) return foundById;
   }
   if (!tradeGroupName || !tradeGroupName.trim()) return null;
   const cleanName = tradeGroupName.trim();
@@ -287,21 +301,25 @@ async function resolveTradeGroup(tradeGroupName?: string, tradeGroupId?: string)
         { code: { equals: cleanName, mode: 'insensitive' } },
       ],
     },
-    select: { id: true },
+    select: { id: true, employeeType: true, skillLevel: true },
   });
-  if (found) return found.id;
+  if (found) return found;
 
   const count = await prisma.mF_G_TradeGroup.count();
   const code = `TG${String(count + 1).padStart(3, '0')}`;
-  const created = await prisma.mF_G_TradeGroup.create({
+  return prisma.mF_G_TradeGroup.create({
     data: {
       code,
       name: cleanName,
       status: 'active',
     },
-    select: { id: true },
+    select: { id: true, employeeType: true, skillLevel: true },
   });
-  return created.id;
+}
+
+async function resolveTradeGroup(tradeGroupName?: string, tradeGroupId?: string): Promise<string | null> {
+  const details = await resolveTradeGroupDetails(tradeGroupName, tradeGroupId);
+  return details ? details.id : null;
 }
 
 // Helper: Resolve or create a Corporate Business Partner
@@ -535,7 +553,6 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
     const id = getParam(req.params.id);
     const {
       callingName,
-      fullName,
       dailyRate,
       resetToTradeGroupRate,
       isOperator,
@@ -544,19 +561,27 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
       tradeGroupId: bodyTradeGroupId,
       businessPartnerId,
       businessPartnerName,
-      epfNo,
-      nicNo,
     } = req.body || {};
 
     const existing = await prisma.mF_P_Employee.findUnique({
       where: { id },
       select: {
         id: true,
-        corporateEmployeeId: true,
         projectId: true,
+        callingName: true,
         tradeGroupId: true,
-        tradeGroup: { select: { employeeType: true, skillLevel: true } },
-        corporateEmployee: { select: { tradeGroupId: true, tradeGroup: { select: { employeeType: true, skillLevel: true } } } },
+        businessPartnerId: true,
+        dailyRate: true,
+        hasSpecialRate: true,
+        isOperator: true,
+        status: true,
+        tradeGroup: { select: { id: true, name: true, code: true, employeeType: true, skillLevel: true } },
+        corporateEmployee: {
+          select: {
+            tradeGroupId: true,
+            tradeGroup: { select: { id: true, name: true, code: true, employeeType: true, skillLevel: true } },
+          },
+        },
       },
     });
 
@@ -565,78 +590,116 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const resolvedNewTgId = (tradeGroup !== undefined || bodyTradeGroupId !== undefined)
-      ? await resolveTradeGroup(tradeGroup, bodyTradeGroupId)
-      : undefined;
-    const bpId = businessPartnerId !== undefined
-      ? (businessPartnerId || null)
-      : (businessPartnerName ? await resolveOrCreateBusinessPartner(existing.projectId, { name: businessPartnerName }) : undefined);
+    const currentTg = existing.tradeGroup || existing.corporateEmployee?.tradeGroup || null;
+    const requestedTgName = typeof tradeGroup === 'string' ? tradeGroup.trim() : '';
+    const isSameTradeGroup =
+      (bodyTradeGroupId !== undefined && bodyTradeGroupId === (existing.tradeGroupId || existing.corporateEmployee?.tradeGroupId)) ||
+      (bodyTradeGroupId === undefined &&
+        tradeGroup !== undefined &&
+        currentTg !== null &&
+        (requestedTgName.toLowerCase() === currentTg.name.toLowerCase() ||
+          requestedTgName.toLowerCase() === currentTg.code.toLowerCase()));
 
+    let resolvedNewTg: ResolvedTradeGroupDetails | null = null;
+    if (!isSameTradeGroup && (tradeGroup !== undefined || bodyTradeGroupId !== undefined)) {
+      resolvedNewTg = await resolveTradeGroupDetails(tradeGroup, bodyTradeGroupId);
+    }
+
+    const resolvedNewTgId = resolvedNewTg ? resolvedNewTg.id : undefined;
+    const nextTg = resolvedNewTg || currentTg;
     const nextTgId = resolvedNewTgId !== undefined ? resolvedNewTgId : (existing.tradeGroupId || existing.corporateEmployee?.tradeGroupId);
-    const nextTg = nextTgId
-      ? await prisma.mF_G_TradeGroup.findUnique({
-          where: { id: nextTgId },
-          select: { id: true, employeeType: true, skillLevel: true },
-        })
-      : null;
-
     const nextEmpType = nextTg?.employeeType || 'INTERNAL';
     const isExt = isExternalEmployeeType(nextEmpType);
     const usesPriceModel = isPriceModelEmployeeType(nextEmpType);
 
+    const bpId = !isExt
+      ? undefined
+      : businessPartnerId !== undefined
+        ? (businessPartnerId || null)
+        : (businessPartnerName ? await resolveOrCreateBusinessPartner(existing.projectId, { name: businessPartnerName }) : undefined);
+
     const updateData: Record<string, any> = {};
-    if (callingName !== undefined) updateData.callingName = callingName.trim();
-    if (resolvedNewTgId !== undefined) updateData.tradeGroupId = resolvedNewTgId;
+    if (callingName !== undefined) {
+      const trimmedCalling = String(callingName).trim();
+      if (trimmedCalling !== (existing.callingName ?? '')) {
+        updateData.callingName = trimmedCalling;
+      }
+    }
+    if (resolvedNewTgId !== undefined && resolvedNewTgId !== existing.tradeGroupId) {
+      updateData.tradeGroupId = resolvedNewTgId;
+    }
 
     if (usesPriceModel) {
-      updateData.hasSpecialRate = false;
-      if (resolvedNewTgId !== undefined) {
-        const resolvedRate = await resolveProjectTradeRate(existing.projectId, nextTgId);
+      if (existing.hasSpecialRate) {
+        updateData.hasSpecialRate = false;
+      }
+      if ((resolvedNewTgId !== undefined || resetToTradeGroupRate) && nextTg) {
+        const priceModel = await prisma.mF_P_TradeRate.findUnique({
+          where: { projectId: existing.projectId },
+        });
+        const resolvedRate = priceModel
+          ? pickRateFromPriceModel(priceModel, nextTg.employeeType, nextTg.skillLevel)
+          : null;
         if (resolvedRate !== null) {
           updateData.dailyRate = resolvedRate;
         }
       }
     } else if (resetToTradeGroupRate) {
-      updateData.hasSpecialRate = false;
+      if (existing.hasSpecialRate) {
+        updateData.hasSpecialRate = false;
+      }
       const resolvedRate = await resolveProjectTradeRate(existing.projectId, nextTgId);
-      if (resolvedRate !== null) {
+      if (resolvedRate !== null && resolvedRate !== Number(existing.dailyRate)) {
         updateData.dailyRate = resolvedRate;
       }
+    } else if (
+      resolvedNewTgId !== undefined &&
+      (dailyRate === undefined || dailyRate === null || String(dailyRate).trim() === '')
+    ) {
+      const resolvedRate = await resolveProjectTradeRate(existing.projectId, nextTgId);
+      if (resolvedRate !== null) {
+        if (resolvedRate !== Number(existing.dailyRate)) {
+          updateData.dailyRate = resolvedRate;
+        }
+        if (existing.hasSpecialRate) {
+          updateData.hasSpecialRate = false;
+        }
+      }
     } else if (dailyRate !== undefined && dailyRate !== null && String(dailyRate).trim() !== '' && !isNaN(Number(dailyRate))) {
-      updateData.dailyRate = Number(dailyRate);
-      updateData.hasSpecialRate = true;
+      const parsedRate = Number(dailyRate);
+      if (parsedRate !== Number(existing.dailyRate) || !existing.hasSpecialRate) {
+        updateData.dailyRate = parsedRate;
+        updateData.hasSpecialRate = true;
+      }
     }
 
-    if (isOperator !== undefined) updateData.isOperator = Boolean(isOperator);
-    if (status !== undefined) updateData.status = status;
+    if (isOperator !== undefined && Boolean(isOperator) !== existing.isOperator) {
+      updateData.isOperator = Boolean(isOperator);
+    }
+    if (status !== undefined && status !== existing.status) {
+      updateData.status = status;
+    }
     if (!isExt) {
-      updateData.businessPartnerId = null;
-    } else if (bpId !== undefined) {
+      if (existing.businessPartnerId !== null) {
+        updateData.businessPartnerId = null;
+      }
+    } else if (bpId !== undefined && bpId !== existing.businessPartnerId) {
       updateData.businessPartnerId = bpId;
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.mF_P_Employee.update({
-        where: { id },
-        data: updateData,
-      });
-
-      if (fullName || nicNo || epfNo) {
-        await tx.mF_G_Employee.update({
-          where: { id: existing.corporateEmployeeId },
-          data: {
-            fullName: fullName?.trim() || undefined,
-            nicNo: nicNo?.trim() || undefined,
-            epfNo: epfNo?.trim() || undefined,
-          },
+    // Site Admin updates are strictly scoped to site-level MF_P_Employee fields;
+    // corporate master fields (employeeCode, fullName, nicNo, epfNo) stay protected in MF_G_Employee.
+    const hasSiteUpdates = Object.keys(updateData).length > 0;
+    const refreshed = hasSiteUpdates
+      ? await prisma.mF_P_Employee.update({
+          where: { id },
+          data: updateData,
+          select: employeeSelectOptimized,
+        })
+      : await prisma.mF_P_Employee.findUnique({
+          where: { id },
+          select: employeeSelectOptimized,
         });
-      }
-    });
-
-    const refreshed = await prisma.mF_P_Employee.findUnique({
-      where: { id },
-      select: employeeSelectOptimized,
-    });
 
     res.json(formatEmployee(refreshed));
   } catch (error: any) {
@@ -1065,63 +1128,131 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       ? false 
       : undefined;
 
-    const effectiveCorpIds = await getEffectiveCorporateEmployeeIdsForSite(projectId, targetDate);
+    const includeEquipmentClaims = typeFilter !== 'labor';
 
-    const employees = await prisma.mF_P_Employee.findMany({
-      where: {
-        projectId,
-        corporateEmployeeId: { in: Array.from(effectiveCorpIds) },
-        ...(isOperatorFilter !== undefined
-          ? isOperatorFilter
-            ? { OR: [{ isOperator: true }, { corporateEmployee: { isOperator: true } }] }
-            : { isOperator: false, corporateEmployee: { isOperator: false } }
-          : {}),
-      },
-      include: {
-        corporateEmployee: {
-          select: {
-            employeeCode: true,
-            fullName: true,
-            nicNo: true,
-            isOperator: true,
-            tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+    const [siteEmployees, entriesOnDate, dailyAssignments, opAssignments] = await Promise.all([
+      prisma.mF_P_Employee.findMany({
+        where: {
+          projectId,
+          ...(isOperatorFilter !== undefined
+            ? isOperatorFilter
+              ? { OR: [{ isOperator: true }, { corporateEmployee: { isOperator: true } }] }
+              : { isOperator: false, corporateEmployee: { isOperator: false } }
+            : {}),
+        },
+        include: {
+          corporateEmployee: {
+            select: {
+              employeeCode: true,
+              fullName: true,
+              nicNo: true,
+              isOperator: true,
+              tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+            },
+          },
+          tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+          businessPartner: { select: { id: true, name: true, code: true } },
+        },
+        orderBy: { corporateEmployee: { employeeCode: 'asc' } },
+      }),
+      // Check today's time entries on targetDate across project to identify claiming
+      prisma.mF_OP_TimeEntry.findMany({
+        where: {
+          projectId,
+          date: targetDate,
+        },
+        include: {
+          employee: {
+            select: {
+              isOperator: true,
+              corporateEmployee: { select: { isOperator: true } },
+            },
+          },
+          dailySheet: {
+            select: {
+              supervisorId: true,
+              status: true,
+              laborStatus: true,
+              operatorStatus: true,
+              isLocked: true,
+              supervisor: { select: { id: true, fullName: true, username: true } },
+            },
+          },
+          ...(includeEquipmentClaims
+            ? {
+                equipment: {
+                  select: {
+                    corporateEquipment: { select: { standardEquipmentNumber: true } },
+                  },
+                },
+              }
+            : {}),
+        },
+      }),
+      // Also check daily assignments on targetDate across project to identify claimed/assigned workers
+      prisma.mF_OP_DailyAssignment.findMany({
+        where: {
+          dailySheet: {
+            projectId,
+            date: targetDate,
           },
         },
-        tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
-        businessPartner: { select: { id: true, name: true, code: true } },
-      },
-      orderBy: { corporateEmployee: { employeeCode: 'asc' } },
-    });
+        include: {
+          employee: {
+            select: {
+              isOperator: true,
+              corporateEmployee: { select: { isOperator: true } },
+            },
+          },
+          dailySheet: {
+            select: {
+              supervisorId: true,
+              status: true,
+              laborStatus: true,
+              operatorStatus: true,
+              isLocked: true,
+              supervisor: { select: { id: true, fullName: true, username: true } },
+            },
+          },
+        },
+      }),
+      // Operator equipment assignments are only relevant when operator claims are included
+      includeEquipmentClaims
+        ? prisma.mF_OP_DailyEquipmentAssignment.findMany({
+            where: {
+              dailySheet: {
+                projectId,
+                date: targetDate,
+              },
+              operatorId: { not: null },
+            },
+            include: {
+              dailySheet: {
+                select: {
+                  supervisorId: true,
+                  status: true,
+                  operatorStatus: true,
+                  isLocked: true,
+                  supervisor: { select: { id: true, fullName: true, username: true } },
+                },
+              },
+              equipment: {
+                select: {
+                  corporateEquipment: { select: { standardEquipmentNumber: true } },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
-    // Check today's time entries on targetDate across project to identify claiming
-    const entriesOnDate = await prisma.mF_OP_TimeEntry.findMany({
-      where: {
-        projectId,
-        date: targetDate,
-      },
-      include: {
-        employee: {
-          select: {
-            isOperator: true,
-            corporateEmployee: { select: { isOperator: true } },
-          },
-        },
-        dailySheet: {
-          select: {
-            supervisorId: true,
-            status: true,
-            laborStatus: true,
-            operatorStatus: true,
-            isLocked: true,
-            supervisor: { select: { id: true, fullName: true, username: true } },
-          },
-        },
-        equipment: {
-          select: {
-            corporateEquipment: { select: { standardEquipmentNumber: true } },
-          },
-        },
-      },
+    const transfersByCorp = await getTransfersByCorporateIds(
+      siteEmployees.map((e) => e.corporateEmployeeId)
+    );
+
+    const employees = siteEmployees.filter((emp) => {
+      const corpTransfers = transfersByCorp.get(emp.corporateEmployeeId) || [];
+      return isEmployeeEffectiveOnSiteForDate(projectId, targetDate, emp.status, corpTransfers).effective;
     });
 
     const claimsMap = new Map<string, Array<{
@@ -1151,7 +1282,7 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         tabStatus === 'submitted' ||
         tabStatus === 'approved'
       );
-      const mCode = te.equipment?.corporateEquipment?.standardEquipmentNumber;
+      const mCode = (te as any).equipment?.corporateEquipment?.standardEquipmentNumber;
       const list = claimsMap.get(te.employeeId) || [];
       list.push({
         supervisorId: sId,
@@ -1166,34 +1297,6 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       });
       claimsMap.set(te.employeeId, list);
     }
-
-    // Also check daily assignments on targetDate across project to identify claimed/assigned workers
-    const dailyAssignments = await prisma.mF_OP_DailyAssignment.findMany({
-      where: {
-        dailySheet: {
-          projectId,
-          date: targetDate,
-        },
-      },
-      include: {
-        employee: {
-          select: {
-            isOperator: true,
-            corporateEmployee: { select: { isOperator: true } },
-          },
-        },
-        dailySheet: {
-          select: {
-            supervisorId: true,
-            status: true,
-            laborStatus: true,
-            operatorStatus: true,
-            isLocked: true,
-            supervisor: { select: { id: true, fullName: true, username: true } },
-          },
-        },
-      },
-    });
 
     for (const da of dailyAssignments) {
       if (!da.employeeId) continue;
@@ -1226,33 +1329,6 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
         claimsMap.set(da.employeeId, list);
       }
     }
-
-    // Also check operator equipment assignments on targetDate
-    const opAssignments = await prisma.mF_OP_DailyEquipmentAssignment.findMany({
-      where: {
-        dailySheet: {
-          projectId,
-          date: targetDate,
-        },
-        operatorId: { not: null },
-      },
-      include: {
-        dailySheet: {
-          select: {
-            supervisorId: true,
-            status: true,
-            operatorStatus: true,
-            isLocked: true,
-            supervisor: { select: { id: true, fullName: true, username: true } },
-          },
-        },
-        equipment: {
-          select: {
-            corporateEquipment: { select: { standardEquipmentNumber: true } },
-          },
-        },
-      },
-    });
 
     for (const oa of opAssignments) {
       if (!oa.operatorId) continue;

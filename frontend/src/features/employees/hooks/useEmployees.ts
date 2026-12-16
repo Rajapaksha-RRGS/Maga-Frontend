@@ -5,12 +5,20 @@
  * Handles: fetching, search, filtering (business partner, trade group),
  * CRUD operations. All business logic lives here, not in the page.
  */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Employee, EmployeeFormData } from '../services/employeeService';
 import * as employeeService from '../services/employeeService';
-import { cacheManager } from '../../../utils/cacheManager';
+import { getCurrentTenantId } from '../../../config/api';
 import { toast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../utils/apiError';
+
+export const EMPLOYEES_STALE_TIME_MS = 3 * 60 * 1000; // 3m: avoid refetching on page navigation
+
+export const siteEmployeeKeys = {
+  all: ['site-employees'] as const,
+  list: (tenantId: string) => ['site-employees', tenantId] as const,
+};
 
 interface UseEmployeesReturn {
   employees: Employee[];
@@ -39,39 +47,32 @@ interface UseEmployeesReturn {
 }
 
 export function useEmployees(): UseEmployeesReturn {
-  const cached = cacheManager.get<Employee[]>('employees:list:{}');
-  const [employees, setEmployees] = useState<Employee[]>(() => cached || []);
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cached);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const tenantId = getCurrentTenantId() || 'default';
+  const listQueryKey = useMemo(() => siteEmployeeKeys.list(tenantId), [tenantId]);
+
+  const {
+    data: employees = [],
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useQuery<Employee[]>({
+    queryKey: listQueryKey,
+    queryFn: () => employeeService.getAll(undefined, true),
+    staleTime: EMPLOYEES_STALE_TIME_MS,
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to load employees from backend'
+    : null;
+
   const [search, setSearch] = useState('');
   const [businessPartnerFilter, setBusinessPartnerFilter] = useState('');
   const [tradeGroupFilter, setTradeGroupFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-
-  const load = useCallback(async (forceRefresh = false, silent = false) => {
-    if (!silent && (forceRefresh || !cacheManager.get('employees:list:{}'))) {
-      setIsLoading(true);
-    }
-    setError(null);
-    try {
-      const data = await employeeService.getAll(undefined, forceRefresh);
-      setEmployees(data);
-    } catch (err: any) {
-      console.error('Failed to load employees from backend:', err);
-      if (!silent) {
-        setError(err?.message || 'Failed to load employees from backend');
-        setEmployees([]);
-      }
-    } finally {
-      if (!silent) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    load(true, Boolean(cacheManager.get('employees:list:{}')));
-  }, [load]);
 
   // Derived unique filter lists directly from backend employees
   const businessPartners = useMemo(() => {
@@ -118,7 +119,7 @@ export function useEmployees(): UseEmployeesReturn {
   const batchEnrollEmployees = async (items: any[]) => {
     try {
       const result = await employeeService.batchEnroll(items);
-      await load(true);
+      await queryClient.invalidateQueries({ queryKey: listQueryKey });
       toast.success(`Enrolled ${items.length} employee(s).`, { title: 'Enrolled' });
       return result;
     } catch (err) {
@@ -127,10 +128,23 @@ export function useEmployees(): UseEmployeesReturn {
     }
   };
 
+  const applyUpdatedEmployee = useCallback(
+    (updated: Employee) => {
+      queryClient.setQueryData<Employee[]>(listQueryKey, (prev = []) =>
+        prev.map((e) => (e.id === updated.id ? updated : e))
+      );
+    },
+    [queryClient, listQueryKey]
+  );
+
   const addEmployee = async (data: EmployeeFormData) => {
     try {
-      await employeeService.create(data);
-      await load();
+      const created = await employeeService.create(data);
+      queryClient.setQueryData<Employee[]>(listQueryKey, (prev = []) =>
+        [...prev, created].sort((a, b) =>
+          (a.employeeCode || a.id).localeCompare(b.employeeCode || b.id)
+        )
+      );
       toast.success(`Employee ${data.callingName || data.fullName} added.`, { title: 'Saved' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to add employee'));
@@ -140,8 +154,8 @@ export function useEmployees(): UseEmployeesReturn {
 
   const updateEmployee = async (id: string, data: Partial<EmployeeFormData>) => {
     try {
-      await employeeService.update(id, data);
-      await load();
+      const updated = await employeeService.update(id, data);
+      applyUpdatedEmployee(updated);
       toast.success('Employee updated.', { title: 'Updated' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to update employee'));
@@ -151,8 +165,8 @@ export function useEmployees(): UseEmployeesReturn {
 
   const activateEmployee = async (id: string) => {
     try {
-      await employeeService.activate(id);
-      await load();
+      const updated = await employeeService.activate(id);
+      applyUpdatedEmployee(updated);
       toast.success('Employee activated.', { title: 'Activated' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to activate employee'));
@@ -162,8 +176,8 @@ export function useEmployees(): UseEmployeesReturn {
 
   const deactivateEmployee = async (id: string) => {
     try {
-      await employeeService.deactivate(id);
-      await load();
+      const updated = await employeeService.deactivate(id);
+      applyUpdatedEmployee(updated);
       toast.info('Employee deactivated.', { title: 'Deactivated' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to deactivate employee'));
@@ -174,8 +188,8 @@ export function useEmployees(): UseEmployeesReturn {
   const toggleStatus = async (id: string, currentStatus: 'active' | 'inactive') => {
     const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
-      await employeeService.updateStatus(id, nextStatus);
-      await load();
+      const updated = await employeeService.updateStatus(id, nextStatus);
+      applyUpdatedEmployee(updated);
       toast.success(`Employee marked ${nextStatus}.`, { title: 'Status Updated' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to update employee status'));
@@ -186,13 +200,19 @@ export function useEmployees(): UseEmployeesReturn {
   const deleteEmployee = async (id: string) => {
     try {
       await employeeService.deleteEmployee(id);
-      await load();
+      queryClient.setQueryData<Employee[]>(listQueryKey, (prev = []) =>
+        prev.filter((e) => e.id !== id)
+      );
       toast.success('Employee deleted.', { title: 'Deleted' });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to delete employee'));
       throw err;
     }
   };
+
+  const refresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   return {
     employees,
@@ -217,7 +237,7 @@ export function useEmployees(): UseEmployeesReturn {
     deactivateEmployee,
     toggleStatus,
     deleteEmployee,
-    refresh: () => load(true),
+    refresh,
   };
 }
 

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
   Check,
@@ -10,9 +11,10 @@ import {
   Users,
   RotateCcw,
 } from 'lucide-react';
-import api from '../config/api';
+import api, { getCurrentTenantId } from '../config/api';
 import { toast } from '../context/ToastContext';
 import { useEmployees } from '../features/employees/hooks/useEmployees';
+import { invalidateSiteLaborPool } from '../features/supervisor/hooks/useSiteLaborPoolQueries';
 import EmployeeTable from '../features/employees/components/EmployeeTable';
 import EmployeeCardList from '../features/employees/components/EmployeeCardList';
 import EmployeeForm from '../features/employees/components/EmployeeForm';
@@ -27,7 +29,7 @@ import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ConstructionLottieLoader from '../components/ConstructionLottieLoader';
 import type { CorporateEmployee } from '../features/master-import/services/corporateMasterService';
-import type { Employee } from '../features/employees/services/employeeService';
+import type { Employee, EmployeeFormData } from '../features/employees/services/employeeService';
 import type { BusinessPartner } from '../features/business-partners/services/businessPartnerService';
 import * as businessPartnerService from '../features/business-partners/services/businessPartnerService';
 import { isExternalEmployeeTypeClient } from '../utils/employeeTypes';
@@ -73,13 +75,14 @@ export default function EmployeesPage() {
     refresh,
   } = useEmployees();
 
+  const queryClient = useQueryClient();
+  const tenantId = getCurrentTenantId() || 'default';
+  const partnersQueryKey = useMemo(() => ['business-partners', 'corporate', tenantId] as const, [tenantId]);
+  const transfersQueryKey = useMemo(() => ['corporate-transfers-pending', tenantId] as const, [tenantId]);
+
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
-  const [registeredPartners, setRegisteredPartners] = useState<BusinessPartner[]>([]);
-  const [loadingPartners, setLoadingPartners] = useState(true);
   const [importModalOpen, setImportModalOpen] = useState(false);
-  const [pendingTransfers, setPendingTransfers] = useState<PendingTransferItem[]>([]);
-  const [outboundTransfers, setOutboundTransfers] = useState<PendingTransferItem[]>([]);
   const [isProcessingTransfer, setIsProcessingTransfer] = useState(false);
   const [isDirectRegisterModalOpen, setIsDirectRegisterModalOpen] = useState(false);
   const [releasingTransfer, setReleasingTransfer] = useState<PendingTransferItem | null>(null);
@@ -90,6 +93,42 @@ export default function EmployeesPage() {
     item: PendingTransferItem;
     isOutbound: boolean;
   } | null>(null);
+
+  const {
+    data: registeredPartners = [],
+    isLoading: loadingPartners,
+    refetch: refetchPartners,
+  } = useQuery<BusinessPartner[]>({
+    queryKey: partnersQueryKey,
+    queryFn: () => businessPartnerService.getAll('corporate', true),
+    staleTime: 5 * 60 * 1000, // 5m: corporate partner catalog rarely changes
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const { data: transfersData, refetch: refetchTransfers } = useQuery<{
+    inbound: PendingTransferItem[];
+    outbound: PendingTransferItem[];
+  }>({
+    queryKey: transfersQueryKey,
+    queryFn: async () => {
+      const res = await api.get('/corporate/transfers/pending');
+      return {
+        inbound: res.data?.inboundItems || res.data?.items || [],
+        outbound: res.data?.outboundItems || [],
+      };
+    },
+    staleTime: 30 * 1000, // 30s: operational multi-site transfer handshakes
+    gcTime: 10 * 60 * 1000,
+  });
+
+  const pendingTransfers = useMemo(
+    () => transfersData?.inbound ?? [],
+    [transfersData?.inbound]
+  );
+  const outboundTransfers = useMemo(
+    () => transfersData?.outbound ?? [],
+    [transfersData?.outbound]
+  );
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     if (type === 'success') {
@@ -109,20 +148,14 @@ export default function EmployeesPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [releasingTransfer, isProcessingTransfer]);
 
-  const fetchPendingTransfers = async () => {
-    try {
-      const res = await api.get('/corporate/transfers/pending');
-      // Inbound release requests that require THIS site to approve & release
-      setPendingTransfers(res.data?.inboundItems || res.data?.items || []);
-      // Outbound transfer requests made by THIS site waiting for other sites to release
-      setOutboundTransfers(res.data?.outboundItems || []);
-    } catch (e) {
-      console.error('Failed to load pending transfers:', e);
-    }
-  };
+  const handledReviewIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    fetchPendingTransfers();
+  // Open Releasing PM modal to allow reviewing requested date and adjusting actual release date
+  const openReleaseModal = useCallback((req: PendingTransferItem) => {
+    setReleasingTransfer(req);
+    const reqDate = req.startDate ? req.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
+    setEffectiveReleaseDate(reqDate);
+    setReleaseRemarks('');
   }, []);
 
   // Direct link listener from official MAGA email: ?action=review-transfer&id=...
@@ -131,22 +164,27 @@ export default function EmployeesPage() {
     const action = params.get('action');
     const transferId = params.get('id');
 
-    if (action === 'review-transfer' && transferId && pendingTransfers.length > 0) {
+    if (
+      action === 'review-transfer' &&
+      transferId &&
+      handledReviewIdRef.current !== transferId &&
+      pendingTransfers.length > 0
+    ) {
       const match = pendingTransfers.find((t) => t.id === transferId);
       if (match) {
-        setActiveTab('transfers');
-        openReleaseModal(match);
+        handledReviewIdRef.current = transferId;
+        let cancelled = false;
+        Promise.resolve().then(() => {
+          if (cancelled) return;
+          setActiveTab('transfers');
+          openReleaseModal(match);
+        });
+        return () => {
+          cancelled = true;
+        };
       }
     }
-  }, [pendingTransfers]);
-
-  // Open Releasing PM modal to allow reviewing requested date and adjusting actual release date
-  const openReleaseModal = (req: PendingTransferItem) => {
-    setReleasingTransfer(req);
-    const reqDate = req.startDate ? req.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
-    setEffectiveReleaseDate(reqDate);
-    setReleaseRemarks('');
-  };
+  }, [pendingTransfers, openReleaseModal]);
 
   const handleConfirmRelease = async () => {
     if (!releasingTransfer) return;
@@ -161,8 +199,7 @@ export default function EmployeesPage() {
         `Personnel ${releasingTransfer.corporateEmployee?.fullName || ''} (${releasingTransfer.corporateEmployee?.employeeCode || ''}) successfully released effective ${effectiveReleaseDate}. Auto-transfer complete.`
       );
       setReleasingTransfer(null);
-      await refresh();
-      await fetchPendingTransfers();
+      await Promise.all([refresh(), refetchTransfers(), invalidateSiteLaborPool(queryClient)]);
     } catch (err: any) {
       showFeedback('error', err.response?.data?.error || err.message || 'Failed to approve transfer');
     } finally {
@@ -186,7 +223,7 @@ export default function EmployeesPage() {
           : 'Transfer release request rejected.'
       );
       setRejectingTransfer(null);
-      await fetchPendingTransfers();
+      await refetchTransfers();
     } catch (err: any) {
       showFeedback('error', err.response?.data?.error || err.message || 'Failed to update transfer');
     } finally {
@@ -228,7 +265,10 @@ export default function EmployeesPage() {
       });
 
       await batchEnrollEmployees(payload);
-      await fetchPartners();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: partnersQueryKey }),
+        invalidateSiteLaborPool(queryClient),
+      ]);
       showFeedback('success', `Successfully enrolled ${payload.length} employee${payload.length !== 1 ? 's' : ''}.`);
     } catch (err: any) {
       console.error('Batch import failed:', err);
@@ -250,30 +290,13 @@ export default function EmployeesPage() {
       });
 
       // Refresh active employees in project view
-      await refresh();
-      await fetchPendingTransfers();
+      await Promise.all([refresh(), refetchTransfers(), invalidateSiteLaborPool(queryClient)]);
     } catch (err: any) {
       const msg = err?.response?.data?.error || err?.message || 'Failed to submit transfer request';
       showFeedback('error', msg);
       throw err;
     }
   };
-
-  const fetchPartners = async () => {
-    setLoadingPartners(true);
-    try {
-      const res = await businessPartnerService.getAll('corporate');
-      setRegisteredPartners(res);
-    } catch (err) {
-      console.error('Failed to load registered partners in EmployeesPage:', err);
-    } finally {
-      setLoadingPartners(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPartners();
-  }, []);
 
   const openEdit = (emp: Employee) => {
     setEditingEmployee(emp);
@@ -285,22 +308,25 @@ export default function EmployeesPage() {
     setEditingEmployee(null);
   };
 
-  const handleSave = async (data: Parameters<typeof addEmployee>[0]) => {
+  const handleSave = async (data: EmployeeFormData | Partial<EmployeeFormData>) => {
     if (editingEmployee) {
       await updateEmployee(editingEmployee.id, data);
     } else {
-      await addEmployee(data);
+      await addEmployee(data as EmployeeFormData);
     }
+    void invalidateSiteLaborPool(queryClient);
     closePanel();
   };
 
   const handleDeactivate = async (id: string) => {
     await deactivateEmployee(id);
+    void invalidateSiteLaborPool(queryClient);
     closePanel();
   };
 
   const handleActivate = async (id: string) => {
     await activateEmployee(id);
+    void invalidateSiteLaborPool(queryClient);
     closePanel();
   };
 
@@ -467,8 +493,8 @@ export default function EmployeesPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      refresh();
-                      fetchPartners();
+                      void refresh();
+                      void refetchPartners();
                     }}
                     className="text-xs font-semibold underline hover:text-red-950 ml-2 min-h-[36px] px-2 cursor-pointer"
                   >
@@ -798,7 +824,11 @@ export default function EmployeesPage() {
       <DirectSiteRegisterModal
         isOpen={isDirectRegisterModalOpen}
         onClose={() => setIsDirectRegisterModalOpen(false)}
-        onSuccess={refresh}
+        onSuccess={() => {
+          void refresh();
+          void queryClient.invalidateQueries({ queryKey: partnersQueryKey });
+          void invalidateSiteLaborPool(queryClient);
+        }}
         existingPartners={registeredPartners}
       />
 

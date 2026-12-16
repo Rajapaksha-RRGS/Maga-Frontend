@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../config/prisma';
+import { invalidateTenantResolutionCache } from '../middleware/tenantMiddleware';
 
 const getParam = (param: string | string[] | undefined): string => {
   if (Array.isArray(param)) return param[0] || '';
@@ -320,6 +321,8 @@ export const updateTenant = async (req: Request, res: Response): Promise<void> =
       select: projectSelectOptimized,
     });
 
+    invalidateTenantResolutionCache(id);
+
     res.json(formatTenant(updated));
   } catch (error) {
     console.error('Error updating tenant:', error);
@@ -343,6 +346,8 @@ export const updateTenantStatus = async (req: Request, res: Response): Promise<v
       data: { status },
       select: projectSelectOptimized,
     });
+
+    invalidateTenantResolutionCache(id);
 
     res.json(formatTenant(updated));
   } catch (error) {
@@ -536,6 +541,8 @@ export const updateMealSettings = async (req: Request, res: Response): Promise<v
       data: dataToUpdate,
       select: projectSelectOptimized,
     });
+
+    invalidateTenantResolutionCache(id);
 
     const formatted = formatTenant(updated);
     await attachPoolModes(formatted, id);

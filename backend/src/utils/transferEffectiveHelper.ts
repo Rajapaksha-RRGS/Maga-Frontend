@@ -93,6 +93,45 @@ export function isEmployeeEffectiveOnSiteForDate(
 }
 
 /**
+ * Fetches active/transferred transfer records grouped by `corporateEmployeeId`.
+ */
+export async function getTransfersByCorporateIds(
+  corpIds: string[],
+  includeToProject: boolean = false
+): Promise<Map<string, TransferRecordSlice[]>> {
+  const transfersByCorp = new Map<string, TransferRecordSlice[]>();
+  const uniqueCorpIds = Array.from(new Set(corpIds.filter(Boolean)));
+  if (uniqueCorpIds.length === 0) return transfersByCorp;
+
+  const transfers = await prisma.mF_G_EmployeeTransfer.findMany({
+    where: {
+      corporateEmployeeId: { in: uniqueCorpIds },
+      status: { in: [...EFFECTIVE_TRANSFER_STATUSES] },
+    },
+    select: {
+      corporateEmployeeId: true,
+      fromProjectId: true,
+      toProjectId: true,
+      startDate: true,
+      endDate: true,
+      status: true,
+      ...(includeToProject
+        ? { toProject: { select: { projectCode: true, projectName: true } } }
+        : {}),
+    },
+    orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+  });
+
+  for (const t of transfers) {
+    const list = transfersByCorp.get(t.corporateEmployeeId) || [];
+    list.push(t);
+    transfersByCorp.set(t.corporateEmployeeId, list);
+  }
+
+  return transfersByCorp;
+}
+
+/**
  * Returns the set of `corporateEmployeeId`s (among the site's `MF_P_Employee` records)
  * that are effective on `projectId` on `targetDate`.
  */
@@ -107,29 +146,9 @@ export async function getEffectiveCorporateEmployeeIdsForSite(
 
   if (siteEmployees.length === 0) return new Set();
 
-  const corpIds = siteEmployees.map((e) => e.corporateEmployeeId);
-  const transfers = await prisma.mF_G_EmployeeTransfer.findMany({
-    where: {
-      corporateEmployeeId: { in: corpIds },
-      status: { in: [...EFFECTIVE_TRANSFER_STATUSES] },
-    },
-    select: {
-      corporateEmployeeId: true,
-      fromProjectId: true,
-      toProjectId: true,
-      startDate: true,
-      endDate: true,
-      status: true,
-    },
-    orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
-  });
-
-  const transfersByCorp = new Map<string, TransferRecordSlice[]>();
-  for (const t of transfers) {
-    const list = transfersByCorp.get(t.corporateEmployeeId) || [];
-    list.push(t);
-    transfersByCorp.set(t.corporateEmployeeId, list);
-  }
+  const transfersByCorp = await getTransfersByCorporateIds(
+    siteEmployees.map((e) => e.corporateEmployeeId)
+  );
 
   const effectiveSet = new Set<string>();
   for (const emp of siteEmployees) {
@@ -182,34 +201,10 @@ export async function validateEmployeesEffectiveOnSite(
   });
 
   const foundMap = new Map(siteEmployees.map((e) => [e.id, e]));
-  const corpIds = siteEmployees.map((e) => e.corporateEmployeeId);
-
-  const transfers =
-    corpIds.length > 0
-      ? await prisma.mF_G_EmployeeTransfer.findMany({
-          where: {
-            corporateEmployeeId: { in: corpIds },
-            status: { in: [...EFFECTIVE_TRANSFER_STATUSES] },
-          },
-          select: {
-            corporateEmployeeId: true,
-            fromProjectId: true,
-            toProjectId: true,
-            startDate: true,
-            endDate: true,
-            status: true,
-            toProject: { select: { projectCode: true, projectName: true } },
-          },
-          orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
-        })
-      : [];
-
-  const transfersByCorp = new Map<string, TransferRecordSlice[]>();
-  for (const t of transfers) {
-    const list = transfersByCorp.get(t.corporateEmployeeId) || [];
-    list.push(t);
-    transfersByCorp.set(t.corporateEmployeeId, list);
-  }
+  const transfersByCorp = await getTransfersByCorporateIds(
+    siteEmployees.map((e) => e.corporateEmployeeId),
+    true
+  );
 
   const invalidEmployees: InvalidEffectiveEmployee[] = [];
   for (const empId of uniqueIds) {

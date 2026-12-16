@@ -17,9 +17,12 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import {
-  supervisorStorage,
   type LaborerEntry,
 } from '../services/supervisorStorageService';
+import {
+  usePastGangsForSupervisor,
+  useSiteLaborPool,
+} from '../hooks/useSiteLaborPoolQueries';
 import { useAuth } from '../../../context/AuthContext';
 import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
@@ -33,48 +36,67 @@ interface SiteLaborPoolModalProps {
   supervisorId?: string;
 }
 
-export function SiteLaborPoolModal({
-  isOpen,
+export function SiteLaborPoolModal(props: SiteLaborPoolModalProps) {
+  const { user } = useAuth();
+  if (!props.isOpen) return null;
+  const effectiveSupervisorId = props.supervisorId || user?.id || '';
+  return (
+    <SiteLaborPoolModalContent
+      key={`${props.selectedDate}-${props.projectId || ''}-${effectiveSupervisorId}`}
+      {...props}
+      effectiveSupervisorId={effectiveSupervisorId}
+    />
+  );
+}
+
+function SiteLaborPoolModalContent({
   onClose,
   selectedDate,
   currentLaborers,
   onAddLaborers,
   projectId,
-  supervisorId,
-}: SiteLaborPoolModalProps) {
-  const { user } = useAuth();
-  const effectiveSupervisorId = supervisorId || user?.id || '';
+  effectiveSupervisorId,
+}: SiteLaborPoolModalProps & { effectiveSupervisorId: string }) {
   const [search, setSearch] = useState('');
-  const [poolWorkers, setPoolWorkers] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedTrade, setSelectedTrade] = useState<string>('all');
   const [affiliationFilter, setAffiliationFilter] = useState<'all' | 'direct' | 'subcontractor'>('all');
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
-  const [pastGangs, setPastGangs] = useState<Array<{ date: string; dayName: string; workerIds: string[]; workerCount: number }>>([]);
-  const [isPastGangsLoading, setIsPastGangsLoading] = useState(true);
   const [showPastDaysDropdown, setShowPastDaysDropdown] = useState(false);
   const [pastGangNotice, setPastGangNotice] = useState<string | null>(null);
 
+  const {
+    data: poolWorkers = [],
+    isLoading: isPoolPending,
+    isFetching: isPoolFetching,
+    dataUpdatedAt: poolUpdatedAt,
+    refetch: refetchPool,
+  } = useSiteLaborPool({
+    projectId,
+    date: selectedDate,
+    supervisorId: effectiveSupervisorId || undefined,
+    enabled: true,
+  });
+
+  const {
+    data: pastGangs = [],
+    isLoading: isPastGangsLoading,
+  } = usePastGangsForSupervisor({
+    projectId,
+    supervisorId: effectiveSupervisorId,
+    date: selectedDate,
+    daysCount: 5,
+    enabled: true,
+  });
+
+  const isLoading = isPoolPending;
+
   useEffect(() => {
-    if (!isOpen) return;
-    setIsLoading(true);
-    setIsPastGangsLoading(true);
-    setCheckedIds(new Set());
-    setPastGangNotice(null);
-    setShowPastDaysDropdown(false);
-
-    supervisorStorage
-      .fetchSiteLaborPool(projectId, selectedDate, effectiveSupervisorId || undefined)
-      .then((items) => setPoolWorkers(items))
-      .catch((err) => console.warn('Could not load labor pool:', err))
-      .finally(() => setIsLoading(false));
-
-    supervisorStorage
-      .getPastGangsForSupervisor(effectiveSupervisorId, selectedDate, 5)
-      .then((gangs) => setPastGangs(gangs))
-      .catch((err) => console.warn('Could not load past gangs:', err))
-      .finally(() => setIsPastGangsLoading(false));
-  }, [isOpen, selectedDate, projectId, effectiveSupervisorId]);
+    // Show cached workers immediately (0ms) while silently syncing fresh additions/claims in the background
+    if (poolUpdatedAt > 0 && Date.now() - poolUpdatedAt > 2000 && !isPoolFetching) {
+      void refetchPool();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate, projectId, effectiveSupervisorId]);
 
   // Set of IDs already in the current supervisor's active daily list
   const currentIds = useMemo(() => {
@@ -246,8 +268,6 @@ export function SiteLaborPoolModal({
     onAddLaborers([newEntry]);
   };
 
-  if (!isOpen) return null;
-
   const availableCount = filtered.filter((w) => !currentIds.has(w.id) && !isLockedByOther(w)).length;
   const allChecked = availableCount > 0 && filtered.filter((w) => !currentIds.has(w.id) && !isLockedByOther(w)).every((w) => checkedIds.has(w.id));
 
@@ -272,6 +292,11 @@ export function SiteLaborPoolModal({
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
                   Self-Dispatch
                 </span>
+                {isPoolFetching && !isLoading && (
+                  <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-400">
+                    Syncing...
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400 dark:text-zinc-400">
                 Select workers allocated to this site to add to your daily attendance gang.

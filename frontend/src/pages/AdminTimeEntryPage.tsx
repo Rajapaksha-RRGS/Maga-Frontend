@@ -133,7 +133,9 @@ export function AdminTimeEntryPage() {
             : ws.equipmentStatus
         }
         saveState={ws.saveState}
+        saveError={ws.saveError}
         lastSavedTime={ws.lastSavedTime}
+        onRetrySave={ws.handleSaveDraft}
         onRefresh={ws.refreshCurrent}
         isRefreshing={ws.loadingRecords}
         quickRosterControl={

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Users,
   Plus,
@@ -22,6 +23,7 @@ import api from '../../config/api';
 import { toast } from '../../context/ToastContext';
 import SACsvImportModal from '../../components/SACsvImportModal';
 import { TopUpErrorView } from '../../components/TopUpErrorView';
+import { invalidateCrossSiteEmployeeCaches } from '../../features/supervisor/hooks/useSiteLaborPoolQueries';
 import SearchableTradeGroupSelect from '../../components/SearchableTradeGroupSelect';
 import SearchableTradeGroupFilter from '../../components/SearchableTradeGroupFilter';
 import SearchablePartnerSelect from '../../components/SearchablePartnerSelect';
@@ -179,22 +181,107 @@ interface ProjectOption {
   projectName: string;
 }
 
+const saEmployeeKeys = {
+  employees: ['sa-corporate-employees'] as const,
+  tradeGroups: ['sa-corporate-trade-groups'] as const,
+  partners: ['sa-corporate-business-partners'] as const,
+  projects: ['sa-tenants'] as const,
+  pending: ['sa-corporate-employees-pending'] as const,
+};
+
 export default function SAEmployeesPage() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'workforce' | 'pending'>('workforce');
-  const [employees, setEmployees] = useState<CorporateEmployeeItem[]>([]);
-  const [pendingEmployees, setPendingEmployees] = useState<PendingEmployeeItem[]>([]);
-  const [tradeGroups, setTradeGroups] = useState<TradeGroupOption[]>([]);
-  const [partners, setPartners] = useState<PartnerOption[]>([]);
-  const [projects, setProjects] = useState<ProjectOption[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingPending, setIsLoadingPending] = useState(false);
   const [search, setSearch] = useState('');
   const [nicFilter, setNicFilter] = useState('');
   const [tradeGroupFilter, setTradeGroupFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [siteFilter, setSiteFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [error, setError] = useState<string | null>(null);
+
+  const employeesQuery = useQuery<CorporateEmployeeItem[]>({
+    queryKey: saEmployeeKeys.employees,
+    queryFn: async () => {
+      const res = await api.get('/corporate/employees');
+      return res.data?.items ?? [];
+    },
+    staleTime: 3 * 60 * 1000, // 3m: instant page switches without refetching
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const tradeGroupsQuery = useQuery<TradeGroupOption[]>({
+    queryKey: saEmployeeKeys.tradeGroups,
+    queryFn: async () => {
+      const res = await api.get('/corporate/trade-groups');
+      return res.data?.items ?? [];
+    },
+    staleTime: 10 * 60 * 1000, // 10m: master catalog
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const partnersQuery = useQuery<PartnerOption[]>({
+    queryKey: saEmployeeKeys.partners,
+    queryFn: async () => {
+      const res = await api.get('/corporate/business-partners');
+      return res.data?.items ?? [];
+    },
+    staleTime: 5 * 60 * 1000, // 5m: corporate business partners
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const projectsQuery = useQuery<ProjectOption[]>({
+    queryKey: saEmployeeKeys.projects,
+    queryFn: async () => {
+      const res = await api.get('/tenants');
+      return res.data ?? [];
+    },
+    staleTime: 10 * 60 * 1000, // 10m: project catalog
+    gcTime: 15 * 60 * 1000,
+  });
+
+  const pendingQuery = useQuery<PendingEmployeeItem[]>({
+    queryKey: saEmployeeKeys.pending,
+    queryFn: async () => {
+      const res = await api.get('/corporate/employees/pending');
+      return res.data?.items ?? [];
+    },
+    staleTime: 30 * 1000, // 30s: operational HO approvals
+    gcTime: 10 * 60 * 1000,
+  });
+
+  const employees = employeesQuery.data ?? [];
+  const tradeGroups = tradeGroupsQuery.data ?? [];
+  const partners = partnersQuery.data ?? [];
+  const projects = projectsQuery.data ?? [];
+  const pendingEmployees = pendingQuery.data ?? [];
+
+  const isLoading =
+    employeesQuery.isLoading ||
+    tradeGroupsQuery.isLoading ||
+    partnersQuery.isLoading ||
+    projectsQuery.isLoading;
+  const isLoadingPending = pendingQuery.isLoading;
+
+  const firstQueryError =
+    employeesQuery.error ||
+    tradeGroupsQuery.error ||
+    partnersQuery.error ||
+    projectsQuery.error ||
+    pendingQuery.error;
+  const error = firstQueryError
+    ? firstQueryError instanceof Error
+      ? firstQueryError.message
+      : 'Failed to load global employees.'
+    : null;
+
+  const refetchAll = () =>
+    Promise.all([
+      employeesQuery.refetch(),
+      tradeGroupsQuery.refetch(),
+      partnersQuery.refetch(),
+      projectsQuery.refetch(),
+      pendingQuery.refetch(),
+    ]);
 
   // Approval Modal State
   const [approvalTarget, setApprovalTarget] = useState<PendingEmployeeItem | null>(null);
@@ -301,7 +388,7 @@ export default function SAEmployeesPage() {
       });
 
       if (res.data?.employee) {
-        await loadData();
+        await invalidateCrossSiteEmployeeCaches(queryClient);
       }
       toast.success(`Employee ${editName.trim()} updated.`, { title: 'Updated' });
       setIsEditModalOpen(false);
@@ -314,46 +401,6 @@ export default function SAEmployeesPage() {
       setIsUpdating(false);
     }
   };
-
-  const loadData = async (showFullScreenLoading = false) => {
-    if (showFullScreenLoading) setIsLoading(true);
-    setError('');
-    try {
-      const [empRes, tgRes, bpRes, projRes, pendRes] = await Promise.all([
-        api.get('/corporate/employees'), 
-        api.get('/corporate/trade-groups'),
-        api.get('/corporate/business-partners'),
-        api.get('/tenants'),
-        api.get('/corporate/employees/pending'),
-      ]);
-      setEmployees(empRes.data?.items ?? []);
-      setTradeGroups(tgRes.data?.items ?? []);
-      setPartners(bpRes.data?.items ?? []);
-      setProjects(projRes.data ?? []);
-      setPendingEmployees(pendRes.data?.items ?? []);
-    } catch (err: any) {
-      console.error('Failed to load global employees:', err);
-      setError(err?.message || 'Failed to load global employees.');
-    } finally {
-      if (showFullScreenLoading) setIsLoading(false);
-    }
-  };
-
-  const fetchPending = async () => {
-    setIsLoadingPending(true);
-    try {
-      const res = await api.get('/corporate/employees/pending');
-      setPendingEmployees(res.data?.items || []);
-    } catch (e) {
-      console.error('Failed to load pending employees:', e);
-    } finally {
-      setIsLoadingPending(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(true);
-  }, []);
 
   const openApproveModal = (target: PendingEmployeeItem) => {
     setApprovalTarget(target);
@@ -381,7 +428,7 @@ export default function SAEmployeesPage() {
       });
       toast.success(`Employee ${approvalTarget.fullName} approved.`, { title: 'Approved' });
       setApprovalTarget(null);
-      await loadData();
+      await invalidateCrossSiteEmployeeCaches(queryClient);
     } catch (err: any) {
       const msg = err.response?.data?.error || 'Failed to approve employee';
       setApprovalError(msg);
@@ -404,7 +451,7 @@ export default function SAEmployeesPage() {
       await api.post(`/corporate/employees/${rejectingEmployee.id}/reject`, { reason });
       toast.info(`Employee ${rejectingEmployee.fullName} rejected.`, { title: 'Rejected' });
       setRejectingEmployee(null);
-      await loadData();
+      await invalidateCrossSiteEmployeeCaches(queryClient);
     } catch (err: any) {
       const msg = err.response?.data?.error || 'Failed to reject employee';
       setActionError(msg);
@@ -455,7 +502,7 @@ export default function SAEmployeesPage() {
       setFormIsOperator(false);
       setFormPartnerId('');
       setFormInitialProject('');
-      await loadData();
+      await invalidateCrossSiteEmployeeCaches(queryClient);
     } catch (err: any) {
       const msg = err.message || 'Failed to create employee';
       setAddError(msg);
@@ -483,7 +530,7 @@ export default function SAEmployeesPage() {
       toast.success(`Transfer initiated for ${transferTarget.fullName}.`, { title: 'Transfer Created' });
       setTransferTarget(null);
       setTransferRemarks('');
-      await loadData();
+      await invalidateCrossSiteEmployeeCaches(queryClient);
     } catch (err: any) {
       const msg = err.message || 'Failed to transfer employee';
       setTransferError(msg);
@@ -569,7 +616,7 @@ export default function SAEmployeesPage() {
   if (error) {
     return (
       <div className="min-h-[80vh] w-full flex items-center justify-center p-6">
-        <TopUpErrorView massage={error} onRetry={async () => { setError(null); await loadData(); }} />
+        <TopUpErrorView massage={error} onRetry={async () => { await refetchAll(); }} />
       </div>
     );
   }
@@ -629,7 +676,9 @@ export default function SAEmployeesPage() {
           type="button"
           onClick={() => {
             setActiveTab('pending');
-            fetchPending();
+            if (pendingQuery.isStale) {
+              void pendingQuery.refetch();
+            }
           }}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer relative ${
             activeTab === 'pending'
@@ -1657,7 +1706,7 @@ export default function SAEmployeesPage() {
       {/* ── Universal CSV Import Modal ──────────────────────────────── */}
       <SACsvImportModal
         isOpen={isCsvModalOpen}
-        onClose={() => { setIsCsvModalOpen(false); loadData(false); }}
+        onClose={() => setIsCsvModalOpen(false)}
         title="Import Corporate Employees via CSV"
         entityName="Employee"
         endpoint="/corporate/employees/bulk-import"
@@ -1677,7 +1726,10 @@ export default function SAEmployeesPage() {
           currentWorkingProject: 'Current Working Project (e.g. PRJ531)',
         }}
         onSuccess={() => {
-          loadData(false);
+          void invalidateCrossSiteEmployeeCaches(queryClient);
+          void queryClient.invalidateQueries({ queryKey: saEmployeeKeys.tradeGroups });
+          void queryClient.invalidateQueries({ queryKey: saEmployeeKeys.partners });
+          void queryClient.invalidateQueries({ queryKey: saEmployeeKeys.projects });
         }}
       />
 

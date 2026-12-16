@@ -5,6 +5,7 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { login as authLogin } from '../features/auth/services/authService';
 import { cacheManager } from '../utils/cacheManager';
 import { isTokenExpired, getTokenRemainingMs } from '../utils/token';
@@ -35,6 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const STORAGE_KEY = 'les_auth_user';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -42,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem('token');
     cacheManager.clear();
+    queryClient.clear();
     if (reason === 'expired' && typeof window !== 'undefined') {
       window.history.replaceState(null, '', '/login?expired=1');
     }
@@ -99,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const loggedInUser = await authLogin(tenant, username, password);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedInUser));
     cacheManager.clear();
+    queryClient.clear();
     setUser(loggedInUser);
   };
 

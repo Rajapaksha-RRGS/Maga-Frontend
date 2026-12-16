@@ -10,6 +10,21 @@ declare global {
   }
 }
 
+const TENANT_CACHE_TTL_MS = 60_000;
+const tenantResolutionCache = new Map<string, { projectId: string; expiresAt: number }>();
+
+export function invalidateTenantResolutionCache(projectId?: string): void {
+  if (!projectId) {
+    tenantResolutionCache.clear();
+    return;
+  }
+  for (const [key, entry] of tenantResolutionCache.entries()) {
+    if (entry.projectId === projectId) {
+      tenantResolutionCache.delete(key);
+    }
+  }
+}
+
 export const resolveTenantMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   if (req.path.includes('/auth/')) {
     return next();
@@ -26,25 +41,42 @@ export const resolveTenantMiddleware = async (req: Request, res: Response, next:
 
     if (rawId && typeof rawId === 'string' && rawId.trim()) {
       const clean = rawId.trim();
+      const cacheKey = clean.toLowerCase();
+      const now = Date.now();
+      const cached = tenantResolutionCache.get(cacheKey);
 
-      // Check if it matches a Tenant UUID directly 
-      const project = await prisma.mF_P_Project.findFirst({
-        where: {
-          OR: [
-            { id: clean },
-            { subdomain: { equals: clean, mode: 'insensitive' } },
-            { projectCode: { equals: clean, mode: 'insensitive' } },
-            { projectCode: { equals: `PRJ${clean}`, mode: 'insensitive' } },
-          ],
-        },
-        select: { id: true },
-      });
+      let projectId: string | null = null;
+      if (cached && cached.expiresAt > now) {
+        projectId = cached.projectId;
+      } else {
+        const project = await prisma.mF_P_Project.findFirst({
+          where: {
+            OR: [
+              { id: clean },
+              { subdomain: { equals: clean, mode: 'insensitive' } },
+              { projectCode: { equals: clean, mode: 'insensitive' } },
+              { projectCode: { equals: `PRJ${clean}`, mode: 'insensitive' } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (project) {
+          projectId = project.id;
+          if (tenantResolutionCache.size > 500) {
+            tenantResolutionCache.clear();
+          }
+          tenantResolutionCache.set(cacheKey, {
+            projectId: project.id,
+            expiresAt: now + TENANT_CACHE_TTL_MS,
+          });
+        }
+      }
 
-      if (project) {
-        req.resolvedTenantId = project.id;
-        req.resolvedProjectId = project.id;  
-        if (req.query) req.query.tenantId = project.id;
-        if (req.body && typeof req.body === 'object') req.body.tenantId = project.id;
+      if (projectId) {
+        req.resolvedTenantId = projectId;
+        req.resolvedProjectId = projectId;
+        if (req.query) req.query.tenantId = projectId;
+        if (req.body && typeof req.body === 'object') req.body.tenantId = projectId;
       }
     }
     next()

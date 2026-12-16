@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { EmployeeType, SkillLevel } from '@prisma/client';
 import prisma from '../config/prisma';
+import { invalidateTenantResolutionCache } from '../middleware/tenantMiddleware';
 import { classifyActivityCode } from '../utils/activityCodeHelper';
 import {
   normalizeEmployeeType,
@@ -4490,6 +4491,8 @@ export const updateCorporateProject = async (req: Request, res: Response): Promi
       return proj;
     });
 
+    invalidateTenantResolutionCache(id);
+
     res.json({
       success: true,
       project: formatCorporateProject(updated),
@@ -4526,6 +4529,8 @@ export const updateCorporateProjectStatus = async (req: Request, res: Response):
         },
       },
     });
+
+    invalidateTenantResolutionCache(id);
 
     res.json({
       success: true,

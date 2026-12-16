@@ -49,7 +49,9 @@ interface SupervisorCommandBarProps {
   dayStatus: SupervisorDayStatus;
   activeTabStatus?: 'draft' | 'submitted' | 'approved';
   saveState: SaveSyncState;
+  saveError?: string | null;
   lastSavedTime: string | null;
+  onRetrySave?: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
   quickRosterControl?: React.ReactNode;
@@ -103,7 +105,9 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
   dayStatus,
   activeTabStatus,
   saveState,
+  saveError,
   lastSavedTime,
+  onRetrySave,
   onRefresh,
   isRefreshing,
   quickRosterControl,
@@ -223,7 +227,12 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
               ) : saveState === 'error' ? (
                 <>
                   <AlertCircle size={12} className="text-red-600 dark:text-red-400" />
-                  <span className="text-red-700 dark:text-red-400">Sync error</span>
+                  <span
+                    className="text-red-700 dark:text-red-400"
+                    title={saveError || 'Auto-save failed'}
+                  >
+                    Sync error
+                  </span>
                 </>
               ) : saveState === 'saved' ? (
                 <>
@@ -342,6 +351,26 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
           </div>
         )}
       </div>
+
+      {/* Auto-save Sync Error Details Banner */}
+      {selectedSupervisorId && saveState === 'error' && saveError && (
+        <div className="mt-1 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 flex items-center justify-between gap-3 text-xs text-red-800 dark:text-red-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle size={14} className="text-red-600 dark:text-red-400 shrink-0" />
+            <span className="font-semibold shrink-0">Auto-save failed:</span>
+            <span className="truncate sm:whitespace-normal">{saveError}</span>
+          </div>
+          {onRetrySave && (
+            <button
+              type="button"
+              onClick={onRetrySave}
+              className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+            >
+              Retry Sync
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

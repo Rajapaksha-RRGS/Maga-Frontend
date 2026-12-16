@@ -558,7 +558,12 @@ export const supervisorStorage = {
   },
 
   // ── 3. Site Resource Pool Mode ───────────────────────────────────────────
-  async fetchSiteLaborPool(projectId?: string, date?: string, supervisorId?: string): Promise<any[]> {
+  async fetchSiteLaborPool(
+    projectId?: string,
+    date?: string,
+    supervisorId?: string,
+    options?: { throwOnError?: boolean }
+  ): Promise<any[]> {
     try {
       const pId = projectId || this.getActiveSite().id || getCurrentTenantId();
       const params = new URLSearchParams();
@@ -572,7 +577,11 @@ export const supervisorStorage = {
         const data = await res.json();
         return Array.isArray(data) ? data : [];
       }
+      if (options?.throwOnError) {
+        throw new Error(`Failed to fetch labor pool (${res.status})`);
+      }
     } catch (err) {
+      if (options?.throwOnError) throw err;
       console.warn('Could not fetch labor pool:', err);
     }
     return [];
@@ -740,10 +749,15 @@ export const supervisorStorage = {
     return {};
   },
 
-  async getAssignedEmployees(supervisorId: string, date: string): Promise<LaborerEntry[]> {
+  async getAssignedEmployees(
+    supervisorId: string,
+    date: string,
+    options?: { includeUsualTimes?: boolean }
+  ): Promise<LaborerEntry[]> {
     try {
+      const usualParam = options?.includeUsualTimes === false ? '&includeUsualTimes=false' : '';
       const [resAssigned, resEntries] = await Promise.all([
-        apiFetch(`${API_URL}/time-entries/assigned?supervisorId=${encodeURIComponent(supervisorId)}&date=${encodeURIComponent(date)}`),
+        apiFetch(`${API_URL}/time-entries/assigned?supervisorId=${encodeURIComponent(supervisorId)}&date=${encodeURIComponent(date)}${usualParam}`),
         apiFetch(`${API_URL}/time-entries?supervisorId=${encodeURIComponent(supervisorId)}&date=${encodeURIComponent(date)}`),
       ]);
 
@@ -1022,26 +1036,33 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
       });
 
-      if (res.status === 400) {
+      if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new SheetValidationError(errData?.error || 'Invalid labor time entry data.');
-      }
-      if (res.status === 403) {
-        const errData = await res.json().catch(() => null);
-        throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
-      }
-      if (res.status === 409) {
-        const errData = await res.json().catch(() => null);
-        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+        const msg = errData?.error || errData?.message;
+        if (res.status === 400) {
+          throw new SheetValidationError(msg || 'Invalid labor time entry data.');
+        }
+        if (res.status === 403) {
+          if (errData?.invalidEmployees) {
+            throw new SheetValidationError(msg || 'Employee is not effective on this site for the selected date.');
+          }
+          throw new DayLockedError(msg || 'Daily sheet is already submitted or approved.');
+        }
+        if (res.status === 409) {
+          throw new TimeConflictError(msg || 'Time conflict with another supervisor.');
+        }
+        throw new Error(msg || `Failed to save labor entries (HTTP ${res.status}).`);
       }
 
-      return res.ok;
+      return true;
     } catch (err) {
       if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) {
         throw err;
       }
       console.warn('Backend sync failed for laborers:', err);
-      return false;
+      throw err instanceof Error
+        ? err
+        : new Error('Network error while saving labor entries.');
     }
   },
 
@@ -1098,26 +1119,33 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
       });
 
-      if (res.status === 400) {
+      if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new SheetValidationError(errData?.error || 'Invalid operator time entry data.');
-      }
-      if (res.status === 403) {
-        const errData = await res.json().catch(() => null);
-        throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
-      }
-      if (res.status === 409) {
-        const errData = await res.json().catch(() => null);
-        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+        const msg = errData?.error || errData?.message;
+        if (res.status === 400) {
+          throw new SheetValidationError(msg || 'Invalid operator time entry data.');
+        }
+        if (res.status === 403) {
+          if (errData?.invalidEmployees) {
+            throw new SheetValidationError(msg || 'Operator is not effective on this site for the selected date.');
+          }
+          throw new DayLockedError(msg || 'Daily sheet is already submitted or approved.');
+        }
+        if (res.status === 409) {
+          throw new TimeConflictError(msg || 'Time conflict with another supervisor.');
+        }
+        throw new Error(msg || `Failed to save operator entries (HTTP ${res.status}).`);
       }
 
-      return res.ok;
+      return true;
     } catch (err) {
       if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) {
         throw err;
       }
       console.warn('Backend sync failed for operators:', err);
-      return false;
+      throw err instanceof Error
+        ? err
+        : new Error('Network error while saving operator entries.');
     }
   },
 
@@ -1197,24 +1225,28 @@ export const supervisorStorage = {
         body: JSON.stringify({ supervisorId, date, entries }),
       });
 
-      if (res.status === 400) {
+      if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new SheetValidationError(errData?.error || 'Invalid equipment log data.');
-      }
-      if (res.status === 403) {
-        const errData = await res.json().catch(() => null);
-        throw new DayLockedError(errData?.error || 'Daily sheet is already submitted or approved.');
-      }
-      if (res.status === 409) {
-        const errData = await res.json().catch(() => null);
-        throw new TimeConflictError(errData?.error || 'Time conflict with another supervisor.');
+        const msg = errData?.error || errData?.message;
+        if (res.status === 400) {
+          throw new SheetValidationError(msg || 'Invalid equipment log data.');
+        }
+        if (res.status === 403) {
+          throw new DayLockedError(msg || 'Daily sheet is already submitted or approved.');
+        }
+        if (res.status === 409) {
+          throw new TimeConflictError(msg || 'Time conflict with another supervisor.');
+        }
+        throw new Error(msg || `Failed to save equipment logs (HTTP ${res.status}).`);
       }
 
-      return res.ok;
+      return true;
     } catch (err) {
       if (err instanceof DayLockedError || err instanceof TimeConflictError || err instanceof SheetValidationError) throw err;
       console.warn('Backend sync failed for equipment:', err);
-      return false;
+      throw err instanceof Error
+        ? err
+        : new Error('Network error while saving equipment logs.');
     }
   },
 
@@ -1246,7 +1278,8 @@ export const supervisorStorage = {
     laborers: LaborerEntry[],
     operators: OperatorEntry[],
     equipment: EquipmentLogEntry[],
-    scope: TimeSheetScope = 'all'
+    scope: TimeSheetScope = 'all',
+    options?: { skipSync?: boolean }
   ): Promise<{
     success: boolean;
     offline?: boolean;
@@ -1260,15 +1293,17 @@ export const supervisorStorage = {
   }> {
     try {
       let syncOk = true;
-      if (scope === 'labor') {
-        syncOk = await this.syncLaborersToBackend(supervisorId, date, laborers);
-      } else if (scope === 'operators') {
-        syncOk = await this.syncOperatorsToBackend(supervisorId, date, operators);
-      } else if (scope === 'equipment') {
-        syncOk = await this.syncEquipmentToBackend(supervisorId, date, equipment);
-      } else {
-        const resSync = await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
-        syncOk = resSync.success;
+      if (!options?.skipSync) {
+        if (scope === 'labor') {
+          syncOk = await this.syncLaborersToBackend(supervisorId, date, laborers);
+        } else if (scope === 'operators') {
+          syncOk = await this.syncOperatorsToBackend(supervisorId, date, operators);
+        } else if (scope === 'equipment') {
+          syncOk = await this.syncEquipmentToBackend(supervisorId, date, equipment);
+        } else {
+          const resSync = await this.syncToBackend(supervisorId, date, laborers, operators, equipment);
+          syncOk = resSync.success;
+        }
       }
 
       if (!syncOk) {
@@ -1310,7 +1345,8 @@ export const supervisorStorage = {
   async getPastGangsForSupervisor(
     supervisorId?: string,
     currentDate?: string,
-    daysCount: number = 5
+    daysCount: number = 5,
+    options?: { projectId?: string; throwOnError?: boolean }
   ): Promise<Array<{ date: string; dayName: string; workerIds: string[]; workerCount: number }>> {
     if (!currentDate) return [];
 
@@ -1330,18 +1366,20 @@ export const supervisorStorage = {
     if (!effectiveSupId) return [];
 
     try {
-      const activeProjId = this.getActiveSite().id || getCurrentTenantId();
+      const activeProjId = options?.projectId || this.getActiveSite().id || getCurrentTenantId();
       const pIdParam = activeProjId && activeProjId !== 'site-default' ? `&projectId=${encodeURIComponent(activeProjId)}` : '';
       const res = await apiFetch(
         `${API_URL}/assignments/supervisor-past-gangs?supervisorId=${encodeURIComponent(effectiveSupId)}&before=${encodeURIComponent(currentDate)}&limit=${daysCount}&type=labor${pIdParam}`
       );
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          return data;
-        }
+        return Array.isArray(data) ? data : [];
+      }
+      if (options?.throwOnError) {
+        throw new Error(`Failed to fetch past gangs (${res.status})`);
       }
     } catch (err) {
+      if (options?.throwOnError) throw err;
       console.warn('Fast supervisor past gangs query failed:', err);
     }
 
