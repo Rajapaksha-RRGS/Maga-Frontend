@@ -12,6 +12,7 @@ interface SiteCatalogItem {
   sublabel?: string;
   fullName?: string;
   tradeGroup?: string;
+  employeeType?: string;
   businessPartner?: string;
   nicNo?: string;
   vehicleNo?: string;
@@ -112,31 +113,38 @@ function suggestedNameScore(queryName: string, targetName?: string): number {
 }
 
 /**
- * Normalizes common OCR/handwritten time formats (e.g. "8.30 AM", "5:15 pm", "0830", "17:00")
+ * Normalizes common OCR/handwritten time formats (e.g. "8.30 a.m.", "5:15 pm", "0830", "17;00", "17:00 hrs")
  * into 24-hour "HH:mm" strings expected by TimeInput24.
  */
-function normalizeTimeHHmm(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const cleaned = raw.trim().toUpperCase();
-  if (!cleaned) return undefined;
+function normalizeTimeHHmm(raw: unknown): { time?: string; invalidRaw?: string } {
+  if (typeof raw !== 'string') return {};
+  const original = raw.trim();
+  if (!original) return {};
+
+  const cleaned = original
+    .toUpperCase()
+    .replace(/;/g, ':')
+    .replace(/\b([AP])\.?\s*M\.?\b/g, '$1M')
+    .replace(/\bHRS?\b\.?/g, '')
+    .trim();
 
   const amPmMatch = cleaned.match(/^(\d{1,2})[:.\s]?(\d{2})?\s*(AM|PM)$/);
   if (amPmMatch) {
     let h = parseInt(amPmMatch[1], 10);
     const m = parseInt(amPmMatch[2] || '0', 10);
     const period = amPmMatch[3];
-    if (h < 1 || h > 12 || m < 0 || m > 59) return undefined;
+    if (h < 1 || h > 12 || m < 0 || m > 59) return { invalidRaw: original };
     if (period === 'AM' && h === 12) h = 0;
     if (period === 'PM' && h !== 12) h += 12;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    return { time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
   }
 
   const twentyFourMatch = cleaned.match(/^(\d{1,2})[:.](\d{2})$/);
   if (twentyFourMatch) {
     const h = parseInt(twentyFourMatch[1], 10);
     const m = parseInt(twentyFourMatch[2], 10);
-    if (h < 0 || h > 23 || m < 0 || m > 59) return undefined;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return { invalidRaw: original };
+    return { time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
   }
 
   const compactMatch = cleaned.match(/^(\d{3,4})$/);
@@ -144,11 +152,18 @@ function normalizeTimeHHmm(raw: unknown): string | undefined {
     const padded = compactMatch[1].padStart(4, '0');
     const h = parseInt(padded.slice(0, 2), 10);
     const m = parseInt(padded.slice(2, 4), 10);
-    if (h < 0 || h > 23 || m < 0 || m > 59) return undefined;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return { invalidRaw: original };
+    return { time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
   }
 
-  return undefined;
+  return { invalidRaw: original };
+}
+
+function hhmmToMins(hhmm?: string): number | null {
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) return null;
+  return h * 60 + m;
 }
 
 function toFiniteNumber(val: unknown): number | undefined {
@@ -232,10 +247,10 @@ async function loadTabScopedContext(projectId: string, tabType: ScanTabType) {
               employeeCode: true,
               fullName: true,
               nicNo: true,
-              tradeGroup: { select: { name: true } },
+              tradeGroup: { select: { name: true, employeeType: true } },
             },
           },
-          tradeGroup: { select: { name: true } },
+          tradeGroup: { select: { name: true, employeeType: true } },
           businessPartner: { select: { name: true } },
         },
         orderBy: { corporateEmployee: { employeeCode: 'asc' } },
@@ -254,6 +269,7 @@ async function loadTabScopedContext(projectId: string, tabType: ScanTabType) {
       const fullName = emp.corporateEmployee.fullName;
       const callingName = emp.callingName || fullName;
       const trade = emp.tradeGroup?.name || emp.corporateEmployee.tradeGroup?.name || '';
+      const employeeType = emp.tradeGroup?.employeeType || emp.corporateEmployee.tradeGroup?.employeeType || 'INTERNAL';
       return {
         id: emp.id,
         code,
@@ -261,6 +277,7 @@ async function loadTabScopedContext(projectId: string, tabType: ScanTabType) {
         sublabel: trade || undefined,
         fullName,
         tradeGroup: trade || (isOperatorTab ? 'Machine Operator' : 'General labour'),
+        employeeType,
         businessPartner: emp.businessPartner?.name || 'Direct',
         nicNo: emp.corporateEmployee.nicNo || '',
       };
@@ -338,10 +355,49 @@ async function loadTabScopedContext(projectId: string, tabType: ScanTabType) {
   return { siteCatalog, activityRows, rosterLines, activityLines };
 }
 
+function doesNameAgreeWithCandidate(
+  photoName: string | undefined,
+  candidate: SiteCatalogItem,
+  tabType: ScanTabType
+): boolean {
+  const cleanPhotoName = normSpaces(photoName);
+  if (!cleanPhotoName) return true;
+  if (
+    normSpaces(candidate.label) === cleanPhotoName ||
+    normSpaces(candidate.fullName) === cleanPhotoName ||
+    (tabType === 'equipment' && normSpaces(candidate.vehicleNo) === cleanPhotoName)
+  ) {
+    return true;
+  }
+  const bestScore = Math.max(
+    suggestedNameScore(cleanPhotoName, candidate.label),
+    suggestedNameScore(cleanPhotoName, candidate.fullName),
+    tabType === 'equipment' ? suggestedNameScore(cleanPhotoName, candidate.vehicleNo) : 0
+  );
+  if (bestScore >= 50) return true;
+
+  // Allow partial prefix/substring agreement (e.g. "Kamal" inside "K. A. Kamal Perera")
+  const photoTokens = tokenizeName(cleanPhotoName).filter((t) => t.length >= 3);
+  const candTokens = new Set([
+    ...tokenizeName(candidate.label),
+    ...tokenizeName(candidate.fullName),
+  ]);
+  return photoTokens.some((pt) => candTokens.has(pt));
+}
+
+function stripNumericSuffixKey(val?: string | null): string {
+  const clean = alnum(val);
+  if (!clean) return '';
+  const numMatch = clean.match(/(\d+)$/);
+  if (!numMatch) return '';
+  const stripped = numMatch[1].replace(/^0+/, '');
+  return stripped.length >= 2 ? stripped : '';
+}
+
 /**
  * 3-Tier Matcher:
- *  - exact: unique exact code / vehicleNo (ignoring spaces/hyphens) OR unique exact name -> auto-checked
- *  - suggested: close/partial/typo candidate -> pre-selected with warning, unchecked by default so user verifies
+ *  - exact: unique exact code / vehicleNo (with name sanity cross-check if photo name is present) OR unique exact name -> auto-checked
+ *  - suggested: close/partial/typo candidate OR code-vs-name mismatch -> pre-selected with warning, unchecked by default so user verifies
  *  - unmatched: no reliable match -> skipped
  */
 function matchCatalogResult(
@@ -356,13 +412,25 @@ function matchCatalogResult(
     return { matchTier: 'unmatched', matchReason: 'No code or name visible in photo' };
   }
 
+  // Helper to verify code-matched candidate against photo name (guards against S/N or misread digit)
+  const validateCodeCandidate = (cand: SiteCatalogItem): { matchedId: string; matchTier: MatchTier; matchReason?: string } => {
+    if (nameKey && !doesNameAgreeWithCandidate(row.name, cand, tabType)) {
+      return {
+        matchedId: cand.id,
+        matchTier: 'suggested',
+        matchReason: `Code "${row.identifier}" matched "${cand.code} · ${cand.label}", but photo name "${row.name}" differs — verify`,
+      };
+    }
+    return { matchedId: cand.id, matchTier: 'exact' };
+  };
+
   // Tier 1A: Exact code / vehicleNo (case-insensitive)
   if (idKey) {
     const exactCodeMatches = catalog.filter(
       (c) => norm(c.code) === idKey || (tabType === 'equipment' && norm(c.vehicleNo) === idKey)
     );
     if (exactCodeMatches.length === 1) {
-      return { matchedId: exactCodeMatches[0].id, matchTier: 'exact' };
+      return validateCodeCandidate(exactCodeMatches[0]);
     }
   }
 
@@ -375,7 +443,7 @@ function matchCatalogResult(
         (tabType !== 'equipment' && c.nicNo && alnum(c.nicNo) === idAlnum)
     );
     if (alnumMatches.length === 1) {
-      return { matchedId: alnumMatches[0].id, matchTier: 'exact' };
+      return validateCodeCandidate(alnumMatches[0]);
     }
   }
 
@@ -403,7 +471,25 @@ function matchCatalogResult(
     }
   }
 
-  // Tier 2: Suggested close match (initials, partial name, minor OCR typo) — never auto-checked
+  // Tier 2A: Numeric suffix match (e.g. supervisor wrote "452" for "M00452" / "EMP-0452")
+  const idNumSuffix = stripNumericSuffixKey(row.identifier);
+  if (idNumSuffix) {
+    const suffixMatches = catalog.filter(
+      (c) =>
+        stripNumericSuffixKey(c.code) === idNumSuffix ||
+        (tabType === 'equipment' && stripNumericSuffixKey(c.vehicleNo) === idNumSuffix)
+    );
+    if (suffixMatches.length === 1) {
+      const cand = suffixMatches[0];
+      return {
+        matchedId: cand.id,
+        matchTier: 'suggested',
+        matchReason: `Short code "${row.identifier}" may match "${cand.code} · ${cand.label}" — please verify`,
+      };
+    }
+  }
+
+  // Tier 2B: Suggested close match (initials, partial name, minor OCR typo) — never auto-checked
   if (nameKey) {
     let bestScore = 0;
     let bestItems: SiteCatalogItem[] = [];
@@ -517,11 +603,12 @@ Known active site ${rawTabType} directory (${
 ${rosterLines}
 ${activityPromptSection}
 Strict extraction rules:
+- NEVER put row serial numbers (like "1", "2", "3" from a "No." or "S/N" column) into "identifier". Leave "identifier" blank if no Employee Code / NIC / Equipment No. is written.
 - Only put a directory "code" into "identifier" when the row clearly matches that entry by code or full/calling name. Do NOT guess when unsure; instead transcribe the exact text written in the photo so the system can flag it for review.
 - Put the person or machine name written in the photo in "name".
-- Times ("inTime" and "outTime") — TRANSCRIBE LITERALLY in 24-hour "HH:mm" format:
+- Times ("inTime" and "outTime") — TRANSCRIBE ACCURATELY in 24-hour "HH:mm" format:
   * Extended and night shifts are very common on site (e.g., "20:00", "21:30", "22:00", "23:00", "00:00"). If the sheet writes "22.00" or "23.00", transcribe "22:00" or "23:00" literally — NEVER alter or normalize "22:00"/"23:00" down to "17:00" or "18:00".
-  * Only add 12 hours when a daytime Out time is clearly written as a single 12-hour digit from 1 to 7 (e.g., "5.00" -> "17:00").
+  * Only add 12 hours when a daytime Out time is clearly written as a single 12-hour digit from 1 to 7 (e.g., "5.00" -> "17:00" after a morning In time).
   * If a row uses ditto marks (e.g. ", //, do) for In/Out or Activity, inherit the value from the row directly above.
 - If a worker is marked Absent / A / AB / X, set isAbsent = true and omit inTime/outTime.
 ${matrixActivityRule}- For the equipment tab, put numeric usage (hours, days, area, or mileage) in "quantity" and meter/mileage readings in "startMeter" / "endMeter".
@@ -529,59 +616,70 @@ ${matrixActivityRule}- For the equipment tab, put numeric usage (hours, days, ar
 - Only include values clearly visible in the image; omit unreadable or blank fields.`.trim();
 
     const base64Image = req.file.buffer.toString('base64');
+    const isGemini25 = /^gemini-2\.5/i.test(model);
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: req.file.mimetype,
-                    data: base64Image,
+    const abortController = new AbortController();
+    const timeoutId = setTimeout(() => abortController.abort(), 50_000);
+
+    let geminiRes: globalThis.Response;
+    try {
+      geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: abortController.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: req.file.mimetype,
+                      data: base64Image,
+                    },
                   },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                rows: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      identifier: { type: 'STRING' },
-                      name: { type: 'STRING' },
-                      inTime: { type: 'STRING' },
-                      outTime: { type: 'STRING' },
-                      isAbsent: { type: 'BOOLEAN' },
-                      activityCode: { type: 'STRING' },
-                      quantity: { type: 'NUMBER' },
-                      startMeter: { type: 'NUMBER' },
-                      endMeter: { type: 'NUMBER' },
-                      remarks: { type: 'STRING' },
-                      confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
-                      issueNote: { type: 'STRING' },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0,
+              ...(isGemini25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  rows: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        identifier: { type: 'STRING' },
+                        name: { type: 'STRING' },
+                        inTime: { type: 'STRING' },
+                        outTime: { type: 'STRING' },
+                        isAbsent: { type: 'BOOLEAN' },
+                        activityCode: { type: 'STRING' },
+                        quantity: { type: 'NUMBER' },
+                        startMeter: { type: 'NUMBER' },
+                        endMeter: { type: 'NUMBER' },
+                        remarks: { type: 'STRING' },
+                        confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+                        issueNote: { type: 'STRING' },
+                      },
                     },
                   },
                 },
+                required: ['rows'],
               },
-              required: ['rows'],
             },
-          },
-        }),
-      }
-    );
+          }),
+        }
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const geminiData: any = await geminiRes.json();
     if (!geminiRes.ok) {
@@ -592,7 +690,11 @@ ${matrixActivityRule}- For the equipment tab, put numeric usage (hours, days, ar
       return;
     }
 
-    const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{"rows":[]}';
+    const candidateParts: any[] = Array.isArray(geminiData?.candidates?.[0]?.content?.parts)
+      ? geminiData.candidates[0].content.parts
+      : [];
+    const textPart = candidateParts.find((p) => !p?.thought && typeof p?.text === 'string');
+    const rawText = textPart?.text || '{"rows":[]}';
     let parsed: { rows?: any[] } = { rows: [] };
     try {
       parsed = JSON.parse(rawText);
@@ -609,22 +711,47 @@ ${matrixActivityRule}- For the equipment tab, put numeric usage (hours, days, ar
         const name = cleanStr(r.name);
         const match = matchCatalogResult({ identifier, name }, siteCatalog, rawTabType);
         const rawConf = cleanStr(r.confidence)?.toLowerCase();
-        const confidence: ConfidenceLevel =
+        let confidence: ConfidenceLevel =
           rawConf === 'low' || rawConf === 'medium' || rawConf === 'high' ? rawConf : 'high';
+
+        const inNorm = isAbsent ? {} : normalizeTimeHHmm(r.inTime);
+        const outNorm = isAbsent ? {} : normalizeTimeHHmm(r.outTime);
+
+        const issueParts: string[] = [];
+        const baseIssue = cleanStr(r.issueNote);
+        if (baseIssue) issueParts.push(baseIssue);
+        if (inNorm.invalidRaw) {
+          issueParts.push(`Unparseable In time "${inNorm.invalidRaw}"`);
+          if (confidence === 'high') confidence = 'medium';
+        }
+        if (outNorm.invalidRaw) {
+          issueParts.push(`Unparseable Out time "${outNorm.invalidRaw}"`);
+          if (confidence === 'high') confidence = 'medium';
+        }
+
+        const inMins = hhmmToMins(inNorm.time);
+        const outMins = hhmmToMins(outNorm.time);
+        if (inMins !== null && outMins !== null && outMins <= inMins) {
+          // Flag potential 12h AM/PM confusion when morning In (05:00-11:59) has Out (01:00-07:59)
+          if (inMins >= 5 * 60 && inMins < 12 * 60 && outMins >= 60 && outMins < 8 * 60) {
+            issueParts.push(`Out "${outNorm.time}" is before In "${inNorm.time}" — verify AM/PM`);
+            if (confidence === 'high') confidence = 'medium';
+          }
+        }
 
         return {
           identifier,
           name,
           isAbsent,
-          inTime: isAbsent ? undefined : normalizeTimeHHmm(r.inTime),
-          outTime: isAbsent ? undefined : normalizeTimeHHmm(r.outTime),
+          inTime: inNorm.time,
+          outTime: outNorm.time,
           activityCode: resolveActivityCodeFromDb(cleanStr(r.activityCode), activityRows),
           quantity: toFiniteNumber(r.quantity),
           startMeter: toFiniteNumber(r.startMeter),
           endMeter: toFiniteNumber(r.endMeter),
           remarks: cleanStr(r.remarks),
           confidence,
-          issueNote: cleanStr(r.issueNote),
+          issueNote: issueParts.length > 0 ? issueParts.join(' · ') : undefined,
           matchedId: match.matchedId,
           matchTier: match.matchTier,
           matchReason: match.matchReason,

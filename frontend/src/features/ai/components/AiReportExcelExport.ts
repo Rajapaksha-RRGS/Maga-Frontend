@@ -1,10 +1,64 @@
 import ExcelJS from 'exceljs';
 import type { AiDashboardReport } from '../services/aiService';
 
-function sanitizeSheetName(name: string, index: number): string {
+function getUniqueSheetName(name: string, index: number, usedNames: Set<string>): string {
   const cleaned = name.replace(/[\\/*?:[\]]/g, '').trim();
-  const base = cleaned ? cleaned.slice(0, 26) : `Table ${index + 1}`;
-  return `${base}`.slice(0, 31);
+  const base = (cleaned || `Table ${index + 1}`).slice(0, 31);
+  if (!usedNames.has(base.toLowerCase())) {
+    usedNames.add(base.toLowerCase());
+    return base;
+  }
+  let suffixNum = 2;
+  while (true) {
+    const suffix = ` (${suffixNum})`;
+    const candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+    if (!usedNames.has(candidate.toLowerCase())) {
+      usedNames.add(candidate.toLowerCase());
+      return candidate;
+    }
+    suffixNum += 1;
+  }
+}
+
+function parseExcelCellValue(raw: string): { value: string | number; numFmt?: string } {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return { value: '' };
+
+  // Preserve codes with leading zeros (e.g. "00123") or date/time/range strings
+  if (/^0\d+$/.test(trimmed) || /^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    return { value: trimmed };
+  }
+
+  // Percentage e.g. "85.5%"
+  const pctMatch = trimmed.match(/^(-?[\d,]+(?:\.\d+)?)\s*%$/);
+  if (pctMatch) {
+    const num = Number(pctMatch[1].replace(/,/g, ''));
+    if (Number.isFinite(num)) {
+      return { value: num / 100, numFmt: '0.00%' };
+    }
+  }
+
+  // Currency prefix/suffix or known operational unit suffix (hrs, L, km, days)
+  const unitMatch = trimmed.match(
+    /^(?:(?:LKR|USD|Rs\.?)\s+)?(-?[\d,]+(?:\.\d+)?)(?:\s*(?:hrs?|hours?|LKR|USD|L|km|days?))?$/i
+  );
+  if (unitMatch) {
+    const rawNumStr = unitMatch[1].replace(/,/g, '');
+    // Avoid converting leading-zero identifiers like "0450"
+    if (/^-?0\d+/.test(rawNumStr) && !rawNumStr.includes('.')) {
+      return { value: trimmed };
+    }
+    const num = Number(rawNumStr);
+    if (Number.isFinite(num)) {
+      const hasDecimals = rawNumStr.includes('.');
+      return {
+        value: num,
+        numFmt: hasDecimals ? '#,##0.00' : '#,##0',
+      };
+    }
+  }
+
+  return { value: trimmed };
 }
 
 export async function exportAiReportToExcel(
@@ -14,6 +68,8 @@ export async function exportAiReportToExcel(
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Mäga AI Report Studio';
   workbook.created = new Date();
+
+  const usedSheetNames = new Set<string>(['executive summary']);
 
   // Sheet 1: Executive Summary & KPIs
   const summarySheet = workbook.addWorksheet('Executive Summary');
@@ -39,7 +95,15 @@ export async function exportAiReportToExcel(
     const kpiHeader = summarySheet.addRow({ field: 'KPI Metric', value: 'Value', notes: 'Context' });
     kpiHeader.font = { bold: true };
     for (const k of report.kpis) {
-      summarySheet.addRow({ field: k.label, value: k.value, notes: k.subtitle || '' });
+      const parsed = parseExcelCellValue(k.value);
+      const addedRow = summarySheet.addRow({
+        field: k.label,
+        value: parsed.value,
+        notes: k.subtitle || '',
+      });
+      if (parsed.numFmt) {
+        addedRow.getCell(2).numFmt = parsed.numFmt;
+      }
     }
     summarySheet.addRow({ field: '', value: '', notes: '' });
   }
@@ -52,9 +116,9 @@ export async function exportAiReportToExcel(
     }
   }
 
-  // Subsequent Sheets: One per report table
+  // Subsequent Sheets: One per report table (with real numeric cells for QS formulas)
   report.tables.forEach((tbl, idx) => {
-    const sheet = workbook.addWorksheet(sanitizeSheetName(tbl.title, idx));
+    const sheet = workbook.addWorksheet(getUniqueSheetName(tbl.title, idx, usedSheetNames));
     sheet.columns = tbl.columns.map((col) => ({
       header: col,
       key: col,
@@ -70,9 +134,48 @@ export async function exportAiReportToExcel(
     };
 
     for (const row of tbl.rows) {
-      sheet.addRow(row);
+      const parsedCells = tbl.columns.map((_, ci) => parseExcelCellValue(row[ci] ?? ''));
+      const addedRow = sheet.addRow(parsedCells.map((p) => p.value));
+      parsedCells.forEach((p, ci) => {
+        if (p.numFmt) {
+          addedRow.getCell(ci + 1).numFmt = p.numFmt;
+        }
+      });
     }
   });
+
+  // Optional Chart Data sheet if charts exist
+  if (report.charts.length > 0) {
+    const chartSheet = workbook.addWorksheet(getUniqueSheetName('Chart Data', 99, usedSheetNames));
+    chartSheet.columns = [
+      { header: 'Chart', key: 'chart', width: 32 },
+      { header: 'Label', key: 'label', width: 28 },
+      { header: 'Series', key: 'series', width: 26 },
+      { header: 'Value', key: 'value', width: 16 },
+      { header: 'Unit', key: 'unit', width: 12 },
+    ];
+    const hdr = chartSheet.getRow(1);
+    hdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    hdr.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF0D284A' },
+    };
+    for (const ch of report.charts) {
+      for (const pt of ch.points) {
+        ch.series.forEach((s, si) => {
+          const row = chartSheet.addRow({
+            chart: ch.title,
+            label: pt.label,
+            series: s.name,
+            value: pt.values[si] ?? 0,
+            unit: s.unit || '',
+          });
+          row.getCell(4).numFmt = '#,##0.00';
+        });
+      }
+    }
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

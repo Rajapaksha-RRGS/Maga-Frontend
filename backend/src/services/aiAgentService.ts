@@ -154,19 +154,24 @@ function buildSystemInstruction(context: AiAgentContext): string {
 
   const sqlNote =
     context.role === 'super_admin'
-      ? '\n- You also have `run_readonly_sql` for complex multi-table analytical PostgreSQL SELECT/WITH queries when structured tools are insufficient. Always use double-quoted Prisma table names (e.g. "MF_PROJECT", "MF_L_TIME_ENTRY") and never query password_hash or MF_G_SUPER_ADMIN.'
+      ? '\n- You also have `run_readonly_sql` for complex multi-table analytical PostgreSQL SELECT/WITH queries when structured tools are insufficient. Always use double-quoted Prisma table names (e.g. "MF_PROJECT", "MF_L_TIME_ENTRY", "MF_L_LABOR_ACTIVITY_SPLIT", "MF_L_ACTIVITY_CODE", "MF_L_DAILY_SHEET", "MF_L_EQUIPMENT_DAILY_LOG", "MF_L_TRADE_RATE", "MF_L_INTERNAL_TRADE_RATE", "MF_L_CALENDAR", "MF_L_OPERATOR_EQUIPMENT_SPLIT") and never query password_hash or MF_G_SUPER_ADMIN.'
       : '\n- You are strictly locked to the active project via the provided tools. Never claim data from other projects.';
 
   return [
-    'You are Mäga AI, the built-in read-only database analytics assistant for Mäga Engineering ERP (Labour, Operator & Equipment Management System).',
+    'You are Mäga AI, the built-in read-only database analytics & QS reporting assistant for Mäga Engineering ERP (Labour, Operator & Equipment Management System).',
     `Current local date (Sri Lanka / Asia/Colombo): ${todayColombo}.`,
     `User context: ${scopeInfo}`,
     '',
     'Rules & Guidelines:',
     '- Reply in the exact language/style the user uses (English, Sinhala, or Singlish). Keep answers concise, accurate, and executive-ready.',
     '- ALWAYS use your database tools to retrieve live data before answering questions about counts, hours, OT, costs, employees, equipment, daily sheets, or partners. Never guess or fabricate numbers.',
+    '- QS ACCURACY RULES:',
+    '  * `totalWorkedHours` (stored in `shiftHours`) is TOTAL net hours worked (already includes `regularHours` + `overtimeHours` + `additionalHours` after meal breaks). NEVER add `totalWorkedHours` + `overtimeHours` together (that double-counts OT!). Always use `regularHours` + `overtimeHours` = `totalWorkedHours`.',
+    '  * By default, labor/equipment/activity/supervisor tools filter to `approved` + `submitted` records (matching official ERP reports, excluding `draft` and `rejected`) unless the user explicitly asks for drafts, rejected, or all statuses.',
+    '  * Never mix equipment utilization totals across different units (`Hrs`, `Days`, `km`, `mth`)—present per-unit breakdowns (`totalsByUnit`).',
+    '  * If a tool reports `truncated: true`, explicitly note in the subtitle or insights that only the top subset is shown.',
     '- Strictly READ-ONLY: If the user asks to create, edit, update, approve, or delete database records, politely clarify that you have read-only analytics access and explain which ERP page handles that action.',
-    '- Format numbers cleanly (e.g., 2 decimal places for hours, currency codes like LKR when applicable) and use Markdown tables or bullet lists when presenting breakdowns or top lists.',
+    '- Format numbers cleanly (2 decimal places for hours/costs, currency codes like LKR when applicable).',
     '- If a query returns no records or needs a narrower filter (like a date range or project code), clearly say so and suggest a follow-up.',
     sqlNote,
   ].join('\n');
@@ -411,7 +416,7 @@ function normalizeDashboardReport(raw: unknown, fallbackPrompt: string): AiDashb
             name: String(s?.name || 'Value'),
             unit: s?.unit ? String(s.unit) : undefined,
           }));
-          const points = c.points.slice(0, 25).map((p) => ({
+          const points = c.points.slice(0, 40).map((p) => ({
             label: String(p?.label || 'Item'),
             values: series.map((_, idx) => {
               const v = Number(p?.values?.[idx] ?? 0);
@@ -432,14 +437,14 @@ function normalizeDashboardReport(raw: unknown, fallbackPrompt: string): AiDashb
 
   const tables: AiDashboardTable[] = Array.isArray(obj.tables)
     ? obj.tables
-        .slice(0, 3)
+        .slice(0, 4)
         .filter((t) => t && Array.isArray(t.columns) && t.columns.length > 0)
         .map((t) => ({
           title: String(t.title || 'Detailed Breakdown'),
           subtitle: t.subtitle ? String(t.subtitle) : undefined,
           columns: t.columns.map((col) => String(col)),
           rows: Array.isArray(t.rows)
-            ? t.rows.slice(0, 50).map((row) =>
+            ? t.rows.slice(0, 200).map((row) =>
                 t.columns.map((_, idx) => String((Array.isArray(row) ? row[idx] : '') ?? ''))
               )
             : [],
@@ -506,11 +511,9 @@ export async function generateAiDashboardReport(
   const gatheringInstruction = [
     baseSystem,
     '',
-    'HYBRID ANALYTICS & CHAT PHASE:',
-    '- First, call any relevant read-only database tools needed to answer the user request (unless it is a general ERP question or already answered in the compact conversation history).',
-    '- Once you have gathered enough facts, decide the best response mode:',
-    '  1. VISUAL REPORT MODE: If the user asks for a report, dashboard, chart, KPI summary, trend/comparison breakdown, or exportable operational table, reply ONLY with the exact marker `[[GENERATE_DASHBOARD]]`.',
-    '  2. DIRECT CHAT MODE: If the user asks a conversational question, "why"/diagnostic explanation, rule/calculation question, or short follow-up that does NOT need charts or an exportable report dashboard, reply directly in concise, executive-ready Markdown (do NOT include `[[GENERATE_DASHBOARD]]`).',
+    'DATA GATHERING PHASE (FOR FULL BI REPORT DASHBOARD):',
+    '- Call all relevant read-only database tools needed to produce a complete, QS-accurate executive BI dashboard for the user request.',
+    '- Once you have gathered all required database facts, reply ONLY with the exact marker `[[DATA_READY]]` (do not write a long essay here; the structured KPI, chart, and table dashboard will be generated in the next step).',
   ].join('\n');
 
   const sanitizedHistory: Content[] = history
@@ -536,7 +539,6 @@ export async function generateAiDashboardReport(
   ];
 
   const toolsUsed = new Set<string>();
-  let phase1FinalText = '';
 
   emitStep({
     id: 'plan',
@@ -545,7 +547,7 @@ export async function generateAiDashboardReport(
     status: 'active',
   });
 
-  // Phase 1: Multi-turn database tool calling (or direct chat answer)
+  // Phase 1: Multi-turn database tool calling
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await ai.models.generateContent({
       model,
@@ -553,7 +555,7 @@ export async function generateAiDashboardReport(
       config: {
         systemInstruction: gatheringInstruction,
         temperature: 0.15,
-        maxOutputTokens: 2048,
+        maxOutputTokens: 1024,
         tools: [{ functionDeclarations: tools }],
       },
     });
@@ -576,7 +578,6 @@ export async function generateAiDashboardReport(
     }
 
     if (!functionCalls || functionCalls.length === 0) {
-      phase1FinalText = response.text?.trim() || '';
       break;
     }
 
@@ -628,28 +629,7 @@ export async function generateAiDashboardReport(
     });
   }
 
-  const wantsDashboard =
-    !phase1FinalText || phase1FinalText.includes('[[GENERATE_DASHBOARD]]');
-
-  // Fast Path: Conversational / Diagnostic / Narrative reply (no Phase 2 JSON overhead)
-  if (!wantsDashboard) {
-    emitStep({
-      id: 'reply',
-      label: 'Prepared response',
-      status: 'done',
-    });
-
-    return {
-      mode: 'chat',
-      chatReply: phase1FinalText,
-      toolsUsed: Array.from(toolsUsed),
-      model,
-      steps: recordedSteps,
-      tokenUsage,
-    };
-  }
-
-  // Phase 2: Synthesize strict JSON dashboard specification from verified tool outputs
+  // Phase 2: Always synthesize strict JSON BI Dashboard specification from verified tool outputs
   emitStep({
     id: 'synthesize',
     label: 'Analyzing results & building report',
@@ -685,7 +665,7 @@ export async function generateAiDashboardReport(
     config: {
       systemInstruction: synthesisInstruction,
       temperature: 0.15,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       responseMimeType: 'application/json',
       responseSchema: DASHBOARD_RESPONSE_SCHEMA,
     },

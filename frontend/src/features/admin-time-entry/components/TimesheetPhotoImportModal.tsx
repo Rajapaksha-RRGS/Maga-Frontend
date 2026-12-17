@@ -46,6 +46,7 @@ export interface SiteCatalogItem {
   sublabel?: string;
   fullName?: string;
   tradeGroup?: string;
+  employeeType?: string;
   businessPartner?: string;
   nicNo?: string;
   vehicleNo?: string;
@@ -86,11 +87,19 @@ const TIME_24H_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 function getRowWarnings(
   row: ReviewRow,
   tab: ScanTabType,
-  validActivityCodes?: Set<string>
+  validActivityCodes?: Set<string>,
+  duplicateCounts?: Map<string, number>
 ): string[] {
   const warnings: string[] = [];
   if (row.matchTier === 'suggested') {
     warnings.push(row.matchReason || 'Suggested match — please verify');
+  }
+  if (row.include && row.targetId && duplicateCounts && (duplicateCounts.get(row.targetId) ?? 0) > 1) {
+    warnings.push(
+      tab === 'operators'
+        ? 'Duplicate operator selected on multiple rows'
+        : 'Same item appears on multiple rows (activities will merge if distinct)'
+    );
   }
   if (row.confidence === 'low') {
     warnings.push(row.issueNote ? `Low clarity: ${row.issueNote}` : 'Low photo clarity — verify values');
@@ -99,7 +108,7 @@ function getRowWarnings(
   }
 
   if (tab !== 'operators' && row.activityCode && validActivityCodes && !validActivityCodes.has(row.activityCode)) {
-    warnings.push(`Activity "${row.activityCode}" not in site codes`);
+    warnings.push(`Activity "${row.activityCode}" not in site codes (will not be applied)`);
   }
 
   if (tab !== 'equipment' && !row.isAbsent) {
@@ -150,7 +159,64 @@ interface TimesheetPhotoImportModalProps {
 }
 
 const norm = (val?: string | null) => (val || '').trim().toLowerCase();
+const round2 = (n: number): number => (Number.isFinite(n) ? Math.round(n * 100) / 100 : 0);
 const round5 = (n: number): number => (Number.isFinite(n) ? Math.round(n * 100000) / 100000 : 0);
+
+function isCatalogItemExternal(item?: SiteCatalogItem | null): boolean {
+  if (!item) return false;
+  const empType = String(item.employeeType || '').toUpperCase();
+  if (empType === 'SUPPLY' || empType === 'FOREIGN') return true;
+  return isExternalPartnerName(item.businessPartner);
+}
+
+/**
+ * Downscales oversized smartphone photos (max 2048px, JPEG 0.88) before uploading
+ * so Vercel's 4.5MB serverless body limit is never exceeded and OCR is faster.
+ */
+async function prepareImageForScan(file: File): Promise<File> {
+  const MAX_DIM = 2048;
+  const MAX_BYTES = 2.5 * 1024 * 1024;
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to load image'));
+      el.src = objectUrl;
+    });
+
+    const needsResize = img.naturalWidth > MAX_DIM || img.naturalHeight > MAX_DIM;
+    if (!needsResize && file.size <= MAX_BYTES) {
+      return file;
+    }
+
+    const scale = needsResize
+      ? Math.min(MAX_DIM / img.naturalWidth, MAX_DIM / img.naturalHeight)
+      : 1;
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.88)
+    );
+    if (!blob) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'timesheet';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 async function rotateImageFile(file: File, degrees: number): Promise<File> {
   const normalizedDeg = ((degrees % 360) + 360) % 360;
@@ -485,9 +551,12 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
 
     setIsScanning(true);
     try {
+      // Compress/resize oversized smartphone images before upload to stay safely below Vercel's 4.5MB body cap
+      const uploadFile = await prepareImageForScan(imageFile);
+
       // Only image + tabType (+ projectId) needed — backend loads tab-scoped DB context directly!
       const formData = new FormData();
-      formData.append('image', imageFile);
+      formData.append('image', uploadFile);
       formData.append('tabType', activeTab);
       if (projectId) {
         formData.append('projectId', projectId);
@@ -551,6 +620,17 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     );
   };
 
+  const duplicateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!reviewRows) return counts;
+    for (const r of reviewRows) {
+      if (r.include && r.targetId) {
+        counts.set(r.targetId, (counts.get(r.targetId) || 0) + 1);
+      }
+    }
+    return counts;
+  }, [reviewRows]);
+
   const summary = useMemo(() => {
     if (!reviewRows) {
       return { total: 0, ready: 0, fromDb: 0, warnings: 0, skipped: 0, suggested: 0, unmatched: 0 };
@@ -560,24 +640,26 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     const fromDb = reviewRows.filter(
       (r) => r.include && Boolean(r.targetId) && !inGridIds.has(r.targetId)
     ).length;
-    const warnings = reviewRows.filter((r) => getRowWarnings(r, activeTab, validActivityCodes).length > 0).length;
+    const warnings = reviewRows.filter(
+      (r) => getRowWarnings(r, activeTab, validActivityCodes, duplicateCounts).length > 0
+    ).length;
     const skipped = reviewRows.filter((r) => !r.include || !r.targetId).length;
-    const suggested = reviewRows.filter((r) => r.matchTier === 'suggested' && !r.include).length;
+    const suggested = reviewRows.filter((r) => r.matchTier === 'suggested' && !r.include && Boolean(r.targetId)).length;
     const unmatched = reviewRows.filter((r) => !r.targetId).length;
     return { total, ready, fromDb, warnings, skipped, suggested, unmatched };
-  }, [reviewRows, inGridIds, activeTab, validActivityCodes]);
+  }, [reviewRows, inGridIds, activeTab, validActivityCodes, duplicateCounts]);
 
   const filteredReviewRows = useMemo(() => {
     if (!reviewRows) return [];
     return reviewRows.filter((r) => {
       if (rowFilter === 'warnings') {
-        return getRowWarnings(r, activeTab, validActivityCodes).length > 0;
+        return getRowWarnings(r, activeTab, validActivityCodes, duplicateCounts).length > 0;
       }
       if (rowFilter === 'skipped') return !r.include || !r.targetId;
       if (rowFilter === 'ready') return r.include && Boolean(r.targetId);
       return true;
     });
-  }, [reviewRows, rowFilter, activeTab, validActivityCodes]);
+  }, [reviewRows, rowFilter, activeTab, validActivityCodes, duplicateCounts]);
 
   const focusPhotoCell = (rowIdx: number, colKey: PhotoGridColKey): boolean => {
     const el = document.querySelector<HTMLElement>(
@@ -738,18 +820,20 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
       ? row.outTime ?? curr.outTime
       : curr.outTime;
 
-    const isExt = isExternalPartnerName(curr.businessPartner);
+    const catalogItem = siteCatalogMap.get(curr.id);
+    const isExt = isCatalogItemExternal(catalogItem) || isExternalPartnerName(curr.businessPartner);
     const calc = isAbsent
       ? { shiftHours: 0, otHours: 0, breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false }
       : calculateLiveShift(inTime, outTime, dayRule, mealPolicy, curr.additionalHours || 0, isExt);
 
+    const validAct = row.activityCode && validActivityCodes.has(row.activityCode) ? row.activityCode : '';
     const nextActivities = isAbsent
       ? []
-      : row.activityCode && (forceOverwrite || curr.activities.length === 0)
+      : validAct && (forceOverwrite || curr.activities.length === 0)
       ? [
           {
             id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            activityCode: row.activityCode,
+            activityCode: validAct,
             hours: calc.shiftHours,
           },
         ]
@@ -770,13 +854,41 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
     };
   };
 
-  const applyRowToOperator = (curr: OperatorEntry, row: ReviewRow, forceOverwrite: boolean): OperatorEntry => {
-    const inTime = forceOverwrite || !curr.inTime ? row.inTime ?? curr.inTime : curr.inTime;
-    const outTime = forceOverwrite || !curr.outTime ? row.outTime ?? curr.outTime : curr.outTime;
-    const calc = calculateLiveShift(inTime, outTime, dayRule, mealPolicy, curr.additionalHours || 0, false);
+  const mergeAdditionalLaborActivity = (curr: LaborerEntry, activityCode?: string): LaborerEntry => {
+    if (curr.isAbsent || !activityCode || !validActivityCodes.has(activityCode)) return curr;
+    if (curr.activities.some((a) => a.activityCode === activityCode)) return curr;
+    const combinedCodes = [...curr.activities.map((a) => a.activityCode), activityCode];
+    const count = combinedCodes.length;
+    const perAct = round2(curr.shiftHours / count);
+    const remainder = round2(curr.shiftHours - perAct * (count - 1));
+    return {
+      ...curr,
+      activities: combinedCodes.map((code, idx) => ({
+        id: curr.activities[idx]?.id || `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        activityCode: code,
+        hours: idx === 0 ? remainder : perAct,
+      })),
+    };
+  };
 
-    let splits = curr.equipmentSplits || [];
-    if (splits.length === 1 && calc.shiftHours > 0) {
+  const applyRowToOperator = (curr: OperatorEntry, row: ReviewRow, forceOverwrite: boolean): OperatorEntry => {
+    const isAbsent = Boolean(row.isAbsent);
+    const inTime = isAbsent
+      ? ''
+      : forceOverwrite || !curr.inTime
+      ? row.inTime ?? curr.inTime
+      : curr.inTime;
+    const outTime = isAbsent
+      ? ''
+      : forceOverwrite || !curr.outTime
+      ? row.outTime ?? curr.outTime
+      : curr.outTime;
+    const calc = isAbsent
+      ? { shiftHours: 0, otHours: 0, breakHours: 0, isLunchDeducted: false, isDinnerDeducted: false }
+      : calculateLiveShift(inTime, outTime, dayRule, mealPolicy, curr.additionalHours || 0, false);
+
+    let splits = isAbsent ? [] : curr.equipmentSplits || [];
+    if (!isAbsent && splits.length === 1 && calc.shiftHours > 0) {
       splits = [{ ...splits[0], hours: calc.shiftHours }];
     }
 
@@ -791,7 +903,7 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
       isDinnerDeducted: calc.isDinnerDeducted,
       equipmentSplits: splits,
       notes: row.remarks && (forceOverwrite || !curr.notes) ? row.remarks : curr.notes,
-      status: inTime && outTime ? 'done' : 'draft',
+      status: isAbsent ? 'draft' : inTime && outTime ? 'done' : 'draft',
     };
   };
 
@@ -843,12 +955,13 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
       }
     }
 
+    const validAct = row.activityCode && validActivityCodes.has(row.activityCode) ? row.activityCode : '';
     let nextSplits: EquipmentActivitySplit[] = curr.activitySplits || [];
-    if (row.activityCode && (forceOverwrite || nextSplits.length === 0)) {
+    if (validAct && (forceOverwrite || nextSplits.length === 0)) {
       nextSplits = [
         {
           id: `eq-split-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          activityCode: row.activityCode,
+          activityCode: validAct,
           unit,
           utilization: derivedQty,
         },
@@ -894,29 +1007,18 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
         const newFromPool: LaborerEntry[] = [];
 
         rowsToApply.forEach((row) => {
-          const currExisting = existingMap.get(row.targetId) || laborers.find((l) => l.id === row.targetId);
+          const alreadyStagedExisting = existingMap.get(row.targetId);
+          if (alreadyStagedExisting) {
+            existingMap.set(row.targetId, mergeAdditionalLaborActivity(alreadyStagedExisting, row.activityCode));
+            return;
+          }
+          const currExisting = laborers.find((l) => l.id === row.targetId);
           if (currExisting) {
             existingMap.set(row.targetId, applyRowToLaborer(currExisting, row, overwriteExisting));
           } else {
             const poolIdx = newFromPool.findIndex((n) => n.id === row.targetId);
             if (poolIdx !== -1) {
-              // Merge additional activity split if the same worker appears on multiple photo rows
-              if (row.activityCode) {
-                const currPool = newFromPool[poolIdx];
-                if (!currPool.activities.some((a) => a.activityCode === row.activityCode)) {
-                  newFromPool[poolIdx] = {
-                    ...currPool,
-                    activities: [
-                      ...currPool.activities,
-                      {
-                        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                        activityCode: row.activityCode,
-                        hours: currPool.shiftHours,
-                      },
-                    ],
-                  };
-                }
-              }
+              newFromPool[poolIdx] = mergeAdditionalLaborActivity(newFromPool[poolIdx], row.activityCode);
             } else {
               const base = buildLaborerFromCatalog(row.targetId);
               if (base) {
@@ -962,32 +1064,38 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
         const existingMap = new Map<string, EquipmentLogEntry>();
         const newFromPool: EquipmentLogEntry[] = [];
 
+        const mergeEquipmentActivity = (curr: EquipmentLogEntry, row: ReviewRow): EquipmentLogEntry => {
+          if (!row.activityCode || !validActivityCodes.has(row.activityCode)) return curr;
+          const existingSplits = curr.activitySplits || [];
+          if (existingSplits.some((s) => s.activityCode === row.activityCode)) return curr;
+          const unit = normalizeRatingUnit(curr.primaryUnit || curr.activeUnit);
+          return {
+            ...curr,
+            activitySplits: [
+              ...existingSplits,
+              {
+                id: `eq-split-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                activityCode: row.activityCode,
+                unit,
+                utilization: Number(row.quantity) || 0,
+              },
+            ],
+          };
+        };
+
         rowsToApply.forEach((row) => {
-          const currExisting = existingMap.get(row.targetId) || equipment.find((e) => e.id === row.targetId);
+          const alreadyStagedExisting = existingMap.get(row.targetId);
+          if (alreadyStagedExisting) {
+            existingMap.set(row.targetId, mergeEquipmentActivity(alreadyStagedExisting, row));
+            return;
+          }
+          const currExisting = equipment.find((e) => e.id === row.targetId);
           if (currExisting) {
             existingMap.set(row.targetId, applyRowToEquipment(currExisting, row, overwriteExisting));
           } else {
             const poolIdx = newFromPool.findIndex((n) => n.id === row.targetId);
             if (poolIdx !== -1) {
-              if (row.activityCode) {
-                const currPool = newFromPool[poolIdx];
-                const existingSplits = currPool.activitySplits || [];
-                if (!existingSplits.some((s) => s.activityCode === row.activityCode)) {
-                  const unit = normalizeRatingUnit(currPool.primaryUnit || currPool.activeUnit);
-                  newFromPool[poolIdx] = {
-                    ...currPool,
-                    activitySplits: [
-                      ...existingSplits,
-                      {
-                        id: `eq-split-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                        activityCode: row.activityCode,
-                        unit,
-                        utilization: Number(row.quantity) || 0,
-                      },
-                    ],
-                  };
-                }
-              }
+              newFromPool[poolIdx] = mergeEquipmentActivity(newFromPool[poolIdx], row);
             } else {
               const base = buildEquipmentFromCatalog(row.targetId);
               if (base) {
@@ -1377,6 +1485,25 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                     </span>
                   </div>
                   <div className="flex items-center gap-2.5">
+                    {summary.suggested > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReviewRows((prev) =>
+                            prev
+                              ? prev.map((r) =>
+                                  r.matchTier === 'suggested' && r.targetId
+                                    ? { ...r, matchTier: 'exact', matchReason: undefined, include: true }
+                                    : r
+                                )
+                              : prev
+                          )
+                        }
+                        className="font-bold underline text-emerald-800 dark:text-emerald-300 cursor-pointer"
+                      >
+                        Confirm All Suggested ({summary.suggested})
+                      </button>
+                    )}
                     {summary.warnings > 0 && rowFilter !== 'warnings' && (
                       <button
                         type="button"
@@ -1435,10 +1562,10 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                       {filteredReviewRows.map((row, rowIdx) => {
                           const isMatched = Boolean(row.targetId);
                           const isAlreadyInGrid = isMatched && inGridIds.has(row.targetId);
-                          const rowWarnings = getRowWarnings(row, activeTab, validActivityCodes);
+                          const rowWarnings = getRowWarnings(row, activeTab, validActivityCodes, duplicateCounts);
                           const isSkipped = !row.include || !isMatched;
                           const matchedCatalog = isMatched ? siteCatalogMap.get(row.targetId) : undefined;
-                          const isExt = isExternalPartnerName(matchedCatalog?.businessPartner);
+                          const isExt = isCatalogItemExternal(matchedCatalog);
                           const liveCalc =
                             activeTab !== 'equipment' && !row.isAbsent && row.inTime && row.outTime
                               ? calculateLiveShift(row.inTime, row.outTime, dayRule, mealPolicy, 0, isExt)
@@ -1629,8 +1756,6 @@ export const TimesheetPhotoImportModal: React.FC<TimesheetPhotoImportModalProps>
                                         onChange={(e) =>
                                           updateReviewRow(row.rowKey, {
                                             isAbsent: e.target.checked,
-                                            inTime: e.target.checked ? '' : row.inTime,
-                                            outTime: e.target.checked ? '' : row.outTime,
                                           })
                                         }
                                         className="rounded border-slate-300 dark:border-obsidian-700 text-red-600 dark:text-red-400 cursor-pointer"

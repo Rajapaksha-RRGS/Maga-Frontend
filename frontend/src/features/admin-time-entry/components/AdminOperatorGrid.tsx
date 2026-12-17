@@ -41,6 +41,7 @@ import {
 import {
   calculateLiveShift,
   computeDailyLivePayroll,
+  focusGridCell,
   getGridRowClasses,
   getQuickTimePresets,
   handleGridCellVerticalKeyDown,
@@ -267,7 +268,42 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
     const prev = filteredOperators[rowIdx - 1];
     const curr = filteredOperators[rowIdx];
     if (!prev || !curr) return;
-    updateOperatorTime(curr.id, prev.inTime || '', prev.outTime || '', prev.additionalHours || 0);
+
+    const addVal = prev.additionalHours || 0;
+    const safeOutTime = prev.inTime ? prev.outTime || '' : '';
+    const calc = calculateLiveShift(
+      prev.inTime || '',
+      safeOutTime,
+      dayRule,
+      mealPolicy,
+      addVal,
+      false,
+      getOpAlreadyDeducted(curr)
+    );
+    const clonedSplits = (prev.equipmentSplits || []).map((sp, idx) => ({
+      id: `op-eq-${Date.now()}-${curr.id}-${idx}`,
+      equipmentId: sp.equipmentId,
+      hours: sp.hours,
+    }));
+
+    const updated = operators.map((o) => {
+      if (o.id !== curr.id) return o;
+      return {
+        ...o,
+        inTime: prev.inTime || '',
+        outTime: safeOutTime,
+        additionalHours: addVal,
+        shiftHours: calc.shiftHours,
+        otHours: calc.otHours,
+        breakHours: calc.breakHours,
+        isLunchDeducted: calc.isLunchDeducted,
+        isDinnerDeducted: calc.isDinnerDeducted,
+        assignedEquipmentId: clonedSplits[0]?.equipmentId || '',
+        equipmentSplits: clonedSplits,
+        status: (prev.inTime && safeOutTime ? 'done' : 'draft') as 'draft' | 'pending' | 'done',
+      };
+    });
+    onChangeOperators(updated);
   };
 
   const requestRemove = (op: OperatorEntry) => {
@@ -417,7 +453,21 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                   const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
 
                   return (
-                    <tr key={op.id} className={rowClass}>
+                    <tr
+                      key={op.id}
+                      className={rowClass}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                          e.preventDefault();
+                          if (rowIdx > 0 && !isRowLocked) {
+                            copyFromPreviousRow(rowIdx);
+                          }
+                        } else if (e.altKey && e.key === 'Delete' && !isDayLocked) {
+                          e.preventDefault();
+                          requestRemove(op);
+                        }
+                      }}
+                    >
                       <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
@@ -476,14 +526,9 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             value={op.inTime || ''}
                             onChange={(val) => updateOperatorTime(op.id, val, op.outTime || '')}
                             data-grid-cell={`${TABLE_ID}:${rowIdx}:in`}
-                            onKeyDown={(e) => {
-                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isRowLocked) {
-                                e.preventDefault();
-                                updateOperatorTime(op.id, filteredOperators[rowIdx - 1].inTime || '', op.outTime || '');
-                                return;
-                              }
-                              handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'in', filteredOperators.length);
-                            }}
+                            onKeyDown={(e) =>
+                              handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'in', filteredOperators.length)
+                            }
                             aria-label={`In time for ${op.callingName}`}
                             className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
                           />
@@ -493,7 +538,11 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                 <button
                                   key={`${preset.inTime}-${preset.outTime}`}
                                   type="button"
-                                  onClick={() => updateOperatorTime(op.id, preset.inTime, preset.outTime)}
+                                  data-grid-cell={`${TABLE_ID}:${rowIdx}:in-preset-${idx}`}
+                                  onClick={() => {
+                                    updateOperatorTime(op.id, preset.inTime, preset.outTime);
+                                    focusGridCell(TABLE_ID, rowIdx, 'add');
+                                  }}
                                   className={
                                     idx === 0
                                       ? 'px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer'
@@ -520,15 +569,9 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                           value={op.outTime || ''}
                           onChange={(val) => updateOperatorTime(op.id, op.inTime || '', val)}
                           data-grid-cell={`${TABLE_ID}:${rowIdx}:out`}
-                          onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && rowIdx > 0 && !isRowLocked) {
-                              e.preventDefault();
-                              if (!op.inTime) return;
-                              updateOperatorTime(op.id, op.inTime, filteredOperators[rowIdx - 1].outTime || '');
-                              return;
-                            }
-                            handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'out', filteredOperators.length);
-                          }}
+                          onKeyDown={(e) =>
+                            handleGridCellVerticalKeyDown(e, TABLE_ID, rowIdx, 'out', filteredOperators.length)
+                          }
                           title={!op.inTime ? 'Enter In time first' : undefined}
                           aria-label={`Out time for ${op.callingName}`}
                           className="w-20 px-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
@@ -600,7 +643,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       {/* Machines Operated */}
                       <td className="px-3 py-1.5">
                         <div className="space-y-1.5">
-                          {splits.map((sp) => {
+                          {splits.map((sp, splitIdx) => {
                             const sharedWith = getSharedOperators(sp.equipmentId, op.id);
                             const eqInLog = equipment.some((e) => e.id === sp.equipmentId);
                             return (
@@ -615,6 +658,10 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                     }
                                     options={equipmentComboOptions}
                                     placeholder="Select machine…"
+                                    data-grid-cell={`${TABLE_ID}:${rowIdx}:op-eq-${splitIdx}`}
+                                    onAfterSelect={() =>
+                                      focusGridCell(TABLE_ID, rowIdx, `op-hrs-${splitIdx}`)
+                                    }
                                   />
                                   <input
                                     type="number"
@@ -622,11 +669,21 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                                     min="0"
                                     max={effectiveShift || 24}
                                     disabled={isRowLocked}
+                                    data-grid-cell={`${TABLE_ID}:${rowIdx}:op-hrs-${splitIdx}`}
                                     value={sp.hours}
                                     onChange={(e) =>
                                       updateMachineSplit(op.id, sp.id, {
                                         hours: parseFloat(e.target.value) || 0,
                                       })
+                                    }
+                                    onKeyDown={(e) =>
+                                      handleGridCellVerticalKeyDown(
+                                        e,
+                                        TABLE_ID,
+                                        rowIdx,
+                                        `op-hrs-${splitIdx}`,
+                                        filteredOperators.length
+                                      )
                                     }
                                     className="w-16 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50"
                                   />
@@ -720,6 +777,7 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             {rowIdx > 0 && !isRowLocked && (
                               <button
                                 type="button"
+                                tabIndex={-1}
                                 onClick={() => copyFromPreviousRow(rowIdx)}
                                 title="Copy shift times from row above"
                                 className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/15 cursor-pointer"
@@ -729,8 +787,9 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                             )}
                             <button
                               type="button"
+                              tabIndex={-1}
                               onClick={() => requestRemove(op)}
-                              title="Remove operator"
+                              title="Remove operator (Alt+Delete)"
                               className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                             >
                               <Trash2 size={13} />

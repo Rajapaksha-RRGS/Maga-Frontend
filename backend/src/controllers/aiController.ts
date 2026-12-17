@@ -213,8 +213,13 @@ export const generateAiDashboardStream = async (req: Request, res: Response): Pr
   let streamStarted = false;
   let clientClosed = false;
 
-  req.on('close', () => {
-    clientClosed = true;
+  // Listen on `res` rather than `req`: in Node 16+, `req` emits 'close' as soon as
+  // express.json() finishes reading the POST body, which would mark the stream closed
+  // before any NDJSON events are written.
+  res.on('close', () => {
+    if (!res.writableFinished) {
+      clientClosed = true;
+    }
   });
 
   const writeEvent = (payload: unknown) => {

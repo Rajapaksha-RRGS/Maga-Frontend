@@ -398,17 +398,8 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
   ) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
       e.preventDefault();
-      if (rowIndex <= 0 || isDayLocked) return;
-      const prev = filteredLaborers[rowIndex - 1];
-      const curr = filteredLaborers[rowIndex];
-      if (!prev || !curr) return;
-      if (colKey === 'in') {
-        updateWorkerTime(curr.id, prev.inTime || '', curr.outTime || '');
-      } else if (colKey === 'out') {
-        if (!curr.inTime) return;
-        updateWorkerTime(curr.id, curr.inTime, prev.outTime || '');
-      } else if (colKey === 'add') {
-        updateWorkerTime(curr.id, curr.inTime || '', curr.outTime || '', prev.additionalHours || 0);
+      if (rowIndex > 0 && !isDayLocked && !filteredLaborers[rowIndex]?.isAbsent) {
+        copyFromPreviousRow(rowIndex);
       }
       return;
     }
@@ -608,7 +599,21 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                   const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
 
                   return (
-                    <tr key={worker.id} className={rowClass}>
+                    <tr
+                      key={worker.id}
+                      className={rowClass}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                          e.preventDefault();
+                          if (rowIdx > 0 && !isRowLocked && !worker.isAbsent) {
+                            copyFromPreviousRow(rowIdx);
+                          }
+                        } else if (e.altKey && e.key === 'Delete' && !isDayLocked) {
+                          e.preventDefault();
+                          requestRemoveWorker(worker);
+                        }
+                      }}
+                    >
                       {/* # */}
                       <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
                         {rowIdx + 1}
@@ -712,7 +717,11 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                     <button
                                       key={`${preset.inTime}-${preset.outTime}`}
                                       type="button"
-                                      onClick={() => updateWorkerTime(worker.id, preset.inTime, preset.outTime)}
+                                      data-grid-cell={`${TABLE_ID}:${rowIdx}:in-preset-${idx}`}
+                                      onClick={() => {
+                                        updateWorkerTime(worker.id, preset.inTime, preset.outTime);
+                                        focusGridCell(TABLE_ID, rowIdx, 'add');
+                                      }}
                                       className={
                                         idx === 0
                                           ? 'px-1 py-0 rounded bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 text-[9px] leading-4 font-bold border border-blue-200 dark:border-blue-500/30 cursor-pointer'
@@ -845,6 +854,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                                         options={activityComboOptions}
                                         placeholder={isMissingActivityCode ? 'Select code *' : 'Select activity…'}
                                         recentStorageKey="maga_recent_activities_v1"
+                                        data-grid-cell={`${TABLE_ID}:${rowIdx}:act-code-${splitIdx}`}
                                         onAfterSelect={() =>
                                           focusGridCell(TABLE_ID, rowIdx, `act-hrs-${splitIdx}`)
                                         }
@@ -1005,6 +1015,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                             {rowIdx > 0 && !worker.isAbsent && !isRowLocked && (
                               <button
                                 type="button"
+                                tabIndex={-1}
                                 onClick={() => copyFromPreviousRow(rowIdx)}
                                 title="Copy shift & activities from row above"
                                 className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/15 transition-colors cursor-pointer"
@@ -1015,6 +1026,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                             {!worker.isAbsent && !isRowLocked && (
                               <button
                                 type="button"
+                                tabIndex={-1}
                                 onClick={() => toggleAbsent(worker.id)}
                                 title="Mark Absent"
                                 className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
@@ -1024,8 +1036,9 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                             )}
                             <button
                               type="button"
+                              tabIndex={-1}
                               onClick={() => requestRemoveWorker(worker)}
-                              title="Remove from today's sheet"
+                              title="Remove from today's sheet (Alt+Delete)"
                               className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                             >
                               <Trash2 size={13} />

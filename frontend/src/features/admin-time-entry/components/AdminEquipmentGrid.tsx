@@ -32,6 +32,7 @@ import {
   type SitePoolEquipmentItem,
 } from '../../supervisor/services/supervisorStorageService';
 import {
+  focusGridCell,
   getGridRowClasses,
   handleGridCellVerticalKeyDown,
 } from '../utils/shiftCalculator';
@@ -471,7 +472,16 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   );
 
                   return (
-                    <tr key={eq.id} className={rowClass}>
+                    <tr
+                      key={eq.id}
+                      className={rowClass}
+                      onKeyDown={(e) => {
+                        if (e.altKey && e.key === 'Delete' && !isDayLocked) {
+                          e.preventDefault();
+                          requestRemove(eq);
+                        }
+                      }}
+                    >
                       <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                         {rowIdx + 1}
                       </td>
@@ -553,10 +563,11 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
 
                         {!isDayLocked && (
                           <div className="flex items-center gap-1 flex-wrap">
-                            {presets.map((p) => (
+                            {presets.map((p, pIdx) => (
                               <button
                                 key={p.label}
                                 type="button"
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:qty-preset-${pIdx}`}
                                 onClick={() => updatePrimaryQuantity(eq.id, unit, p.val)}
                                 className={[
                                   'px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors',
@@ -581,12 +592,22 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 type="number"
                                 step="1"
                                 disabled={isDayLocked}
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:start-km`}
                                 value={eq.startMileage ?? 0}
                                 onChange={(e) =>
                                   updateMileageReadings(
                                     eq.id,
                                     parseFloat(e.target.value) || 0,
                                     eq.endMileage ?? 0
+                                  )
+                                }
+                                onKeyDown={(e) =>
+                                  handleGridCellVerticalKeyDown(
+                                    e,
+                                    TABLE_ID,
+                                    rowIdx,
+                                    'start-km',
+                                    filteredEquipment.length
                                   )
                                 }
                                 placeholder="Start km"
@@ -598,12 +619,22 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 type="number"
                                 step="1"
                                 disabled={isDayLocked}
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:end-km`}
                                 value={eq.endMileage ?? 0}
                                 onChange={(e) =>
                                   updateMileageReadings(
                                     eq.id,
                                     eq.startMileage ?? 0,
                                     parseFloat(e.target.value) || 0
+                                  )
+                                }
+                                onKeyDown={(e) =>
+                                  handleGridCellVerticalKeyDown(
+                                    e,
+                                    TABLE_ID,
+                                    rowIdx,
+                                    'end-km',
+                                    filteredEquipment.length
                                   )
                                 }
                                 placeholder="End km"
@@ -626,12 +657,22 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 type="number"
                                 step="0.1"
                                 disabled={isDayLocked}
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:start-meter`}
                                 value={eq.startMeter ?? 0}
                                 onChange={(e) =>
                                   updateMeterReadings(
                                     eq.id,
                                     parseFloat(e.target.value) || 0,
                                     eq.endMeter ?? 0
+                                  )
+                                }
+                                onKeyDown={(e) =>
+                                  handleGridCellVerticalKeyDown(
+                                    e,
+                                    TABLE_ID,
+                                    rowIdx,
+                                    'start-meter',
+                                    filteredEquipment.length
                                   )
                                 }
                                 placeholder="Start"
@@ -643,12 +684,22 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 type="number"
                                 step="0.1"
                                 disabled={isDayLocked}
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:end-meter`}
                                 value={eq.endMeter ?? 0}
                                 onChange={(e) =>
                                   updateMeterReadings(
                                     eq.id,
                                     eq.startMeter ?? 0,
                                     parseFloat(e.target.value) || 0
+                                  )
+                                }
+                                onKeyDown={(e) =>
+                                  handleGridCellVerticalKeyDown(
+                                    e,
+                                    TABLE_ID,
+                                    rowIdx,
+                                    'end-meter',
+                                    filteredEquipment.length
                                   )
                                 }
                                 placeholder="End"
@@ -711,7 +762,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                       {/* Activity Splits */}
                       <td className="px-3 py-1.5">
                         <div className="space-y-1.5">
-                          {splits.map((sp) => (
+                          {splits.map((sp, splitIdx) => (
                             <div key={sp.id} className="flex items-center gap-1.5">
                               <InlineCombobox
                                 compact
@@ -724,17 +775,31 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                                 options={activityComboOptions}
                                 placeholder="Select activity…"
                                 recentStorageKey="maga_recent_activities_v1"
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:eq-act-${splitIdx}`}
+                                onAfterSelect={() =>
+                                  focusGridCell(TABLE_ID, rowIdx, `eq-qty-${splitIdx}`)
+                                }
                               />
                               <input
                                 type="number"
                                 step="any"
                                 min="0"
                                 disabled={isDayLocked}
+                                data-grid-cell={`${TABLE_ID}:${rowIdx}:eq-qty-${splitIdx}`}
                                 value={sp.utilization}
                                 onChange={(e) =>
                                   updateActivitySplit(eq.id, sp.id, unit, {
                                     utilization: parseFloat(e.target.value) || 0,
                                   })
+                                }
+                                onKeyDown={(e) =>
+                                  handleGridCellVerticalKeyDown(
+                                    e,
+                                    TABLE_ID,
+                                    rowIdx,
+                                    `eq-qty-${splitIdx}`,
+                                    filteredEquipment.length
+                                  )
                                 }
                                 className="w-20 px-1.5 py-1 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 focus:bg-white text-xs font-mono font-bold text-center text-slate-900 dark:text-zinc-50"
                               />
@@ -800,8 +865,9 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                         <td className="px-2 py-2 text-right">
                           <button
                             type="button"
+                            tabIndex={-1}
                             onClick={() => requestRemove(eq)}
-                            title="Remove equipment from sheet"
+                            title="Remove equipment from sheet (Alt+Delete)"
                             className="p-1.5 rounded-lg text-slate-400 dark:text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                           >
                             <Trash2 size={13} />
