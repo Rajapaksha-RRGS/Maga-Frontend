@@ -8,7 +8,8 @@ import type {
   BusinessPartner,
   BusinessPartnerFormData,
 } from '../services/businessPartnerService';
-import { Trash2, CheckCircle2 } from 'lucide-react';
+import { Trash2, CheckCircle2, FileText, Upload, ExternalLink, X, AlertTriangle } from 'lucide-react';
+import api, { getFileUrl } from '../../../config/api';
 import Input from '../../../components/Input';
 import Textarea from '../../../components/Textarea';
 import Button from '../../../components/Button';
@@ -37,7 +38,17 @@ export default function BusinessPartnerForm({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  const [brNumber, setBrNumber] = useState('');
+  const [nicNo, setNicNo] = useState('');
+  const [documentUrl, setDocumentUrl] = useState<string | null>(null);
+  const [documentFileName, setDocumentFileName] = useState<string | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [status, setStatus] = useState<'active' | 'inactive' | 'pending_approval' | 'rejected'>('active');
+
+  const isTempCodePartner =
+    Boolean(partner) && (/-TMP-/i.test(partner?.code || '') || /^BP-TMP/i.test(partner?.code || ''));
+  const canEditDossier =
+    Boolean(partner) && Boolean(partner?.isDirectRegistered && !partner?.hoEmailSentAt);
 
   const [codeError, setCodeError] = useState('');
   const [nameError, setNameError] = useState('');
@@ -53,6 +64,10 @@ export default function BusinessPartnerForm({
       setPhone(partner.phone || '');
       setEmail(partner.email || '');
       setAddress(partner.address || '');
+      setBrNumber(partner.brNumber || '');
+      setNicNo(partner.nicNo || '');
+      setDocumentUrl(partner.documentUrl || null);
+      setDocumentFileName(null);
       setStatus((partner.status as any) || 'active');
     } else {
       const nextCode = suggestNextCode ? suggestNextCode() : 'BP1004094';
@@ -62,6 +77,10 @@ export default function BusinessPartnerForm({
       setPhone('');
       setEmail('');
       setAddress('');
+      setBrNumber('');
+      setNicNo('');
+      setDocumentUrl(null);
+      setDocumentFileName(null);
       setStatus('active');
     }
     setCodeError('');
@@ -91,13 +110,33 @@ export default function BusinessPartnerForm({
     }
 
     const cleanCode = code.trim().toUpperCase();
+    const originalCodeUpper = (partner?.code || '').trim().toUpperCase();
+    const codeChanged = Boolean(partner) && cleanCode !== originalCodeUpper;
+
     if (!cleanCode) {
-      setCodeError('Partner code is required (e.g. BP1004093)');
+      setCodeError('Partner code is required');
       valid = false;
+    } else if (partner) {
+      if (isTempCodePartner && codeChanged) {
+        if (/-TMP-/i.test(cleanCode) || /^BP-TMP/i.test(cleanCode)) {
+          setCodeError('Enter the official permanent code from Head Office (not a TMP code)');
+          valid = false;
+        } else if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(cleanCode)) {
+          setCodeError('Use letters, numbers, "-" or "_" without spaces');
+          valid = false;
+        } else if (!checkUniqueCode(cleanCode, partner.id)) {
+          setCodeError('This partner code is already in use');
+          valid = false;
+        } else {
+          setCodeError('');
+        }
+      } else {
+        setCodeError('');
+      }
     } else if (!/^BP1\d{6}$/.test(cleanCode)) {
-      setCodeError('Code must follow BP1 format: 3 digits prefix (BP1) + 6 running numbers (e.g. BP1004093)');
+      setCodeError('Code must follow BP1 format: BP1 + 6 digits (e.g. BP1004093)');
       valid = false;
-    } else if (!checkUniqueCode(cleanCode, partner?.id)) {
+    } else if (!checkUniqueCode(cleanCode, undefined)) {
       setCodeError('This partner code is already in use');
       valid = false;
     } else {
@@ -109,13 +148,16 @@ export default function BusinessPartnerForm({
     setIsSaving(true);
     try {
       await onSave({
-        code: cleanCode,
+        ...(partner ? (isTempCodePartner && codeChanged ? { code: cleanCode } : {}) : { code: cleanCode }),
         name: name.trim(),
+        brNumber: brNumber.trim().toUpperCase() || undefined,
+        nicNo: nicNo.trim().toUpperCase() || undefined,
+        ...(canEditDossier ? { documentUrl: documentUrl || undefined } : {}),
         contactPerson: contactPerson.trim() || undefined,
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
-        status,
+        status: status === 'pending_approval' ? 'active' : status,
       });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to save partner');
@@ -137,23 +179,60 @@ export default function BusinessPartnerForm({
     }
   };
 
+  const handleDocumentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingDoc(true);
+    setSubmitError(null);
+    try {
+      const formData = new FormData();
+      formData.append('document', file);
+      const res = await api.post('/uploads/document', formData);
+      const url = res.data?.fileUrl || res.data?.url;
+      if (!url) throw new Error('Upload succeeded without a file URL');
+      setDocumentUrl(url);
+      setDocumentFileName(file.name);
+    } catch (err: any) {
+      setSubmitError(err?.response?.data?.error || err?.message || 'Failed to upload dossier PDF');
+    } finally {
+      setIsUploadingDoc(false);
+      e.target.value = '';
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <FormErrorBanner message={submitError} />
 
+      {isTempCodePartner && partner && (
+        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+          <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="leading-relaxed">
+            <strong>Temporary Code Active ({partner.code}):</strong> Replace with the official permanent code received from Head Office Excel and click Save. All linked workers, equipment, and bills will automatically sync, and the permanent code will be locked.
+          </div>
+        </div>
+      )}
+
       <Input
-        label="Partner Code"
+        label={isTempCodePartner ? 'Partner Code (Replace BP-TMP Code)' : 'Partner Code'}
         required
         type="text"
         value={code}
+        disabled={Boolean(partner) && !isTempCodePartner}
         onChange={(e) => {
           setCode(e.target.value.toUpperCase());
           setCodeError('');
         }}
-        placeholder="e.g. BP1004093"
+        placeholder={isTempCodePartner ? 'e.g. BP1004095' : 'e.g. BP1004093'}
         className="font-mono uppercase font-semibold tracking-wide"
-        maxLength={9}
-        hint="Format: BP1 + 6 digits (e.g. BP1004093)"
+        maxLength={30}
+        hint={
+          partner
+            ? isTempCodePartner
+              ? `Replaces ${partner.code} permanently across the system`
+              : 'Managed by Head Office'
+            : 'Format: BP1 + 6 digits (e.g. BP1004093)'
+        }
         error={codeError}
         rightAdornment={
           !partner && suggestNextCode ? (
@@ -208,6 +287,72 @@ export default function BusinessPartnerForm({
           placeholder="info@company.lk"
         />
       </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Input
+          label="BR Number"
+          type="text"
+          value={brNumber}
+          onChange={(e) => setBrNumber(e.target.value.toUpperCase())}
+          className="font-mono uppercase"
+          placeholder="e.g. PV-12345"
+        />
+        <Input
+          label="Owner NIC"
+          type="text"
+          value={nicNo}
+          onChange={(e) => setNicNo(e.target.value.toUpperCase())}
+          className="font-mono uppercase"
+          placeholder="e.g. 198512345678"
+        />
+      </div>
+
+      {canEditDossier && (
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850 space-y-2">
+          <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+            <FileText size={14} className="text-blue-700 dark:text-blue-400" />
+            <span>BR &amp; Owner NIC Dossier (Optional PDF before HO email)</span>
+          </span>
+          <label className="flex items-center justify-center gap-2 p-2.5 border border-dashed border-slate-300 dark:border-obsidian-700 rounded-lg hover:bg-blue-50/50 dark:hover:bg-blue-500/15 hover:border-blue-400 cursor-pointer transition-colors text-xs text-blue-800 dark:text-blue-300 font-medium bg-white dark:bg-obsidian-900">
+            <Upload size={14} />
+            <span>{isUploadingDoc ? 'Uploading PDF...' : documentUrl ? 'Replace Dossier PDF' : 'Attach Dossier PDF'}</span>
+            <input
+              type="file"
+              accept="application/pdf,image/*"
+              onChange={handleDocumentChange}
+              disabled={isUploadingDoc}
+              className="hidden"
+            />
+          </label>
+          {documentUrl && (
+            <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1.5 rounded-lg">
+              <span className="truncate font-medium">{documentFileName || 'Dossier PDF Attached'}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={getFileUrl(documentUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-semibold text-[11px] px-2 py-0.5 rounded bg-blue-100/60 dark:bg-blue-500/20"
+                >
+                  <span>View</span>
+                  <ExternalLink size={10} />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Remove dossier"
+                  onClick={() => {
+                    setDocumentUrl(null);
+                    setDocumentFileName(null);
+                  }}
+                  className="text-slate-500 hover:text-red-600 p-1 rounded cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <Textarea
         label="Office / Site Address"

@@ -293,8 +293,8 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                         className="inline-flex items-center gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {/* Derive Button */}
-                        {!isStandalone && onDerive && (
+                        {/* Derive Button — strictly on Master Codes only (no sub-of-sub!) */}
+                        {!isStandalone && !master.isDerived && !master.parentActivityId && onDerive && (
                           <button
                             type="button"
                             onClick={() => onDerive(master)}
@@ -370,10 +370,31 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                                   <span className="font-mono text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
                                     {sub.unit ? `Unit: ${sub.unit}` : '—'}
                                   </span>
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
-                                    <Split size={10} />
-                                    <span>Site Sub-Activity</span>
-                                  </span>
+                                  {(() => {
+                                    const isErpMasterSub =
+                                      sub.subActivityOrigin === 'ERP_MASTER' ||
+                                      Boolean(
+                                        sub.corporateActivityCode?.code &&
+                                          sub.corporateActivityCode.code.toUpperCase() === sub.code.toUpperCase()
+                                      );
+                                    return isErpMasterSub ? (
+                                      <span
+                                        title="Official ERP Master sub-activity — exports as its own code in ERP Upload Sheet"
+                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full"
+                                      >
+                                        <Layers size={10} />
+                                        <span>ERP Master Sub</span>
+                                      </span>
+                                    ) : (
+                                      <span
+                                        title={`Site-created sub-activity — rolls up to ${master.code} in ERP Upload Sheet`}
+                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full"
+                                      >
+                                        <Split size={10} />
+                                        <span>Site Sub (→ ERP {master.code})</span>
+                                      </span>
+                                    );
+                                  })()}
                                   <button
                                     type="button"
                                     onClick={(e) => {

@@ -2,7 +2,11 @@ import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
-import { classifyActivityCode } from '../utils/activityCodeHelper';
+import {
+  classifyActivityCode,
+  getSubActivityOrigin,
+  validateSubActivityCodeFormat,
+} from '../utils/activityCodeHelper';
 
 const getParam = (param: string | string[] | undefined): string => {
   if (Array.isArray(param)) return param[0] || '';
@@ -64,7 +68,12 @@ export const getAllActivityCodes = async (req: Request, res: Response): Promise<
       orderBy: [{ isDerived: 'asc' }, { code: 'asc' }],
     });
 
-    res.json(activityCodes);
+    res.json(
+      activityCodes.map((ac) => ({
+        ...ac,
+        subActivityOrigin: getSubActivityOrigin(ac),
+      }))
+    );
   } catch (error) {
     console.error('Error fetching activity codes:', error);
     res.status(500).json({ error: 'Failed to fetch activity codes' });
@@ -109,7 +118,10 @@ export const getActivityCodeById = async (req: Request, res: Response): Promise<
       return;
     }
 
-    res.json(code);
+    res.json({
+      ...code,
+      subActivityOrigin: getSubActivityOrigin(code),
+    });
   } catch (error) {
     console.error('Error fetching activity code:', error);
     res.status(500).json({ error: 'Failed to fetch activity code' });
@@ -132,26 +144,72 @@ export const createActivityCode = async (req: Request, res: Response): Promise<v
       req.body.tenantId ||
       (await getDefaultTenantId());
 
-    const cleanCode = String(code).trim();
+    const cleanCode = String(code).trim().toUpperCase();
 
-    // If derived, verify parent activity exists in this project
-    let parentAct: { id: string; code: string; corporateActivityCodeId: string | null; unit: string | null } | null = null;
+    // If derived, verify parent activity exists in this project and IS a Master Activity (no sub-of-sub!)
+    let parentAct: {
+      id: string;
+      code: string;
+      corporateActivityCodeId: string | null;
+      unit: string | null;
+      isDerived: boolean;
+      parentActivityId: string | null;
+    } | null = null;
+
     if (parentActivityId) {
       parentAct = await prisma.mF_P_ActivityCode.findFirst({
         where: { id: parentActivityId, projectId },
-        select: { id: true, code: true, corporateActivityCodeId: true, unit: true },
+        select: {
+          id: true,
+          code: true,
+          corporateActivityCodeId: true,
+          unit: true,
+          isDerived: true,
+          parentActivityId: true,
+        },
       });
       if (!parentAct) {
         res.status(404).json({ error: 'Parent activity code not found in this project' });
         return;
       }
+
+      // Strictly block creating a sub-activity under another sub-activity (ERP Master Sub OR Site Sub)
+      if (parentAct.isDerived || parentAct.parentActivityId) {
+        res.status(400).json({
+          error: `Cannot create a sub-activity under "${parentAct.code}" because it is already a sub-activity. Site sub-activities can only be created under a Master Activity code.`,
+        });
+        return;
+      }
+
+      // Strictly block dividing standalone special codes (e.g. ZIDLE, ZOTHE)
+      if (classifyActivityCode(parentAct.code).type === 'STANDALONE_SPECIAL') {
+        res.status(400).json({
+          error: `Cannot create a sub-activity under standalone code "${parentAct.code}". Only standard Master BOQ codes can be subdivided.`,
+        });
+        return;
+      }
+
+      // Enforce locked Master prefix + non-empty suffix
+      const fmtCheck = validateSubActivityCodeFormat(parentAct.code, cleanCode);
+      if (!fmtCheck.valid) {
+        res.status(400).json({ error: fmtCheck.reason });
+        return;
+      }
     }
 
-    // Check if corporate master has this code
+    // Check if corporate master has this exact code
     const corpMatch = await prisma.mF_G_ActivityCode.findUnique({
       where: { code: cleanCode },
-      select: { id: true, description: true, unit: true },
+      select: { id: true, code: true, description: true, unit: true },
     });
+
+    // Prevent site admins from creating a "site custom" sub-activity with the exact same code as an existing ERP Master sub-activity
+    if (parentAct && corpMatch) {
+      res.status(409).json({
+        error: `"${cleanCode}" already exists as an official ERP Master activity code. Please use "Add from ERP Master" to import it instead of creating a site sub-activity.`,
+      });
+      return;
+    }
 
     // Sub-activities inherit parent corporateActivityCodeId so HO roll-up reports work automatically
     const finalCorpId = corpMatch?.id || parentAct?.corporateActivityCodeId || null;
@@ -176,7 +234,10 @@ export const createActivityCode = async (req: Request, res: Response): Promise<v
       },
     });
 
-    res.status(201).json(newCode);
+    res.status(201).json({
+      ...newCode,
+      subActivityOrigin: getSubActivityOrigin(newCode),
+    });
   } catch (error: any) {
     console.error('Error creating activity code:', error);
     if (error.code === 'P2002') {
@@ -193,11 +254,51 @@ export const updateActivityCode = async (req: Request, res: Response): Promise<v
     const id = getParam(req.params.id);
     const { code, description, unit, parentActivityId, isDerived } = req.body || {};
 
+    const existing = await prisma.mF_P_ActivityCode.findUnique({
+      where: { id },
+      include: {
+        parentActivity: { select: { id: true, code: true } },
+        corporateActivityCode: { select: { code: true } },
+      },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Activity code not found' });
+      return;
+    }
+
     const data: Record<string, any> = {};
-    if (code !== undefined) data.code = String(code).trim();
+    if (code !== undefined) {
+      const nextCode = String(code).trim().toUpperCase();
+      if (getSubActivityOrigin(existing) === 'SITE_CUSTOM' && existing.parentActivity?.code) {
+        const fmtCheck = validateSubActivityCodeFormat(existing.parentActivity.code, nextCode);
+        if (!fmtCheck.valid) {
+          res.status(400).json({ error: fmtCheck.reason });
+          return;
+        }
+      }
+      data.code = nextCode;
+    }
     if (description !== undefined) data.description = description?.trim() || null;
     if (unit !== undefined) data.unit = unit?.trim() || null;
-    if (parentActivityId !== undefined) data.parentActivityId = parentActivityId || null;
+    if (parentActivityId !== undefined) {
+      if (parentActivityId) {
+        const parentAct = await prisma.mF_P_ActivityCode.findFirst({
+          where: { id: parentActivityId, projectId: existing.projectId },
+          select: { id: true, isDerived: true, parentActivityId: true, code: true },
+        });
+        if (!parentAct) {
+          res.status(404).json({ error: 'Parent activity code not found in this project' });
+          return;
+        }
+        if (parentAct.isDerived || parentAct.parentActivityId) {
+          res.status(400).json({
+            error: `Cannot link under "${parentAct.code}" because it is already a sub-activity.`,
+          });
+          return;
+        }
+      }
+      data.parentActivityId = parentActivityId || null;
+    }
     if (isDerived !== undefined) data.isDerived = Boolean(isDerived);
 
     const updated = await prisma.mF_P_ActivityCode.update({
@@ -213,7 +314,10 @@ export const updateActivityCode = async (req: Request, res: Response): Promise<v
       },
     });
 
-    res.json(updated);
+    res.json({
+      ...updated,
+      subActivityOrigin: getSubActivityOrigin(updated),
+    });
   } catch (error: any) {
     console.error('Error updating activity code:', error);
     if (error.code === 'P2025') {

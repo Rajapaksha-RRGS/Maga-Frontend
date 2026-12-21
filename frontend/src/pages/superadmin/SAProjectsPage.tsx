@@ -14,6 +14,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Building2,
   Plus,
@@ -38,9 +39,11 @@ import {
   AlertTriangle,
   Shield,
   Layers,
+  BarChart3,
 } from 'lucide-react';
 import { api } from '../../config/api';
 import { toast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
@@ -90,6 +93,8 @@ const ENTERPRISE_UNITS = [
 ];
 
 export default function SAProjectsPage() {
+  const navigate = useNavigate();
+  const { switchActiveSite } = useAuth();
   const [projects, setProjects] = useState<CorporateProjectItem[]>([]); // deta base eken gena project methana save kara gannawa arry ekak haraha 
   const [search, setSearch] = useState(''); // search input eka 
   const [isLoading, setIsLoading] = useState(true);
@@ -759,7 +764,35 @@ export default function SAProjectsPage() {
 
                     {/* Actions */}
                     <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        {/* Open Site Data Entry (1-click switch as Super Admin) */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchActiveSite(proj.id, `${proj.projectCode} — ${proj.projectName}`);
+                            navigate('/admin/time-entry');
+                          }}
+                          title={`Open Daily Time Entry for ${proj.projectCode}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Clock size={11} />
+                          <span>Data Entry</span>
+                        </button>
+
+                        {/* Open Site Reports (1-click switch as Super Admin) */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchActiveSite(proj.id, `${proj.projectCode} — ${proj.projectName}`);
+                            navigate('/admin/reports');
+                          }}
+                          title={`Open Reports Studio for ${proj.projectCode}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <BarChart3 size={11} />
+                          <span>Reports</span>
+                        </button>
+
                         {/* Edit Project */}
                         <button
                           onClick={() => openEditModal(proj)}

@@ -9,9 +9,9 @@ import {
   deleteBusinessPartner,
   toggleBusinessPartnerStatus,
   getCorporateBusinessPartnersCatalog,
-  getPendingBusinessPartners,
-  approveBusinessPartner,
-  rejectBusinessPartner,
+  checkDuplicateBusinessPartner,
+  getPendingHoDispatchBusinessPartners,
+  sendDirectRegisteredBusinessPartnersToHO,
   assignBusinessPartnerToSite,
   unassignBusinessPartnerFromSite,
 } from '../controllers/businessPartnerController';
@@ -19,7 +19,9 @@ import {
 const router = Router();
 
 // Routes
-router.get('/pending', requireAdmin, getPendingBusinessPartners);
+router.get('/check-duplicate', requireAuth, checkDuplicateBusinessPartner);
+router.get('/ho-dispatch-pending', requireAdmin, getPendingHoDispatchBusinessPartners);
+router.post('/send-to-ho', requireAdmin, sendDirectRegisteredBusinessPartnersToHO);
 router.get('/corporate-master', requireAuth, getCorporateBusinessPartnersCatalog);
 router.get('/next-code', requireAdmin, getNextBusinessPartnerCode);
 router.post('/assign-site', requireAdmin, assignBusinessPartnerToSite);
@@ -28,8 +30,6 @@ router.get('/', requireAuth, getAllBusinessPartners);
 router.get('/:id', requireAuth, getBusinessPartnerById);
 router.post('/', requireAdmin, createBusinessPartner);
 router.put('/:id', requireAdmin, updateBusinessPartner);
-router.post('/:id/approve', requireAdmin, approveBusinessPartner);
-router.post('/:id/reject', requireAdmin, rejectBusinessPartner);
 router.patch('/:id/status', requireAdmin, toggleBusinessPartnerStatus);
 router.delete('/:id', requireAdmin, deleteBusinessPartner);
 

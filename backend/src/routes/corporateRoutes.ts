@@ -8,6 +8,8 @@ import {
   getPendingCorporateTransfers,
   approveCorporateTransfer,
   rejectCorporateTransfer,
+  getPendingHrTransferDispatch,
+  sendTransfersToHR,
   verifyTransferApprovalToken,
   approveTransferByToken,
   rejectTransferByToken,
@@ -45,15 +47,7 @@ import {
   updateCorporateProject,
   updateCorporateProjectStatus,
   resetCorporateProjectAdminPassword,
-  getPendingCorporateEmployees,
-  approveCorporateEmployee,
-  rejectCorporateEmployee,
 } from '../controllers/corporateController';
-import {
-  getPendingBusinessPartners,
-  approveBusinessPartner,
-  rejectBusinessPartner,
-} from '../controllers/businessPartnerController';
 
 const router = Router();
 
@@ -72,6 +66,8 @@ router.get('/transfers', requireAuth, getCorporateTransfers);
 router.post('/transfers', requireSuperAdmin, createCorporateTransfer);
 router.post('/transfers/request', requireAdmin, requestCorporateTransfer);
 router.get('/transfers/pending', requireAdmin, getPendingCorporateTransfers);
+router.get('/transfers/hr-dispatch-pending', requireAdmin, getPendingHrTransferDispatch);
+router.post('/transfers/send-to-hr', requireAdmin, sendTransfersToHR);
 router.post('/transfers/:id/approve', requireAdmin, approveCorporateTransfer);
 router.post('/transfers/:id/reject', requireAdmin, rejectCorporateTransfer);
 
@@ -81,9 +77,6 @@ router.post('/transfers/approve-by-token', approveTransferByToken);
 router.post('/transfers/reject-by-token', rejectTransferByToken);
 
 // Global Employees
-router.get('/employees/pending', requireAdmin, getPendingCorporateEmployees);
-router.post('/employees/:id/approve', requireAdmin, approveCorporateEmployee);
-router.post('/employees/:id/reject', requireAdmin, rejectCorporateEmployee);
 router.get('/employees', requireAuth, getCorporateEmployees);
 router.post('/employees', requireSuperAdmin, createCorporateEmployee);
 router.put('/employees/:id', requireSuperAdmin, updateCorporateEmployee);
@@ -111,9 +104,6 @@ router.put('/projects/:projectId/supply-trade-rates', requireAdmin, upsertProjec
 router.put('/projects/:projectId/internal-trade-rates', requireAdmin, updateProjectInternalTradeRates);
 
 // Global Business Partners
-router.get('/business-partners/pending', requireAdmin, getPendingBusinessPartners);
-router.post('/business-partners/:id/approve', requireAdmin, approveBusinessPartner);
-router.post('/business-partners/:id/reject', requireAdmin, rejectBusinessPartner);
 router.get('/business-partners', requireAuth, getCorporateBusinessPartners);
 router.post('/business-partners', requireSuperAdmin, createCorporateBusinessPartner);
 router.post('/business-partners/bulk-import', requireSuperAdmin, bulkImportCorporateBusinessPartners);

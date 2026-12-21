@@ -347,11 +347,13 @@ export default function SACsvImportModal({
 
   // ── Pre-Validation Analysis (Unconditional Hook at Top-Level) ───────────────
   const validationSummary = useMemo(() => {
-    if (parsedRows.length === 0) return { missingCount: 0, duplicateCount: 0, validCount: 0 };
+    if (parsedRows.length === 0) return { missingCount: 0, duplicateCount: 0, duplicateNicCount: 0, validCount: 0 };
 
     let missing = 0;
     const seenCodes = new Set<string>();
+    const seenNics = new Set<string>();
     let duplicates = 0;
+    let duplicateNics = 0;
 
     const primaryKey = requiredFields[0] || 'code';
 
@@ -368,11 +370,20 @@ export default function SACsvImportModal({
           seenCodes.add(codeVal);
         }
       }
+      const nicVal = row.nicNo?.trim().toUpperCase();
+      if (nicVal) {
+        if (seenNics.has(nicVal)) {
+          duplicateNics++;
+        } else {
+          seenNics.add(nicVal);
+        }
+      }
     });
 
     return {
       missingCount: missing,
       duplicateCount: duplicates,
+      duplicateNicCount: duplicateNics,
       validCount: parsedRows.length - missing,
     };
   }, [parsedRows, requiredFields]);
@@ -769,6 +780,13 @@ export default function SACsvImportModal({
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 rounded-full">
                           <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400" />
                           {validationSummary.missingCount} row{validationSummary.missingCount !== 1 ? 's' : ''} missing required fields
+                        </span>
+                      )}
+
+                      {validationSummary.duplicateNicCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-2.5 py-1 rounded-full">
+                          <XCircle size={12} className="text-red-600 dark:text-red-400" />
+                          {validationSummary.duplicateNicCount} duplicate NIC{validationSummary.duplicateNicCount !== 1 ? 's' : ''} in CSV
                         </span>
                       )}
 

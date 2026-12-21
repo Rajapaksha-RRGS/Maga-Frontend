@@ -23,8 +23,9 @@ import { useDashboardStats } from '../features/dashboard/hooks/useDashboardStats
 import { useCostDashboard } from '../features/dashboard/hooks/useCostDashboard';
 import DashboardStatCards from '../features/dashboard/components/DashboardStatCards';
 import TodayActivityPanel from '../features/dashboard/components/TodayActivityPanel';
-import NeedsAttentionPanel from '../features/dashboard/components/NeedsAttentionPanel';
-import QuickActionsGrid from '../features/dashboard/components/QuickActionsGrid';
+import SupervisorTrackerPanel from '../features/dashboard/components/SupervisorTrackerPanel';
+import WorkforceMixPanel from '../features/dashboard/components/WorkforceMixPanel';
+import SiteClearancesPanel from '../features/dashboard/components/SiteClearancesPanel';
 import RecentActivityFeed from '../features/dashboard/components/RecentActivityFeed';
 import CostDashboardPanel from '../features/dashboard/components/CostDashboardPanel';
 
@@ -121,7 +122,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className="px-4 md:px-6 py-5 min-h-0 flex-1 flex flex-col gap-5 bg-[#F7F8FA] dark:bg-obsidian-950"
+      className="px-4 md:px-6 py-5 min-h-0 flex-1 flex flex-col gap-5 bg-[#E5EAF0] dark:bg-obsidian-950"
     >
       {/* ── Header: Title + Tabs + Refresh ──────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -173,20 +174,31 @@ export default function AdminDashboardPage() {
             pendingSubmissions={stats.pendingSubmissions}
           />
 
-          {/* ── Quick Actions Grid ──────────────────────────────────── */}
-          <QuickActionsGrid />
-
-          {/* ── Middle Row ──────────────────────────────────────────── */}
+          {/* ── Middle Row: Activity Hours + Supervisor Sheet Status ── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <TodayActivityPanel
               totalSupervisors={stats.supervisorStatuses.length}
               submittedCount={stats.submittedSupervisors}
               inProgressCount={stats.inProgressSupervisors}
-              supervisorStatuses={stats.supervisorStatuses}
+              supervisorStatuses={stats.supervisorStatuses.map((s) => ({
+                id: s.id,
+                name: s.name,
+                status: s.status === 'approved' ? 'submitted' : s.status,
+              }))}
               todayEntries={stats.todayEntries}
               activityCodes={stats.activityCodes}
             />
-            <NeedsAttentionPanel items={stats.attentionItems} />
+            <SupervisorTrackerPanel
+              supervisorStatuses={stats.supervisorStatuses}
+              submittedCount={stats.submittedSupervisors}
+              inProgressCount={stats.inProgressSupervisors}
+            />
+          </div>
+
+          {/* ── Insights Row: Workforce Mix + Pending Site Clearances ─ */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <WorkforceMixPanel mix={stats.workforceMix} />
+            <SiteClearancesPanel clearances={stats.clearances} />
           </div>
 
           {/* ── Bottom Row ──────────────────────────────────────────── */}

@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useAdminTimeEntryWorkspace } from '../features/admin-time-entry/hooks/useAdminTimeEntryWorkspace';
 import { SupervisorCommandBar } from '../features/admin-time-entry/components/SupervisorCommandBar';
-import { SmartRosterBanner } from '../features/admin-time-entry/components/SmartRosterBanner';
 import { AdminLaborGrid } from '../features/admin-time-entry/components/AdminLaborGrid';
 import { AdminOperatorGrid } from '../features/admin-time-entry/components/AdminOperatorGrid';
 import { AdminEquipmentGrid } from '../features/admin-time-entry/components/AdminEquipmentGrid';
@@ -113,7 +112,7 @@ export function AdminTimeEntryPage() {
 
   return (
     <div className="px-4 md:px-6 pt-3.5 pb-0 w-full flex-1 min-h-full flex flex-col gap-3 bg-[#F7F8FA] dark:bg-obsidian-950">
-      {/* Command Context Bar (Date + Day Type + Quick Roster + Supervisor + Sync) */}
+      {/* Command Context Bar (Date + Day Type + Supervisor + Sync) */}
       <SupervisorCommandBar
         selectedDate={ws.selectedDate}
         onDateChange={ws.setSelectedDate}
@@ -138,24 +137,6 @@ export function AdminTimeEntryPage() {
         onRetrySave={ws.handleSaveDraft}
         onRefresh={ws.refreshCurrent}
         isRefreshing={ws.loadingRecords}
-        quickRosterControl={
-          ws.selectedSupervisorId && !ws.loadingRecords ? (
-            <SmartRosterBanner
-              supervisorName={supervisorName}
-              selectedDate={ws.selectedDate}
-              isDayLocked={ws.isDayLocked}
-              laborCount={ws.laborers.length}
-              operatorCount={ws.operators.length}
-              equipmentCount={ws.equipment.length}
-              pastRosterInfo={ws.pastRosterInfo}
-              isCopyingRoster={ws.isCopyingRoster}
-              onLoadPreviousRosterOnly={ws.loadPreviousRosterOnly}
-              onOpenLaborPool={() => setLaborPoolOpen(true)}
-              onOpenOperatorPool={() => setOperatorPoolOpen(true)}
-              onOpenEquipmentPool={() => setEquipmentPoolOpen(true)}
-            />
-          ) : null
-        }
       />
       
 

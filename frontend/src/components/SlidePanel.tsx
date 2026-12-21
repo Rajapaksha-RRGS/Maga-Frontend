@@ -14,7 +14,7 @@ interface SlidePanelProps {
   title: string;
   subtitle?: string;
   icon?: ReactNode;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl' | '2xl';
   children: ReactNode;
 }
 
@@ -47,7 +47,14 @@ export default function SlidePanel({
 
   if (!open) return null;
 
-  const maxWidthClass = size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
+  const maxWidthClass =
+    size === '2xl'
+      ? 'max-w-6xl'
+      : size === 'xl'
+        ? 'max-w-4xl'
+        : size === 'lg'
+          ? 'max-w-2xl'
+          : 'max-w-lg';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">

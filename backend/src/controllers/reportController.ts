@@ -9,6 +9,9 @@ import {
   round2,
   toFiniteNumber,
 } from '../utils/timeCalculationHelper';
+import { buildTimeCardsForProject } from '../services/timeCardService';
+import { isValidYearMonth } from '../utils/timeCardCalculationHelper';
+import { resolveErpActivityCode } from '../utils/activityCodeHelper';
 
 function buildEmployeeTypeWhere(employeeType?: string) {
   if (!employeeType) return undefined;
@@ -1322,19 +1325,18 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
     const dateFilter = buildDateFilter(dateFrom, dateTo);
     const empFilter = buildEmployeeFilter(workerType, businessPartner, employeeQuery, employeeType);
     const normalizedActivityFilter = activityCode?.trim().toUpperCase();
-    const isDynamicErpCode = normalizedActivityFilter === 'ZIDLE' || normalizedActivityFilter === 'OT';
-    const activityFilter = isDynamicErpCode ? undefined : buildActivityCodeFilter(activityCode, 'equals');
     const matchesActivityFilter = (code: string): boolean =>
       !normalizedActivityFilter || code.trim().toUpperCase() === normalizedActivityFilter;
 
     const statusFilter = resolveStatusFilter(qStr(req.query.status));
 
+    // Fetch all entries in scope first, then apply ERP roll-up & activityCode filter in-memory
+    // so filtering by a Master code also captures hours logged under its site-created sub-activities.
     const entries = await prisma.mF_OP_TimeEntry.findMany({
       where: {
         projectId,
         status: statusFilter,
         ...(dateFilter ? { date: dateFilter } : {}),
-        ...(activityFilter ?? {}),
         ...(empFilter ? { employee: empFilter } : {}),
       },
       select: {
@@ -1367,7 +1369,16 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         activitySplits: {
           select: {
             hours: true,
-            activityCode: { select: { code: true, description: true } },
+            activityCode: {
+              select: {
+                code: true,
+                description: true,
+                isDerived: true,
+                parentActivityId: true,
+                parentActivity: { select: { code: true, description: true } },
+                corporateActivityCode: { select: { code: true } },
+              },
+            },
           },
         },
       },
@@ -1402,28 +1413,63 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
       const { dateKey, dayRule, idleHours, otHours } = computeErpDayMetrics(groupEntries, calendarMap);
       const { standardCap, isAllOvertime, label } = dayRule;
 
-      // Regular activity rows
+      // Regular activity rows — merge hours when site-created sub-activities roll up to their Master code
+      const mergedDayActivityRows = new Map<
+        string,
+        {
+          id: string;
+          employeeId: string;
+          employeeName: string;
+          employeeType: string;
+          date: string;
+          activityCode: string;
+          activityDescription: string;
+          hours: number;
+          overtimeHours: number;
+          remarks: string;
+        }
+      >();
+
       for (const entry of groupEntries) {
         if (entry.activitySplits && entry.activitySplits.length > 0) {
           for (const split of entry.activitySplits) {
             const splitHours = Number(split.hours) || 0;
-            if (matchesActivityFilter(split.activityCode.code)) {
-              finalRows.push({
+            const resolved = resolveErpActivityCode(split.activityCode);
+            if (!resolved.code || !matchesActivityFilter(resolved.code)) continue;
+
+            const normCode = resolved.code.toUpperCase();
+            const existingRow = mergedDayActivityRows.get(normCode);
+            if (existingRow) {
+              existingRow.hours = Math.round((existingRow.hours + splitHours) * 100) / 100;
+              if (resolved.isRolledUp) {
+                const note = `Incl. ${resolved.originalCode}`;
+                if (!existingRow.remarks.includes(note)) {
+                  existingRow.remarks = existingRow.remarks ? `${existingRow.remarks}; ${note}` : note;
+                }
+              }
+            } else {
+              const baseRemark = entry.remarks || '';
+              const rollupNote = resolved.isRolledUp ? `Incl. ${resolved.originalCode}` : '';
+              mergedDayActivityRows.set(normCode, {
                 id: `erp-${rowIdx++}`,
                 employeeId: entry.employee.corporateEmployee.employeeCode || entry.employeeId,
                 employeeName: entry.employee.corporateEmployee.fullName || entry.employee.callingName || '',
                 employeeType: empType,
                 date: dateKey,
-                activityCode: split.activityCode.code,
-                activityDescription: split.activityCode.description || split.activityCode.code,
-                hours: splitHours,
+                activityCode: resolved.code,
+                activityDescription: resolved.description || resolved.code,
+                hours: Math.round(splitHours * 100) / 100,
                 overtimeHours: 0,
-                remarks: entry.remarks || '',
+                remarks: [baseRemark, rollupNote].filter(Boolean).join('; '),
               });
-              totalHours += splitHours;
             }
+            totalHours += splitHours;
           }
         }
+      }
+
+      for (const row of mergedDayActivityRows.values()) {
+        finalRows.push(row);
       }
 
       // ── ZIDLE Balancing Row ────────────────────────────────────────────────
@@ -1520,7 +1566,14 @@ export const getReportFilterOptions = async (req: Request, res: Response): Promi
             select: {
               hours: true,
               activityCode: {
-                select: { code: true, description: true },
+                select: {
+                  code: true,
+                  description: true,
+                  isDerived: true,
+                  parentActivityId: true,
+                  parentActivity: { select: { code: true, description: true } },
+                  corporateActivityCode: { select: { code: true } },
+                },
               },
             },
           },
@@ -1538,13 +1591,13 @@ export const getReportFilterOptions = async (req: Request, res: Response): Promi
 
         if (entry.activitySplits && entry.activitySplits.length > 0) {
           for (const split of entry.activitySplits) {
-            const rawCode = split.activityCode?.code;
-            if (!rawCode) continue;
-            const norm = rawCode.trim().toUpperCase();
+            const resolved = resolveErpActivityCode(split.activityCode);
+            if (!resolved.code) continue;
+            const norm = resolved.code.trim().toUpperCase();
             if (!codeMap.has(norm)) {
               codeMap.set(norm, {
-                code: rawCode,
-                description: split.activityCode.description || rawCode,
+                code: resolved.code,
+                description: resolved.description || resolved.code,
               });
             }
           }
@@ -1570,13 +1623,29 @@ export const getReportFilterOptions = async (req: Request, res: Response): Promi
     } else {
       const activityCodes = await prisma.mF_P_ActivityCode.findMany({
         where: { projectId },
-        select: { id: true, code: true, description: true },
+        select: {
+          id: true,
+          code: true,
+          description: true,
+          isDerived: true,
+          parentActivityId: true,
+          parentActivity: { select: { code: true, description: true } },
+          corporateActivityCode: { select: { code: true } },
+        },
         orderBy: { code: 'asc' },
       });
-      formattedActivityCodes = activityCodes.map((a) => ({
-        code: a.code,
-        description: a.description || a.code,
-      }));
+      const deduped = new Map<string, { code: string; description: string }>();
+      for (const a of activityCodes) {
+        const resolved = resolveErpActivityCode(a);
+        const norm = resolved.code.toUpperCase();
+        if (resolved.code && !deduped.has(norm)) {
+          deduped.set(norm, {
+            code: resolved.code,
+            description: resolved.description || resolved.code,
+          });
+        }
+      }
+      formattedActivityCodes = Array.from(deduped.values()).sort((a, b) => a.code.localeCompare(b.code));
     }
 
     res.json({
@@ -1883,351 +1952,25 @@ export const getTimeCardReport = async (req: Request, res: Response): Promise<vo
   try {
     const projectId = await resolveProjectId(req);
     const monthParam = qStr(req.query.month) || new Date().toISOString().slice(0, 7); // YYYY-MM
+    if (!isValidYearMonth(monthParam)) {
+      res.status(400).json({ error: 'Invalid month format. Expected YYYY-MM.' });
+      return;
+    }
     const employeeId = qStr(req.query.employeeId);
     const workerType = qStr(req.query.workerType) || 'all'; // 'all' | 'labor' | 'operator'
     const employeeType = qStr(req.query.employeeType);
     const bpId = qStr(req.query.businessPartnerId);
 
-    const [yearStr, monthNumStr] = monthParam.split('-');
-    const year = parseInt(yearStr, 10);
-    const monthIndex = parseInt(monthNumStr, 10) - 1; // 0-based
-    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-
-    const startDate = new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0));
-    const endDate = new Date(Date.UTC(year, monthIndex, daysInMonth, 23, 59, 59, 999));
-
-    // 1. Fetch Project / Tenant details
-    const project = await prisma.mF_P_Project.findUnique({
-      where: { id: projectId },
-      select: { projectName: true, subdomain: true, projectCode: true },
-    });
-
-    // 2. Fetch Calendar days for holiday / shutdown markings
-    const calendarDays = await prisma.mF_P_CalendarDay.findMany({
-      where: {
-        projectId,
-        date: { gte: startDate, lte: endDate },
-      },
-      select: {
-        date: true,
-        dayType: { select: { code: true, name: true, rateMultiplier: true } },
-      },
-    });
-    const calendarMap = buildCalendarMapFromDays(calendarDays);
-    const holidayDateMap = new Map<string, string>();
-    for (const cd of calendarDays) {
-      const dStr = cd.date.toISOString().slice(0, 10);
-      const dtName = cd.dayType?.name?.toLowerCase() || '';
-      if (dtName.includes('holiday') || dtName.includes('poya')) holidayDateMap.set(dStr, '*');
-      else if (dtName.includes('shut')) holidayDateMap.set(dStr, '@');
-    }
-
-    // 3. Fetch Employees
-    const empWhere: any = {
+    const result = await buildTimeCardsForProject({
       projectId,
-      status: 'active',
-    };
-    if (employeeId) {
-      empWhere.id = employeeId;
-    }
-    if (bpId) {
-      empWhere.businessPartnerId = bpId;
-    }
-    if (workerType === 'labor') {
-      empWhere.isOperator = false;
-    } else if (workerType === 'operator') {
-      empWhere.isOperator = true;
-    }
-    const empTypeCond = buildEmployeeTypeWhere(employeeType);
-    if (empTypeCond) {
-      empWhere.AND = [...(empWhere.AND || []), empTypeCond];
-    }
-
-    const employees = await prisma.mF_P_Employee.findMany({
-      where: empWhere,
-      select: {
-        id: true,
-        callingName: true,
-        isOperator: true,
-        dailyRate: true,
-        businessPartnerId: true,
-        corporateEmployee: {
-          select: {
-            employeeCode: true,
-            fullName: true,
-            corporateBusinessPartnerId: true,
-            corporateBusinessPartner: { select: { name: true, type: true } },
-            nicNo: true,
-            epfNo: true,
-          },
-        },
-        businessPartner: { select: { name: true, type: true } },
-        tradeGroup: { select: { name: true, employeeType: true } },
-      },
-      orderBy: [
-        { isOperator: 'asc' },
-        { callingName: 'asc' },
-      ],
-    });
-
-    // 4. Fetch Labor TimeEntries in range
-    const timeEntries = await prisma.mF_OP_TimeEntry.findMany({
-      where: {
-        projectId,
-        status: {in: ['approved','submitted']},
-        date: { gte: startDate, lte: endDate },
-        ...(employeeId ? { employeeId } : {}),
-      },
-      select: {
-        employeeId: true,
-        date: true,
-        inTime: true,
-        outTime: true,
-        breakHours: true,
-        isLunchDeducted: true,
-        isDinnerDeducted: true,
-        shiftHours: true,
-        overtimeHours: true,
-        appliedDailyRate: true,
-        appliedBusinessPartnerId: true,
-        dailySheet: { select: { supervisorId: true } },
-        equipment: {
-          select: {
-            corporateEquipment: {
-              select: { standardEquipmentNumber: true, vehicleNo: true },
-            },
-          },
-        },
-        appliedBusinessPartner: { select: { name: true, type: true } },
-        effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
-      },
-    });
-
-    // 4.1 Fetch Operator Assignments in range
-    const opAssignments = await prisma.mF_OP_DailyEquipmentAssignment.findMany({
-      where: {
-        dailySheet: {
-          projectId,
-          date: { gte: startDate, lte: endDate },
-        },
-        ...(employeeId ? { operatorId: employeeId } : {}),
-      },
-      select: {
-        operatorId: true,
-        dailySheet: { select: { date: true } },
-        equipment: {
-          select: {
-            corporateEquipment: {
-              select: { standardEquipmentNumber: true, vehicleNo: true },
-            },
-          },
-        },
-        dailyLog: { select: { workingHours: true, netRunningHours: true } },
-      },
-    });
-
-    // Group TimeEntries by employeeId + date string (YYYY-MM-DD)
-    const entryMap = new Map<string, Array<any>>();
-    for (const te of timeEntries) {
-      const dStr = te.date.toISOString().slice(0, 10);
-      const key = `${te.employeeId}_${dStr}`;
-      if (!entryMap.has(key)) {
-        entryMap.set(key, []);
-      }
-      entryMap.get(key)!.push(te);
-    }
-
-    for (const oa of opAssignments) {
-      const dStr = oa.dailySheet.date.toISOString().slice(0, 10);
-      const key = `${oa.operatorId}_${dStr}`;
-      if (!entryMap.has(key)) {
-        entryMap.set(key, []);
-      }
-      const hours = Number(oa.dailyLog?.workingHours || oa.dailyLog?.netRunningHours || 8);
-      entryMap.get(key)!.push({
-        inTime: null,
-        outTime: null,
-        hours,
-        overtimeHours: 0,
-        equipment: oa.equipment,
-      });
-    }
-
-    // 5. Month display label (e.g. "Jul-26")
-    const monthDateObj = new Date(year, monthIndex, 1);
-    const monthShort = monthDateObj.toLocaleString('en-US', { month: 'short' });
-    const yearShort = String(year).slice(-2);
-    const monthLabel = `${monthShort}-${yearShort}`;
-
-    // 6. Build TimeCards
-    const timeCards = [];
-
-    for (const emp of employees) {
-      // Point-in-time rate and subcontractor snapshot lookup from month's time entries
-      const snapEntry = timeEntries.find(
-        (te) => te.employeeId === emp.id && te.appliedDailyRate !== null && Number(te.appliedDailyRate) > 0
-      );
-      const dailyRateVal = snapEntry
-        ? Number(snapEntry.appliedDailyRate)
-        : Number(emp.dailyRate || 0);
-      const hourlyOtRate = Math.round((dailyRateVal / 8 * 1.5) * 100) / 100;
-
-      const snapBpEntry = timeEntries.find(
-        (te) => te.employeeId === emp.id && (te.appliedBusinessPartner || te.appliedBusinessPartnerId)
-      );
-      const effectiveBpName = snapBpEntry?.appliedBusinessPartner?.name || emp.businessPartner?.name || 'Direct';
-
-      const days = [];
-      let totalDays = 0;
-      let totalBasicPay = 0;
-      let totalOtHours = 0;
-      let totalOtPay = 0;
-
-      for (let dayNum = 1; dayNum <= 31; dayNum++) {
-        if (dayNum > daysInMonth) {
-          days.push({
-            day: dayNum,
-            date: '',
-            key: '',
-            inTime: '-',
-            outTime: '-',
-            daysWorked: null,
-            otHours: null,
-            advance: null,
-            equipmentCode: null,
-            isOffMonth: true,
-          });
-          continue;
-        }
-
-        const dateObj = new Date(Date.UTC(year, monthIndex, dayNum));
-        const dateStr = dateObj.toISOString().slice(0, 10);
-        const dow = dateObj.getUTCDay(); // 0 = Sun, 6 = Sat
-
-        // Determine Key marker:
-        let keyMarker = '';
-        if (dow === 0) keyMarker = 'X';
-        else if (dow === 6) keyMarker = '\\';
-        else if (holidayDateMap.has(dateStr)) keyMarker = holidayDateMap.get(dateStr)!;
-
-        // Find entries
-        const dayEntries = entryMap.get(`${emp.id}_${dateStr}`) || [];
-        let inTimeStr = '-';
-        let outTimeStr = '-';
-        let dayWorked = 0;
-        let dayOt = 0;
-        let eqCode: string | null = null;
-
-        if (dayEntries.length > 0) {
-          const sortedEntries = [...dayEntries].sort((a, b) => {
-            const ma = parseHHmmToMinutes(a.inTime);
-            const mb = parseHHmmToMinutes(b.inTime);
-            return (ma ?? 9999) - (mb ?? 9999);
-          });
-          const first = sortedEntries[0];
-          const inList = sortedEntries.map((e) => e.inTime).filter(Boolean) as string[];
-          const outList = sortedEntries.map((e) => e.outTime).filter(Boolean) as string[];
-          inTimeStr = inList.length > 0 ? inList.join(', ') : '-';
-          outTimeStr = outList.length > 0 ? outList.join(', ') : '-';
-          const eqCorp = sortedEntries.find((e) => e.equipment)?.equipment?.corporateEquipment;
-          eqCode = eqCorp?.standardEquipmentNumber || eqCorp?.vehicleNo || null;
-
-          // Aggregate all supervisor shifts for the employee on this day BEFORE applying payroll/OT rules
-          const isExternalWorker =
-            sortedEntries.some((e) => isExternalBusinessPartner(e.appliedBusinessPartner)) ||
-            isEmployeeExternal(emp);
-          const dayRule = resolveDayTypeRule(dateStr, calendarMap, first?.effectiveDayType);
-          const dayBreakdown = computeDayEntriesShiftAndBreakdown(sortedEntries, dayRule, isExternalWorker);
-
-          dayWorked = dayBreakdown.daysWorked;
-          dayOt = Math.round(dayBreakdown.otHours * 100) / 100;
-          const daySnapEntry = sortedEntries.find(
-            (e) => e.appliedDailyRate !== null && Number(e.appliedDailyRate) > 0
-          );
-          const dayDailyRate = daySnapEntry ? Number(daySnapEntry.appliedDailyRate) : dailyRateVal;
-          const dayOtRate = Math.round((dayDailyRate / 8 * dayRule.rateMultiplier) * 100) / 100;
-          totalDays += dayWorked;
-          totalBasicPay += dayWorked * dayDailyRate;
-          totalOtHours += dayOt;
-          totalOtPay += Math.round(dayOt * dayOtRate * 100) / 100;
-        }
-
-        days.push({
-          day: dayNum,
-          date: dateStr,
-          key: keyMarker,
-          inTime: inTimeStr,
-          outTime: outTimeStr,
-          daysWorked: dayWorked > 0 ? dayWorked : null,
-          otHours: dayOt > 0 ? dayOt : null,
-          advance: null,
-          equipmentCode: eqCode,
-          isOffMonth: false,
-        });
-      }
-
-      // If employee did not work any days in the month (totalDays <= 0), do NOT generate a Time Card!
-      if (totalDays <= 0) {
-        continue;
-      }
-
-      const basicPay = Math.round(totalBasicPay * 100) / 100;
-      const otPay = Math.round(totalOtPay * 100) / 100;
-      const allowances = 0;
-      const otherEarnings = 0;
-      const grossPay = Math.round((basicPay + otPay + allowances + otherEarnings) * 100) / 100;
-      
-      const messAdvances = 0;
-      const totalDeductions = messAdvances;
-      const netPay = Math.round((grossPay - totalDeductions) * 100) / 100;
-
-      const corp = emp.corporateEmployee;
-
-      timeCards.push({
-        employeeId: emp.id,
-        employeeCode: corp.employeeCode || emp.id.slice(0, 6),
-        callingName: emp.callingName || corp.fullName || '—',
-        fullName: corp.fullName || emp.callingName,
-        trade: emp.tradeGroup?.name || (emp.isOperator ? 'Operator' : 'General'),
-        nicNo: corp.nicNo || '—',
-        epfNo: corp.epfNo || '0',
-        dailyRate: dailyRateVal,
-        hourlyOtRate,
-        isOperator: emp.isOperator,
-        businessPartner: effectiveBpName,
-        siteName: project?.projectName ? `${project.projectName}` : 'Main Project Site',
-        companyName: 'Maga Engineering (Pvt) Ltd.',
-        month: monthLabel,
-        days,
-        totals: {
-          totalDays: Math.round(totalDays * 100) / 100,
-          totalOtHours: Math.round(totalOtHours * 100) / 100,
-          basicPay,
-          otPay,
-          allowances,
-          otherEarnings,
-          grossPay,
-          deductions: {
-            advances: 0,
-            epf: 0,
-            loans: 0,
-            messAdvances,
-            advancesOtherSite: 0,
-            festivalAdvances: 0,
-            others: 0,
-            total: totalDeductions,
-          },
-          netPay,
-        },
-      });
-    }
-
-    res.json({
       month: monthParam,
-      monthLabel,
-      totalCards: timeCards.length,
-      cards: timeCards,
+      employeeId,
+      workerType,
+      employeeType,
+      businessPartnerId: bpId,
     });
+
+    res.json(result);
   } catch (error) {
     console.error('Error generating time card report:', error);
     res.status(500).json({ error: 'Failed to generate time card report' });
@@ -2779,7 +2522,16 @@ export const getEquipmentErpUploadReport = async (req: Request, res: Response): 
               select: {
                 utilization: true,
                 hours: true,
-                activityCode: { select: { code: true } },
+                activityCode: {
+                  select: {
+                    code: true,
+                    description: true,
+                    isDerived: true,
+                    parentActivityId: true,
+                    parentActivity: { select: { code: true, description: true } },
+                    corporateActivityCode: { select: { code: true } },
+                  },
+                },
               },
             },
           },
@@ -2827,20 +2579,28 @@ export const getEquipmentErpUploadReport = async (req: Request, res: Response): 
       let addedAnyActivity = false;
 
       if (l.activities && l.activities.length > 0) {
+        const mergedEqActivities = new Map<string, { code: string; qty: number }>();
         l.activities.forEach((act) => {
-          const code = act.activityCode?.code || defaultActivityCode;
+          const resolved = resolveErpActivityCode(act.activityCode);
+          const code = resolved.code || defaultActivityCode;
           const q = Number(act.utilization) || Number(act.hours) || 0;
           if (q > 0) {
-            addedAnyActivity = true;
-            rows.push({
-              equipment: erpCode,
-              condition: eqCondition,
-              unit: primaryUnit,
-              date: formattedDate,
-              activity: code,
-              utilization: formatErpUtil(q),
-            });
+            const norm = code.toUpperCase();
+            const prev = mergedEqActivities.get(norm);
+            if (prev) prev.qty += q;
+            else mergedEqActivities.set(norm, { code, qty: q });
           }
+        });
+        mergedEqActivities.forEach(({ code, qty }) => {
+          addedAnyActivity = true;
+          rows.push({
+            equipment: erpCode,
+            condition: eqCondition,
+            unit: primaryUnit,
+            date: formattedDate,
+            activity: code,
+            utilization: formatErpUtil(qty),
+          });
         });
       }
 
@@ -4169,6 +3929,13 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
     const supervisorId = qStr(req.query.supervisorId);
     const employeeQuery = qStr(req.query.employeeQuery);
     const rawStatus = qStr(req.query.status);
+    const rawWorkerType = (qStr(req.query.workerType) || '').toLowerCase();
+    const workerType: 'all' | 'labor' | 'operator' =
+      rawWorkerType === 'operator' || rawWorkerType === 'operators'
+        ? 'operator'
+        : rawWorkerType === 'labor' || rawWorkerType === 'employee' || rawWorkerType === 'employees'
+          ? 'labor'
+          : 'all';
 
     const statusFilter =
       rawStatus === 'all_including_draft'
@@ -4397,6 +4164,10 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
     >();
 
     for (const entry of entries) {
+      const isOpEntry = Boolean(entry.employee.isOperator || entry.employee.corporateEmployee?.isOperator);
+      if (workerType === 'operator' && !isOpEntry) continue;
+      if (workerType === 'labor' && isOpEntry) continue;
+
       const supObj = entry.dailySheet?.supervisor || entry.recordedBy;
       const supId = supObj?.id || 'unassigned';
       const supName = supObj?.fullName || (supObj?.username ? `@${supObj.username}` : 'Site Supervisor');
@@ -4629,6 +4400,7 @@ export const getManpowerSheetReport = async (req: Request, res: Response): Promi
         monthName: monthNames[monthIdx] || '',
         supervisorId: supervisorId && supervisorId !== 'all' ? supervisorId : null,
         supervisorName: selectedSup?.fullName || (sheets.length === 1 ? sheets[0].supervisorName : 'All Supervisors'),
+        workerType,
       },
       supervisors: supervisors.map((s) => ({
         id: s.id,

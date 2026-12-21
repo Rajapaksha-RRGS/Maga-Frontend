@@ -1552,19 +1552,22 @@ export async function exportTimeCardToExcel(
     },
   });
 
-  // Set Column Widths (11 columns)
+  // Set Column Widths (14 columns)
   ws.columns = [
     { width: 14 }, // Col 1: Emp Code
     { width: 26 }, // Col 2: Full Name
     { width: 16 }, // Col 3: Calling Name
     { width: 18 }, // Col 4: Trade
     { width: 22 }, // Col 5: Business Partner
-    { width: 14 }, // Col 6: Rate (LKR)
-    { width: 10 }, // Col 7: Days
-    { width: 12 }, // Col 8: OT Hours
-    { width: 16 }, // Col 9: Gross Pay (LKR)
-    { width: 16 }, // Col 10: Deductions (LKR)
-    { width: 18 }, // Col 11: Net Payable (LKR)
+    { width: 20 }, // Col 6: Daily Rate(s) (LKR)
+    { width: 9 },  // Col 7: Days
+    { width: 11 }, // Col 8: Base OT (h)
+    { width: 11 }, // Col 9: OT Adj (h)
+    { width: 11 }, // Col 10: Final OT (h)
+    { width: 15 }, // Col 11: Allowances / Other (LKR)
+    { width: 16 }, // Col 12: Gross Pay (LKR)
+    { width: 16 }, // Col 13: Deductions (LKR)
+    { width: 18 }, // Col 14: Net Payable (LKR)
   ];
 
   const companyName = tenant?.company_name || 'Mäga Engineering (Pvt) Ltd';
@@ -1602,7 +1605,7 @@ export async function exportTimeCardToExcel(
   cA4.alignment = { horizontal: 'left', vertical: 'middle' };
 
   // ── Header Right: Metadata ──
-  ws.mergeCells('G1:K1');
+  ws.mergeCells('G1:N1');
   const cTitle = ws.getCell('G1');
   cTitle.value = 'MONTHLY TIME CARD & WAGE SUMMARY';
   cTitle.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
@@ -1613,7 +1616,7 @@ export async function exportTimeCardToExcel(
   cDateLbl.value = 'Month';
   cDateLbl.font = { name: 'Calibri', size: 9, bold: true };
   cDateLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H2:K2');
+  ws.mergeCells('H2:N2');
   const cDateVal = ws.getCell('H2');
   cDateVal.value = monthStr;
   cDateVal.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1D4ED8' } };
@@ -1623,7 +1626,7 @@ export async function exportTimeCardToExcel(
   cPrepLbl.value = 'Prepared By';
   cPrepLbl.font = { name: 'Calibri', size: 9, bold: true };
   cPrepLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H3:K3');
+  ws.mergeCells('H3:N3');
   const cPrepVal = ws.getCell('H3');
   cPrepVal.value = author;
   cPrepVal.font = { name: 'Calibri', size: 9 };
@@ -1633,7 +1636,7 @@ export async function exportTimeCardToExcel(
   cCountLbl.value = 'Total Workers';
   cCountLbl.font = { name: 'Calibri', size: 9, bold: true };
   cCountLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H4:K4');
+  ws.mergeCells('H4:N4');
   const cCountVal = ws.getCell('H4');
   cCountVal.value = `${data.cards.length} Active Records`;
   cCountVal.font = { name: 'Calibri', size: 9, bold: true };
@@ -1647,7 +1650,7 @@ export async function exportTimeCardToExcel(
   cSiteLbl.alignment = { horizontal: 'left', vertical: 'middle' };
   cSiteLbl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
 
-  ws.mergeCells('D5:K5');
+  ws.mergeCells('D5:N5');
   const cSiteVal = ws.getCell('D5');
   cSiteVal.value = siteStr;
   cSiteVal.font = { name: 'Calibri', size: 9.5, bold: true };
@@ -1664,9 +1667,12 @@ export async function exportTimeCardToExcel(
     'Calling Name',
     'Trade / Designation',
     'Contractor / Partner',
-    'Daily Rate (LKR)',
+    'Daily Rate(s) (LKR)',
     'Days',
-    'OT Hours',
+    'Base OT (h)',
+    'OT Adj (h)',
+    'Final OT (h)',
+    'Allow. / Other',
     'Gross Pay (LKR)',
     'Deductions (LKR)',
     'Net Payable (LKR)',
@@ -1686,7 +1692,10 @@ export async function exportTimeCardToExcel(
   // ── Rows 8+: Data Rows ──
   let currentRow = 8;
   let sumDays = 0;
-  let sumOt = 0;
+  let sumBaseOt = 0;
+  let sumOtAdj = 0;
+  let sumFinalOt = 0;
+  let sumAllowances = 0;
   let sumGross = 0;
   let sumDeductions = 0;
   let sumNet = 0;
@@ -1695,8 +1704,16 @@ export async function exportTimeCardToExcel(
     const row = ws.getRow(currentRow);
     row.height = 20;
 
+    const baseOt = c.totals.baseOtHours ?? c.totals.totalOtHours ?? 0;
+    const otAdj = c.totals.otAdjustmentHours ?? 0;
+    const finalOt = c.totals.totalOtHours || 0;
+    const extraEarnings = (c.totals.allowances || 0) + (c.totals.otherEarnings || 0);
+
     sumDays += c.totals.totalDays || 0;
-    sumOt += c.totals.totalOtHours || 0;
+    sumBaseOt += baseOt;
+    sumOtAdj += otAdj;
+    sumFinalOt += finalOt;
+    sumAllowances += extraEarnings;
     sumGross += c.totals.grossPay || 0;
     sumDeductions += c.totals.deductions?.total || 0;
     sumNet += c.totals.netPay || 0;
@@ -1721,32 +1738,51 @@ export async function exportTimeCardToExcel(
     row.getCell(5).font = { name: 'Calibri', size: 9 };
     row.getCell(5).alignment = { horizontal: 'left', vertical: 'middle' };
 
-    row.getCell(6).value = c.dailyRate;
-    row.getCell(6).numFmt = '#,##0.00';
-    row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
+    if (c.hasMultipleRates && c.rateBreakdown && c.rateBreakdown.length > 1) {
+      row.getCell(6).value = c.rateBreakdown
+        .map((s) => s.dailyRate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+        .join(' / ');
+      row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
+    } else {
+      row.getCell(6).value = c.dailyRate;
+      row.getCell(6).numFmt = '#,##0.00';
+      row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
+    }
 
     row.getCell(7).value = c.totals.totalDays;
     row.getCell(7).numFmt = '0.0';
     row.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    row.getCell(8).value = c.totals.totalOtHours;
-    row.getCell(8).numFmt = '0.0';
+    row.getCell(8).value = baseOt;
+    row.getCell(8).numFmt = '0.00';
     row.getCell(8).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    row.getCell(9).value = c.totals.grossPay;
-    row.getCell(9).numFmt = '#,##0.00';
+    row.getCell(9).value = otAdj;
+    row.getCell(9).numFmt = '+0.00;-0.00;0.00';
     row.getCell(9).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    row.getCell(10).value = c.totals.deductions?.total || 0;
-    row.getCell(10).numFmt = '#,##0.00';
+    row.getCell(10).value = finalOt;
+    row.getCell(10).numFmt = '0.00';
     row.getCell(10).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    row.getCell(11).value = c.totals.netPay;
+    row.getCell(11).value = extraEarnings;
     row.getCell(11).numFmt = '#,##0.00';
-    row.getCell(11).font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
     row.getCell(11).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    for (let col = 1; col <= 11; col++) {
+    row.getCell(12).value = c.totals.grossPay;
+    row.getCell(12).numFmt = '#,##0.00';
+    row.getCell(12).alignment = { horizontal: 'right', vertical: 'middle' };
+
+    row.getCell(13).value = c.totals.deductions?.total || 0;
+    row.getCell(13).numFmt = '#,##0.00';
+    row.getCell(13).alignment = { horizontal: 'right', vertical: 'middle' };
+
+    row.getCell(14).value = c.totals.netPay;
+    row.getCell(14).numFmt = '#,##0.00';
+    row.getCell(14).font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
+    row.getCell(14).alignment = { horizontal: 'right', vertical: 'middle' };
+
+    for (let col = 1; col <= 14; col++) {
       row.getCell(col).border = THIN_BORDER;
     }
     currentRow++;
@@ -1767,27 +1803,42 @@ export async function exportTimeCardToExcel(
   totalRow.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
   totalRow.getCell(7).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  totalRow.getCell(8).value = sumOt;
-  totalRow.getCell(8).numFmt = '0.0';
+  totalRow.getCell(8).value = sumBaseOt;
+  totalRow.getCell(8).numFmt = '0.00';
   totalRow.getCell(8).alignment = { horizontal: 'right', vertical: 'middle' };
   totalRow.getCell(8).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  totalRow.getCell(9).value = sumGross;
-  totalRow.getCell(9).numFmt = '#,##0.00';
+  totalRow.getCell(9).value = sumOtAdj;
+  totalRow.getCell(9).numFmt = '+0.00;-0.00;0.00';
   totalRow.getCell(9).alignment = { horizontal: 'right', vertical: 'middle' };
   totalRow.getCell(9).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  totalRow.getCell(10).value = sumDeductions;
-  totalRow.getCell(10).numFmt = '#,##0.00';
+  totalRow.getCell(10).value = sumFinalOt;
+  totalRow.getCell(10).numFmt = '0.00';
   totalRow.getCell(10).alignment = { horizontal: 'right', vertical: 'middle' };
   totalRow.getCell(10).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  totalRow.getCell(11).value = sumNet;
+  totalRow.getCell(11).value = sumAllowances;
   totalRow.getCell(11).numFmt = '#,##0.00';
   totalRow.getCell(11).alignment = { horizontal: 'right', vertical: 'middle' };
-  totalRow.getCell(11).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+  totalRow.getCell(11).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  for (let col = 1; col <= 11; col++) {
+  totalRow.getCell(12).value = sumGross;
+  totalRow.getCell(12).numFmt = '#,##0.00';
+  totalRow.getCell(12).alignment = { horizontal: 'right', vertical: 'middle' };
+  totalRow.getCell(12).font = { name: 'Calibri', size: 9.5, bold: true };
+
+  totalRow.getCell(13).value = sumDeductions;
+  totalRow.getCell(13).numFmt = '#,##0.00';
+  totalRow.getCell(13).alignment = { horizontal: 'right', vertical: 'middle' };
+  totalRow.getCell(13).font = { name: 'Calibri', size: 9.5, bold: true };
+
+  totalRow.getCell(14).value = sumNet;
+  totalRow.getCell(14).numFmt = '#,##0.00';
+  totalRow.getCell(14).alignment = { horizontal: 'right', vertical: 'middle' };
+  totalRow.getCell(14).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+
+  for (let col = 1; col <= 14; col++) {
     const cell = totalRow.getCell(col);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     cell.border = {
@@ -1803,37 +1854,109 @@ export async function exportTimeCardToExcel(
   // ── Sign-off Block ──
   const signLineRow = ws.getRow(currentRow);
   signLineRow.height = 18;
-  ws.mergeCells(`B${currentRow}:D${currentRow}`);
+  ws.mergeCells(`B${currentRow}:E${currentRow}`);
   ws.getCell(`B${currentRow}`).value = '____________________________________';
   ws.getCell(`B${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
 
-  ws.mergeCells(`F${currentRow}:G${currentRow}`);
-  ws.getCell(`F${currentRow}`).value = '____________________________________';
-  ws.getCell(`F${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
+  ws.mergeCells(`G${currentRow}:I${currentRow}`);
+  ws.getCell(`G${currentRow}`).value = '____________________________________';
+  ws.getCell(`G${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
 
-  ws.mergeCells(`I${currentRow}:K${currentRow}`);
-  ws.getCell(`I${currentRow}`).value = '____________________________________';
-  ws.getCell(`I${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
+  ws.mergeCells(`K${currentRow}:N${currentRow}`);
+  ws.getCell(`K${currentRow}`).value = '____________________________________';
+  ws.getCell(`K${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
 
   currentRow++;
   const signTitleRow = ws.getRow(currentRow);
   signTitleRow.height = 18;
-  ws.mergeCells(`B${currentRow}:D${currentRow}`);
+  ws.mergeCells(`B${currentRow}:E${currentRow}`);
   ws.getCell(`B${currentRow}`).value = 'PREPARED BY (TIME KEEPER / DPA)';
   ws.getCell(`B${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
   ws.getCell(`B${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells(`F${currentRow}:G${currentRow}`);
-  ws.getCell(`F${currentRow}`).value = 'CHECKED BY (SITE ACCOUNTANT)';
-  ws.getCell(`F${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
-  ws.getCell(`F${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.mergeCells(`G${currentRow}:I${currentRow}`);
+  ws.getCell(`G${currentRow}`).value = 'CHECKED BY (SITE ACCOUNTANT)';
+  ws.getCell(`G${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
+  ws.getCell(`G${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells(`I${currentRow}:K${currentRow}`);
-  ws.getCell(`I${currentRow}`).value = 'APPROVED BY (PROJECT MANAGER / AGM)';
-  ws.getCell(`I${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
-  ws.getCell(`I${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.mergeCells(`K${currentRow}:N${currentRow}`);
+  ws.getCell(`K${currentRow}`).value = 'APPROVED BY (PROJECT MANAGER / AGM)';
+  ws.getCell(`K${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
+  ws.getCell(`K${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  applyFooter(ws, currentRow + 1, 11);
+  applyFooter(ws, currentRow + 1, 14);
+
+  // ── Optional Audit Sheet: Rate Slabs & Adjustments Detail ──
+  const hasDetail = data.cards.some(
+    (c) => (c.hasMultipleRates && (c.rateBreakdown?.length || 0) > 1) || (c.adjustments?.length || 0) > 0
+  );
+  if (hasDetail) {
+    const ds = wb.addWorksheet('Rate Breakdown & Adj');
+    ds.columns = [
+      { width: 14 }, // Emp Code
+      { width: 24 }, // Name
+      { width: 16 }, // Section
+      { width: 18 }, // Period / Category
+      { width: 12 }, // Direction / Days
+      { width: 14 }, // Rate (LKR)
+      { width: 14 }, // Hours / Value
+      { width: 16 }, // Amount (LKR)
+      { width: 12 }, // Status
+      { width: 32 }, // Reason / Audit
+    ];
+    const hRow = ds.getRow(1);
+    ['Emp Code', 'Worker Name', 'Section', 'Period / Category', 'Action / Days', 'Rate (LKR)', 'Hours / Req', 'Amount (LKR)', 'Status', 'Reason / Created By'].forEach((t, idx) => {
+      const cell = hRow.getCell(idx + 1);
+      cell.value = t;
+      cell.font = { name: 'Calibri', size: 9.5, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      cell.border = THIN_BORDER;
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+
+    let dr = 2;
+    data.cards.forEach((c) => {
+      if (c.hasMultipleRates && c.rateBreakdown) {
+        c.rateBreakdown.forEach((s) => {
+          const r = ds.getRow(dr++);
+          r.getCell(1).value = c.employeeCode;
+          r.getCell(2).value = c.fullName;
+          r.getCell(3).value = 'RATE SLAB';
+          r.getCell(4).value = `Days ${s.dateRangeLabel}`;
+          r.getCell(5).value = `${s.days.toFixed(1)}d`;
+          r.getCell(6).value = s.dailyRate;
+          r.getCell(6).numFmt = '#,##0.00';
+          r.getCell(7).value = s.otHours;
+          r.getCell(7).numFmt = '0.00';
+          r.getCell(8).value = s.basicPay + s.otPay;
+          r.getCell(8).numFmt = '#,##0.00';
+          r.getCell(9).value = 'ACTUAL';
+          r.getCell(10).value = `Basic ${s.basicPay.toFixed(2)} + OT ${s.otPay.toFixed(2)} (1.5x=${s.otRate15x.toFixed(2)})`;
+          for (let col = 1; col <= 10; col++) r.getCell(col).border = THIN_BORDER;
+        });
+      }
+      if (c.adjustments) {
+        c.adjustments.forEach((a) => {
+          const r = ds.getRow(dr++);
+          const sign = a.direction === 'ADD' ? 1 : -1;
+          r.getCell(1).value = c.employeeCode;
+          r.getCell(2).value = c.fullName;
+          r.getCell(3).value = `${a.scope} ${a.adjustmentType}`;
+          r.getCell(4).value = a.category;
+          r.getCell(5).value = a.direction;
+          r.getCell(6).value = a.appliedRate ?? '';
+          if (a.appliedRate !== null) r.getCell(6).numFmt = '#,##0.00';
+          r.getCell(7).value = a.adjustmentType === 'OT_HOURS' ? sign * a.appliedValue : '';
+          if (a.adjustmentType === 'OT_HOURS') r.getCell(7).numFmt = '+0.00;-0.00;0.00';
+          r.getCell(8).value = sign * a.computedAmount;
+          r.getCell(8).numFmt = '+#,##0.00;-#,##0.00;0.00';
+          r.getCell(9).value = a.status;
+          r.getCell(10).value = `${a.reason}${a.createdByName ? ` — ${a.createdByName}` : ''}${a.wasCapped ? ` [Capped from ${a.requestedValue}]` : ''}${a.reversalReason ? ` [Rev: ${a.reversalReason}]` : ''}`;
+          for (let col = 1; col <= 10; col++) r.getCell(col).border = THIN_BORDER;
+        });
+      }
+    });
+  }
 
   const exportFilename = filename || `Time_Card_Summary_${data.month || 'report'}.xlsx`;
   await downloadWorkbook(wb, exportFilename);
@@ -2102,10 +2225,16 @@ export async function exportManpowerSheetToExcel(
         chunkIdx * COLS_PER_SHEET,
         (chunkIdx + 1) * COLS_PER_SHEET
       );
+      const tabPrefix =
+        data.meta.workerType === 'operator'
+          ? 'Operator'
+          : data.meta.workerType === 'labor'
+            ? 'Employee'
+            : 'Manpower';
       const tabLabel = sanitizeSheetName(
         totalChunks > 1 || data.sheets.length > 1
-          ? `${supSheet.supervisorName.split(' ')[0]} S${chunkIdx + 1}`
-          : 'Manpower Sheet'
+          ? `${supSheet.supervisorName.split(' ')[0]} ${tabPrefix} S${chunkIdx + 1}`
+          : `${tabPrefix} Sheet`
       );
       const ws = wb.addWorksheet(tabLabel, {
         pageSetup: {
@@ -2142,7 +2271,12 @@ export async function exportManpowerSheetToExcel(
       ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
 
       ws.mergeCells('C1:O1');
-      ws.getCell('C1').value = 'DAILY RECORD OF MANPOWER DISTRIBUTION';
+      ws.getCell('C1').value =
+        data.meta.workerType === 'operator'
+          ? 'DAILY RECORD OF MANPOWER DISTRIBUTION — OPERATORS'
+          : data.meta.workerType === 'labor'
+            ? 'DAILY RECORD OF MANPOWER DISTRIBUTION — EMPLOYEES / LABORS'
+            : 'DAILY RECORD OF MANPOWER DISTRIBUTION';
       ws.getCell('C1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
       ws.getCell('C1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
       ws.getCell('C1').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -2349,8 +2483,14 @@ export async function exportManpowerSheetToExcel(
     throw new Error('No manpower sheet records to export');
   }
 
+  const typeSlug =
+    data.meta.workerType === 'operator'
+      ? 'Operator_'
+      : data.meta.workerType === 'labor'
+        ? 'Employee_'
+        : '';
   const supSlug = data.meta.supervisorId
     ? `_${data.meta.supervisorName.replace(/[^a-z0-9]+/gi, '_')}`
     : '';
-  await downloadWorkbook(wb, `Daily_Manpower_Sheet_${data.meta.date}${supSlug}.xlsx`);
+  await downloadWorkbook(wb, `Daily_${typeSlug}Manpower_Sheet_${data.meta.date}${supSlug}.xlsx`);
 }

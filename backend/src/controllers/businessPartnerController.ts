@@ -1,6 +1,12 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import prisma from '../config/prisma';
+import { getDefaultTenantId } from '../utils/tenantHelper';
+import {
+  buildDirectRegistrationBpExcelBuffer,
+  type DirectRegistrationBpExportRow,
+} from '../utils/hoExcelBuilder';
+import { sendDirectRegistrationBpHOEmail } from '../services/emailService';
 
 // Helper to extract string param safely
 const getParam = (param: string | string[] | undefined): string => {
@@ -20,6 +26,9 @@ const partnerSelectOptimized = {
   nicNo: true,
   brNumber: true,
   documentUrl: true,
+  isDirectRegistered: true,
+  hoEmailSentAt: true,
+  registeredProjectId: true,
   address: true,
   city: true,
   country: true,
@@ -265,6 +274,8 @@ export const createBusinessPartner = async (req: Request, res: Response): Promis
       country,
       brNumber,
       documentUrl,
+      isSiteWalkIn,
+      isDirectSiteRegister,
     } = req.body || {};
 
     const cleanName = String(name || '').trim();
@@ -294,11 +305,25 @@ export const createBusinessPartner = async (req: Request, res: Response): Promis
       }
     }
 
-    const cleanStatus = status || 'active';
+    const isDirectWalkIn = Boolean(isSiteWalkIn || isDirectSiteRegister || status === 'pending_approval');
+    // Direct site registrations are immediately active so external labors can be registered & time cards created without waiting for Super Admin approval.
+    const cleanStatus = isDirectWalkIn ? 'active' : (status || 'active');
     let cleanCode = code ? String(code).trim().toUpperCase() : '';
 
+    const currentProjectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      (req.headers['x-tenant-id'] as string) ||
+      req.body?.projectId;
+    const validSiteProjectId =
+      currentProjectId && currentProjectId !== 'superadmin' && currentProjectId !== 'GLOBAL'
+        ? currentProjectId
+        : null;
+
     if (!cleanCode) {
-      if (cleanStatus === 'pending_approval') {
+      if (isDirectWalkIn) {
         const tmpPartners = await prisma.mF_G_BusinessPartner.findMany({
           where: { code: { startsWith: 'BP-TMP-' } },
           select: { code: true },
@@ -341,6 +366,9 @@ export const createBusinessPartner = async (req: Request, res: Response): Promis
         nicNo: (nicNo || businessEntityIdentifier)?.trim() || null,
         brNumber: brNumber?.trim() || null,
         documentUrl: documentUrl?.trim() || null,
+        isDirectRegistered: isDirectWalkIn,
+        hoEmailSentAt: null,
+        registeredProjectId: isDirectWalkIn ? validSiteProjectId : null,
         address: address?.trim() || null,
         city: city?.trim() || null,
         country: country?.trim() || 'Sri Lanka',
@@ -352,15 +380,7 @@ export const createBusinessPartner = async (req: Request, res: Response): Promis
       select: partnerSelectOptimized,
     });
 
-    const currentProjectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (req.headers['x-tenant-id'] as string) ||
-      req.body?.projectId;
-
-    if (currentProjectId && currentProjectId !== 'superadmin' && currentProjectId !== 'GLOBAL') {
+    if (validSiteProjectId) {
       try {
         const linkId = crypto.randomUUID();
         await prisma.$executeRawUnsafe(
@@ -368,7 +388,7 @@ export const createBusinessPartner = async (req: Request, res: Response): Promis
            VALUES ($1, $2, $3, 'active')
            ON CONFLICT ("project_id", "business_partner_id") DO NOTHING`,
           linkId,
-          currentProjectId,
+          validSiteProjectId,
           partner.id
         );
       } catch (linkErr) {
@@ -399,6 +419,7 @@ export const updateBusinessPartner = async (req: Request, res: Response): Promis
   try {
     const id = getParam(req.params.id);
     const {
+      code,
       name,
       contactPerson,
       phone,
@@ -414,10 +435,61 @@ export const updateBusinessPartner = async (req: Request, res: Response): Promis
       documentUrl,
     } = req.body || {};
 
+    const existing = await prisma.mF_G_BusinessPartner.findUnique({
+      where: { id },
+      select: { id: true, code: true, name: true, isDirectRegistered: true, hoEmailSentAt: true },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Business partner not found' });
+      return;
+    }
+
+    let nextOfficialCode: string | undefined;
+    if (code !== undefined) {
+      const normalizedNext = String(code || '').trim().toUpperCase();
+      const currentCodeUpper = existing.code.trim().toUpperCase();
+      if (normalizedNext !== currentCodeUpper) {
+        const isCurrentTemp = /-TMP-/i.test(currentCodeUpper) || /^BP-TMP/i.test(currentCodeUpper);
+        if (!isCurrentTemp) {
+          res.status(403).json({
+            error: 'Only temporary (BP-TMP) partner codes can be replaced by Site Admin. Permanent corporate codes are managed by Head Office.',
+          });
+          return;
+        }
+        if (!normalizedNext) {
+          res.status(400).json({ error: 'Official Business Partner Code cannot be empty.' });
+          return;
+        }
+        if (/-TMP-/i.test(normalizedNext) || /^BP-TMP/i.test(normalizedNext)) {
+          res.status(400).json({ error: 'Please enter the official permanent Business Partner Code from Head Office (not a TMP code).' });
+          return;
+        }
+        if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(normalizedNext)) {
+          res.status(400).json({ error: 'Invalid Business Partner Code format. Use letters, numbers, "-" or "_" without spaces.' });
+          return;
+        }
+        const duplicate = await prisma.mF_G_BusinessPartner.findFirst({
+          where: {
+            code: { equals: normalizedNext, mode: 'insensitive' },
+            id: { not: id },
+          },
+          select: { id: true, code: true, name: true },
+        });
+        if (duplicate) {
+          res.status(409).json({
+            error: `Business Partner Code ${normalizedNext} is already assigned to ${duplicate.name} (${duplicate.code}).`,
+          });
+          return;
+        }
+        nextOfficialCode = normalizedNext;
+      }
+    }
+
     const partner = await prisma.mF_G_BusinessPartner.update({
       where: { id },
       data: {
-        name: name?.trim(),
+        ...(nextOfficialCode ? { code: nextOfficialCode } : {}),
+        ...(name !== undefined ? { name: name.trim() } : {}),
         type: type !== undefined ? (type ? String(type).trim() : null) : undefined,
         nicNo: (nicNo !== undefined || businessEntityIdentifier !== undefined) ? ((nicNo || businessEntityIdentifier)?.trim() || null) : undefined,
         brNumber: brNumber !== undefined ? (brNumber?.trim() || null) : undefined,
@@ -425,9 +497,9 @@ export const updateBusinessPartner = async (req: Request, res: Response): Promis
         address: address !== undefined ? (address?.trim() || null) : undefined,
         city: city !== undefined ? (city?.trim() || null) : undefined,
         country: country !== undefined ? (country?.trim() || 'Sri Lanka') : undefined,
-        contactPerson: contactPerson?.trim() || null,
-        phone: phone?.trim() || null,
-        email: email?.trim() || null,
+        contactPerson: contactPerson !== undefined ? (contactPerson?.trim() || null) : undefined,
+        phone: phone !== undefined ? (phone?.trim() || null) : undefined,
+        email: email !== undefined ? (email?.trim() || null) : undefined,
         status: status || undefined,
       },
       select: partnerSelectOptimized,
@@ -598,108 +670,324 @@ export const getCorporateBusinessPartnersCatalog = async (_req: Request, res: Re
   }
 };
 
-// 9. GET /api/business-partners/pending — List partners pending Super Admin approval
-export const getPendingBusinessPartners = async (_req: Request, res: Response): Promise<void> => {
+// ── Smart Duplicate Check & Head Office Excel Email Dispatch ─────────────────
+
+function buildAbsoluteBpDocUrl(req: Request, rawUrl?: string | null): string | null {
+  const trimmed = String(rawUrl ?? '').trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const configuredBase = (process.env.BACKEND_URL || process.env.PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+  if (configuredBase) {
+    return `${configuredBase}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  }
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const proto = forwardedProto || req.protocol || 'http';
+  const host = req.get('host');
+  if (host) {
+    return `${proto}://${host}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  }
+  return trimmed;
+}
+
+// 9. GET /api/business-partners/check-duplicate?brNumber=...&name=...
+export const checkDuplicateBusinessPartner = async (req: Request, res: Response): Promise<void> => {
   try {
-    const list = await prisma.mF_G_BusinessPartner.findMany({
-      where: { status: 'pending_approval' },
-      select: partnerSelectOptimized,
-      orderBy: { createdAt: 'desc' },
+    const brNumber = String(req.query.brNumber || '').trim();
+    const name = String(req.query.name || '').trim();
+
+    if (!brNumber && name.length < 3) {
+      res.json({ matches: [] });
+      return;
+    }
+
+    const orClauses: any[] = [];
+    if (brNumber) {
+      orClauses.push({ brNumber: { equals: brNumber, mode: 'insensitive' } });
+    }
+    if (name.length >= 3) {
+      orClauses.push({ name: { contains: name, mode: 'insensitive' } });
+    }
+
+    const matches = await prisma.mF_G_BusinessPartner.findMany({
+      where: { OR: orClauses },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        type: true,
+        brNumber: true,
+        nicNo: true,
+        contactPerson: true,
+        phone: true,
+        status: true,
+      },
+      take: 5,
+      orderBy: { name: 'asc' },
     });
+
     res.json({
-      items: list.map((p) => ({
-        ...p,
-        employeeCount: p._count.employees,
-        equipmentCount: p._count.equipment,
+      matches: matches.map((m) => ({
+        ...m,
+        matchReason:
+          brNumber && m.brNumber && m.brNumber.toLowerCase() === brNumber.toLowerCase()
+            ? 'brNumber'
+            : 'name',
       })),
-      total: list.length,
     });
   } catch (error) {
-    console.error('Error fetching pending business partners:', error);
-    res.status(500).json({ error: 'Failed to fetch pending business partners' });
+    console.error('Error checking duplicate business partner:', error);
+    res.status(500).json({ error: 'Failed to check duplicate business partner' });
   }
 };
 
-// 10. POST /api/business-partners/:id/approve — Super Admin approve partner & assign official code
-export const approveBusinessPartner = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const id = getParam(req.params.id);
-    const { officialCode } = req.body || {};
+function resolveBpRecipientEmail(): { email: string; envKey: string } {
+  const dedicated = (process.env.HO_BP_EMAIL || '').trim();
+  if (dedicated) return { email: dedicated, envKey: 'HO_BP_EMAIL' };
+  const fallback = (process.env.HO_EXTERNAL_LABOR_EMAIL || '').trim();
+  if (fallback) return { email: fallback, envKey: 'HO_EXTERNAL_LABOR_EMAIL' };
+  return { email: '', envKey: 'HO_BP_EMAIL' };
+}
 
-    const existing = await prisma.mF_G_BusinessPartner.findUnique({
-      where: { id },
-    });
-    if (!existing) {
-      res.status(404).json({ error: 'Business partner not found' });
-      return;
+// 10. GET /api/business-partners/ho-dispatch-pending — Unsent direct-registered BPs for current site
+export const getPendingHoDispatchBusinessPartners = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      (await getDefaultTenantId());
+
+    const [project, partners] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true, projectName: true },
+      }),
+      prisma.mF_G_BusinessPartner.findMany({
+        where: {
+          isDirectRegistered: true,
+          hoEmailSentAt: null,
+          OR: [
+            { registeredProjectId: projectId },
+            { registeredProjectId: null },
+          ],
+        },
+        select: partnerSelectOptimized,
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const workerCounts = partners.length
+      ? await prisma.mF_P_Employee.groupBy({
+          by: ['businessPartnerId'],
+          where: {
+            projectId,
+            businessPartnerId: { in: partners.map((p) => p.id) },
+          },
+          _count: { id: true },
+        })
+      : [];
+
+    const countByBpId = new Map<string, number>();
+    for (const row of workerCounts) {
+      if (row.businessPartnerId) countByBpId.set(row.businessPartnerId, row._count.id);
     }
 
-    let finalCode = officialCode ? String(officialCode).trim().toUpperCase() : '';
-    if (!finalCode || finalCode.startsWith('BP-TMP')) {
-      const latest = await prisma.mF_G_BusinessPartner.findFirst({
-        where: { code: { startsWith: 'BP1' } },
-        select: { code: true },
-        orderBy: { code: 'desc' },
+    const unsentWorkerCounts = partners.length
+      ? await prisma.mF_P_Employee.groupBy({
+          by: ['businessPartnerId'],
+          where: {
+            projectId,
+            businessPartnerId: { in: partners.map((p) => p.id) },
+            corporateEmployee: { isDirectRegistered: true, hoEmailSentAt: null },
+          },
+          _count: { id: true },
+        })
+      : [];
+
+    const unsentCountByBpId = new Map<string, number>();
+    for (const row of unsentWorkerCounts) {
+      if (row.businessPartnerId) unsentCountByBpId.set(row.businessPartnerId, row._count.id);
+    }
+
+    const { email, envKey } = resolveBpRecipientEmail();
+
+    const items = partners.map((bp) => ({
+      id: bp.id,
+      code: bp.code,
+      name: bp.name,
+      type: bp.type || 'subcontractor',
+      brNumber: bp.brNumber || null,
+      nicNo: bp.nicNo || null,
+      contactPerson: bp.contactPerson || null,
+      phone: bp.phone || null,
+      email: bp.email || null,
+      address: bp.address || null,
+      city: bp.city || null,
+      documentUrl: buildAbsoluteBpDocUrl(req, bp.documentUrl),
+      registeredAt: bp.createdAt,
+      siteWorkerCount: countByBpId.get(bp.id) || 0,
+      unsentLinkedWorkerCount: unsentCountByBpId.get(bp.id) || 0,
+      projectCode: project?.projectCode || 'SITE',
+      projectName: project?.projectName || 'Project Site',
+    }));
+
+    res.json({
+      items,
+      total: items.length,
+      config: {
+        bpEmailConfigured: Boolean(email),
+        bpEmailEnvKey: envKey,
+        smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching pending HO dispatch business partners:', error);
+    res.status(500).json({ error: error?.message || 'Failed to fetch pending Head Office BP records' });
+  }
+};
+
+// 11. POST /api/business-partners/send-to-ho — Email unsent direct-registered BPs as Excel attachment
+export const sendDirectRegisteredBusinessPartnersToHO = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.body?.projectId as string) ||
+      (req.body?.tenantId as string) ||
+      (await getDefaultTenantId());
+
+    const requestedIds = Array.isArray(req.body?.partnerIds)
+      ? req.body.partnerIds.map((id: any) => String(id || '').trim()).filter(Boolean)
+      : [];
+
+    const { email: recipientEmail, envKey } = resolveBpRecipientEmail();
+    if (!recipientEmail) {
+      res.status(500).json({
+        success: false,
+        error: 'Neither HO_BP_EMAIL nor HO_EXTERNAL_LABOR_EMAIL is configured in backend environment (.env).',
       });
-      const currentNum = latest ? parseInt(latest.code.replace(/[^0-9]/g, ''), 10) : 1001000;
-      finalCode = `BP${(isNaN(currentNum) ? 1001000 : currentNum) + 1}`;
-    }
-
-    const updated = await prisma.mF_G_BusinessPartner.update({
-      where: { id },
-      data: {
-        code: finalCode,
-        status: 'active',
-      },
-      select: partnerSelectOptimized,
-    });
-
-    res.json({
-      success: true,
-      message: `Business Partner approved successfully. Official Code: ${finalCode}`,
-      businessPartner: {
-        ...updated,
-        employeeCount: updated._count.employees,
-        equipmentCount: updated._count.equipment,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error approving business partner:', error);
-    res.status(500).json({ error: error.message || 'Failed to approve business partner' });
-  }
-};
-
-// 11. POST /api/business-partners/:id/reject — Super Admin reject business partner
-export const rejectBusinessPartner = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const id = getParam(req.params.id);
-    const { reason } = req.body || {};
-
-    const existing = await prisma.mF_G_BusinessPartner.findUnique({
-      where: { id },
-    });
-    if (!existing) {
-      res.status(404).json({ error: 'Business partner not found' });
       return;
     }
 
-    const updated = await prisma.mF_G_BusinessPartner.update({
-      where: { id },
-      data: {
-        status: 'rejected',
+    const [project, submitter, partners] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true, projectName: true },
+      }),
+      req.user?.userId
+        ? prisma.mF_P_User.findUnique({
+            where: { id: req.user.userId },
+            select: { fullName: true, username: true },
+          })
+        : Promise.resolve(null),
+      prisma.mF_G_BusinessPartner.findMany({
+        where: {
+          isDirectRegistered: true,
+          hoEmailSentAt: null,
+          ...(requestedIds.length > 0 ? { id: { in: requestedIds } } : {}),
+          OR: [
+            { registeredProjectId: projectId },
+            { registeredProjectId: null },
+          ],
+        },
+        select: partnerSelectOptimized,
+        orderBy: { code: 'asc' },
+      }),
+    ]);
+
+    if (partners.length === 0) {
+      res.status(400).json({ error: 'No unsent direct-registered Business Partners found to send to Head Office.' });
+      return;
+    }
+
+    const workerCounts = await prisma.mF_P_Employee.groupBy({
+      by: ['businessPartnerId'],
+      where: {
+        projectId,
+        businessPartnerId: { in: partners.map((p) => p.id) },
       },
-      select: partnerSelectOptimized,
+      _count: { id: true },
+    });
+    const countByBpId = new Map<string, number>();
+    for (const row of workerCounts) {
+      if (row.businessPartnerId) countByBpId.set(row.businessPartnerId, row._count.id);
+    }
+
+    const projInfo = {
+      projectCode: project?.projectCode || 'SITE',
+      projectName: project?.projectName || 'Project Site',
+    };
+    const now = new Date();
+    const dateStamp = now.toISOString().split('T')[0];
+
+    const exportRows: DirectRegistrationBpExportRow[] = partners.map((bp) => ({
+      projectCode: projInfo.projectCode,
+      projectName: projInfo.projectName,
+      code: bp.code,
+      name: bp.name,
+      type: bp.type,
+      brNumber: bp.brNumber,
+      nicNo: bp.nicNo,
+      contactPerson: bp.contactPerson,
+      phone: bp.phone,
+      email: bp.email,
+      address: bp.address,
+      city: bp.city,
+      registeredAt: bp.createdAt,
+      siteWorkerCount: countByBpId.get(bp.id) || 0,
+      documentUrl: buildAbsoluteBpDocUrl(req, bp.documentUrl),
+    }));
+
+    const excelBuffer = await buildDirectRegistrationBpExcelBuffer({
+      projectCode: projInfo.projectCode,
+      projectName: projInfo.projectName,
+      rows: exportRows,
+      generatedAt: now,
+    });
+    const excelFilename = `${projInfo.projectCode}_Business_Partners_${dateStamp}.xlsx`;
+
+    const emailOutcome = await sendDirectRegistrationBpHOEmail({
+      to: recipientEmail,
+      projectCode: projInfo.projectCode,
+      projectName: projInfo.projectName,
+      recordCount: partners.length,
+      excelFilename,
+      excelBuffer,
+      submittedBy: submitter?.fullName || submitter?.username || undefined,
+      previewRows: exportRows.map((r) => ({
+        code: r.code,
+        name: r.name,
+        brNumber: r.brNumber,
+        contactPerson: r.contactPerson,
+        phone: r.phone,
+        siteWorkerCount: r.siteWorkerCount,
+      })),
+    });
+
+    if (!emailOutcome.success) {
+      res.status(500).json({
+        success: false,
+        error: emailOutcome.error || 'Failed to send Business Partners email to Head Office.',
+      });
+      return;
+    }
+
+    await prisma.mF_G_BusinessPartner.updateMany({
+      where: { id: { in: partners.map((p) => p.id) } },
+      data: { hoEmailSentAt: now },
     });
 
     res.json({
       success: true,
-      message: 'Business partner registration rejected',
-      reason: reason || null,
-      businessPartner: updated,
+      sentCount: partners.length,
+      mock: emailOutcome.mock,
+      envKey,
+      message: `Successfully emailed ${partners.length} Business Partner(s) to Head Office.`,
     });
   } catch (error: any) {
-    console.error('Error rejecting business partner:', error);
-    res.status(500).json({ error: error.message || 'Failed to reject business partner' });
+    console.error('Error sending direct-registered BPs to HO:', error);
+    res.status(500).json({ error: error?.message || 'Failed to send Business Partners to Head Office' });
   }
 };
 

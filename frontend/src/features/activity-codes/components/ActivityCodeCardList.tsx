@@ -127,7 +127,7 @@ export default function ActivityCodeCardList({ data, onCardClick, onDerive }: Pr
               </span>
 
               <div className="flex items-center gap-2">
-                {!isStandalone && onDerive && (
+                {!isStandalone && !master.isDerived && !master.parentActivityId && onDerive && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -186,6 +186,22 @@ export default function ActivityCodeCardList({ data, onCardClick, onDerive }: Pr
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={[
+                          'text-[9px] font-semibold px-1.5 py-0.5 rounded-full border',
+                          sub.subActivityOrigin === 'ERP_MASTER' ||
+                          (sub.corporateActivityCode?.code &&
+                            sub.corporateActivityCode.code.toUpperCase() === sub.code.toUpperCase())
+                            ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                            : 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30',
+                        ].join(' ')}
+                      >
+                        {sub.subActivityOrigin === 'ERP_MASTER' ||
+                        (sub.corporateActivityCode?.code &&
+                          sub.corporateActivityCode.code.toUpperCase() === sub.code.toUpperCase())
+                          ? 'ERP Sub'
+                          : 'Site Sub'}
+                      </span>
                       <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
                         {sub.unit || ''}
                       </span>

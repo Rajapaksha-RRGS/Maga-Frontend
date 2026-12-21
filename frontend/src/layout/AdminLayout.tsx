@@ -99,7 +99,7 @@ interface SidebarProps {
 }
 
 function SidebarContent({ tenantName, onNavClick, isCollapsed = false, onToggleCollapse }: SidebarProps) {
-  const { user } = useAuth();
+  const { user, resetToGlobalTenant } = useAuth();
   const location = useLocation();
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(() => {
     // Auto-expand parent if we're on a child route
@@ -294,6 +294,7 @@ function SidebarContent({ tenantName, onNavClick, isCollapsed = false, onToggleC
         <div className="p-2 border-t border-amber-500/20 bg-amber-950/20">
           <NavLink
             to="/super-admin"
+            onClick={() => resetToGlobalTenant()}
             title={isCollapsed ? 'HQ Super Admin Portal' : undefined}
             className={[
               'flex items-center rounded-lg text-xs font-semibold py-2 transition-all border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 hover:text-white',
@@ -339,7 +340,7 @@ function SidebarContent({ tenantName, onNavClick, isCollapsed = false, onToggleC
 // ── AdminLayout ────────────────────────────────────────────────────────────────
 
 export default function AdminLayout() {
-  const { tenantName } = useAuth();
+  const { tenantName, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
@@ -436,9 +437,11 @@ export default function AdminLayout() {
           <AdminHeader onOpenMobileNav={() => setDrawerOpen(true)} />
         </div>
 
-        {/* Page content from nested routes */}
+        {/* Page content from nested routes (keyed by tenantId so Super Admin site switch cleanly resets all page state) */}
         <main className="flex-1 h-full min-h-0 overflow-y-auto focus:outline-none flex flex-col overscroll-contain print:block print:h-auto print:overflow-visible">
-          <Outlet />
+          <div key={user?.tenantId || 'default'} className="contents">
+            <Outlet />
+          </div>
         </main>
       </div>
 

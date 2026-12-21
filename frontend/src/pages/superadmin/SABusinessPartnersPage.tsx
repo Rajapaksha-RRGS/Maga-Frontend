@@ -24,12 +24,8 @@ import {
   X,
   UploadCloud,
   MapPin,
-  Clock,
-  ShieldCheck,
   FileText,
   ExternalLink,
-  Check,
-  Lock,
   Upload,
 } from 'lucide-react';
 import api from '../../config/api';
@@ -134,21 +130,12 @@ interface CorporateBusinessPartnerItem {
 }
 
 export default function SABusinessPartnersPage() {
-  const [activeTab, setActiveTab] = useState<'partners' | 'pending'>('partners');
   const [partners, setPartners] = useState<CorporateBusinessPartnerItem[]>([]);
-  const [pendingPartners, setPendingPartners] = useState<CorporateBusinessPartnerItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingPending, setIsLoadingPending] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [error, setError] = useState<string | null>(null);
-
-  // Approval Modal State
-  const [approvalPartnerTarget, setApprovalPartnerTarget] = useState<CorporateBusinessPartnerItem | null>(null);
-  const [suggestedBpCode, setSuggestedBpCode] = useState('');
-  const [isApprovingPartner, setIsApprovingPartner] = useState(false);
-  const [approvalPartnerError, setApprovalPartnerError] = useState('');
 
   // Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -156,7 +143,6 @@ export default function SABusinessPartnersPage() {
   const [editingPartner, setEditingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
-  const [rejectingPartner, setRejectingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
   const [deletingPartner, setDeletingPartner] = useState<CorporateBusinessPartnerItem | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
 
@@ -180,28 +166,12 @@ export default function SABusinessPartnersPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [res, pendRes] = await Promise.all([
-        api.get('/corporate/business-partners'),
-        api.get('/corporate/business-partners/pending'),
-      ]);
+      const res = await api.get('/corporate/business-partners');
       setPartners(res.data?.items ?? []);
-      setPendingPartners(pendRes.data?.items ?? []);
     } catch {
       setError('Failed to fetch corporate business partners.');
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const fetchPendingPartners = async () => {
-    setIsLoadingPending(true);
-    try {
-      const res = await api.get('/corporate/business-partners/pending');
-      setPendingPartners(res.data?.items ?? []);
-    } catch (e) {
-      console.error('Failed to load pending business partners:', e);
-    } finally {
-      setIsLoadingPending(false);
     }
   };
 
@@ -280,64 +250,6 @@ export default function SABusinessPartnersPage() {
     setFormRating(bp.rating || '');
     setFormError('');
     setIsAddModalOpen(true);
-  };
-
-  const openApprovePartnerModal = (bp: CorporateBusinessPartnerItem) => {
-    setApprovalPartnerTarget(bp);
-    setApprovalPartnerError('');
-    if (bp.code.startsWith('BP-TMP')) {
-      const matching = partners
-        .filter((p) => p.code.startsWith('BP1'))
-        .map((p) => parseInt(p.code.replace(/[^0-9]/g, ''), 10))
-        .filter((n) => !isNaN(n));
-      const nextNum = matching.length > 0 ? Math.max(...matching) + 1 : 1001001;
-      setSuggestedBpCode(`BP${nextNum}`);
-    } else {
-      setSuggestedBpCode(bp.code);
-    }
-  };
-
-  const handleApprovePartner = async () => {
-    if (!approvalPartnerTarget) return;
-    setIsApprovingPartner(true);
-    setApprovalPartnerError('');
-    try {
-      await api.post(`/corporate/business-partners/${approvalPartnerTarget.id}/approve`, {
-        officialCode: suggestedBpCode.trim() || undefined,
-      });
-      toast.success(`Business partner ${approvalPartnerTarget.name} approved.`, { title: 'Approved' });
-      setApprovalPartnerTarget(null);
-      await fetchPartners();
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to approve business partner';
-      setApprovalPartnerError(msg);
-      toast.error(msg);
-    } finally {
-      setIsApprovingPartner(false);
-    }
-  };
-
-  const handleRejectPartner = (bp: CorporateBusinessPartnerItem) => {
-    setRejectingPartner(bp);
-    setError(null);
-  };
-
-  const handleConfirmRejectPartner = async (reason?: string) => {
-    if (!rejectingPartner || !reason) return;
-    setIsActionLoading(true);
-    setError(null);
-    try {
-      await api.post(`/corporate/business-partners/${rejectingPartner.id}/reject`, { reason });
-      toast.info(`Business partner ${rejectingPartner.name} rejected.`, { title: 'Rejected' });
-      setRejectingPartner(null);
-      await fetchPartners();
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to reject business partner';
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      setIsActionLoading(false);
-    }
   };
 
   const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -548,171 +460,16 @@ export default function SABusinessPartnersPage() {
         </div>
       </div>
 
-      {/* Tab Switcher */}
+      {/* Directory Header Bar */}
       <div className="flex items-center gap-2 border-b border-violet-100 dark:border-obsidian-700 pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('partners')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-            activeTab === 'partners'
-              ? 'bg-[#1A0A2E] text-white shadow-xs'
-              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-violet-50 dark:hover:bg-violet-500/15'
-          }`}
-        >
+        <div className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#1A0A2E] text-white shadow-xs">
           <Building2 size={14} />
           <span>Corporate Directory ({partners.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('pending');
-            fetchPendingPartners();
-          }}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer relative ${
-            activeTab === 'pending'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30'
-          }`}
-        >
-          <Clock size={14} />
-          <span>Pending Subcontractor</span>
-         
-        </button>
+        </div>
       </div>
 
-      {activeTab === 'pending' ? (
-        /* ── Pending Subcontractor Approvals Tab View ──────────────── */
-        <div className="flex flex-col gap-4">
-          {/* <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3">
-            <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={18} />
-            <div className="text-xs text-amber-900">
-              <span className="font-semibold">Subcontractor Business Partner Approval Required: </span>
-              Subcontractors registered at project sites operate under provisional codes (<code>BP-TMP-xxxx</code>).
-              Their associated workforce can record daily gate attendance, but <strong>subcontractor payroll billing & worker wage disbursement remain strictly locked</strong> until Head Office Super Admin reviews their Business Registration (BR) number, Owner NIC, and Scanned Document Dossier, and assigns an official permanent code (e.g. <code>BP102xxxx</code>).
-            </div>
-          </div> */}
-
-          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
-            <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)] min-h-[380px]">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
-                  <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
-                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Provisional Code</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Company / Partner Name</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">BR Number</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Owner NIC / ID</th>
-                    <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Contact Person & Phone</th>
-                    <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Dossier (BR + NIC)</th>
-                    <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Payroll Status</th>
-                    <th className="px-4 py-3 text-right font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-violet-50">
-                  {isLoadingPending ? (
-                    [...Array(4)].map((_, i) => (
-                      <tr key={i} className="animate-pulse">
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-36" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-32" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3" />
-                      </tr>
-                    ))
-                  ) : pendingPartners.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
-                        <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-2 opacity-80" />
-                        No pending subcontractor approvals. All registered business partners are verified.
-                      </td>
-                    </tr>
-                  ) : (
-                    pendingPartners.map((bp) => {
-                      const docUrl = bp.documentUrl
-                        ? (bp.documentUrl.startsWith('http') ? bp.documentUrl : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${bp.documentUrl.startsWith('/') ? '' : '/'}${bp.documentUrl}`)
-                        : null;
-                      return (
-                        <tr key={bp.id} className="hover:bg-amber-50/40 dark:hover:bg-amber-500/15 transition-colors">
-                          <td className="px-4 py-3">
-                            <span className="font-mono font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded">
-                              {bp.code}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs">{bp.name}</div>
-                            {bp.city && <div className="text-[10px] text-slate-400 dark:text-zinc-400 mt-0.5">{bp.city}, {bp.country || 'Sri Lanka'}</div>}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-200">
-                            {bp.brNumber ? (
-                              <span className="bg-slate-100 dark:bg-obsidian-800 text-slate-800 dark:text-zinc-100 px-1.5 py-0.5 rounded font-semibold text-[11px] border border-slate-200 dark:border-obsidian-700">
-                                {bp.brNumber}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 dark:text-zinc-400 italic">Not specified</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-200">
-                            {bp.nicNo || bp.businessEntityIdentifier || '—'}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600 dark:text-zinc-300">
-                            <div className="font-medium">{bp.contactPerson || '—'}</div>
-                            {bp.phone && <div className="text-[10px] text-slate-400 dark:text-zinc-400">{bp.phone}</div>}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {docUrl ? (
-                              <a
-                                href={docUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-2.5 py-1 rounded-lg transition-colors"
-                              >
-                                <FileText size={12} className="text-rose-600 dark:text-rose-400" />
-                                <span>PDF Dossier</span>
-                                <ExternalLink size={10} className="text-rose-400" />
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 dark:text-zinc-400 italic">No PDF file</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
-                              <Lock size={10} className="text-amber-600 dark:text-amber-400" /> Billing Held
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openApprovePartnerModal(bp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <ShieldCheck size={12} />
-                                <span>Review & Approve</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRejectPartner(bp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <XCircle size={12} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* ── Active Corporate Directory Tab ────────────────────────── */
-        <>
+      {/* Active Corporate Directory */}
+      <>
           {/* ── Filter & Search Bar ───────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-sm">
@@ -1014,138 +771,6 @@ export default function SABusinessPartnersPage() {
         )}
       </div>
     </>
-  )}
-
-  {/* ── Super Admin Partner Approval Modal ──────────────────────── */}
-  {approvalPartnerTarget && (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-    >
-      <div
-        className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
-      >
-        <div className="flex items-center gap-2 mb-1">
-          <ShieldCheck className="text-emerald-600 dark:text-emerald-400" size={20} />
-          <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">Approve Business Partner & Issue Official Code</h2>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
-          Verify legal Business Registration (BR) and Owner NIC dossier, and assign an official permanent code (BP102xxxx series).
-        </p>
-
-        {approvalPartnerError && (
-          <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
-            {approvalPartnerError}
-          </div>
-        )}
-
-        {/* Subcontractor Summary Card */}
-        <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-3 mb-4 space-y-2 text-xs">
-          <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-obsidian-700">
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Provisional Code</span>
-              <div className="font-mono font-bold text-amber-800 dark:text-amber-300">{approvalPartnerTarget.code}</div>
-            </div>
-            <div className="text-right">
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Status</span>
-              <div className="font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded text-[11px]">
-                Pending Approval
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Company / Entity Name</span>
-              <div className="font-semibold text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.name}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">BR Number</span>
-              <div className="font-mono font-bold text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.brNumber || 'Not provided'}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Owner NIC / Identifier</span>
-              <div className="font-mono text-slate-800 dark:text-zinc-100">{approvalPartnerTarget.nicNo || approvalPartnerTarget.businessEntityIdentifier || 'Not provided'}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Contact Person</span>
-              <div className="font-medium text-slate-700 dark:text-zinc-200">{approvalPartnerTarget.contactPerson || '—'} ({approvalPartnerTarget.phone || 'No phone'})</div>
-            </div>
-          </div>
-
-          {/* PDF Scanned Document View Button */}
-          {approvalPartnerTarget.documentUrl ? (
-            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Scanned Partner Dossier (BR + Owner NIC):</span>
-              <a
-                href={
-                  approvalPartnerTarget.documentUrl.startsWith('http')
-                    ? approvalPartnerTarget.documentUrl
-                    : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${
-                        approvalPartnerTarget.documentUrl.startsWith('/') ? '' : '/'
-                      }${approvalPartnerTarget.documentUrl}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-3 py-1 rounded-lg transition-colors"
-              >
-                <FileText size={13} className="text-rose-600 dark:text-rose-400" />
-                <span>Open Scanned PDF</span>
-                <ExternalLink size={11} className="text-rose-400" />
-              </a>
-            </div>
-          ) : (
-            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 text-[11px] text-slate-400 dark:text-zinc-400 italic">
-              No scanned document attached to this business partner.
-            </div>
-          )}
-        </div>
-
-        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-3 mb-4 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
-          <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-          <div>
-            <strong>Automatic Payroll Unlock:</strong> Approving this subcontractor will immediately unlock payment billing and payroll disbursement for all attached employees whose individual registrations are approved.
-          </div>
-        </div>
-
-        {/* Official Code Assignment */}
-        <div className="mb-4">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
-            Official Corporate Partner Code <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            value={suggestedBpCode}
-            onChange={(e) => setSuggestedBpCode(e.target.value.toUpperCase())}
-            placeholder="e.g. BP1020470"
-            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
-            required
-          />
-          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
-            Replacing provisional code ({approvalPartnerTarget.code}) will automatically sync across all sites and attach to corporate directory.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
-          <button
-            type="button"
-            onClick={() => setApprovalPartnerTarget(null)}
-            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleApprovePartner}
-            disabled={isApprovingPartner || !suggestedBpCode.trim()}
-            className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
-          >
-            <Check size={14} />
-            {isApprovingPartner ? 'Approving…' : 'Confirm Approval & Issue Permanent BP Code'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )}
 
       {/* ── Add / Edit Business Partner Modal ──────────────────────────── */}
       {isAddModalOpen && (
@@ -1483,23 +1108,6 @@ export default function SABusinessPartnersPage() {
         onSuccess={() => {
           fetchPartners();
         }}
-      />
-
-      <ConfirmDialog
-        open={Boolean(rejectingPartner)}
-        title="Reject Pending Business Partner"
-        subtitle={
-          rejectingPartner
-            ? `${rejectingPartner.name} (${rejectingPartner.code})`
-            : undefined
-        }
-        confirmLabel="Confirm Reject"
-        confirmVariant="danger"
-        requireReason
-        reasonPlaceholder="e.g. Missing BR registration certificate in uploaded PDF."
-        isProcessing={isActionLoading}
-        onConfirm={handleConfirmRejectPartner}
-        onClose={() => setRejectingPartner(null)}
       />
 
       <ConfirmDialog

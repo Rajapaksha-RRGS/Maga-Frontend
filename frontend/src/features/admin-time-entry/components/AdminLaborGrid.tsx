@@ -492,13 +492,7 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {!isDayLocked && (
             <>
-              <span className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2.5 py-1 rounded-lg">
-                <span>Enter ↓ Next Row</span>
-                <span>·</span>
-                <span>Ctrl+D Copy Above</span>
-                <span>·</span>
-                <span>↑↓ ±15m</span>
-              </span>
+              
 
               <button
                 type="button"

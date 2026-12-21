@@ -1,5 +1,5 @@
 
-import { Lock, FileText } from 'lucide-react';
+import { Lock, FileText, Mail } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
@@ -44,6 +44,16 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus }: 
               <span className="text-xs text-slate-400 dark:text-zinc-400 truncate">
                 {emp.businessPartner || 'Direct Mäga'}
               </span>
+              {/-TMP-/i.test(emp.employeeCode || '') && (
+                <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded font-medium">
+                  Temp Code
+                </span>
+              )}
+              {emp.isDirectRegistered && !emp.hoEmailSentAt && (
+                <span className="inline-flex items-center gap-0.5 text-[10px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-1.5 py-0.5 rounded font-medium">
+                  <Mail size={10} /> Unsent to HO
+                </span>
+              )}
               {emp.documentUrl && (
                 <span className="inline-flex items-center gap-0.5 text-[10px] text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1.5 py-0.2 rounded font-medium">
                   <FileText size={10} /> PDF Attached

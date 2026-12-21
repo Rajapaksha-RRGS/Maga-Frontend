@@ -1,18 +1,24 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Sparkles,
   Send,
   ShieldCheck,
   Database,
-  Trash2,
   Copy,
   Check,
   AlertTriangle,
   Loader2,
   X,
-  Bot,
-  User as UserIcon,
   Maximize2,
+  ArrowUpRight,
+  Users,
+  Clock,
+  Truck,
+  ClipboardCheck,
+  Building2,
+  RotateCcw,
+  Globe,
+  Sparkles,
+  Plus,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -29,30 +35,112 @@ const TOOL_LABELS: Record<string, string> = {
   get_project_overview: 'Project Overview',
   query_employees: 'Employees',
   query_equipment: 'Equipment',
-  query_time_entries_and_hours: 'Time & OT Entries',
+  query_time_entries_and_hours: 'Time & OT',
   query_daily_sheets_and_approvals: 'Daily Sheets',
   query_equipment_logs: 'Equipment Logs',
-  query_activity_work_summary: 'Activity Breakdown',
+  query_activity_work_summary: 'Activities',
   query_business_partners_and_rates: 'Partners & Rates',
   query_transfers: 'Transfers',
   query_calendar_days: 'Calendar',
-  query_supervisor_activity_summary: 'Supervisor Activities',
+  query_supervisor_activity_summary: 'Supervisors',
   run_readonly_sql: 'SQL Analytics',
 };
 
-const ADMIN_SUGGESTIONS = [
-  'Summarize active employees & operators in this project',
-  'Show total normal & OT hours recorded this month',
-  'Which daily sheets are pending approval or unlocked?',
-  'Me project eke equipment working hours & fuel summary ekak denna',
+interface PromptCard {
+  title: string;
+  prompt: string;
+  tag: string;
+  Icon: typeof Users;
+  iconClass: string;
+}
+
+const ADMIN_PROMPTS: PromptCard[] = [
+  {
+    title: 'Active Workforce',
+    prompt: 'Summarize active employees & operators in this project',
+    tag: 'Roster',
+    Icon: Users,
+    iconClass: 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20',
+  },
+  {
+    title: 'Hours & Overtime',
+    prompt: 'Show total normal & OT hours recorded this month',
+    tag: 'Payroll',
+    Icon: Clock,
+    iconClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+  },
+  {
+    title: 'Pending Approvals',
+    prompt: 'Which daily sheets are pending approval or unlocked?',
+    tag: 'Sheets',
+    Icon: ClipboardCheck,
+    iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+  },
+  {
+    title: 'Equipment & Fuel',
+    prompt: 'Me project eke equipment working hours & fuel summary ekak denna',
+    tag: 'Plant',
+    Icon: Truck,
+    iconClass: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+  },
 ];
 
-const SUPER_ADMIN_SUGGESTIONS = [
-  'Give me an overview of all active projects and headcounts',
-  'Compare total normal & OT hours across projects this month',
-  'Show all active employee and equipment transfers',
-  'Hama project ekakama business partners saha equipment ganana kiyanna',
+const SUPER_ADMIN_PROMPTS: PromptCard[] = [
+  {
+    title: 'Projects Overview',
+    prompt: 'Give me an overview of all active projects and headcounts',
+    tag: 'Portfolio',
+    Icon: Building2,
+    iconClass: 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20',
+  },
+  {
+    title: 'Hours Comparison',
+    prompt: 'Compare total normal & OT hours across projects this month',
+    tag: 'Analytics',
+    Icon: Clock,
+    iconClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+  },
+  {
+    title: 'Active Transfers',
+    prompt: 'Show all active employee and equipment transfers',
+    tag: 'Mobility',
+    Icon: Truck,
+    iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+  },
+  {
+    title: 'Partners & Fleet',
+    prompt: 'Hama project ekakama business partners saha equipment ganana kiyanna',
+    tag: 'Master Data',
+    Icon: Users,
+    iconClass: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+  },
 ];
+
+/** Crisp MäGA 4-diamond geometric mark */
+function MagaAiMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path d="M16 3L20.8 7.8L16 12.6L11.2 7.8L16 3Z" fill="currentColor" opacity="0.95" />
+      <path d="M7.8 11.2L12.6 16L7.8 20.8L3 16L7.8 11.2Z" fill="currentColor" opacity="0.7" />
+      <path d="M24.2 11.2L29 16L24.2 20.8L19.4 16L24.2 11.2Z" fill="currentColor" opacity="0.85" />
+      <path d="M16 19.4L20.8 24.2L16 29L11.2 24.2L16 19.4Z" fill="currentColor" opacity="0.95" />
+    </svg>
+  );
+}
+
+function getGreetingPrefix(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function AiChatWorkspace({
   variant = 'page',
@@ -85,6 +173,7 @@ export default function AiChatWorkspace({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const isSA = theme === 'super_admin';
+  const firstName = user?.fullName?.split(' ')[0] || user?.username || 'there';
 
   // Reload messages when user/tenant key changes
   useEffect(() => {
@@ -135,15 +224,15 @@ export default function AiChatWorkspace({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 148)}px`;
   }, [input]);
 
-  const suggestions = isSA ? SUPER_ADMIN_SUGGESTIONS : ADMIN_SUGGESTIONS;
+  const promptCards = isSA ? SUPER_ADMIN_PROMPTS : ADMIN_PROMPTS;
+  const isConfigured = !status || status.configured;
 
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
-    if (!text || isSending) return;
-    if (status && !status.configured) return;
+    if (!text || isSending || !isConfigured) return;
 
     const userMsg: AiChatMessage = {
       id: `u_${Date.now()}`,
@@ -198,6 +287,13 @@ export default function AiChatWorkspace({
     }
   };
 
+  const handleRetryLast = () => {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    if (lastUser) {
+      handleSend(lastUser.text);
+    }
+  };
+
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -215,22 +311,6 @@ export default function AiChatWorkspace({
     }
   };
 
-  const headerGradient = isSA
-    ? 'bg-gradient-to-r from-[#1A0A2E] via-[#261142] to-[#130820] dark:from-obsidian-900 dark:via-obsidian-850 dark:to-obsidian-950 border-b border-violet-500/20 dark:border-obsidian-700'
-    : 'bg-gradient-to-r from-[#091D36] via-[#0D284A] to-[#07172B] dark:from-obsidian-900 dark:via-obsidian-850 dark:to-obsidian-950 border-b border-blue-500/20 dark:border-obsidian-700';
-
-  const accentBadge = isSA
-    ? 'bg-[#C9A84C]/15 text-[#E8CD7E] border-[#C9A84C]/30'
-    : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
-
-  const sendBtnClass = isSA
-    ? 'bg-gradient-to-r from-[#C9A84C] to-[#b08d32] hover:from-[#d4b458] hover:to-[#bc983a] text-[#130820] shadow-sm'
-    : 'bg-emerald-600 dark:bg-blue-600 hover:bg-emerald-700 dark:hover:bg-blue-500 text-white shadow-sm';
-
-  const userBubbleClass = isSA
-    ? 'bg-gradient-to-br from-[#23103C] to-[#170A29] dark:from-obsidian-800 dark:to-obsidian-850 text-white border border-violet-500/20 dark:border-violet-500/30'
-    : 'bg-gradient-to-br from-[#091D36] to-[#0D2A4E] dark:from-blue-600 dark:to-blue-700 text-white border border-blue-500/20 dark:border-blue-500/40';
-
   const scopeLabel =
     status?.projectName ||
     (isSA ? 'Head Office (All Projects)' : tenantName || 'Active Project');
@@ -238,43 +318,58 @@ export default function AiChatWorkspace({
   return (
     <div
       className={[
-        'flex flex-col bg-slate-50 dark:bg-obsidian-950 overflow-hidden',
+        'relative flex flex-col overflow-hidden bg-[#E5EAF0] dark:bg-[#09090B]',
         variant === 'page' ? 'h-full min-h-0' : 'h-full',
       ].join(' ')}
     >
-      {/* ── Top Bar ─────────────────────────────────────────────────────────── */}
-      <div className={`px-4 py-3 text-white flex items-center justify-between gap-3 flex-shrink-0 ${headerGradient}`}>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={[
-              'w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 border',
-              isSA
-                ? 'bg-[#C9A84C]/20 border-[#C9A84C]/40 text-[#E8CD7E]'
-                : 'bg-emerald-500/20 border-emerald-400/35 text-emerald-300',
-            ].join(' ')}
-          >
-            <Sparkles size={16} />
+      {/* Subtle ambient top glow for refined copilot feel */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[180px] rounded-full blur-3xl opacity-35 dark:opacity-20 bg-gradient-to-r from-blue-500/40 via-indigo-400/30 to-emerald-400/30"
+      />
+
+      {/* ── Sleek Sticky Top Bar ───────────────────────────────────────────── */}
+      <header className="relative z-10 px-4 sm:px-5 py-3 bg-[#F4F6F9]/85 dark:bg-[#121215]/85 backdrop-blur-md border-b border-[#CFD6E0] dark:border-[#27272A] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#0F766E] dark:from-[#2563EB] dark:to-[#1D4ED8] text-white flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/20">
+            <MagaAiMark size={20} />
           </div>
+
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold tracking-tight truncate">
-                Mäga AI Assistant
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-semibold tracking-tight text-[#0F172A] dark:text-[#FAFAFA] truncate">
+                Mäga AI
               </h2>
-              <span
-                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${accentBadge}`}
-              >
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DCFCE7] text-[#15803D] dark:bg-[rgba(34,197,94,0.12)] dark:text-[#4ADE80] border border-emerald-500/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#E8EDF3] text-[#475569] dark:bg-[#18181B] dark:text-[#A1A1AA] border border-[#CFD6E0] dark:border-[#27272A]">
                 <ShieldCheck size={10} />
-                Read-Only DB
+                Read-Only
               </span>
             </div>
-            <p className="text-[11px] text-slate-300/80 truncate flex items-center gap-1.5 mt-0.5">
-              <Database size={10} className="flex-shrink-0 opacity-80" />
+
+            <p className="text-[11px] text-[#64748B] dark:text-[#71717A] truncate flex items-center gap-1.5 mt-0.5">
+              <Database size={10} className="shrink-0" />
               <span className="truncate">{scopeLabel}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl text-[11px] font-medium text-[#475569] dark:text-[#A1A1AA] bg-[#E8EDF3] dark:bg-[#18181B] hover:bg-[#DDE3EC] dark:hover:bg-[#1F1F24] border border-[#CFD6E0] dark:border-[#27272A] transition-colors cursor-pointer"
+              title="Start a new chat"
+            >
+              <Plus size={13} />
+              <span className="hidden sm:inline">New Chat</span>
+            </button>
+          )}
+
           {variant === 'drawer' && (
             <button
               type="button"
@@ -282,147 +377,186 @@ export default function AiChatWorkspace({
                 onClose?.();
                 navigate(isSA ? '/super-admin/ai-assistant' : '/admin/ai-assistant');
               }}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Open full page"
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-[#475569] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#FAFAFA] hover:bg-[#DDE3EC] dark:hover:bg-[#1F1F24] transition-colors cursor-pointer"
+              title="Expand to full page"
               aria-label="Open full page AI Assistant"
             >
-              <Maximize2 size={15} />
+              <Maximize2 size={14} />
             </button>
           )}
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Clear conversation"
-            >
-              <Trash2 size={13} />
-              <span className="hidden sm:inline">Clear</span>
-            </button>
-          )}
+
           {variant === 'drawer' && onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-[#475569] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#FAFAFA] hover:bg-[#DDE3EC] dark:hover:bg-[#1F1F24] transition-colors cursor-pointer"
               aria-label="Close AI Assistant"
             >
-              <X size={17} />
+              <X size={16} />
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* ── API Key Not Configured Banner ───────────────────────────────────── */}
+      {/* ── API Key Missing Warning ────────────────────────────────────────── */}
       {!statusLoading && status && !status.configured && (
-        <div className="mx-4 mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 flex-shrink-0">
-          <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-          <div>
+        <div className="relative z-10 mx-4 sm:mx-6 mt-3 p-3.5 rounded-2xl bg-[#FEF3C7] dark:bg-[rgba(245,158,11,0.12)] border border-amber-400/40 flex items-start gap-3 text-xs text-[#92400E] dark:text-[#FBBF24] shrink-0">
+          <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+          <div className="leading-relaxed">
             <p className="font-semibold">Gemini API Key Required</p>
-            <p className="text-amber-800/90 dark:text-amber-200/80 mt-0.5 leading-relaxed">
-              Add <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-mono text-[11px]">GEMINI_API_KEY=your_key</code> to{' '}
-              <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-mono text-[11px]">backend/.env</code> and restart the backend server to enable live AI database queries.
+            <p className="opacity-90 mt-0.5">
+              Add <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[11px]">GEMINI_API_KEY</code> to{' '}
+              <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[11px]">backend/.env</code> and restart the server to enable live queries.
             </p>
           </div>
         </div>
       )}
 
-      {/* ── Messages Area ───────────────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
+      {/* ── Messages / Welcome Canvas ──────────────────────────────────────── */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center max-w-xl mx-auto text-center py-6">
-            <div
-              className={[
-                'w-12 h-12 rounded-2xl flex items-center justify-center mb-3 border shadow-sm',
-                isSA
-                  ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
-                  : 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
-              ].join(' ')}
-            >
-              <Bot size={24} />
+          <div className="min-h-full flex flex-col items-center justify-center max-w-2xl mx-auto py-4">
+            {/* Hero Emblem */}
+            <div className="relative mb-5">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#1D4ED8] via-[#2563EB] to-[#0D9488] text-white flex items-center justify-center shadow-lg ring-4 ring-white/40 dark:ring-[#1F1F24]">
+                <MagaAiMark size={32} />
+              </div>
+              <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shadow-xs">
+                <Sparkles size={12} />
+              </span>
             </div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
-              Ask Mäga AI about your ERP data
+
+            <p className="text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] tracking-wide mb-1">
+              {getGreetingPrefix()}, {firstName}
+            </p>
+            <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#FAFAFA] text-center">
+              How can I help with your site data?
             </h3>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-md leading-relaxed">
-              Ask in English, Sinhala, or Singlish. Powered by Google Gemini with live read-only access to PostgreSQL ({scopeLabel}).
+            <p className="text-xs sm:text-[13px] text-[#64748B] dark:text-[#A1A1AA] mt-2 max-w-md text-center leading-relaxed">
+              Query live attendance, OT, equipment logs, transfers, and payroll summaries directly from PostgreSQL.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full mt-5">
-              {suggestions.map((prompt) => (
+            {/* Language hint pill */}
+            <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] text-[#475569] dark:text-[#A1A1AA]">
+              <Globe size={12} className="text-[#1D4ED8] dark:text-[#60A5FA]" />
+              <span>English · සිංහල · Singlish supported</span>
+            </div>
+
+            {/* Structured Prompt Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full mt-7">
+              {promptCards.map(({ title, prompt, tag, Icon, iconClass }) => (
                 <button
-                  key={prompt}
+                  key={title}
                   type="button"
-                  disabled={Boolean(status && !status.configured)}
+                  disabled={!isConfigured}
                   onClick={() => handleSend(prompt)}
-                  className="text-left p-3 rounded-xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 hover:border-slate-300 dark:hover:border-obsidian-600 hover:shadow-sm transition-all text-xs text-slate-700 dark:text-zinc-200 leading-snug disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="group text-left p-4 rounded-2xl bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] hover:border-[#2563EB] dark:hover:border-[#3B82F6] hover:bg-[#FFFFFF] dark:hover:bg-[#18181B] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 flex flex-col gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 >
-                  <span className="font-medium block">{prompt}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${iconClass}`}>
+                      <Icon size={15} />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E8EDF3] dark:bg-[#1F1F24] text-[#475569] dark:text-[#A1A1AA]">
+                        {tag}
+                      </span>
+                      <ArrowUpRight
+                        size={14}
+                        className="text-[#94A3B8] dark:text-[#71717A] group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#0F172A] dark:text-[#FAFAFA]">
+                      {title}
+                    </p>
+                    <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA] mt-0.5 line-clamp-2 leading-snug">
+                      {prompt}
+                    </p>
+                  </div>
                 </button>
               ))}
             </div>
           </div>
         ) : (
-          <div className="max-w-3xl mx-auto space-y-4">
+          <div className="max-w-3xl mx-auto space-y-5 pb-2">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
+
+              if (isUser) {
+                return (
+                  <div key={msg.id} className="flex justify-end animate-in fade-in slide-in-from-bottom-1 duration-150">
+                    <div className="max-w-[82%] sm:max-w-[74%] flex flex-col items-end gap-1">
+                      <div className="rounded-2xl rounded-br-sm px-4 py-2.5 bg-[#1D4ED8] dark:bg-[#2563EB] text-white shadow-sm">
+                        <p className="text-[13.5px] whitespace-pre-wrap leading-relaxed font-normal">
+                          {msg.text}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-[#64748B] dark:text-[#71717A] px-1">
+                        {msg.timestamp}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={msg.id}
-                  className={`flex items-start gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
+                  className="group flex items-start gap-3 animate-in fade-in slide-in-from-bottom-1 duration-200"
                 >
-                  {!isUser && (
-                    <div
-                      className={[
-                        'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 border',
-                        msg.isError
-                          ? 'bg-red-50 dark:bg-red-500/15 border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400'
-                          : isSA
-                          ? 'bg-violet-100 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
-                          : 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
-                      ].join(' ')}
-                    >
-                      {msg.isError ? <AlertTriangle size={14} /> : <Bot size={14} />}
-                    </div>
-                  )}
-
                   <div
                     className={[
-                      'max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm',
-                      isUser
-                        ? `${userBubbleClass} rounded-tr-sm`
-                        : msg.isError
-                        ? 'bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-200 rounded-tl-sm'
-                        : 'bg-white dark:bg-obsidian-900 border border-slate-200/90 dark:border-obsidian-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm',
+                      'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs',
+                      msg.isError
+                        ? 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-[rgba(239,68,68,0.12)] dark:text-[#F87171] border border-red-500/20'
+                        : 'bg-gradient-to-br from-[#1D4ED8] to-[#0F766E] text-white',
                     ].join(' ')}
                   >
-                    {isUser ? (
-                      <p className="text-[13px] whitespace-pre-wrap leading-relaxed">{msg.text}</p>
-                    ) : msg.isError ? (
-                      <p className="text-xs leading-relaxed">{msg.text}</p>
-                    ) : (
-                      <MarkdownMessage content={msg.text} />
-                    )}
+                    {msg.isError ? <AlertTriangle size={15} /> : <MagaAiMark size={16} />}
+                  </div>
 
-                    {/* Sources & timestamp footer */}
+                  <div className="flex-1 min-w-0">
                     <div
                       className={[
-                        'mt-2 pt-1.5 flex items-center justify-between gap-2 flex-wrap border-t',
-                        isUser
-                          ? 'border-white/10 text-slate-300 dark:text-zinc-200'
-                          : 'border-slate-100 dark:border-obsidian-700 text-slate-400 dark:text-zinc-500',
+                        'rounded-2xl rounded-tl-sm px-4 py-3.5 border shadow-2xs',
+                        msg.isError
+                          ? 'bg-[#FEE2E2]/80 dark:bg-[rgba(239,68,68,0.1)] border-red-300 dark:border-red-500/30 text-[#991B1B] dark:text-[#FCA5A5]'
+                          : 'bg-[#F4F6F9] dark:bg-[#121215] border-[#CFD6E0] dark:border-[#27272A] text-[#0F172A] dark:text-[#E4E4E7]',
                       ].join(' ')}
                     >
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-[10px]">{msg.timestamp}</span>
-                        {!isUser && msg.toolsUsed && msg.toolsUsed.length > 0 && (
+                      {msg.isError ? (
+                        <div className="flex flex-col gap-2.5 text-xs leading-relaxed">
+                          <p>{msg.text}</p>
+                          <button
+                            type="button"
+                            onClick={handleRetryLast}
+                            className="self-start inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 border border-red-300/60 dark:border-red-400/30 text-[11px] font-semibold cursor-pointer transition-colors"
+                          >
+                            <RotateCcw size={12} />
+                            Retry query
+                          </button>
+                        </div>
+                      ) : (
+                        <MarkdownMessage content={msg.text} />
+                      )}
+                    </div>
+
+                    {/* Source chips & quiet utility actions */}
+                    <div className="mt-1.5 px-1 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] text-[#64748B] dark:text-[#71717A]">
+                          {msg.timestamp}
+                        </span>
+                        {!msg.isError && msg.toolsUsed && msg.toolsUsed.length > 0 && (
                           <>
-                            <span className="text-[10px]">•</span>
+                            <span className="text-[10px] text-[#94A3B8] dark:text-[#52525B]">·</span>
                             {msg.toolsUsed.map((t) => (
                               <span
                                 key={t}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 font-medium"
+                                className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#E8EDF3] dark:bg-[#18181B] border border-[#CFD6E0] dark:border-[#27272A] text-[#475569] dark:text-[#A1A1AA]"
                               >
+                                <Database size={9} className="opacity-70" />
                                 {TOOL_LABELS[t] || t}
                               </span>
                             ))}
@@ -430,17 +564,17 @@ export default function AiChatWorkspace({
                         )}
                       </div>
 
-                      {!isUser && !msg.isError && (
+                      {!msg.isError && (
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.text)}
-                          className="inline-flex items-center gap-1 text-[10px] text-slate-400 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors"
-                          title="Copy answer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-medium text-[#64748B] dark:text-[#71717A] hover:text-[#0F172A] dark:hover:text-[#FAFAFA] hover:bg-[#DDE3EC] dark:hover:bg-[#1F1F24] transition-colors cursor-pointer"
+                          title="Copy response"
                         >
                           {copiedId === msg.id ? (
                             <>
                               <Check size={11} className="text-emerald-600 dark:text-emerald-400" />
-                              <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+                              <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
                             </>
                           ) : (
                             <>
@@ -452,44 +586,38 @@ export default function AiChatWorkspace({
                       )}
                     </div>
                   </div>
-
-                  {isUser && (
-                    <div className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-obsidian-800 border border-transparent dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <UserIcon size={14} />
-                    </div>
-                  )}
                 </div>
               );
             })}
 
+            {/* Animated Thinking Indicator */}
             {isSending && (
-              <div className="flex items-start gap-2.5">
-                <div
-                  className={[
-                    'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 border',
-                    isSA
-                      ? 'bg-violet-100 dark:bg-violet-500/15 border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300'
-                      : 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
-                  ].join(' ')}
-                >
-                  <Loader2 size={14} className="animate-spin" />
+              <div className="flex items-start gap-3 animate-in fade-in duration-150">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#0F766E] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Loader2 size={15} className="animate-spin" />
                 </div>
-                <div className="bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-sm">
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-2">
-                    <span>Querying database & analyzing...</span>
-                  </p>
+                <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] flex items-center gap-3 shadow-2xs">
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] animate-bounce [animation-delay:-0.25s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] animate-bounce [animation-delay:-0.12s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA] animate-bounce" />
+                  </span>
+                  <span className="text-xs font-medium text-[#475569] dark:text-[#A1A1AA]">
+                    Analyzing live ERP data…
+                  </span>
                 </div>
               </div>
             )}
+
             <div ref={messagesEndRef} />
           </div>
         )}
       </div>
 
-      {/* ── Composer ────────────────────────────────────────────────────────── */}
-      <div className="p-3 bg-white dark:bg-obsidian-900 border-t border-slate-200 dark:border-obsidian-700 flex-shrink-0">
+      {/* ── Floating Pill Composer ─────────────────────────────────────────── */}
+      <footer className="relative z-10 px-4 sm:px-6 pb-4 pt-2 shrink-0">
         <div className="max-w-3xl mx-auto">
-          <div className="flex items-end gap-2 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl px-3 py-2 focus-within:border-slate-400 dark:focus-within:border-obsidian-600 focus-within:bg-white dark:focus-within:bg-obsidian-850 transition-colors">
+          <div className="flex items-end gap-2 bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] rounded-2xl p-2 pl-4 shadow-md focus-within:border-[#2563EB] dark:focus-within:border-[#3B82F6] focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -497,30 +625,34 @@ export default function AiChatWorkspace({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={2000}
-              disabled={isSending || Boolean(status && !status.configured)}
+              disabled={isSending || !isConfigured}
               placeholder={
-                status && !status.configured
-                  ? 'Configure GEMINI_API_KEY in backend/.env to start...'
-                  : 'Ask about labor hours, OT, equipment logs, employees, approvals...'
+                !isConfigured
+                  ? 'Configure GEMINI_API_KEY in backend/.env to start…'
+                  : 'Ask anything about attendance, OT, equipment, transfers…'
               }
-              className="flex-1 bg-transparent resize-none text-[13px] text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none max-h-[140px] leading-relaxed disabled:opacity-60"
+              className="flex-1 bg-transparent resize-none py-1.5 text-[13.5px] text-[#0F172A] dark:text-[#FAFAFA] placeholder:text-[#64748B] dark:placeholder:text-[#71717A] focus:outline-none max-h-[148px] leading-relaxed disabled:opacity-60"
             />
             <button
               type="button"
               onClick={() => handleSend()}
-              disabled={!input.trim() || isSending || Boolean(status && !status.configured)}
+              disabled={!input.trim() || isSending || !isConfigured}
               aria-label="Send message"
-              className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${sendBtnClass}`}
+              className="w-9 h-9 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
-              {isSending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+              {isSending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-500 px-1">
+
+          <div className="mt-2 flex items-center justify-between text-[10px] text-[#64748B] dark:text-[#71717A] px-1.5">
             <span>Enter to send · Shift+Enter for new line</span>
-            <span>Read-only · {status?.model || 'gemini-2.5-flash'}</span>
+            <span className="font-mono">
+              {input.length > 1600 ? `${input.length}/2000 · ` : ''}
+              {status?.model || 'gemini-2.5-flash'}
+            </span>
           </div>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

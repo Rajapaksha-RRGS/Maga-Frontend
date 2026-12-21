@@ -26,6 +26,9 @@ export interface BusinessPartner {
   nicNo?: string;
   brNumber?: string;
   documentUrl?: string;
+  isDirectRegistered?: boolean;
+  hoEmailSentAt?: string | null;
+  registeredProjectId?: string | null;
   status: 'active' | 'inactive' | 'pending_approval' | 'rejected' | string;
   createdAt?: string;
   employeeCount?: number;
@@ -66,6 +69,9 @@ function mapPartner(raw: any): BusinessPartner {
     nicNo: raw.nicNo || raw.nic_no || undefined,
     brNumber: raw.brNumber || raw.br_number || undefined,
     documentUrl: raw.documentUrl || raw.document_url || undefined,
+    isDirectRegistered: Boolean(raw.isDirectRegistered ?? raw.is_direct_registered),
+    hoEmailSentAt: raw.hoEmailSentAt || raw.ho_email_sent_at || null,
+    registeredProjectId: raw.registeredProjectId || raw.registered_project_id || null,
     status: raw.status || 'active',
     type: raw.type || undefined,
     rating: raw.rating || undefined,
@@ -85,6 +91,95 @@ export async function getNextPartnerCode(): Promise<string> {
     return data.nextCode as string;
   }
   return 'BP1001001';
+}
+
+export interface DuplicateBpMatch {
+  id: string;
+  code: string;
+  name: string;
+  type?: string | null;
+  brNumber?: string | null;
+  nicNo?: string | null;
+  contactPerson?: string | null;
+  phone?: string | null;
+  status: string;
+  matchReason: 'brNumber' | 'name';
+}
+
+export async function checkDuplicate(params: {
+  brNumber?: string;
+  name?: string;
+}): Promise<DuplicateBpMatch[]> {
+  const qs = new URLSearchParams();
+  if (params.brNumber?.trim()) qs.append('brNumber', params.brNumber.trim());
+  if (params.name?.trim()) qs.append('name', params.name.trim());
+  if (!qs.toString()) return [];
+  const res = await apiFetch(`${API_URL}/business-partners/check-duplicate?${qs.toString()}`);
+  if (!res.ok) return [];
+  const data = await res.json().catch(() => null);
+  return Array.isArray(data?.matches) ? data.matches : [];
+}
+
+export interface PendingHoDispatchBpItem {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  brNumber: string | null;
+  nicNo: string | null;
+  contactPerson: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  documentUrl: string | null;
+  registeredAt: string;
+  siteWorkerCount: number;
+  unsentLinkedWorkerCount: number;
+  projectCode: string;
+  projectName: string;
+}
+
+export interface PendingHoDispatchBpResponse {
+  items: PendingHoDispatchBpItem[];
+  total: number;
+  config: {
+    bpEmailConfigured: boolean;
+    bpEmailEnvKey: string;
+    smtpConfigured: boolean;
+  };
+}
+
+export interface SendBpToHoResponse {
+  success: boolean;
+  sentCount: number;
+  mock?: boolean;
+  envKey?: string;
+  message?: string;
+  error?: string;
+}
+
+export async function getPendingHoDispatch(): Promise<PendingHoDispatchBpResponse> {
+  const res = await apiFetch(`${API_URL}/business-partners/ho-dispatch-pending`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to fetch unsent Business Partners for Head Office');
+  }
+  return data;
+}
+
+export async function sendToHeadOffice(partnerIds?: string[]): Promise<SendBpToHoResponse> {
+  const res = await apiFetch(`${API_URL}/business-partners/send-to-ho`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(partnerIds && partnerIds.length > 0 ? { partnerIds } : {}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to send Business Partners to Head Office');
+  }
+  cacheManager.invalidate('business-partners');
+  return data;
 }
 
 export async function getAll(scope?: 'site' | 'corporate', forceRefresh: boolean = false): Promise<BusinessPartner[]> {

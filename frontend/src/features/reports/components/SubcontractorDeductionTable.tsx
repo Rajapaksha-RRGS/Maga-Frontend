@@ -95,7 +95,7 @@ export default function SubcontractorDeductionTable({ data }: Props) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-xs">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
                   <div className="text-right">
                     <div className="text-slate-500 dark:text-zinc-400">Total Hours Worked</div>
                     <div className="font-bold text-slate-900 dark:text-zinc-50 font-mono">

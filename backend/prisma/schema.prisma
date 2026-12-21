@@ -36,10 +36,13 @@ model MF_G_BusinessPartner {
   phone                    String?
   email                    String?
   rating                   String?
-  brNumber                 String?  @map("br_number")
-  documentUrl              String?  @map("document_url")
-  status                   String   @default("active")
-  createdAt                DateTime @default(now()) @map("created_at")
+  brNumber                 String?   @map("br_number")
+  documentUrl              String?   @map("document_url")
+  isDirectRegistered       Boolean   @default(false) @map("is_direct_registered")
+  hoEmailSentAt            DateTime? @map("ho_email_sent_at")
+  registeredProjectId      String?   @map("registered_project_id")
+  status                   String    @default("active")
+  createdAt                DateTime  @default(now()) @map("created_at")
   corporateEquipment MF_G_Equipment[]
   corporateEmployees MF_G_Employee[]
   employees          MF_P_Employee[]
@@ -103,10 +106,12 @@ model MF_G_Employee {
   isOperator                 Boolean  @default(false) @map("is_operator")
   epfNo                      String?  @map("epf_no")
   corporateBusinessPartnerId String?  @map("business_partner_id")
-  currentProjectId           String?  @map("current_project_id")
-  documentUrl                String?  @map("document_url")
-  status                     String   @default("active")
-  createdAt                  DateTime @default(now()) @map("created_at")
+  currentProjectId           String?   @map("current_project_id")
+  documentUrl                String?   @map("document_url")
+  isDirectRegistered         Boolean   @default(false) @map("is_direct_registered")
+  hoEmailSentAt              DateTime? @map("ho_email_sent_at")
+  status                     String    @default("active")
+  createdAt                  DateTime  @default(now()) @map("created_at")
 
   tradeGroup               MF_G_TradeGroup         @relation(fields: [tradeGroupId], references: [id])
   corporateBusinessPartner MF_G_BusinessPartner?   @relation(fields: [corporateBusinessPartnerId], references: [id])
@@ -174,6 +179,7 @@ model MF_G_EmployeeTransfer {
   endDate             DateTime? @map("end_date") @db.Date
   status              String    @default("active") // "active" | "transferred" | "released"
   remarks             String?
+  hrEmailSentAt       DateTime? @map("hr_email_sent_at")
   createdAt           DateTime  @default(now()) @map("created_at")
 
   corporateEmployee MF_G_Employee @relation(fields: [corporateEmployeeId], references: [id], onDelete: Cascade)
@@ -183,6 +189,7 @@ model MF_G_EmployeeTransfer {
   @@index([fromProjectId])
   @@index([toProjectId])
   @@index([toProjectId, startDate, endDate])
+  @@index([toProjectId, hrEmailSentAt])
   @@map("MF_G_EMPLOYEE_TRANSFER")
 }
 
@@ -252,6 +259,7 @@ model MF_P_Project {
   calendarDays   MF_P_CalendarDay[]
   dailySheets    MF_OP_DailySheet[]
   timeEntries    MF_OP_TimeEntry[]
+  timeCardAdjustments MF_OP_TimeCardAdjustment[]
   transfersFrom  MF_G_EmployeeTransfer[] @relation("TransfersFrom")
   transfersTo    MF_G_EmployeeTransfer[] @relation("TransfersTo")
   corporateEmployeesAssigned MF_G_Employee[]  @relation("EmployeeCurrentProject")
@@ -278,6 +286,8 @@ model MF_P_User {
   project               MF_P_Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   dailySheets         MF_OP_DailySheet[]
   timeEntriesRecorded MF_OP_TimeEntry[]  @relation("TimeEntryRecordedBy")
+  timeCardAdjustmentsCreated  MF_OP_TimeCardAdjustment[] @relation("TimeCardAdjCreatedBy")
+  timeCardAdjustmentsReversed MF_OP_TimeCardAdjustment[] @relation("TimeCardAdjReversedBy")
 
   @@unique([projectId, username])
   @@index([projectId])
@@ -305,6 +315,7 @@ model MF_P_Employee {
   assignments          MF_OP_DailyAssignment[]
   operatorAssignments MF_OP_DailyEquipmentAssignment[] @relation("OperatorAssigned")
   timeEntries          MF_OP_TimeEntry[]
+  timeCardAdjustments  MF_OP_TimeCardAdjustment[]
 
   @@unique([projectId, corporateEmployeeId])
   @@index([projectId])
@@ -312,6 +323,17 @@ model MF_P_Employee {
   @@index([tradeGroupId])
   @@index([businessPartnerId])
   @@map("MF_L_EMPLOYEE")
+}
+
+model MF_P_BusinessPartner {
+  id                String   @id @default(uuid())
+  projectId         String   @map("project_id")
+  businessPartnerId String   @map("business_partner_id")
+  assignedAt        DateTime @default(now()) @map("assigned_at")
+  status            String   @default("active")
+
+  @@unique([projectId, businessPartnerId], map: "MF_L_BUSINESS_PARTNER_unique")
+  @@map("MF_L_BUSINESS_PARTNER")
 }
 
 model MF_P_Equipment {
@@ -549,6 +571,48 @@ model MF_OP_TimeEntry {
   @@index([recordedById])
   @@index([appliedBusinessPartnerId])
   @@map("MF_L_TIME_ENTRY")
+}
+
+model MF_OP_TimeCardAdjustment {
+  id                 String    @id @default(uuid()) @map("time_card_adjustment_id")
+  projectId          String    @map("project_id")
+  month              String
+  employeeId         String    @map("employee_id")
+  scope              String    @default("SINGLE") // "SINGLE" | "BULK"
+  batchId            String    @map("batch_id")
+  idempotencyKey     String?   @map("idempotency_key")
+  adjustmentType     String    @map("adjustment_type") // "OT_HOURS" | "AMOUNT"
+  direction          String    // "ADD" | "DEDUCT"
+  category           String    // "OT_ADJUSTMENT" | "ALLOWANCE" | "OTHER_EARNING" | "DEDUCTION_ADVANCE" | "DEDUCTION_EPF" | "DEDUCTION_LOAN" | "DEDUCTION_MESS" | "DEDUCTION_ADVANCE_OTHER_SITE" | "DEDUCTION_FESTIVAL" | "DEDUCTION_OTHER"
+  requestedValue     Decimal   @map("requested_value") @db.Decimal(12, 2)
+  appliedValue       Decimal   @map("applied_value") @db.Decimal(12, 2)
+  skippedValue       Decimal   @default(0.00) @map("skipped_value") @db.Decimal(12, 2)
+  wasCapped          Boolean   @default(false) @map("was_capped")
+  appliedRate        Decimal?  @map("applied_rate") @db.Decimal(10, 2)
+  computedAmount     Decimal   @map("computed_amount") @db.Decimal(12, 2)
+  baseRateSource     Decimal?  @map("base_rate_source") @db.Decimal(10, 2)
+  isFlatRateOverride Boolean   @default(false) @map("is_flat_rate_override")
+  reason             String
+  status             String    @default("APPROVED") // "APPROVED" | "REVERSED"
+  reversalReason     String?   @map("reversal_reason")
+  createdById        String?   @map("created_by_id")
+  createdByName      String?   @map("created_by_name")
+  reversedById       String?   @map("reversed_by_id")
+  reversedByName     String?   @map("reversed_by_name")
+  reversedAt         DateTime? @map("reversed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  project    MF_P_Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employee   MF_P_Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdBy  MF_P_User?    @relation("TimeCardAdjCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reversedBy MF_P_User?    @relation("TimeCardAdjReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, idempotencyKey, employeeId])
+  @@index([projectId, month])
+  @@index([projectId, month, employeeId])
+  @@index([batchId])
+  @@index([status])
+  @@map("MF_L_TIME_CARD_ADJUSTMENT")
 }
 
 model MF_OP_LaborActivitySplit {

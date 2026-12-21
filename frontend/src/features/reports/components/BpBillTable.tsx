@@ -138,7 +138,7 @@ function BpBillGroupCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
           <span className="text-slate-600 dark:text-zinc-300">
             Subtotal:{' '}
             <span className="font-medium text-slate-900 dark:text-zinc-50 tabular-nums">

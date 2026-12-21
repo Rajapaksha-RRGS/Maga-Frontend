@@ -29,6 +29,8 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (tenant: string, username: string, password: string) => Promise<void>;
   logout: (reason?: 'expired' | 'manual') => void;
+  switchActiveSite: (projectId: string, projectName: string) => void;
+  resetToGlobalTenant: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -106,6 +108,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(loggedInUser);
   };
 
+  // Super Admin: switch active site tenant so all /admin/* pages (Time Entry, Reports, etc.) scope cleanly to that project
+  const switchActiveSite = (projectId: string, projectName: string): void => {
+    setUser((prev) => {
+      if (!prev || prev.role !== 'super_admin') return prev;
+      if (prev.tenantId === projectId && prev.tenantName === projectName) return prev;
+      const updated: AuthUser = {
+        ...prev,
+        tenantId: projectId,
+        tenantName: projectName,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      cacheManager.clear();
+      queryClient.clear();
+      return updated;
+    });
+  };
+
+  // Super Admin: reset tenant context back to GLOBAL HQ when returning to /super-admin
+  const resetToGlobalTenant = (): void => {
+    setUser((prev) => {
+      if (!prev || prev.role !== 'super_admin') return prev;
+      if (prev.tenantId === 'GLOBAL') return prev;
+      const updated: AuthUser = {
+        ...prev,
+        tenantId: 'GLOBAL',
+        tenantName: 'Mäga Engineering HQ',
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      cacheManager.clear();
+      queryClient.clear();
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -115,6 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         login,
         logout,
+        switchActiveSite,
+        resetToGlobalTenant,
       }}
     >
       {children}

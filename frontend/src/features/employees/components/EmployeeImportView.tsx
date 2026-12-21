@@ -131,6 +131,11 @@ export default function EmployeeImportView({
     ).sort() as string[];
   }, [catalog]);
 
+  const isExternalEmployee = (item: CorporateEmployee): boolean => {
+    const t = String(item.employeeType || '').toUpperCase();
+    return t === 'SUPPLY' || t === 'FOREIGN';
+  };
+
   // Determine status for each employee
   const getItemStatus = (item: CorporateEmployee) => {
     const code = (item.employeeCode || '').toUpperCase();
@@ -144,10 +149,13 @@ export default function EmployeeImportView({
     }
     const crossStatus = code ? crossTenantStatusMap[code] : undefined;
     if (crossStatus && crossStatus.status === 'in_other_site') {
+      const external = isExternalEmployee(item);
       return {
         type: 'AT_OTHER_SITE' as const,
-        label: 'other site',
-        badgeClass: 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
+        label: external ? 'external (other site)' : 'other site',
+        badgeClass: external
+          ? 'text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border-slate-300 dark:border-obsidian-600'
+          : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
         siteName: crossStatus.currentSiteName || 'Another Project Site',
       };
     }
@@ -206,10 +214,15 @@ export default function EmployeeImportView({
     return filteredCatalog.slice(start, start + pageSize);
   }, [filteredCatalog, safeCurrentPage, pageSize]);
 
-  // Selectable items in current page
+  // Selectable items in current page (exclude already-in-site & external workers stationed at another site)
   const selectablePageItems = useMemo(() => {
-    return paginatedCatalog.filter((item) => !existingCodes.has((item.employeeCode || '').toUpperCase()));
-  }, [paginatedCatalog, existingCodes]);
+    return paginatedCatalog.filter((item) => {
+      if (existingCodes.has((item.employeeCode || '').toUpperCase())) return false;
+      const st = getItemStatus(item);
+      if (st.type === 'AT_OTHER_SITE' && isExternalEmployee(item)) return false;
+      return true;
+    });
+  }, [paginatedCatalog, existingCodes, crossTenantStatusMap]);
 
   const allPageSelectableChecked =
     selectablePageItems.length > 0 &&
@@ -229,6 +242,10 @@ export default function EmployeeImportView({
 
   const toggleSelectRow = (code: string) => {
     if (existingCodes.has(code.toUpperCase())) return;
+    const matched = catalog.find((c) => c.employeeCode === code);
+    if (matched && getItemStatus(matched).type === 'AT_OTHER_SITE' && isExternalEmployee(matched)) {
+      return;
+    }
     const next = new Set(selectedCodes);
     if (next.has(code)) {
       next.delete(code);
@@ -247,11 +264,18 @@ export default function EmployeeImportView({
     if (selectedCodes.size === 0 || isSubmitting) return;
     const selectedItems = catalog.filter((item) => selectedCodes.has(item.employeeCode));
 
-    // If an item is active at another site, confirm transfer first
+    // If an item is active at another site, only INTERNAL employees can be transferred
     const itemAtOtherSite = selectedItems.find(
       (item) => getItemStatus(item).type === 'AT_OTHER_SITE'
     );
     if (itemAtOtherSite) {
+      if (isExternalEmployee(itemAtOtherSite)) {
+        setTransferSuccessMessage(
+          `External employee ${itemAtOtherSite.employeeCode} cannot be transferred. Register external workers at this site with a new employee code.`
+        );
+        setTimeout(() => setTransferSuccessMessage(null), 7000);
+        return;
+      }
       setTransferTarget({
         item: itemAtOtherSite,
         currentSiteName: getItemStatus(itemAtOtherSite).siteName,
@@ -273,6 +297,13 @@ export default function EmployeeImportView({
     if (existingCodes.has(item.employeeCode.toUpperCase()) || isSubmitting) return;
     const status = getItemStatus(item);
     if (status.type === 'AT_OTHER_SITE') {
+      if (isExternalEmployee(item)) {
+        setTransferSuccessMessage(
+          `External employee ${item.employeeCode} cannot be transferred. Register external workers at this site with a new employee code.`
+        );
+        setTimeout(() => setTransferSuccessMessage(null), 7000);
+        return;
+      }
       setTransferTarget({
         item,
         currentSiteName: status.siteName,
@@ -707,7 +738,7 @@ export default function EmployeeImportView({
                     >
                       <input
                         type="checkbox"
-                        disabled={isExisting}
+                        disabled={isExisting || (isAtOtherSite && isExternalEmployee(item))}
                         checked={isChecked}
                         onChange={() => toggleSelectRow(item.employeeCode)}
                         aria-label={`Select ${item.employeeCode}`}
@@ -781,14 +812,23 @@ export default function EmployeeImportView({
                           <Check size={11} /> In Site
                         </span>
                       ) : isAtOtherSite ? (
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleSingleImport(item)}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-amber-600 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-500/10 hover:bg-amber-100/70 dark:hover:bg-amber-500/25 transition-colors cursor-pointer"
-                        >
-                          Transfer
-                        </button>
+                        isExternalEmployee(item) ? (
+                          <span
+                            title="External workers cannot be transferred. Register with a new employee code for this site."
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-obsidian-800 border border-slate-300 dark:border-obsidian-600 px-2 py-0.5 rounded cursor-not-allowed"
+                          >
+                            New Code Req.
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => handleSingleImport(item)}
+                            className="px-2.5 py-1 text-[11px] font-medium rounded border border-amber-600 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-500/10 hover:bg-amber-100/70 dark:hover:bg-amber-500/25 transition-colors cursor-pointer"
+                          >
+                            Transfer
+                          </button>
+                        )
                       ) : (
                         <button
                           type="button"

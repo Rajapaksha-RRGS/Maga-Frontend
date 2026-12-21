@@ -3,17 +3,13 @@
  * Visible md+ only (hidden below md via DataTable).
  */
 import { useMemo } from 'react';
-import { Lock, FileText, Search, X } from 'lucide-react';
+import { Lock, FileText, Search, X, Mail } from 'lucide-react';
 import DataTable, { type Column } from '../../../components/DataTable';
 import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import StatusBadge from '../../../components/StatusBadge';
 import { getFileUrl } from '../../../config/api';
 import type { Employee } from '../services/employeeService';
-import {
-  formatEmployeeTypeLabel,
-  isExternalEmployeeTypeClient,
-  normalizeSkillLevelClient,
-} from '../../../utils/employeeTypes';
+import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeTableProps {
   data: Employee[];
@@ -83,16 +79,16 @@ export default function EmployeeTable({
             )
           : undefined,
         render: (e) => (
-          <span className="font-semibold font-mono text-xs text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded">
+          <span className="font-semibold font-mono text-xs text-blue-700 dark:text-blue-400 whitespace-nowrap">
             {e.employeeCode || e.id}
           </span>
         ),
       },
-       {
+      {
         header: 'Calling Name',
         accessor: 'callingName',
         render: (e) => (
-          <span className="font-bold text-xs text-slate-900 dark:text-zinc-50 bg-slate-100/90 dark:bg-obsidian-800/90 px-2 py-0.5 rounded border border-slate-200 dark:border-obsidian-700">
+          <span className="font-semibold text-xs text-slate-900 dark:text-zinc-50 whitespace-nowrap">
             {e.callingName || '—'}
           </span>
         ),
@@ -101,15 +97,19 @@ export default function EmployeeTable({
         header: 'Full Name',
         accessor: 'fullName',
         render: (e) => (
-          <span className="font-medium text-xs text-slate-800 dark:text-zinc-100" title={e.fullName}>
+          <span className="text-xs text-slate-700 dark:text-zinc-200 truncate max-w-[220px] block" title={e.fullName}>
             {e.fullName || '—'}
           </span>
         ),
       },
-       {
+      {
         header: 'NIC No.',
         accessor: 'nicNo',
-        render: (e) => <span className="font-mono text-xs text-slate-700 dark:text-zinc-200">{e.nicNo || '—'}</span>,
+        render: (e) => (
+          <span className="font-mono text-xs text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+            {e.nicNo || '—'}
+          </span>
+        ),
       },
       {
         header: 'Trade Group',
@@ -127,48 +127,28 @@ export default function EmployeeTable({
               />
             )
           : undefined,
-        render: (e) => {
-          const isUnskilled = normalizeSkillLevelClient(e.skillLevel) === 'UNSKILLED';
-          return (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-medium text-slate-900 dark:text-zinc-50">{e.tradeGroup}</span>
-              <span
-                className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
-                  isUnskilled
-                    ? 'text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-obsidian-800 border-slate-200 dark:border-obsidian-700'
-                    : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
-                }`}
-              >
-                {isUnskilled ? 'Unskilled' : 'Skilled'}
-              </span>
-            </div>
-          );
-        },
-      },
-     
-       {
-        header: 'Daily Rate',
-        accessor: 'dailyRate',
         render: (e) => (
-          <div className="inline-flex items-center gap-1.5">
-            <span className="font-semibold text-slate-800 dark:text-zinc-100 tabular-nums font-mono text-xs">
-              {e.dailyRate != null
-                ? Number(e.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                : '—'}
-            </span>
-            {e.hasSpecialRate && (
-              <span
-                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30"
-                title="Custom special daily rate"
-              >
-                Special
-              </span>
-            )}
-          </div>
+          <span className="text-xs font-medium text-slate-800 dark:text-zinc-100 whitespace-nowrap">
+            {e.tradeGroup || '—'}
+          </span>
         ),
       },
       {
-        header: 'Business Partner / Type',
+        header: 'Daily Rate',
+        accessor: 'dailyRate',
+        render: (e) => (
+          <span
+            className="font-medium text-slate-800 dark:text-zinc-100 tabular-nums font-mono text-xs whitespace-nowrap"
+            title={e.hasSpecialRate ? 'Custom special daily rate' : undefined}
+          >
+            {e.dailyRate != null
+              ? Number(e.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        header: 'Business Partner',
         accessor: 'businessPartner',
         filterRender: onBusinessPartnerChange
           ? () => (
@@ -186,36 +166,21 @@ export default function EmployeeTable({
           : undefined,
         render: (e) => {
           const isExt = isExternalEmployeeTypeClient(e.employeeType);
-          const typeLabel = formatEmployeeTypeLabel(e.employeeType);
           if (!isExt || !e.businessPartnerId || !e.businessPartner || e.businessPartner.toLowerCase().includes('direct')) {
-            return (
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                  typeLabel === 'Foreign'
-                    ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30'
-                    : 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30'
-                }`}
-              >
-                {typeLabel}
-              </span>
-            );
+            return <span className="text-xs text-slate-400 dark:text-zinc-500">—</span>;
           }
           return (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-slate-800 dark:text-zinc-100 font-medium text-xs leading-tight">
-                {e.businessPartnerCode || e.businessPartner}
-              </span>
-              <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-full border text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30">
-                {typeLabel}
-              </span>
-            </div>
+            <span
+              className="text-xs font-medium text-slate-800 dark:text-zinc-100 truncate max-w-[180px] block"
+              title={e.businessPartnerCode ? `${e.businessPartnerCode} — ${e.businessPartner}` : e.businessPartner}
+            >
+              {e.businessPartnerCode || e.businessPartner}
+            </span>
           );
         },
       },
-     
-      
       {
-        header: 'Status & Payroll',
+        header: 'Status',
         accessor: 'status',
         filterRender: onStatusChange
           ? () => (
@@ -236,22 +201,33 @@ export default function EmployeeTable({
             )
           : undefined,
         render: (e) => (
-          <div className="flex flex-col gap-1 items-start" onClick={(evt) => evt.stopPropagation()}>
+          <div className="flex items-center gap-1.5 flex-wrap" onClick={(evt) => evt.stopPropagation()}>
             {e.status === 'pending_approval' ? (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full"
-                title={e.lockReason || 'Pending Head Office Super Admin Approval — Payout Locked'}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full whitespace-nowrap"
+                title={e.lockReason || 'Legacy pending record'}
               >
                 <Lock size={11} className="text-amber-600 dark:text-amber-400" />
-                <span>Pending </span>
+                <span>Pending</span>
               </span>
             ) : (
               <StatusBadge status={e.status === 'active' ? 'active' : 'inactive'} />
             )}
-            {e.status === 'active' && !e.isPayable && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-1.5 py-0.2 rounded" title={e.lockReason || 'Subcontractor pending approval'}>
-                <Lock size={10} className="text-red-500" />
-                <span>Subcontractor Pending</span>
+            {/-TMP-/i.test(e.employeeCode || '') && (
+              <span
+                className="inline-flex items-center text-[10px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded-full whitespace-nowrap"
+                title="Click row to replace this temporary code with the official code from Head Office."
+              >
+                TMP
+              </span>
+            )}
+            {e.isDirectRegistered && !e.hoEmailSentAt && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-1.5 py-0.5 rounded-full whitespace-nowrap"
+                title="Active on site for time cards. Details not yet emailed to Head Office."
+              >
+                <Mail size={9} />
+                <span>HO</span>
               </span>
             )}
           </div>

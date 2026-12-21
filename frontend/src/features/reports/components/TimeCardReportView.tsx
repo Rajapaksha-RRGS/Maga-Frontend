@@ -8,7 +8,7 @@
  *   - Quick-Access "View Card" Modal: Inspect 31-day daily In/Out grid & physical print sheet on demand
  *   - Excel Export: Downloads official Maga formatted Time Card & Wage workbook
  */
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Printer, 
   ChevronLeft, 
@@ -16,7 +16,6 @@ import {
   Download,
   Calendar,
   Search,
-  Filter,
   Layers,
   FileText,
   Users,
@@ -24,21 +23,27 @@ import {
   DollarSign,
   Eye,
   X,
-  Building2
+  Building2,
+  SlidersHorizontal,
+  History,
+  AlertTriangle,
+  CheckCircle2
 } from 'lucide-react';
 import { TimeCardDocument } from './TimeCardDocument';
-import Select from '../../../components/Select';
+import { TimeCardAdjustmentModal } from './TimeCardAdjustmentModal';
+import { TimeCardHistoryModal } from './TimeCardHistoryModal';
 import Button from '../../../components/Button';
 import FormErrorBanner from '../../../components/FormErrorBanner';
 import { 
   getTimeCardReport, 
   exportTimeCardToExcel, 
+  type TimeCardAdjustmentApplyResponse,
   type TimeCardResponse, 
   type TimeCardItem 
 } from '../services/reportService';
 import { useAuth } from '../../../context/AuthContext';
 import { getTenantById } from '../../auth/services/authService';
-import SearchableBusinessPartnerSelect, { type BusinessPartnerFilterOption } from '../../../components/SearchableBusinessPartnerSelect';
+import type { BusinessPartnerFilterOption } from '../../../components/SearchableBusinessPartnerSelect';
 
 interface TimeCardReportViewProps {
   initialMonth?: string;
@@ -55,10 +60,10 @@ function formatLKR(amount: number): string {
 
 export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   initialMonth = new Date().toISOString().slice(0, 7),
-  businessPartners = [],
   defaultWorkerType = 'all',
 }) => {
   const { user } = useAuth();
+  const canManageAdjustments = user?.role === 'admin' || user?.role === 'super_admin';
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [workerType, setWorkerType] = useState<'all' | 'labor' | 'operator'>(defaultWorkerType);
 
@@ -67,8 +72,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       setWorkerType(defaultWorkerType);
     }
   }, [defaultWorkerType]);
-  const [selectedBp, setSelectedBp] = useState<string>('');
-  const [employeeType, setEmployeeType] = useState<'' | 'internal' | 'external'>('');
   const [searchQuery, setSearchQuery] = useState('');
   
   // View mode: 'table' (default modern table) vs 'card' (paper document view)
@@ -78,6 +81,13 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   
   // Modal for viewing individual official card from table view
   const [selectedModalCard, setSelectedModalCard] = useState<TimeCardItem | null>(null);
+
+  // Selection & Adjustment / History modals
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(new Set());
+  const [adjustTargets, setAdjustTargets] = useState<TimeCardItem[]>([]);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState<{ employeeId?: string; label?: string } | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -90,36 +100,34 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
     }
   }, [defaultWorkerType]);
 
-  useEffect(() => {
-    let isMounted = true;
+  const fetchReport = useCallback(async (keepSelection = false) => {
     setLoading(true);
     setActionError(null);
-
-    getTimeCardReport({
-      month: selectedMonth,
-      workerType: workerType,
-      employeeType: employeeType || undefined,
-      businessPartner: selectedBp || undefined,
-    })
-      .then((res) => {
-        if (isMounted) {
-          setData(res);
-          setCurrentIndex(0);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load Time Card report:', err);
-        if (isMounted) {
-          setActionError(err instanceof Error ? err.message : 'Failed to load Time Card report.');
-          setLoading(false);
-        }
+    try {
+      const res = await getTimeCardReport({
+        month: selectedMonth,
+        workerType: workerType,
+        employeeType: 'INTERNAL',
       });
+      setData(res);
+      setCurrentIndex(0);
+      if (!keepSelection) {
+        setSelectedEmployeeIds(new Set());
+      }
+      setSelectedModalCard((prev) =>
+        prev ? res.cards.find((c) => c.employeeId === prev.employeeId) || null : null
+      );
+    } catch (err) {
+      console.error('Failed to load Time Card report:', err);
+      setActionError(err instanceof Error ? err.message : 'Failed to load Time Card report.');
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedMonth, workerType]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedMonth, workerType, employeeType, selectedBp]);
+  useEffect(() => {
+    fetchReport(false);
+  }, [fetchReport]);
 
   const cards = data?.cards || [];
 
@@ -164,6 +172,60 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
   const activeCard: TimeCardItem | undefined = filteredCards[currentIndex];
 
+  const allFilteredSelected =
+    filteredCards.length > 0 && filteredCards.every((c) => selectedEmployeeIds.has(c.employeeId));
+  const someFilteredSelected =
+    filteredCards.some((c) => selectedEmployeeIds.has(c.employeeId)) && !allFilteredSelected;
+
+  const selectedCards = useMemo(
+    () => filteredCards.filter((c) => selectedEmployeeIds.has(c.employeeId)),
+    [filteredCards, selectedEmployeeIds]
+  );
+
+  const toggleSelectAllFiltered = () => {
+    setSelectedEmployeeIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        filteredCards.forEach((c) => next.delete(c.employeeId));
+      } else {
+        filteredCards.forEach((c) => next.add(c.employeeId));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectRow = (employeeId: string) => {
+    setSelectedEmployeeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(employeeId)) next.delete(employeeId);
+      else next.add(employeeId);
+      return next;
+    });
+  };
+
+  const openSingleAdjust = (card: TimeCardItem) => {
+    setAdjustTargets([card]);
+    setAdjustModalOpen(true);
+    setSuccessBanner(null);
+  };
+
+  const openBulkAdjust = () => {
+    if (selectedCards.length === 0) return;
+    setAdjustTargets(selectedCards);
+    setAdjustModalOpen(true);
+    setSuccessBanner(null);
+  };
+
+  const handleAdjustmentApplied = async (res: TimeCardAdjustmentApplyResponse) => {
+    const parts = [`Applied ${res.createdCount} adjustment${res.createdCount === 1 ? '' : 's'}`];
+    if (res.cappedCount > 0) parts.push(`${res.cappedCount} capped at 0.00h OT`);
+    if (res.skippedCount > 0) parts.push(`${res.skippedCount} skipped`);
+    if (res.duplicate) parts.push('(duplicate request ignored)');
+    setSuccessBanner(parts.join(' · '));
+    setSelectedEmployeeIds(new Set());
+    await fetchReport(false);
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -192,8 +254,33 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="print:hidden">
+      <div className="print:hidden space-y-2">
         <FormErrorBanner message={actionError} />
+        {data?.migrationPending && (
+          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle size={15} className="shrink-0" />
+            <span>
+              Time Card Adjustments database table is pending migration (
+              <code className="font-mono">MF_L_TIME_CARD_ADJUSTMENT</code>). Base Time Cards and Rate Breakdown are active; apply migration to enable saving adjustments.
+            </span>
+          </div>
+        )}
+        {successBanner && (
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-900 dark:text-emerald-200">
+            <span className="flex items-center gap-2 font-medium">
+              <CheckCircle2 size={15} className="shrink-0" />
+              {successBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSuccessBanner(null)}
+              className="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-500/20 cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── KPI Metric Summary Cards (Consistent with BpBill & RunningChart) ── */}
@@ -249,7 +336,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           
           {/* Left Controls: Month & Search */}
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
             {/* Month Picker */}
             <div className="flex items-center gap-1.5">
               <label htmlFor="tc-month-picker" className="text-xs font-semibold text-slate-600 dark:text-zinc-300 flex items-center gap-1">
@@ -281,39 +368,16 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               />
             </div>
 
-            {/* Employee Type Filter (Internal / External) */}
-            <div className="flex items-center gap-1.5">
-              <Select
-                size="sm"
-                aria-label="Employee type"
-                value={employeeType}
-                onChange={(e) => setEmployeeType(e.target.value as any)}
-              >
-                <option value="">All Employee Types</option>
-                <option value="INTERNAL">Internal (Direct)</option>
-                <option value="SUPPLY">Supply Labor</option>
-                <option value="FOREIGN">Foreign Worker</option>
-              </Select>
+            {/* Internal Only Indicator */}
+            <div className="flex items-center">
+              <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30 whitespace-nowrap">
+                Internal Workers Only
+              </span>
             </div>
-
-            {/* Subcontractor Filter */}
-            {businessPartners.length > 0 && (
-              <div className="flex items-center gap-1.5 min-w-[200px]">
-                <Filter size={13} className="text-slate-400 dark:text-zinc-400 shrink-0" />
-                <SearchableBusinessPartnerSelect
-                  value={selectedBp}
-                  onChange={setSelectedBp}
-                  options={businessPartners}
-                  placeholder="All Contractors"
-                  allLabel="All Contractors"
-                  compact
-                />
-              </div>
-            )}
           </div>
 
           {/* Right Controls: View Mode Toggle & Exports */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* View Mode Toggle: Table View vs Official Card Carousel */}
             <div className="flex items-center p-0.5 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs">
               <button
@@ -344,6 +408,18 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 <span>Card View</span>
               </button>
             </div>
+
+            {/* History Button */}
+            {canManageAdjustments && (
+              <Button
+                size="sm"
+                variant="outline"
+                icon={<History size={13} className="text-slate-600 dark:text-zinc-300" />}
+                onClick={() => setHistoryTarget({})}
+              >
+                History
+              </Button>
+            )}
 
             {/* Export Excel Button */}
             <Button
@@ -430,6 +506,36 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
         )}
       </div>
 
+      {/* ── Bulk Selection Action Bar ── */}
+      {canManageAdjustments && viewMode === 'table' && selectedCards.length > 0 && (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-blue-500/60 bg-blue-50/95 dark:bg-[#121215]/95 backdrop-blur-md shadow-md print:hidden">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-900 dark:text-zinc-100">
+            <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white font-mono">
+              {selectedCards.length}
+            </span>
+            <span>
+              worker{selectedCards.length === 1 ? '' : 's'} selected (from {filteredCards.length} visible)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectedEmployeeIds(new Set())}
+            >
+              Clear
+            </Button>
+            <Button
+              size="sm"
+              icon={<SlidersHorizontal size={13} />}
+              onClick={openBulkAdjust}
+            >
+              Bulk Adjust ({selectedCards.length})
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* ── Content View Area ── */}
       <div className={selectedModalCard ? 'print:hidden' : ''}>
       {loading ? (
@@ -472,6 +578,20 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             <table className="w-full text-xs text-left border-collapse min-w-[950px]">
               <thead>
                 <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-semibold text-[11px] uppercase tracking-wider">
+                  {canManageAdjustments && (
+                    <th className="px-3 py-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible time cards"
+                        checked={allFilteredSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someFilteredSelected;
+                        }}
+                        onChange={toggleSelectAllFiltered}
+                        className="rounded border-slate-400 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                    </th>
+                  )}
                   <th className="px-3.5 py-3 whitespace-nowrap">Emp Code</th>
                   <th className="px-3.5 py-3 whitespace-nowrap">Worker Name</th>
                   <th className="px-3.5 py-3 whitespace-nowrap">Trade / Designation</th>
@@ -486,8 +606,36 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 text-slate-700 dark:text-zinc-200">
-                {filteredCards.map((c) => (
-                  <tr key={c.employeeId} className="hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 transition-colors">
+                {filteredCards.map((c) => {
+                  const isSelected = selectedEmployeeIds.has(c.employeeId);
+                  const activeAdjCount = c.adjustmentSummary?.activeCount || 0;
+                  const rateTooltip = c.rateBreakdown
+                    ?.map((s) => `Days ${s.dateRangeLabel}: LKR ${formatLKR(s.dailyRate)} (${s.days.toFixed(1)}d, ${s.otHours.toFixed(1)}h OT)`)
+                    .join('\n');
+
+                  return (
+                  <tr
+                    key={c.employeeId}
+                    className={[
+                      'transition-colors',
+                      isSelected
+                        ? 'bg-blue-50/70 dark:bg-blue-500/10'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70',
+                    ].join(' ')}
+                  >
+                    {/* Checkbox */}
+                    {canManageAdjustments && (
+                      <td className="px-3 py-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${c.fullName}`}
+                          checked={isSelected}
+                          onChange={() => toggleSelectRow(c.employeeId)}
+                          className="rounded border-slate-400 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        />
+                      </td>
+                    )}
+
                     {/* Emp Code */}
                     <td className="px-3.5 py-2.5 font-bold font-mono text-slate-900 dark:text-zinc-50 whitespace-nowrap">
                       {c.employeeCode}
@@ -495,7 +643,24 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
                     {/* Name */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="font-semibold text-slate-800 dark:text-zinc-100">{c.fullName}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-slate-800 dark:text-zinc-100">{c.fullName}</span>
+                        {activeAdjCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setHistoryTarget({
+                                employeeId: c.employeeId,
+                                label: `${c.fullName} (${c.employeeCode})`,
+                              })
+                            }
+                            title="View adjustment history"
+                            className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300 hover:underline cursor-pointer"
+                          >
+                            Adj ({activeAdjCount})
+                          </button>
+                        )}
+                      </div>
                       {c.callingName && (
                         <div className="text-[10px] text-slate-400 dark:text-zinc-400 font-medium">({c.callingName})</div>
                       )}
@@ -517,8 +682,22 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                     </td>
 
                     {/* Daily Rate */}
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-zinc-200 tabular-nums whitespace-nowrap">
-                      {c.dailyRate > 0 ? formatLKR(c.dailyRate) : '—'}
+                    <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-zinc-200 tabular-nums whitespace-nowrap" title={rateTooltip}>
+                      {c.hasMultipleRates && c.rateBreakdown && c.rateBreakdown.length > 1 ? (
+                        <div className="flex flex-col items-end">
+                          <span>
+                            {formatLKR(c.rateBreakdown[0].dailyRate)} →{' '}
+                            {formatLKR(c.rateBreakdown[c.rateBreakdown.length - 1].dailyRate)}
+                          </span>
+                          <span className="text-[9px] font-sans font-semibold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            Rate Changed
+                          </span>
+                        </div>
+                      ) : c.dailyRate > 0 ? (
+                        formatLKR(c.dailyRate)
+                      ) : (
+                        '—'
+                      )}
                     </td>
 
                     {/* Days */}
@@ -528,7 +707,19 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
                     {/* OT Hours */}
                     <td className="px-3 py-2.5 text-right font-mono text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
-                      {c.totals.totalOtHours > 0 ? c.totals.totalOtHours.toFixed(1) : '—'}
+                      <div>{c.totals.totalOtHours > 0 ? c.totals.totalOtHours.toFixed(2) : '—'}</div>
+                      {(c.totals.otAdjustmentHours || 0) !== 0 && (
+                        <div
+                          className={`text-[9.5px] font-semibold ${
+                            (c.totals.otAdjustmentHours || 0) > 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-rose-700 dark:text-rose-400'
+                          }`}
+                        >
+                          {(c.totals.otAdjustmentHours || 0) > 0 ? '+' : ''}
+                          {(c.totals.otAdjustmentHours || 0).toFixed(2)}h adj
+                        </div>
+                      )}
                     </td>
 
                     {/* Gross Pay */}
@@ -543,35 +734,53 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
                     {/* Net Payable */}
                     <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap bg-emerald-50/30 dark:bg-emerald-500/10">
-                      {c.totals.netPay > 0 ? formatLKR(c.totals.netPay) : '—'}
+                      <div>{c.totals.netPay > 0 ? formatLKR(c.totals.netPay) : '0.00'}</div>
+                      {(c.totals.excessDeduction || 0) > 0 && (
+                        <div className="text-[9px] font-sans font-semibold text-rose-700 dark:text-rose-400">
+                          Excess ded. {formatLKR(c.totals.excessDeduction || 0)}
+                        </div>
+                      )}
                     </td>
 
-                    {/* Action: View Card */}
+                    {/* Action: Adjust & View Card */}
                     <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedModalCard(c)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
-                      >
-                        <Eye size={12} />
-                        <span>View Card</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {canManageAdjustments && (
+                          <button
+                            type="button"
+                            onClick={() => openSingleAdjust(c)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors cursor-pointer"
+                          >
+                            <SlidersHorizontal size={12} />
+                            <span>Adjust</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedModalCard(c)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer"
+                        >
+                          <Eye size={12} />
+                          <span>View Card</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
 
               {/* Grand Totals Footer Row */}
               <tfoot>
                 <tr className="bg-slate-50 dark:bg-obsidian-850 border-t-2 border-slate-300 dark:border-obsidian-700 font-bold text-xs text-slate-800 dark:text-zinc-100">
-                  <td colSpan={5} className="px-4 py-3 text-right uppercase tracking-wide text-slate-900 dark:text-zinc-50">
+                  <td colSpan={canManageAdjustments ? 6 : 5} className="px-4 py-3 text-right uppercase tracking-wide text-slate-900 dark:text-zinc-50">
                     Grand Total ({filteredCards.length} Workers):
                   </td>
                   <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {totals.totalDays.toFixed(1)}
                   </td>
                   <td className="px-3 py-3 text-right font-mono font-bold text-amber-900 dark:text-amber-200 tabular-nums">
-                    {totals.totalOtHours.toFixed(1)}
+                    {totals.totalOtHours.toFixed(2)}
                   </td>
                   <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {formatLKR(totals.grossPay)}
@@ -593,7 +802,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       ) : (
         /* ── OFFICIAL PAPER CARD CAROUSEL VIEW ── */
         viewAllCards ? (
-          <div className="space-y-8">
+          <div className="space-y-8 overflow-x-auto max-w-full pb-2">
             {filteredCards.map((c) => (
               <div key={c.employeeId} className="print:break-after-page">
                 <TimeCardDocument card={c} />
@@ -602,7 +811,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           </div>
         ) : (
           activeCard && (
-            <div>
+            <div className="overflow-x-auto max-w-full pb-2">
               <TimeCardDocument card={activeCard} />
             </div>
           )
@@ -624,10 +833,20 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
+                {canManageAdjustments && (
+                  <button
+                    type="button"
+                    onClick={() => openSingleAdjust(selectedModalCard)}
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors cursor-pointer"
+                  >
+                    <SlidersHorizontal size={13} />
+                    <span>Adjust</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors shadow-2xs"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-300 dark:border-obsidian-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 transition-colors shadow-2xs cursor-pointer"
                 >
                   <Printer size={13} />
                   <span>Print Card</span>
@@ -644,12 +863,36 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </div>
 
             {/* Modal Body with Time Card Document */}
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-65px)] bg-slate-100/50 dark:bg-obsidian-800/50 print:p-0 print:overflow-visible print:max-h-none print:bg-white">
+            <div className="p-4 sm:p-6 overflow-auto max-h-[calc(90vh-65px)] bg-slate-100/50 dark:bg-obsidian-800/50 print:p-0 print:overflow-visible print:max-h-none print:bg-white">
               <TimeCardDocument card={selectedModalCard} />
             </div>
           </div>
         </div>
       )}
+      {/* ── Single / Bulk Adjustment Modal ── */}
+      <TimeCardAdjustmentModal
+        open={adjustModalOpen}
+        month={selectedMonth}
+        monthLabel={data?.monthLabel || selectedMonth}
+        targets={adjustTargets}
+        onClose={() => setAdjustModalOpen(false)}
+        onApplied={handleAdjustmentApplied}
+      />
+
+      {/* ── Audit History & Undo Modal ── */}
+      <TimeCardHistoryModal
+        open={Boolean(historyTarget)}
+        month={selectedMonth}
+        monthLabel={data?.monthLabel || selectedMonth}
+        employeeId={historyTarget?.employeeId}
+        employeeLabel={historyTarget?.label}
+        canManage={canManageAdjustments}
+        onClose={() => setHistoryTarget(null)}
+        onChanged={() => {
+          setSuccessBanner('Adjustment reversed and Time Card totals refreshed.');
+          fetchReport(true);
+        }}
+      />
     </div>
   );
 };

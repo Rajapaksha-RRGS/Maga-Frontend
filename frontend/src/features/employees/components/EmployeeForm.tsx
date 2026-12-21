@@ -14,8 +14,8 @@ import Select from '../../../components/Select';
 import Input from '../../../components/Input';
 import Button from '../../../components/Button';
 import FormErrorBanner from '../../../components/FormErrorBanner';
-import { UserCheck, UserX } from 'lucide-react';
-import api, { getCurrentTenantId } from '../../../config/api';
+import { UserCheck, UserX, Upload, FileText, CheckCircle2, ExternalLink, X } from 'lucide-react';
+import api, { getCurrentTenantId, getFileUrl } from '../../../config/api';
 import { cacheManager } from '../../../utils/cacheManager';
 import {
   type EmployeeTypeValue,
@@ -57,6 +57,9 @@ export default function EmployeeForm({
   const [resetToTradeGroupRate, setResetToTradeGroupRate] = useState(false);
   const [epfNo, setEpfNo] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'pending_approval' | 'rejected'>('active');
+  const [documentUrl, setDocumentUrl] = useState<string | null>(null);
+  const [documentFileName, setDocumentFileName] = useState<string | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +211,8 @@ export default function EmployeeForm({
       setDailyRate(employee.dailyRate != null ? String(employee.dailyRate) : '0');
       setResetToTradeGroupRate(false);
       setEpfNo(employee.epfNo || '');
+      setDocumentUrl(employee.documentUrl || null);
+      setDocumentFileName(null);
     } else {
       setEmployeeCode('');
       setCallingName('');
@@ -219,8 +224,40 @@ export default function EmployeeForm({
       setNicNo('');
       setDailyRate('1400');
       setEpfNo('');
+      setDocumentUrl(null);
+      setDocumentFileName(null);
     }
   }, [employee, partners]);
+
+  const isTempCodeWorker =
+    Boolean(employee) && /-TMP-/i.test(employee?.employeeCode || '');
+
+  const canEditDossier =
+    Boolean(employee) &&
+    (Boolean(employee?.isDirectRegistered && !employee?.hoEmailSentAt) ||
+      employee?.status === 'pending_approval' ||
+      employee?.corporateStatus === 'pending_approval');
+
+  const handleDossierFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingDoc(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append('document', file);
+      const res = await api.post('/uploads/document', formData);
+      const url = res.data?.fileUrl || res.data?.url;
+      if (!url) throw new Error('Upload succeeded without a file URL');
+      setDocumentUrl(url);
+      setDocumentFileName(file.name);
+    } catch (err: any) {
+      setError(err?.response?.data?.error || err?.message || 'Failed to upload worker dossier PDF');
+    } finally {
+      setIsUploadingDoc(false);
+      e.target.value = '';
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -239,8 +276,28 @@ export default function EmployeeForm({
     const nextBpId = isExternalTrade ? (businessPartnerId || undefined) : undefined;
 
     if (isEditMode && employee) {
-      // Corporate master fields (employeeCode, fullName, nicNo, epfNo) are read-only for Site Admins
+      // Corporate master fields (fullName, nicNo, epfNo) stay read-only for Site Admins;
+      // employeeCode is unlocked only while the worker still has a temporary (-TMP-) code.
       const patch: Partial<EmployeeFormData> = {};
+      if (isTempCodeWorker) {
+        const normalizedNextCode = nextEmployeeCode.toUpperCase();
+        const currentCodeUpper = (employee.employeeCode || '').trim().toUpperCase();
+        if (!normalizedNextCode) {
+          setError('Employee Code cannot be empty.');
+          return;
+        }
+        if (normalizedNextCode !== currentCodeUpper) {
+          if (/-TMP-/i.test(normalizedNextCode)) {
+            setError('Please enter the official permanent Employee Code from Head Office (not a TMP code).');
+            return;
+          }
+          if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(normalizedNextCode)) {
+            setError('Invalid Employee Code format. Use letters, numbers, "-" or "_" without spaces.');
+            return;
+          }
+          patch.employeeCode = normalizedNextCode;
+        }
+      }
       if (nextCallingName !== (employee.callingName || '').trim()) {
         patch.callingName = nextCallingName;
       }
@@ -267,6 +324,9 @@ export default function EmployeeForm({
         patch.resetToTradeGroupRate = true;
       } else if (!usesPriceModel && nextDailyRate !== Number(employee.dailyRate ?? 0)) {
         patch.dailyRate = nextDailyRate;
+      }
+      if (canEditDossier && (documentUrl || null) !== (employee.documentUrl || null)) {
+        patch.documentUrl = documentUrl || '';
       }
 
       if (Object.keys(patch).length === 0) {
@@ -325,16 +385,21 @@ export default function EmployeeForm({
               <StatusBadge status={status === 'active' ? 'active' : 'inactive'} />
             )}
           </div>
-          <Select
-            id="emp-status-select"
-            size="sm"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as any)}
-          >
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            {status === 'pending_approval' && <option value="pending_approval">Pending Approval</option>}
-          </Select>
+          {status === 'pending_approval' ? (
+            <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+              Legacy pending record
+            </span>
+          ) : (
+            <Select
+              id="emp-status-select"
+              size="sm"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as any)}
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </Select>
+          )}
         </div>
       )}
 
@@ -447,16 +512,28 @@ export default function EmployeeForm({
         />
       </div>
 
+      {isTempCodeWorker && employee && (
+        <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-[11px] leading-relaxed">
+          <strong>Temporary Code Active ({employee.employeeCode}):</strong> When Head Office sends the official permanent code in Excel, replace it in the <strong>Employee Code</strong> field below and click Save. All site rosters, time cards, and reports will automatically update, and the permanent code will be locked.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input
           id="emp-code"
-          label="Employee Code"
+          label={isTempCodeWorker ? 'Employee Code (Replace TMP Code)' : 'Employee Code'}
           type="text"
           value={employeeCode}
-          onChange={(e) => setEmployeeCode(e.target.value)}
-          disabled={Boolean(employee)}
-          hint={employee ? 'Managed by Head Office' : undefined}
-          className="font-mono"
+          onChange={(e) => setEmployeeCode(isTempCodeWorker ? e.target.value.toUpperCase() : e.target.value)}
+          disabled={Boolean(employee) && !isTempCodeWorker}
+          hint={
+            employee
+              ? isTempCodeWorker
+                ? `Replaces ${employee.employeeCode} permanently across the system`
+                : 'Managed by Head Office'
+              : undefined
+          }
+          className="font-mono uppercase font-semibold"
           placeholder="e.g. HK030, HI258"
         />
         <Input
@@ -493,6 +570,65 @@ export default function EmployeeForm({
           placeholder="Full name"
         />
       </div>
+
+      {/* Optional Identity Dossier Upload before emailing details to Head Office */}
+      {canEditDossier && (
+        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
+              <FileText size={14} className="text-blue-700 dark:text-blue-400" />
+              <span>Worker Identity Dossier (Optional PDF / Scan)</span>
+            </span>
+          </div>
+          <label className="flex items-center justify-center gap-2 p-2.5 border border-dashed border-slate-300 dark:border-obsidian-700 rounded-lg hover:bg-blue-50/50 dark:hover:bg-blue-500/15 hover:border-blue-400 cursor-pointer transition-colors text-xs text-blue-800 dark:text-blue-300 font-medium bg-white dark:bg-obsidian-900">
+            <Upload size={14} />
+            <span>
+              {isUploadingDoc
+                ? 'Uploading dossier...'
+                : documentUrl
+                  ? 'Replace Identity Dossier PDF'
+                  : 'Attach Combined Identity PDF Scan'}
+            </span>
+            <input
+              type="file"
+              accept="application/pdf,image/*"
+              onChange={handleDossierFileChange}
+              disabled={isUploadingDoc}
+              className="hidden"
+            />
+          </label>
+          {documentUrl && (
+            <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1.5 rounded-lg">
+              <span className="flex items-center gap-1.5 truncate font-medium">
+                <CheckCircle2 size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">{documentFileName || 'Worker Identity Dossier Attached'}</span>
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={getFileUrl(documentUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-semibold text-[11px] px-2 py-0.5 rounded bg-blue-100/60 dark:bg-blue-500/20"
+                >
+                  <span>View</span>
+                  <ExternalLink size={10} />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Remove dossier"
+                  onClick={() => {
+                    setDocumentUrl(null);
+                    setDocumentFileName(null);
+                  }}
+                  className="text-slate-500 dark:text-zinc-400 hover:text-red-600 p-1 rounded hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
@@ -553,7 +689,7 @@ export default function EmployeeForm({
           <Button
             type="submit"
             variant="primary"
-            disabled={isStatusChanging || !tradeGroup.trim() || (isExternalTrade && !businessPartnerId)}
+            disabled={isStatusChanging || isUploadingDoc || !tradeGroup.trim() || (isExternalTrade && !businessPartnerId)}
             isLoading={isSaving}
             loadingText="Saving…"
           >

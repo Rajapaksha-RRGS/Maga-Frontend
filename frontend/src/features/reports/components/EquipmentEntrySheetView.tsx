@@ -118,7 +118,7 @@ export const EquipmentEntrySheetView: React.FC<Props> = ({
         
         {/* Table Toolbar Header */}
         <div className="bg-slate-50/90 dark:bg-obsidian-850/90 border-b border-slate-200 dark:border-obsidian-700 px-4 py-3 flex items-center justify-between flex-wrap gap-2 print:hidden">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="p-1 bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 rounded-md">
               <Truck size={15} />
             </span>
@@ -135,7 +135,7 @@ export const EquipmentEntrySheetView: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {onExportExcel && (
               <button
                 type="button"

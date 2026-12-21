@@ -5,17 +5,9 @@ import {
   Plus,
   Search,
   CheckCircle2,
-  XCircle,
   Building2,
   GitMerge,
   UploadCloud,
-  Clock,
-  FileText,
-  Check,
-  AlertTriangle,
-  ShieldCheck,
-  Lock,
-  ExternalLink,
   Pencil,
   X,
 } from 'lucide-react';
@@ -30,9 +22,7 @@ import SearchablePartnerSelect from '../../components/SearchablePartnerSelect';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
-import ConfirmDialog from '../../components/ConfirmDialog';
 import ConstructionLottieLoader from '../../components/ConstructionLottieLoader';
-import FormErrorBanner from '../../components/FormErrorBanner';
 import {
   TRADE_GROUP_TYPE_OPTIONS,
   type EmployeeTypeValue,
@@ -42,6 +32,8 @@ import {
   isExternalEmployeeTypeClient,
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
+  normalizeNicClient,
+  isValidNicOrPassportClient,
 } from '../../utils/employeeTypes';
 
 
@@ -132,34 +124,6 @@ interface CorporateEmployeeItem {
   documentUrl?: string | null;
 }
 
-interface PendingEmployeeItem {
-  id: string;
-  employeeCode: string;
-  fullName: string;
-  nicNo: string;
-  epfNo?: string;
-  dailyRate: number;
-  isOperator: boolean;
-  employeeType: EmployeeTypeValue | string;
-  skillLevel?: SkillLevelValue | string;
-  documentUrl?: string | null;
-  status: string;
-  createdAt: string;
-  tradeGroup: string;
-  tradeGroupCode?: string;
-  tradeGroupId?: string;
-  businessPartnerId?: string | null;
-  businessPartnerName: string;
-  businessPartnerCode: string;
-  businessPartnerStatus: string;
-  businessPartnerBrNumber?: string | null;
-  businessPartnerDocumentUrl?: string | null;
-  isBusinessPartnerApproved: boolean;
-  projectCode: string;
-  projectName: string;
-  siteEmployeeId?: string | null;
-}
-
 interface TradeGroupOption {
   id: string;
   code: string;
@@ -186,12 +150,10 @@ const saEmployeeKeys = {
   tradeGroups: ['sa-corporate-trade-groups'] as const,
   partners: ['sa-corporate-business-partners'] as const,
   projects: ['sa-tenants'] as const,
-  pending: ['sa-corporate-employees-pending'] as const,
 };
 
 export default function SAEmployeesPage() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'workforce' | 'pending'>('workforce');
   const [search, setSearch] = useState('');
   const [nicFilter, setNicFilter] = useState('');
   const [tradeGroupFilter, setTradeGroupFilter] = useState('all');
@@ -239,35 +201,22 @@ export default function SAEmployeesPage() {
     gcTime: 15 * 60 * 1000,
   });
 
-  const pendingQuery = useQuery<PendingEmployeeItem[]>({
-    queryKey: saEmployeeKeys.pending,
-    queryFn: async () => {
-      const res = await api.get('/corporate/employees/pending');
-      return res.data?.items ?? [];
-    },
-    staleTime: 30 * 1000, // 30s: operational HO approvals
-    gcTime: 10 * 60 * 1000,
-  });
-
   const employees = employeesQuery.data ?? [];
   const tradeGroups = tradeGroupsQuery.data ?? [];
   const partners = partnersQuery.data ?? [];
   const projects = projectsQuery.data ?? [];
-  const pendingEmployees = pendingQuery.data ?? [];
 
   const isLoading =
     employeesQuery.isLoading ||
     tradeGroupsQuery.isLoading ||
     partnersQuery.isLoading ||
     projectsQuery.isLoading;
-  const isLoadingPending = pendingQuery.isLoading;
 
   const firstQueryError =
     employeesQuery.error ||
     tradeGroupsQuery.error ||
     partnersQuery.error ||
-    projectsQuery.error ||
-    pendingQuery.error;
+    projectsQuery.error;
   const error = firstQueryError
     ? firstQueryError instanceof Error
       ? firstQueryError.message
@@ -280,17 +229,7 @@ export default function SAEmployeesPage() {
       tradeGroupsQuery.refetch(),
       partnersQuery.refetch(),
       projectsQuery.refetch(),
-      pendingQuery.refetch(),
     ]);
-
-  // Approval Modal State
-  const [approvalTarget, setApprovalTarget] = useState<PendingEmployeeItem | null>(null);
-  const [suggestedCode, setSuggestedCode] = useState('');
-  const [isApproving, setIsApproving] = useState(false);
-  const [approvalError, setApprovalError] = useState('');
-  const [rejectingEmployee, setRejectingEmployee] = useState<PendingEmployeeItem | null>(null);
-  const [isRejecting, setIsRejecting] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   // Add Employee Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -360,8 +299,22 @@ export default function SAEmployeesPage() {
   const handleUpdateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEmployee) return;
-    if (!editName.trim() || !editNic.trim()) {
+    const cleanEditNic = normalizeNicClient(editNic);
+    if (!editName.trim() || !cleanEditNic) {
       setEditError('Full Name and NIC are required.');
+      return;
+    }
+    if (!isValidNicOrPassportClient(cleanEditNic, true)) {
+      setEditError('Invalid NIC / Passport format.');
+      return;
+    }
+    const duplicateOwner = employees.find(
+      (emp) => emp.id !== editingEmployee.id && normalizeNicClient(emp.nicNo) === cleanEditNic
+    );
+    if (duplicateOwner) {
+      setEditError(
+        `NIC ${cleanEditNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+      );
       return;
     }
     if (!editTradeGroupId) {
@@ -402,69 +355,22 @@ export default function SAEmployeesPage() {
     }
   };
 
-  const openApproveModal = (target: PendingEmployeeItem) => {
-    setApprovalTarget(target);
-    setApprovalError('');
-    if (target.employeeCode.includes('TMP')) {
-      const prefix = isExternalEmployeeTypeClient(target.employeeType) ? 'HK' : 'HI';
-      const matching = employees
-        .filter((e) => e.employeeCode.startsWith(prefix))
-        .map((e) => parseInt(e.employeeCode.replace(/[^0-9]/g, ''), 10))
-        .filter((n) => !isNaN(n));
-      const nextNum = matching.length > 0 ? Math.max(...matching) + 1 : 501;
-      setSuggestedCode(`${prefix}${nextNum}`);
-    } else {
-      setSuggestedCode(target.employeeCode);
-    }
-  };
-
-  const handleApprove = async () => {
-    if (!approvalTarget) return;
-    setIsApproving(true);
-    setApprovalError('');
-    try {
-      await api.post(`/corporate/employees/${approvalTarget.id}/approve`, {
-        officialCode: suggestedCode.trim() || undefined,
-      });
-      toast.success(`Employee ${approvalTarget.fullName} approved.`, { title: 'Approved' });
-      setApprovalTarget(null);
-      await invalidateCrossSiteEmployeeCaches(queryClient);
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to approve employee';
-      setApprovalError(msg);
-      toast.error(msg);
-    } finally {
-      setIsApproving(false);
-    }
-  };
-
-  const handleReject = (target: PendingEmployeeItem) => {
-    setRejectingEmployee(target);
-    setActionError(null);
-  };
-
-  const handleConfirmReject = async (reason?: string) => {
-    if (!rejectingEmployee || !reason) return;
-    setIsRejecting(true);
-    setActionError(null);
-    try {
-      await api.post(`/corporate/employees/${rejectingEmployee.id}/reject`, { reason });
-      toast.info(`Employee ${rejectingEmployee.fullName} rejected.`, { title: 'Rejected' });
-      setRejectingEmployee(null);
-      await invalidateCrossSiteEmployeeCaches(queryClient);
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to reject employee';
-      setActionError(msg);
-      toast.error(msg);
-    } finally {
-      setIsRejecting(false);
-    }
-  };
-
   const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formCode.trim() || !formName.trim() || !formNic.trim()) {
+    const cleanFormNic = normalizeNicClient(formNic);
+    if (!formCode.trim() || !formName.trim() || !cleanFormNic) {
       setAddError('Employee Code, Full Name, and NIC No are required');
+      return;
+    }
+    if (!isValidNicOrPassportClient(cleanFormNic, true)) {
+      setAddError('Invalid NIC / Passport format.');
+      return;
+    }
+    const duplicateOwner = employees.find((emp) => normalizeNicClient(emp.nicNo) === cleanFormNic);
+    if (duplicateOwner) {
+      setAddError(
+        `NIC ${cleanFormNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+      );
       return;
     }
     if (!formTradeGroupId) {
@@ -651,207 +557,16 @@ export default function SAEmployeesPage() {
         }
       />
 
-      <FormErrorBanner message={actionError} />
-
-      
-
-      
-
-      {/* Tab Switcher */}
+      {/* Active Workforce Summary Bar */}
       <div className="flex items-center gap-2 border-b border-violet-100 dark:border-obsidian-700 pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('workforce')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-            activeTab === 'workforce'
-              ? 'bg-[#1A0A2E] text-white shadow-xs'
-              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50 hover:bg-violet-50 dark:hover:bg-violet-500/15'
-          }`}
-        >
+        <div className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#1A0A2E] text-white shadow-xs">
           <Users size={14} />
           <span>Active Workforce Master ({employees.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('pending');
-            if (pendingQuery.isStale) {
-              void pendingQuery.refetch();
-            }
-          }}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer relative ${
-            activeTab === 'pending'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30'
-          }`}
-        >
-          <Clock size={14} />
-          <span>Pending HO Approvals</span>
-          {pendingEmployees.length > 0 && (
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                activeTab === 'pending' ? 'bg-white dark:bg-obsidian-900 text-amber-700 dark:text-amber-400' : 'bg-amber-600 text-white'
-              }`}
-            >
-              {pendingEmployees.length}
-            </span>
-          )}
-        </button>
+        </div>
       </div>
 
-      {activeTab === 'pending' ? (
-        /* ── Pending Approvals Tab View ──────────────────────────────── */
-        <div className="flex flex-col gap-4">
-          {/* <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3">
-            <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={18} />
-            <div className="text-xs text-amber-900">
-              <span className="font-semibold">Dual Approval & Payroll Lock Active: </span>
-              Gate walk-in workers and subcontractors are allowed to record daily site attendance immediately, but
-              salary disbursement and BP payment billing remain <strong>locked</strong> until Head Office Super Admin
-              reviews the scanned verification dossier (NIC, Birth Cert & BR) and issues official permanent codes.
-            </div>
-          </div> */}
-
-          <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
-            <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-280px)] min-h-[380px]">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-violet-50/95 dark:bg-violet-500/10 backdrop-blur-xs z-10">
-                  <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Provisional Code / Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Project Site</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">NIC / Trade</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type & Business Partner</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Verification Dossier</th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Payment Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-violet-50">
-                  {isLoadingPending ? (
-                    [...Array(4)].map((_, i) => (
-                      <tr key={i} className="animate-pulse">
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-28" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-24" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" /></td>
-                        <td className="px-4 py-3"><div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-20" /></td>
-                        <td className="px-4 py-3" />
-                      </tr>
-                    ))
-                  ) : pendingEmployees.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400 dark:text-zinc-400">
-                        <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-2 opacity-80" />
-                        No pending walk-in employee approvals. All site registrations have been verified.
-                      </td>
-                    </tr>
-                  ) : (
-                    pendingEmployees.map((emp) => {
-                      const docUrl = emp.documentUrl
-                        ? (emp.documentUrl.startsWith('http') ? emp.documentUrl : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${emp.documentUrl.startsWith('/') ? '' : '/'}${emp.documentUrl}`)
-                        : null;
-                      return (
-                        <tr key={emp.id} className="hover:bg-amber-50/40 dark:hover:bg-amber-500/15 transition-colors">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 text-xs font-mono">
-                              <span className="bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-500/40">
-                                {emp.employeeCode}
-                              </span>
-                            </div>
-                            <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs mt-1">{emp.fullName}</div>
-                          </td>
-                          <td className="px-4 py-3 text-xs">
-                            <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 px-2 py-0.5 rounded font-semibold text-[11px]">
-                              <Building2 size={11} /> {emp.projectCode || 'Site'}
-                            </span>
-                            <div className="text-[10px] text-slate-400 dark:text-zinc-400 mt-0.5 truncate max-w-[140px]">{emp.projectName}</div>
-                          </td>
-                          <td className="px-4 py-3 text-xs">
-                            <div className="font-mono text-slate-700 dark:text-zinc-200">{emp.nicNo}</div>
-                            <div className="inline-block mt-0.5 bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 text-[10px] px-1.5 py-0.5 rounded font-medium">
-                              {emp.tradeGroup}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-xs">
-                            {!isExternalEmployeeTypeClient(emp.employeeType) ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full">
-                                <Building2 size={11} className="text-blue-500" />
-                                {formatEmployeeTypeLabel(emp.employeeType)}
-                              </span>
-                            ) : (
-                              <div>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-full">
-                                  <Users size={11} className="text-purple-500" />
-                                  <span className="max-w-[120px] truncate">{emp.businessPartnerName}</span>
-                                </span>
-                                <div className="mt-1">
-                                  {emp.businessPartnerStatus === 'pending_approval' ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.2 rounded">
-                                      <Clock size={9} /> BP Pending HO
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-1.5 py-0.2 rounded">
-                                      <CheckCircle2 size={9} /> BP Approved
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {docUrl ? (
-                              <a
-                                href={docUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-2.5 py-1 rounded-lg transition-colors"
-                              >
-                                <FileText size={12} className="text-rose-600 dark:text-rose-400" />
-                                <span>PDF Dossier</span>
-                                <ExternalLink size={10} className="text-rose-400" />
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 dark:text-zinc-400 italic">No PDF file</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
-                              <Lock size={10} className="text-amber-600 dark:text-amber-400" /> Payment Held
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openApproveModal(emp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <ShieldCheck size={12} />
-                                <span>Review & Approve</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleReject(emp)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/25 border border-red-200 dark:border-red-500/30 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <XCircle size={12} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* ── Active Workforce Master Tab ─────────────────────────────── */
-        <>
+      {/* Active Workforce Master Tab */}
+      <>
           {/* Table with In-Header Column Filters */}
           <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-violet-100 dark:border-obsidian-700 shadow-sm overflow-hidden flex flex-col">
             <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-230px)] min-h-[380px]">
@@ -1111,160 +826,6 @@ export default function SAEmployeesPage() {
         )}
       </div>
     </>
-  )}
-
-  {/* ── Super Admin Walk-In Approval Modal ───────────────────────── */}
-  {approvalTarget && (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
-    >
-      <div
-        className="bg-white dark:bg-obsidian-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-violet-100 dark:border-obsidian-700 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-zinc-50"
-      >
-        <div className="flex items-center gap-2 mb-1">
-          <ShieldCheck className="text-emerald-600 dark:text-emerald-400" size={20} />
-          <h2 className="text-base font-bold text-slate-900 dark:text-zinc-50">Approve Gate Walk-In & Issue Official ID</h2>
-        </div>
-        <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4">
-          Verify submitted identity and assign a permanent corporate identifier (HI series for direct, HK/R series for subcontractors).
-        </p>
-
-        {approvalError && (
-          <div className="mb-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200 dark:border-red-500/30">
-            {approvalError}
-          </div>
-        )}
-
-        {/* Candidate Summary Card */}
-        <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-3 mb-4 space-y-2 text-xs">
-          <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-obsidian-700">
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Provisional Code</span>
-              <div className="font-mono font-bold text-amber-800 dark:text-amber-300">{approvalTarget.employeeCode}</div>
-            </div>
-            <div className="text-right">
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px] uppercase font-semibold">Site Project</span>
-              <div className="font-semibold text-violet-800 dark:text-violet-300">{approvalTarget.projectCode} ({approvalTarget.projectName})</div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Candidate Name</span>
-              <div className="font-semibold text-slate-800 dark:text-zinc-100">{approvalTarget.fullName}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">NIC / ID Card</span>
-              <div className="font-mono text-slate-800 dark:text-zinc-100">{approvalTarget.nicNo}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Trade Group</span>
-              <div className="font-medium text-slate-700 dark:text-zinc-200">{approvalTarget.tradeGroup}</div>
-            </div>
-            <div>
-              <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Daily Rate</span>
-              <div className="font-medium text-slate-700 dark:text-zinc-200">LKR {approvalTarget.dailyRate.toLocaleString()}</div>
-            </div>
-          </div>
-
-          {isExternalEmployeeTypeClient(approvalTarget.employeeType) && (
-            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-slate-400 dark:text-zinc-400 text-[10px]">Business Partner / Subcontractor</span>
-                  <div className="font-semibold text-purple-800 dark:text-purple-300">{approvalTarget.businessPartnerName} ({approvalTarget.businessPartnerCode})</div>
-                </div>
-                <div>
-                  {approvalTarget.businessPartnerStatus === 'pending_approval' ? (
-                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                      <Clock size={10} /> BP Pending HO
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                      <CheckCircle2 size={10} /> BP Approved
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {approvalTarget.businessPartnerStatus === 'pending_approval' && (
-                <div className="mt-2 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-500/20 border border-amber-300/80 dark:border-amber-500/30 rounded-lg p-2 flex items-start gap-1.5">
-                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
-                  <div>
-                    <strong>Notice:</strong> This subcontractor is also awaiting HO approval. 
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* PDF Scanned Document View Button */}
-          {approvalTarget.documentUrl ? (
-            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Scanned Worker Dossier (NIC + Birth Cert):</span>
-              <a
-                href={
-                  approvalTarget.documentUrl.startsWith('http')
-                    ? approvalTarget.documentUrl
-                    : `${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000'}${
-                        approvalTarget.documentUrl.startsWith('/') ? '' : '/'
-                      }${approvalTarget.documentUrl}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 px-3 py-1 rounded-lg transition-colors"
-              >
-                <FileText size={13} className="text-rose-600 dark:text-rose-400" />
-                <span>Open Scanned PDF</span>
-                <ExternalLink size={11} className="text-rose-400" />
-              </a>
-            </div>
-          ) : (
-            <div className="mt-2 pt-2 border-t border-slate-200 dark:border-obsidian-700 text-[11px] text-slate-400 dark:text-zinc-400 italic">
-              No scanned document attached to this registration.
-            </div>
-          )}
-        </div>
-
-        {/* Official Code Assignment */}
-        <div className="mb-4">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-200 mb-1">
-            Official Corporate Permanent Code <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            value={suggestedCode}
-            onChange={(e) => setSuggestedCode(e.target.value.toUpperCase())}
-            placeholder={!isExternalEmployeeTypeClient(approvalTarget.employeeType) ? 'e.g. HI501' : 'e.g. HK501'}
-            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-400 focus:outline-none"
-            required
-          />
-          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
-            Suggested next available corporate code. Replacing provisional code ({approvalTarget.employeeCode}) will sync across HO master and site roster.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-obsidian-700">
-          <button
-            type="button"
-            onClick={() => setApprovalTarget(null)}
-            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 rounded-lg cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleApprove}
-            disabled={isApproving || !suggestedCode.trim()}
-            className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-xs"
-          >
-            <Check size={14} />
-            {isApproving ? 'Approving…' : 'Confirm Approval & Issue Permanent ID'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )}
       {isAddModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 sa-modal"
@@ -1306,6 +867,15 @@ export default function SAEmployeesPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     required
                   />
+                  {(() => {
+                    const clean = normalizeNicClient(formNic);
+                    const dup = clean ? employees.find((emp) => normalizeNicClient(emp.nicNo) === clean) : null;
+                    return dup ? (
+                      <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                        Duplicate NIC: already assigned to {dup.employeeCode} ({dup.fullName})
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -1495,6 +1065,19 @@ export default function SAEmployeesPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                     required
                   />
+                  {(() => {
+                    const clean = normalizeNicClient(editNic);
+                    const dup = clean
+                      ? employees.find(
+                          (emp) => emp.id !== editingEmployee.id && normalizeNicClient(emp.nicNo) === clean
+                        )
+                      : null;
+                    return dup ? (
+                      <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                        Duplicate NIC: already assigned to {dup.employeeCode} ({dup.fullName})
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -1733,22 +1316,6 @@ export default function SAEmployeesPage() {
         }}
       />
 
-      <ConfirmDialog
-        open={Boolean(rejectingEmployee)}
-        title="Reject Pending Employee Registration"
-        subtitle={
-          rejectingEmployee
-            ? `${rejectingEmployee.fullName} (${rejectingEmployee.employeeCode})`
-            : undefined
-        }
-        confirmLabel="Confirm Reject"
-        confirmVariant="danger"
-        requireReason
-        reasonPlaceholder="e.g. Unclear NIC scan; please re-upload clear copy."
-        isProcessing={isRejecting}
-        onConfirm={handleConfirmReject}
-        onClose={() => setRejectingEmployee(null)}
-      />
     </div>
   );
 }

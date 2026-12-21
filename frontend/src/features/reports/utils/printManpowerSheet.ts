@@ -69,6 +69,15 @@ function renderSingleSheetHtml(
     .join('');
 
   const projectDisplay = `${meta.projectName}${meta.projectCode ? ` (${meta.projectCode})` : ''}`;
+  const isOperatorSheet = meta.workerType === 'operator';
+  const isLaborSheet = meta.workerType === 'labor';
+  const sheetTitle = isOperatorSheet
+    ? 'DAILY RECORD OF MANPOWER DISTRIBUTION — OPERATORS'
+    : isLaborSheet
+      ? 'DAILY RECORD OF MANPOWER DISTRIBUTION — EMPLOYEES / LABORS'
+      : 'DAILY RECORD OF MANPOWER DISTRIBUTION';
+  const codeColTitle = isOperatorSheet ? 'Equipment / Code' : 'Activity Code';
+  const descColTitle = isOperatorSheet ? 'Equipment Name / Description' : 'Description';
 
   return `
     <div class="sheet-page ${isLastPage ? '' : 'page-break'}">
@@ -80,7 +89,7 @@ function renderSingleSheetHtml(
             <div class="company-line">Tel : ${escapeHtml(meta.tel)} &nbsp; Fax : ${escapeHtml(meta.fax)} &nbsp; Email : ${escapeHtml(meta.email)}</div>
             <div class="project-line"><strong>Project / Activity Centre:</strong> ${escapeHtml(projectDisplay)}</div>
           </td>
-          <td class="title-banner" colspan="6">DAILY RECORD OF MANPOWER DISTRIBUTION</td>
+          <td class="title-banner" colspan="6">${sheetTitle}</td>
         </tr>
         <tr>
           <td class="meta-label">Prepared by</td>
@@ -111,8 +120,8 @@ function renderSingleSheetHtml(
       <table class="matrix-table">
         <thead>
           <tr>
-            <th class="col-code" rowspan="5">Activity Code</th>
-            <th class="col-desc" rowspan="5">Description</th>
+            <th class="col-code" rowspan="5">${codeColTitle}</th>
+            <th class="col-desc" rowspan="5">${descColTitle}</th>
             <th class="col-meta-lbl">Emp. No</th>
             ${paddedCols.map((c) => `<th class="col-emp emp-no">${c ? escapeHtml(c.employeeCode) : ''}</th>`).join('')}
             <th class="col-unit" rowspan="5"><div class="vertical-text">Unit of Measure</div></th>
@@ -180,11 +189,18 @@ export function printManpowerSheets(data: ManpowerSheetResponse): void {
     .map((p, idx) => renderSingleSheetHtml(data.meta, p.supSheet, p.chunk, idx === pages.length - 1))
     .join('');
 
+  const docLabel =
+    data.meta.workerType === 'operator'
+      ? 'Operator Manpower Sheet'
+      : data.meta.workerType === 'labor'
+        ? 'Employee Manpower Sheet'
+        : 'Daily Manpower Distribution Sheet';
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Daily Manpower Distribution Sheet — ${escapeHtml(data.meta.displayDate)}</title>
+  <title>${docLabel} — ${escapeHtml(data.meta.displayDate)}</title>
   <style>
     @page { size: A4 landscape; margin: 7mm; }
     * { box-sizing: border-box; }

@@ -78,8 +78,7 @@ function resolveSnapshotEmployeeDailyRateFromContext(
     }
   }
 
-  const corpRate = Number(emp.corporateEmployee?.dailyRate ?? 0);
-  return Number.isFinite(corpRate) && corpRate > 0 ? corpRate : null;
+  return null;
 }
 
 async function resolveSnapshotEmployeeDailyRate(

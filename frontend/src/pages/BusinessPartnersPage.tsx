@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
-import { Building2, Plus, Clock, HardHat, XCircle } from 'lucide-react';
+import { Building2, Plus, HardHat, XCircle, Mail, Hash } from 'lucide-react';
 import { useBusinessPartners } from '../features/business-partners/hooks/useBusinessPartners';
 import BusinessPartnerTable from '../features/business-partners/components/BusinessPartnerTable';
 import BusinessPartnerCardList from '../features/business-partners/components/BusinessPartnerCardList';
 import BusinessPartnerForm from '../features/business-partners/components/BusinessPartnerForm';
 import DirectSitePartnerRegisterModal from '../features/business-partners/components/DirectSitePartnerRegisterModal';
 import BusinessPartnerErpMasterView from '../features/business-partners/components/BusinessPartnerErpMasterView';
+import SendToHeadOfficeModal from '../features/employees/components/SendToHeadOfficeModal';
 import SearchInput from '../components/SearchInput';
 import SlidePanel from '../components/SlidePanel';
 import PageHeader from '../components/PageHeader';
@@ -37,6 +38,7 @@ export default function BusinessPartnersPage() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingPartner, setEditingPartner] = useState<BusinessPartner | null>(null);
   const [isDirectRegisterModalOpen, setIsDirectRegisterModalOpen] = useState(false);
+  const [isSendHoModalOpen, setIsSendHoModalOpen] = useState(false);
 
   // Corporate Master selection view state
   const [corporateModalOpen, setCorporateModalOpen] = useState(false);
@@ -81,7 +83,10 @@ export default function BusinessPartnersPage() {
       (bp.siteWorkerCount && bp.siteWorkerCount > 0) ||
       (bp.siteEquipmentCount && bp.siteEquipmentCount > 0)
   ).length;
-  const pendingCount = partners.filter((bp) => bp.status === 'pending_approval').length;
+  const unsentHoCount = partners.filter((bp) => bp.isDirectRegistered && !bp.hoEmailSentAt).length;
+  const tempCodeCount = partners.filter(
+    (bp) => /-TMP-/i.test(bp.code || '') || /^BP-TMP/i.test(bp.code || '')
+  ).length;
   const inactiveCount = partners.filter((bp) => bp.status === 'inactive').length;
 
   return (
@@ -111,6 +116,15 @@ export default function BusinessPartnersPage() {
             actions={
               <>
                 <Button
+                  id="bp-send-ho-btn"
+                  variant={unsentHoCount > 0 ? 'secondary' : 'outline'}
+                  icon={<Mail size={15} />}
+                  title="Email unsent direct-registered Business Partners & workers to Head Office"
+                  onClick={() => setIsSendHoModalOpen(true)}
+                >
+                  Send to Head Office{unsentHoCount > 0 ? ` (${unsentHoCount})` : ''}
+                </Button>
+                <Button
                   id="bp-corporate-select-btn"
                   variant="outline"
                   icon={<Building2 size={15} className="text-blue-700 dark:text-blue-400" />}
@@ -130,43 +144,116 @@ export default function BusinessPartnersPage() {
             }
           />
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3 flex flex-col gap-0.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1">
-            <Building2 size={12} /> Total Site Partners
+      {/* Action Banner when new BPs haven't been emailed to Head Office */}
+      {unsentHoCount > 0 && (
+        <div className="mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200 font-medium">
+            <Mail size={15} className="text-blue-700 dark:text-blue-400 shrink-0" />
+            <span>
+              <strong>{unsentHoCount}</strong> newly registered Business Partner{unsentHoCount !== 1 ? 's are' : ' is'} active on site and waiting to be emailed to Head Office.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSendHoModalOpen(true)}
+            className="self-start sm:self-auto px-3.5 min-h-[38px] rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors cursor-pointer"
+          >
+            Open Dispatch Center
+          </button>
+        </div>
+      )}
+
+      {/* Clickable Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('all')}
+          className={[
+            'text-left bg-white dark:bg-obsidian-900 rounded-2xl border p-3.5 flex flex-col gap-1 transition-all cursor-pointer',
+            statusFilter === 'all'
+              ? 'border-blue-500 dark:border-blue-400 ring-1 ring-blue-500/30'
+              : 'border-slate-200 dark:border-obsidian-700 hover:border-slate-300 dark:hover:border-obsidian-600',
+          ].join(' ')}
+        >
+          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Building2 size={12} /> Total Partners
           </span>
-          <span className="text-lg font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
+          <span className="text-xl font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
             {partners.length}
           </span>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-blue-200/80 dark:border-blue-500/30 bg-blue-50/20 p-3 flex flex-col gap-0.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-blue-700 dark:text-blue-400 uppercase tracking-wide flex items-center gap-1">
-            <HardHat size={12} /> Active on This Site
+        <button
+          type="button"
+          onClick={() => setStatusFilter('active_on_site')}
+          className={[
+            'text-left bg-white dark:bg-obsidian-900 rounded-2xl border p-3.5 flex flex-col gap-1 transition-all cursor-pointer',
+            statusFilter === 'active_on_site'
+              ? 'border-emerald-500 dark:border-emerald-400 ring-1 ring-emerald-500/30'
+              : 'border-slate-200 dark:border-obsidian-700 hover:border-emerald-300 dark:hover:border-emerald-500/40',
+          ].join(' ')}
+        >
+          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
+            <HardHat size={12} /> Active on Site
           </span>
-          <span className="text-lg font-semibold text-blue-800 dark:text-blue-300 tabular-nums">
+          <span className="text-xl font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
             {activeOnSiteCount}
           </span>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50/30 p-3 flex flex-col gap-0.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1">
-            <Clock size={12} /> Pending HO
+        <button
+          type="button"
+          onClick={() => setStatusFilter('unsent_ho')}
+          className={[
+            'text-left bg-white dark:bg-obsidian-900 rounded-2xl border p-3.5 flex flex-col gap-1 transition-all cursor-pointer',
+            statusFilter === 'unsent_ho'
+              ? 'border-blue-500 dark:border-blue-400 ring-1 ring-blue-500/30'
+              : 'border-blue-200/80 dark:border-blue-500/30 hover:border-blue-400',
+          ].join(' ')}
+        >
+          <span className="text-[11px] font-medium text-blue-700 dark:text-blue-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Mail size={12} /> Unsent to HO
           </span>
-          <span className="text-lg font-semibold text-amber-800 dark:text-amber-300 tabular-nums">
-            {pendingCount}
+          <span className="text-xl font-bold text-blue-800 dark:text-blue-300 tabular-nums">
+            {unsentHoCount}
           </span>
-        </div>
+        </button>
 
-        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3 flex flex-col gap-0.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('temp_code')}
+          className={[
+            'text-left bg-white dark:bg-obsidian-900 rounded-2xl border p-3.5 flex flex-col gap-1 transition-all cursor-pointer',
+            statusFilter === 'temp_code'
+              ? 'border-amber-500 dark:border-amber-400 ring-1 ring-amber-500/30'
+              : 'border-amber-200/80 dark:border-amber-500/30 hover:border-amber-400',
+          ].join(' ')}
+        >
+          <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
+            <Hash size={12} /> Temp Code
+          </span>
+          <span className="text-xl font-bold text-amber-800 dark:text-amber-300 tabular-nums">
+            {tempCodeCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter('inactive')}
+          className={[
+            'text-left bg-white dark:bg-obsidian-900 rounded-2xl border p-3.5 flex flex-col gap-1 transition-all cursor-pointer col-span-2 lg:col-span-1',
+            statusFilter === 'inactive'
+              ? 'border-slate-500 dark:border-zinc-400 ring-1 ring-slate-500/30'
+              : 'border-slate-200 dark:border-obsidian-700 hover:border-slate-300 dark:hover:border-obsidian-600',
+          ].join(' ')}
+        >
+          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
             <XCircle size={12} /> Inactive
           </span>
-          <span className="text-lg font-semibold text-slate-700 dark:text-zinc-200 tabular-nums">
+          <span className="text-xl font-bold text-slate-700 dark:text-zinc-200 tabular-nums">
             {inactiveCount}
           </span>
-        </div>
+        </button>
       </div>
 
       {/* Filter & Search Bar */}
@@ -175,16 +262,17 @@ export default function BusinessPartnersPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search site partners by name, code, contact person..."
+            placeholder="Search by name, code, BR number, contact person..."
           />
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-obsidian-800 p-1 rounded-lg self-start sm:self-auto border border-slate-200 dark:border-obsidian-700 flex-wrap">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-obsidian-800 p-1 rounded-xl self-start sm:self-auto border border-slate-200 dark:border-obsidian-700 flex-wrap">
           {[
-            { key: 'all', label: `All Site Partners (${partners.length})` },
-            { key: 'active_on_site', label: `Active on Site (${activeOnSiteCount})` },
-            { key: 'pending_approval', label: `Pending HO (${pendingCount})` },
+            { key: 'all', label: `All (${partners.length})` },
+            { key: 'active_on_site', label: `On Site (${activeOnSiteCount})` },
+            { key: 'unsent_ho', label: `Unsent HO (${unsentHoCount})` },
+            { key: 'temp_code', label: `Temp Code (${tempCodeCount})` },
             { key: 'inactive', label: `Inactive (${inactiveCount})` },
           ].map(({ key, label }) => (
             <button
@@ -285,6 +373,16 @@ export default function BusinessPartnersPage() {
           addPartnerDirectly(newPartner);
           refresh(true);
         }}
+      />
+
+      {/* Unified Send to Head Office Dispatch Command Center */}
+      <SendToHeadOfficeModal
+        isOpen={isSendHoModalOpen}
+        onClose={() => setIsSendHoModalOpen(false)}
+        onSuccess={() => {
+          void refresh(true);
+        }}
+        initialFocus="partners"
       />
     </>
   )}

@@ -11,6 +11,7 @@ import * as supSvc from '../../supervisors/services/supervisorService';
 import * as asgnSvc from '../../assignments/services/assignmentService';
 import * as timeEntrySvc from '../../time-entries/services/timeEntryService';
 import type { BackendTimeEntry } from '../../time-entries/services/timeEntryService';
+import api from '../../../config/api';
 import { cacheManager } from '../../../utils/cacheManager';
 
 export interface AttentionItem {
@@ -24,7 +25,33 @@ export interface AttentionItem {
 export interface SupervisorStatus {
   id: string;
   name: string;
-  status: 'submitted' | 'in-progress' | 'not-started';
+  status: 'submitted' | 'approved' | 'in-progress' | 'not-started';
+  assignedCount: number;
+  entriesCount: number;
+  totalHours: number;
+  otHours: number;
+}
+
+export interface WorkforceMixStats {
+  internalCount: number;
+  supplyCount: number;
+  foreignCount: number;
+  laborCount: number;
+  operatorCount: number;
+  normalHoursToday: number;
+  otHoursToday: number;
+  approvedEntriesToday: number;
+  submittedEntriesToday: number;
+  draftEntriesToday: number;
+}
+
+export interface SiteClearanceCounts {
+  pendingApprovalsToday: number;
+  inboundTransfers: number;
+  outboundTransfers: number;
+  unsentHoRegistrations: number;
+  unsentHrTransfers: number;
+  missingDailyRates: number;
 }
 
 export interface DashboardStats {
@@ -35,6 +62,8 @@ export interface DashboardStats {
   submittedSupervisors: number;
   inProgressSupervisors: number;
   supervisorStatuses: SupervisorStatus[];
+  workforceMix: WorkforceMixStats;
+  clearances: SiteClearanceCounts;
   attentionItems: AttentionItem[];
   todayEntries: BackendTimeEntry[];
   activityCodes: timeEntrySvc.ActivityCode[];
@@ -45,6 +74,28 @@ function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const EMPTY_MIX: WorkforceMixStats = {
+  internalCount: 0,
+  supplyCount: 0,
+  foreignCount: 0,
+  laborCount: 0,
+  operatorCount: 0,
+  normalHoursToday: 0,
+  otHoursToday: 0,
+  approvedEntriesToday: 0,
+  submittedEntriesToday: 0,
+  draftEntriesToday: 0,
+};
+
+const EMPTY_CLEARANCES: SiteClearanceCounts = {
+  pendingApprovalsToday: 0,
+  inboundTransfers: 0,
+  outboundTransfers: 0,
+  unsentHoRegistrations: 0,
+  unsentHrTransfers: 0,
+  missingDailyRates: 0,
+};
+
 const INITIAL: DashboardStats = {
   totalEmployees: 0,
   activeSupervisors: 0,
@@ -53,6 +104,8 @@ const INITIAL: DashboardStats = {
   submittedSupervisors: 0,
   inProgressSupervisors: 0,
   supervisorStatuses: [],
+  workforceMix: EMPTY_MIX,
+  clearances: EMPTY_CLEARANCES,
   attentionItems: [],
   todayEntries: [],
   activityCodes: [],
@@ -70,78 +123,144 @@ export function useDashboardStats(): DashboardStats & { isRefreshing: boolean; r
     }
     try {
       const today = formatDate(new Date());
-      const [employees, supervisors, assignments, todayEntries, activityCodes] = await Promise.all([
-        empSvc.getAll(undefined, forceRefresh),
-        supSvc.getAll(forceRefresh),
-        asgnSvc.getForDate(today, forceRefresh),
-        timeEntrySvc.getTimeEntries(undefined, today),
-        timeEntrySvc.getActivityCodes(),
-      ]);
+      const [employees, supervisors, assignments, todayEntries, activityCodes, transfersRes, hoRes, hrRes] =
+        await Promise.all([
+          empSvc.getAll(undefined, forceRefresh),
+          supSvc.getAll(forceRefresh),
+          asgnSvc.getForDate(today, forceRefresh),
+          timeEntrySvc.getTimeEntries(undefined, today),
+          timeEntrySvc.getActivityCodes(),
+          api.get('/corporate/transfers/pending').catch(() => null),
+          api.get('/employees/ho-dispatch-pending').catch(() => null),
+          api.get('/corporate/transfers/hr-dispatch-pending').catch(() => null),
+        ]);
 
       const activeEmps = employees.filter((e) => e.status === 'active');
       const activeSups = supervisors.filter((s) => s.status === 'active');
       const assignedEmpIds = new Set(assignments.map((a) => a.employeeId));
       const unassignedEmps = activeEmps.filter((e) => !assignedEmpIds.has(e.id));
 
-      // Active supervisors who have assignments today
-      const supsWithAssignments = activeSups.filter((sup) =>
-        assignments.some((a) => a.supervisorId === sup.id)
+      // Workforce mix (Internal / Supply / Foreign, Labor vs Operator, Missing Daily Rates)
+      let internalCount = 0;
+      let supplyCount = 0;
+      let foreignCount = 0;
+      let laborCount = 0;
+      let operatorCount = 0;
+      let missingDailyRates = 0;
+
+      for (const emp of activeEmps) {
+        const type = String(emp.employeeType || 'INTERNAL').toUpperCase();
+        if (type === 'FOREIGN') foreignCount++;
+        else if (type === 'SUPPLY') supplyCount++;
+        else internalCount++;
+
+        if (emp.isOperator) operatorCount++;
+        else laborCount++;
+
+        if (!emp.dailyRate || Number(emp.dailyRate) <= 0) {
+          missingDailyRates++;
+        }
+      }
+
+      // Today's time entry totals
+      let normalHoursToday = 0;
+      let otHoursToday = 0;
+      let approvedEntriesToday = 0;
+      let submittedEntriesToday = 0;
+      let draftEntriesToday = 0;
+
+      for (const te of todayEntries) {
+        const shift = Number(te.shiftHours || 0);
+        const ot = Number(te.overtimeHours || 0);
+        otHoursToday += ot;
+        normalHoursToday += Math.max(0, shift - ot);
+        if (te.status === 'approved') approvedEntriesToday++;
+        else if (te.status === 'submitted') submittedEntriesToday++;
+        else draftEntriesToday++;
+      }
+
+      const workforceMix: WorkforceMixStats = {
+        internalCount,
+        supplyCount,
+        foreignCount,
+        laborCount,
+        operatorCount,
+        normalHoursToday: Math.round(normalHoursToday * 10) / 10,
+        otHoursToday: Math.round(otHoursToday * 10) / 10,
+        approvedEntriesToday,
+        submittedEntriesToday,
+        draftEntriesToday,
+      };
+
+      // Active supervisors who have assignments or time entries today
+      const supsWithWork = activeSups.filter(
+        (sup) =>
+          assignments.some((a) => a.supervisorId === sup.id) ||
+          todayEntries.some((t) => t.supervisorId === sup.id)
       );
 
-      // Build per-supervisor status
+      // Build per-supervisor tracker status
       const supervisorStatuses: SupervisorStatus[] = [];
       let submittedSupervisors = 0;
       let inProgressSupervisors = 0;
+      let pendingApprovalsToday = 0;
 
-      for (const sup of supsWithAssignments) {
+      for (const sup of supsWithWork) {
+        const assignedCount = assignments.filter((a) => a.supervisorId === sup.id).length;
         const supEntries = todayEntries.filter((t) => t.supervisorId === sup.id);
+        const totalHours = Math.round(
+          supEntries.reduce((sum, t) => sum + Number(t.shiftHours || 0), 0) * 10
+        ) / 10;
+        const otHours = Math.round(
+          supEntries.reduce((sum, t) => sum + Number(t.overtimeHours || 0), 0) * 10
+        ) / 10;
+
         let status: SupervisorStatus['status'];
         if (supEntries.length === 0) {
           status = 'not-started';
+        } else if (supEntries.every((t) => t.status === 'approved')) {
+          status = 'approved';
+          submittedSupervisors++;
         } else if (supEntries.every((t) => t.status === 'submitted' || t.status === 'approved')) {
           status = 'submitted';
           submittedSupervisors++;
+          pendingApprovalsToday++;
         } else {
           status = 'in-progress';
           inProgressSupervisors++;
         }
-        supervisorStatuses.push({ id: sup.id, name: sup.fullName, status });
+
+        supervisorStatuses.push({
+          id: sup.id,
+          name: sup.fullName,
+          status,
+          assignedCount,
+          entriesCount: supEntries.length,
+          totalHours,
+          otHours,
+        });
       }
 
-      const pendingSubmissions = supsWithAssignments.length - submittedSupervisors;
+      const pendingSubmissions = supsWithWork.length - submittedSupervisors;
 
-      // Build attention items
+      const inboundTransfers = Number(
+        (transfersRes?.data?.inboundItems || transfersRes?.data?.items || []).length
+      );
+      const outboundTransfers = Number((transfersRes?.data?.outboundItems || []).length);
+      const unsentHoRegistrations = Number(hoRes?.data?.total ?? 0);
+      const unsentHrTransfers = Number(hrRes?.data?.total ?? 0);
+
+      const clearances: SiteClearanceCounts = {
+        pendingApprovalsToday,
+        inboundTransfers,
+        outboundTransfers,
+        unsentHoRegistrations,
+        unsentHrTransfers,
+        missingDailyRates,
+      };
+
+      // Build attention items (kept for backwards compatibility)
       const attentionItems: AttentionItem[] = [];
-
-      for (const emp of unassignedEmps.slice(0, 5)) {
-        attentionItems.push({
-          id: `ua-${emp.id}`,
-          type: 'unassigned',
-          label: emp.callingName,
-          detail: `${emp.tradeGroup} — not assigned today`,
-          link: '/admin/assignments/labour',
-        });
-      }
-      if (unassignedEmps.length > 5) {
-        attentionItems.push({
-          id: 'ua-more',
-          type: 'unassigned',
-          label: `+${unassignedEmps.length - 5} more unassigned`,
-          detail: 'employees not assigned today',
-          link: '/admin/assignments/labour',
-        });
-      }
-
-      const unsubmittedSups = supervisorStatuses.filter((s) => s.status !== 'submitted');
-      for (const sup of unsubmittedSups.slice(0, 3)) {
-        attentionItems.push({
-          id: `us-${sup.id}`,
-          type: 'unsubmitted',
-          label: sup.name,
-          detail: sup.status === 'in-progress' ? 'Sheet is in draft — not submitted yet' : 'No entries recorded today',
-          link: '/admin/approvals',
-        });
-      }
 
       const newStats: DashboardStats = {
         totalEmployees: activeEmps.length,
@@ -151,6 +270,8 @@ export function useDashboardStats(): DashboardStats & { isRefreshing: boolean; r
         submittedSupervisors,
         inProgressSupervisors,
         supervisorStatuses,
+        workforceMix,
+        clearances,
         attentionItems,
         todayEntries,
         activityCodes: activityCodes || [],

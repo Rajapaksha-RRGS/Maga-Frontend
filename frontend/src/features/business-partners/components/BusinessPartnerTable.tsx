@@ -5,7 +5,8 @@
  */
 import DataTable, { type Column } from '../../../components/DataTable';
 import type { BusinessPartner } from '../services/businessPartnerService';
-import { Building2, Phone, Mail, Clock, HardHat, Truck } from 'lucide-react';
+import { Building2, Phone, Mail, HardHat, Truck, FileText, ExternalLink } from 'lucide-react';
+import { getFileUrl } from '../../../config/api';
 
 interface Props {
   data: BusinessPartner[];
@@ -33,32 +34,29 @@ const columns: Column<BusinessPartner>[] = [
         </div>
         <div>
           <span className="font-medium text-slate-800 dark:text-zinc-100 block text-sm">{bp.name}</span>
-          {/* <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-            {bp.brNumber && (
-              <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded border border-slate-200 font-mono">
-                BR: {bp.brNumber}
-              </span>
-            )}
-            {bp.documentUrl && (
-              <a
-                href={getFileUrl(bp.documentUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded hover:bg-rose-100"
-                title="View Scanned Dossier (BR / Owner NIC)"
-              >
-                <FileText size={10} />
-                <span>PDF</span>
-                <ExternalLink size={8} />
-              </a>
-            )}
-            {bp.address && (
-              <span className="text-xs text-slate-400 truncate max-w-[200px]">
-                {bp.address}
-              </span>
-            )}
-          </div> */}
+          {(bp.brNumber || bp.documentUrl) && (
+            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+              {bp.brNumber && (
+                <span className="text-[10px] font-semibold bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-obsidian-700 font-mono">
+                  BR: {bp.brNumber}
+                </span>
+              )}
+              {bp.documentUrl && (
+                <a
+                  href={getFileUrl(bp.documentUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-1.5 py-0.5 rounded hover:bg-blue-100 dark:hover:bg-blue-500/20"
+                  title="View Scanned Dossier (BR / Owner NIC)"
+                >
+                  <FileText size={10} />
+                  <span>PDF</span>
+                  <ExternalLink size={8} />
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </div>
     ),
@@ -133,31 +131,47 @@ const columns: Column<BusinessPartner>[] = [
     header: 'Status',
     accessor: 'status',
     className: 'w-[120px] text-center',
-    render: (bp) => (
-      bp.status === 'pending_approval' ? (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40" title="Pending HO Super Admin Approval — Payroll Locked">
-          <Clock size={11} className="text-amber-600 dark:text-amber-400" />
-          <span>Pending</span>
-        </span>
-      ) : (
-        <span
-          className={[
-            'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium',
-            bp.status === 'active'
-              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30'
-              : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-obsidian-700',
-          ].join(' ')}
-        >
+    render: (bp) => {
+      const isTempCode = /-TMP-/i.test(bp.code || '') || /^BP-TMP/i.test(bp.code || '');
+      const isUnsentHo = Boolean(bp.isDirectRegistered && !bp.hoEmailSentAt);
+      return (
+        <div className="flex flex-col items-center gap-1">
           <span
             className={[
-              'w-1.5 h-1.5 rounded-full',
-              bp.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400',
+              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium',
+              bp.status === 'inactive'
+                ? 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-obsidian-700'
+                : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30',
             ].join(' ')}
-          />
-          {bp.status === 'active' ? 'Active' : 'Inactive'}
-        </span>
-      )
-    ),
+          >
+            <span
+              className={[
+                'w-1.5 h-1.5 rounded-full',
+                bp.status === 'inactive' ? 'bg-slate-400' : 'bg-emerald-500',
+              ].join(' ')}
+            />
+            {bp.status === 'inactive' ? 'Inactive' : 'Active'}
+          </span>
+          {isTempCode && (
+            <span
+              className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
+              title="Click row to replace temporary code with official Head Office code"
+            >
+              Temp Code
+            </span>
+          )}
+          {isUnsentHo && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30"
+              title="Active on site. Details not yet emailed to Head Office."
+            >
+              <Mail size={9} />
+              <span>Unsent to HO</span>
+            </span>
+          )}
+        </div>
+      );
+    },
   },
 ];
 

@@ -11,6 +11,7 @@
 import type { ReportFilters as Filters, ReportType } from '../services/reportService';
 import { Search, RotateCcw, Play } from 'lucide-react';
 import SearchableBusinessPartnerSelect, { type BusinessPartnerFilterOption } from '../../../components/SearchableBusinessPartnerSelect';
+import SearchableActivityCodeSelect from '../../../components/SearchableActivityCodeSelect';
 import Select from '../../../components/Select';
 import Button from '../../../components/Button';
 
@@ -155,26 +156,15 @@ export default function ReportFiltersBar({
             <label htmlFor="filter-activity" className={LABEL_CLASS}>
               Activity code
             </label>
-            <Select
+            <SearchableActivityCodeSelect
               id="filter-activity"
               value={filters.activityCode ?? ''}
-              onChange={(e) => onFilterChange('activityCode', e.target.value)}
-              disabled={isLoadingActivityCodes}
-              className="font-mono"
-            >
-              <option value="">
-                {isLoadingActivityCodes
-                  ? 'Loading activities…'
-                  : activityCodes.length === 0
-                  ? 'No activities in selected dates'
-                  : 'All activity codes'}
-              </option>
-              {activityCodes.map((act) => (
-                <option key={act.code} value={act.code}>
-                  {act.code} — {act.description}
-                </option>
-              ))}
-            </Select>
+              onChange={(val) => onFilterChange('activityCode', val)}
+              options={activityCodes}
+              isLoading={isLoadingActivityCodes}
+              placeholder="All activity codes"
+              allLabel="All activity codes"
+            />
           </div>
         )}
 

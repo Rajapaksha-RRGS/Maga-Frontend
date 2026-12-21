@@ -13,7 +13,7 @@ import { cacheManager } from '../../../utils/cacheManager';
 import { toast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../utils/apiError';
 
-export type PartnerStatusFilter = 'all' | 'active_on_site' | 'pending_approval' | 'inactive';
+export type PartnerStatusFilter = 'all' | 'active_on_site' | 'unsent_ho' | 'temp_code' | 'inactive';
 
 export function useBusinessPartners(initialFilter: PartnerStatusFilter = 'all') {
   const cached = cacheManager.get<BusinessPartner[]>('business-partners:list');
@@ -50,6 +50,7 @@ export function useBusinessPartners(initialFilter: PartnerStatusFilter = 'all') 
       !q ||
       bp.name.toLowerCase().includes(q) ||
       bp.code.toLowerCase().includes(q) ||
+      (bp.brNumber && bp.brNumber.toLowerCase().includes(q)) ||
       (bp.contactPerson && bp.contactPerson.toLowerCase().includes(q)) ||
       (bp.phone && bp.phone.toLowerCase().includes(q));
 
@@ -62,6 +63,10 @@ export function useBusinessPartners(initialFilter: PartnerStatusFilter = 'all') 
             (bp.siteWorkerCount && bp.siteWorkerCount > 0) ||
             (bp.siteEquipmentCount && bp.siteEquipmentCount > 0)
           )
+        : statusFilter === 'unsent_ho'
+        ? Boolean(bp.isDirectRegistered && !bp.hoEmailSentAt)
+        : statusFilter === 'temp_code'
+        ? /-TMP-/i.test(bp.code || '') || /^BP-TMP/i.test(bp.code || '')
         : bp.status === statusFilter;
 
     return matchesSearch && matchesStatus;

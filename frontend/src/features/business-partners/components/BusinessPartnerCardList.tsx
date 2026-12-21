@@ -63,20 +63,26 @@ export default function BusinessPartnerCardList({ data, onCardClick }: Props) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {bp.status === 'pending_approval' ? (
-              <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-1.5 py-0.2 rounded-full">
-                Pending HO
-              </span>
-            ) : (
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <div className="flex items-center gap-1.5">
               <span
                 className={[
                   'w-2 h-2 rounded-full',
-                  bp.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400',
+                  bp.status === 'inactive' ? 'bg-slate-400' : 'bg-emerald-500',
                 ].join(' ')}
               />
+              <ChevronRight size={16} className="text-slate-400 dark:text-zinc-400" />
+            </div>
+            {(/-TMP-/i.test(bp.code || '') || /^BP-TMP/i.test(bp.code || '')) && (
+              <span className="text-[10px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded-full">
+                Temp Code
+              </span>
             )}
-            <ChevronRight size={16} className="text-slate-400 dark:text-zinc-400" />
+            {bp.isDirectRegistered && !bp.hoEmailSentAt && (
+              <span className="text-[10px] font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-1.5 py-0.5 rounded-full">
+                Unsent HO
+              </span>
+            )}
           </div>
         </div>
       ))}

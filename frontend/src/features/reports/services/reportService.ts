@@ -458,6 +458,77 @@ export async function getRunningChartReport(filters: ReportFilters): Promise<Run
 
 // ── 5.1 GET Time Card Report (Maga Official Format) ─────────────────────────
 
+export interface TimeCardRateSlab {
+  dailyRate: number;
+  otRate15x: number;
+  days: number;
+  basicPay: number;
+  otHours: number;
+  otPay: number;
+  firstDate: string;
+  lastDate: string;
+  dateRangeLabel: string;
+  hasVariableMultiplier: boolean;
+}
+
+export type TimeCardAdjustmentType = 'OT_HOURS' | 'AMOUNT';
+export type TimeCardAdjustmentDirection = 'ADD' | 'DEDUCT';
+export type TimeCardAdjustmentCategory =
+  | 'OT_ADJUSTMENT'
+  | 'ALLOWANCE'
+  | 'OTHER_EARNING'
+  | 'DEDUCTION_ADVANCE'
+  | 'DEDUCTION_EPF'
+  | 'DEDUCTION_LOAN'
+  | 'DEDUCTION_MESS'
+  | 'DEDUCTION_ADVANCE_OTHER_SITE'
+  | 'DEDUCTION_FESTIVAL'
+  | 'DEDUCTION_OTHER';
+
+export interface TimeCardAdjustmentItem {
+  id: string;
+  projectId: string;
+  month: string;
+  employeeId: string;
+  scope: 'SINGLE' | 'BULK';
+  batchId: string;
+  adjustmentType: TimeCardAdjustmentType;
+  direction: TimeCardAdjustmentDirection;
+  category: TimeCardAdjustmentCategory;
+  requestedValue: number;
+  appliedValue: number;
+  skippedValue: number;
+  wasCapped: boolean;
+  appliedRate: number | null;
+  computedAmount: number;
+  baseRateSource: number | null;
+  isFlatRateOverride: boolean;
+  reason: string;
+  status: 'APPROVED' | 'REVERSED';
+  reversalReason: string | null;
+  createdByName: string | null;
+  reversedByName: string | null;
+  reversedAt: string | null;
+  createdAt: string;
+  employeeCode?: string;
+  employeeName?: string;
+}
+
+export interface TimeCardAdjustmentsSummary {
+  activeCount: number;
+  reversedCount: number;
+  otAddHours: number;
+  otDeductHours: number;
+  netOtHours: number;
+  otAddPay: number;
+  otDeductPay: number;
+  netOtPay: number;
+  allowances: number;
+  otherEarnings: number;
+  totalDeductions: number;
+  netAmountImpact: number;
+}
+
 export interface TimeCardDayItem {
   day: number;
   date: string;
@@ -466,6 +537,8 @@ export interface TimeCardDayItem {
   outTime: string;
   daysWorked: number | null;
   otHours: number | null;
+  dailyRate?: number | null;
+  rateChanged?: boolean;
   advance: number | null;
   equipmentCode?: string | null;
   isOffMonth: boolean;
@@ -474,8 +547,15 @@ export interface TimeCardDayItem {
 export interface TimeCardTotals {
   totalDays: number;
   totalOtHours: number;
+  baseDays?: number;
+  baseOtHours?: number;
+  baseBasicPay?: number;
+  baseOtPay?: number;
+  baseGrossPay?: number;
   basicPay: number;
   otPay: number;
+  otAdjustmentHours?: number;
+  otAdjustmentPay?: number;
   allowances: number;
   otherEarnings: number;
   grossPay: number;
@@ -489,7 +569,10 @@ export interface TimeCardTotals {
     others: number;
     total: number;
   };
+  rawNetPay?: number;
   netPay: number;
+  excessDeduction?: number;
+  isNetPayCapped?: boolean;
 }
 
 export interface TimeCardItem {
@@ -502,12 +585,16 @@ export interface TimeCardItem {
   epfNo: string;
   dailyRate: number;
   hourlyOtRate: number;
+  hasMultipleRates?: boolean;
+  rateBreakdown?: TimeCardRateSlab[];
   isOperator: boolean;
   businessPartner: string;
   siteName: string;
   companyName: string;
   month: string;
   days: TimeCardDayItem[];
+  adjustments?: TimeCardAdjustmentItem[];
+  adjustmentSummary?: TimeCardAdjustmentsSummary;
   totals: TimeCardTotals;
 }
 
@@ -515,7 +602,86 @@ export interface TimeCardResponse {
   month: string;
   monthLabel: string;
   totalCards: number;
+  migrationPending?: boolean;
   cards: TimeCardItem[];
+}
+
+export interface TimeCardAdjustmentRequest {
+  month: string;
+  employeeIds: string[];
+  adjustmentType: TimeCardAdjustmentType;
+  direction: TimeCardAdjustmentDirection;
+  category: TimeCardAdjustmentCategory;
+  value: number;
+  overrideOtRate?: number | null;
+  selectedSlabDailyRate?: number | null;
+  reason: string;
+  idempotencyKey?: string;
+}
+
+export interface TimeCardAdjustmentPreviewRow {
+  employeeId: string;
+  employeeCode: string;
+  fullName: string;
+  callingName: string;
+  trade: string;
+  businessPartner: string;
+  hasMultipleRates: boolean;
+  rateBreakdown: TimeCardRateSlab[];
+  primaryDailyRate: number;
+  baseRateSource: number | null;
+  appliedOtRate: number | null;
+  isFlatRateOverride: boolean;
+  requestedValue: number;
+  appliedValue: number;
+  skippedValue: number;
+  wasCapped: boolean;
+  computedAmount: number;
+  beforeOtHours: number;
+  afterOtHours: number;
+  beforeGrossPay: number;
+  afterGrossPay: number;
+  beforeDeductions: number;
+  afterDeductions: number;
+  beforeNetPay: number;
+  afterNetPay: number;
+  amountImpact: number;
+  otHoursDelta: number;
+  excessDeduction: number;
+  willSkip: boolean;
+  skipReason: string | null;
+  rateWarning: string | null;
+}
+
+export interface TimeCardAdjustmentPreviewResponse {
+  month: string;
+  migrationPending: boolean;
+  scope: 'SINGLE' | 'BULK';
+  adjustmentType: TimeCardAdjustmentType;
+  direction: TimeCardAdjustmentDirection;
+  category: TimeCardAdjustmentCategory;
+  rows: TimeCardAdjustmentPreviewRow[];
+  summary: {
+    targetedCount: number;
+    appliedCount: number;
+    cappedCount: number;
+    skippedCount: number;
+    negativeNetWarningCount: number;
+    zeroRateWarningCount: number;
+    totalAmountImpact: number;
+    totalOtHoursDelta: number;
+  };
+}
+
+export interface TimeCardAdjustmentApplyResponse {
+  duplicate: boolean;
+  batchId: string;
+  scope?: 'SINGLE' | 'BULK';
+  createdCount: number;
+  cappedCount: number;
+  skippedCount: number;
+  skipped?: Array<{ employeeId: string; employeeCode: string; fullName: string; reason: string }>;
+  adjustments: TimeCardAdjustmentItem[];
 }
 
 export async function getTimeCardReport(filters: ReportFilters): Promise<TimeCardResponse> {
@@ -544,6 +710,100 @@ export async function getTimeCardReport(filters: ReportFilters): Promise<TimeCar
     totalCards: 0,
     cards: [],
   };
+}
+
+async function parseErrorResponse(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json();
+    if (typeof body?.error === 'string' && body.error.trim()) return body.error;
+  } catch {
+    // ignore JSON parse failure
+  }
+  return fallback;
+}
+
+export async function previewTimeCardAdjustments(
+  payload: TimeCardAdjustmentRequest
+): Promise<TimeCardAdjustmentPreviewResponse> {
+  const tId = getCurrentTenantId();
+  const qs = tId ? `?tenantId=${encodeURIComponent(tId)}` : '';
+  const r = await apiFetch(`${API_URL}/time-cards/adjustments/preview${qs}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    throw new Error(await parseErrorResponse(r, 'Failed to preview time card adjustments.'));
+  }
+  return r.json();
+}
+
+export async function applyTimeCardAdjustments(
+  payload: TimeCardAdjustmentRequest
+): Promise<TimeCardAdjustmentApplyResponse> {
+  const tId = getCurrentTenantId();
+  const qs = tId ? `?tenantId=${encodeURIComponent(tId)}` : '';
+  const r = await apiFetch(`${API_URL}/time-cards/adjustments${qs}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    throw new Error(await parseErrorResponse(r, 'Failed to apply time card adjustments.'));
+  }
+  return r.json();
+}
+
+export async function getTimeCardAdjustments(params: {
+  month?: string;
+  employeeId?: string;
+  batchId?: string;
+}): Promise<TimeCardAdjustmentItem[]> {
+  const p = new URLSearchParams();
+  const tId = getCurrentTenantId();
+  if (tId) p.set('tenantId', tId);
+  if (params.month) p.set('month', params.month);
+  if (params.employeeId) p.set('employeeId', params.employeeId);
+  if (params.batchId) p.set('batchId', params.batchId);
+  const r = await apiFetch(`${API_URL}/time-cards/adjustments?${p.toString()}`);
+  if (!r.ok) {
+    throw new Error(await parseErrorResponse(r, 'Failed to load adjustment history.'));
+  }
+  const data = await r.json();
+  return Array.isArray(data?.items) ? data.items : [];
+}
+
+export async function reverseTimeCardAdjustment(
+  id: string,
+  reason: string
+): Promise<{ adjustment: TimeCardAdjustmentItem | null; reversedCount: number }> {
+  const tId = getCurrentTenantId();
+  const qs = tId ? `?tenantId=${encodeURIComponent(tId)}` : '';
+  const r = await apiFetch(`${API_URL}/time-cards/adjustments/${encodeURIComponent(id)}/reverse${qs}`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  if (!r.ok) {
+    throw new Error(await parseErrorResponse(r, 'Failed to reverse adjustment.'));
+  }
+  return r.json();
+}
+
+export async function reverseTimeCardAdjustmentBatch(
+  batchId: string,
+  reason: string
+): Promise<{ batchId: string; reversedCount: number }> {
+  const tId = getCurrentTenantId();
+  const qs = tId ? `?tenantId=${encodeURIComponent(tId)}` : '';
+  const r = await apiFetch(
+    `${API_URL}/time-cards/adjustments/batch/${encodeURIComponent(batchId)}/reverse${qs}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }
+  );
+  if (!r.ok) {
+    throw new Error(await parseErrorResponse(r, 'Failed to reverse adjustment batch.'));
+  }
+  return r.json();
 }
 
 // ── 6. Excel Export Service ──────────────────────────────────────────────────
@@ -1024,6 +1284,7 @@ export interface ManpowerSheetResponse {
     monthName: string;
     supervisorId: string | null;
     supervisorName: string;
+    workerType?: 'all' | 'labor' | 'operator';
   };
   supervisors: ManpowerSupervisorOption[];
   sheets: ManpowerSupervisorSheet[];
@@ -1034,6 +1295,7 @@ export async function getManpowerSheetReport(params: {
   supervisorId?: string;
   employeeQuery?: string;
   status?: string;
+  workerType?: 'all' | 'labor' | 'operator';
 }): Promise<ManpowerSheetResponse> {
   const p = new URLSearchParams();
   const currentTenant = getCurrentTenantId();
@@ -1042,6 +1304,7 @@ export async function getManpowerSheetReport(params: {
   if (params.supervisorId) p.set('supervisorId', params.supervisorId);
   if (params.employeeQuery) p.set('employeeQuery', params.employeeQuery);
   if (params.status) p.set('status', params.status);
+  if (params.workerType) p.set('workerType', params.workerType);
 
   const r = await apiFetch(`${API_URL}/reports/manpower-sheet?${p.toString()}`);
   if (!r.ok) {

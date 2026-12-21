@@ -9,7 +9,8 @@
  * 1. Single combined PDF dossier for Employee (NIC front/back + Birth Certificate).
  * 2. If subcontractor is new: BR Number, Owner NIC, and single combined PDF dossier.
  * 3. Table-driven Trade Group selection (strictly required).
- * 4. Status set to 'pending_approval' with clear payroll lock notification.
+ * 4. Worker is saved as 'active' immediately for assignments and time cards.
+ * 5. Details can be dispatched to Head Office via Excel email from Employees page.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -17,6 +18,7 @@ import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroup
 import {
   X,
   UserPlus,
+  Users,
   Upload,
   FileText,
   CheckCircle2,
@@ -28,10 +30,16 @@ import api, { getFileUrl } from '../../../config/api';
 import { toast } from '../../../context/ToastContext';
 import type { BusinessPartner } from '../../business-partners/services/businessPartnerService';
 import SlidePanel from '../../../components/SlidePanel';
+import ConfirmDialog from '../../../components/ConfirmDialog';
+import DirectSitePartnerRegisterModal from '../../business-partners/components/DirectSitePartnerRegisterModal';
 import Input from '../../../components/Input';
 import Select from '../../../components/Select';
 import Button from '../../../components/Button';
 import FormErrorBanner from '../../../components/FormErrorBanner';
+import BulkDirectRegisterPanel, {
+  type TradeGroupOption,
+  type InternalTradeRateOption,
+} from './BulkDirectRegisterPanel';
 import {
   type ProjectPriceModel,
   normalizeEmployeeTypeClient,
@@ -40,15 +48,9 @@ import {
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
   pickProjectTradeRateClient,
+  normalizeNicClient,
+  isValidNicOrPassportClient,
 } from '../../../utils/employeeTypes';
-
-interface TradeGroupOption {
-  id: string;
-  code: string;
-  name: string;
-  employeeType?: string;
-  skillLevel?: string;
-}
 
 interface DirectSiteRegisterModalProps {
   isOpen: boolean;
@@ -63,6 +65,20 @@ export default function DirectSiteRegisterModal({
   onSuccess,
   existingPartners,
 }: DirectSiteRegisterModalProps) {
+  // Mode Switcher ('single' | 'bulk') & Close Guard
+  const [mode, setMode] = useState<'single' | 'bulk'>('single');
+  const [hasUnsavedBulk, setHasUnsavedBulk] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [localPartners, setLocalPartners] = useState<BusinessPartner[]>([]);
+  const [showQuickBpModal, setShowQuickBpModal] = useState(false);
+
+  const mergedPartners = React.useMemo(() => {
+    const byId = new Map<string, BusinessPartner>();
+    for (const p of existingPartners) byId.set(p.id, p);
+    for (const p of localPartners) byId.set(p.id, p);
+    return Array.from(byId.values());
+  }, [existingPartners, localPartners]);
+
   // Employee Form State
   const [fullName, setFullName] = useState('');
   const [callingName, setCallingName] = useState('');
@@ -83,6 +99,7 @@ export default function DirectSiteRegisterModal({
   // Data Loading & State
   const [tradeGroups, setTradeGroups] = useState<TradeGroupOption[]>([]);
   const [projectPriceModel, setProjectPriceModel] = useState<ProjectPriceModel | null>(null);
+  const [internalTradeRates, setInternalTradeRates] = useState<InternalTradeRateOption[]>([]);
   const [isLoadingTradeGroups, setIsLoadingTradeGroups] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -101,18 +118,16 @@ export default function DirectSiteRegisterModal({
       try {
         const [tgRes, rateRes] = await Promise.all([
           api.get('/corporate/trade-groups'),
-          api.get('/employees/trade-rates').catch(() => ({ data: { rate: null } })),
+          api.get('/employees/trade-rates').catch(() => ({ data: { rate: null, internalRates: [] } })),
         ]);
         const groups = (tgRes.data?.items || tgRes.data || []) as TradeGroupOption[];
         const priceModel = (rateRes.data?.rate || null) as ProjectPriceModel | null;
+        const internalList = Array.isArray(rateRes.data?.internalRates)
+          ? (rateRes.data.internalRates as InternalTradeRateOption[])
+          : [];
         setTradeGroups(groups);
         setProjectPriceModel(priceModel);
-        if (groups.length > 0 && !tradeGroupId) {
-          const firstTg = groups[0];
-          setTradeGroupId(firstTg.id);
-          const rate = pickProjectTradeRateClient(priceModel, firstTg.employeeType, firstTg.skillLevel);
-          setDailyRate(String(rate ?? 1400));
-        }
+        setInternalTradeRates(internalList);
       } catch (err) {
         console.error('Failed to load trade groups:', err);
       } finally {
@@ -132,8 +147,18 @@ export default function DirectSiteRegisterModal({
       const rate = pickProjectTradeRateClient(projectPriceModel, selected.employeeType, selected.skillLevel);
       if (rate !== null) {
         setDailyRate(String(rate));
-      } else if (dailyRate === '0') {
-        setDailyRate('1400');
+      } else {
+        const internalMatch = internalTradeRates.find(
+          (r) =>
+            r.tradeGroupId === selected.id ||
+            r.code.toLowerCase() === selected.code.toLowerCase() ||
+            r.name.toLowerCase() === selected.name.toLowerCase()
+        );
+        if (internalMatch && Number(internalMatch.dailyRate) > 0) {
+          setDailyRate(String(internalMatch.dailyRate));
+        } else {
+          setDailyRate('0');
+        }
       }
       if (selected.name.toLowerCase().includes('operator') || selected.name.toLowerCase().includes('driver')) {
         setIsOperator(true);
@@ -174,12 +199,30 @@ export default function DirectSiteRegisterModal({
     setCallingName('');
     setNicNo('');
     setEpfNo('');
-    setDailyRate('1400');
+    setTradeGroupId('');
+    setDailyRate('0');
     setIsOperator(false);
     setEmpDocumentFile(null);
     setEmpDocumentUrl(null);
     setSelectedPartnerId('');
     setErrorMessage(null);
+  };
+
+  const performClose = () => {
+    resetForm();
+    setHasUnsavedBulk(false);
+    setShowDiscardConfirm(false);
+    setMode('single');
+    onClose();
+  };
+
+  const handleRequestClose = () => {
+    if (isSubmitting) return;
+    if (mode === 'bulk' && hasUnsavedBulk) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    performClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -191,8 +234,17 @@ export default function DirectSiteRegisterModal({
       setErrorMessage('Calling Name and Full Name are strictly required.');
       return;
     }
-    if (!nicNo.trim()) {
+    const cleanNic = normalizeNicClient(nicNo);
+    if (!cleanNic) {
       setErrorMessage('National Identity Card (NIC) number is strictly required.');
+      return;
+    }
+    if (!isValidNicOrPassportClient(cleanNic, derivedType === 'FOREIGN')) {
+      setErrorMessage(
+        derivedType === 'FOREIGN'
+          ? 'Invalid Passport / ID format. Enter 5-20 alphanumeric characters.'
+          : 'Invalid Sri Lankan NIC format. Enter 9 digits + V/X (e.g. 882103412V) or 12 digits (e.g. 199120405123).'
+      );
       return;
     }
     if (!tradeGroupId) {
@@ -213,20 +265,20 @@ export default function DirectSiteRegisterModal({
       const payload: Record<string, any> = {
         fullName: fullName.trim(),
         callingName: callingName.trim(),
-        nicNo: nicNo.trim().toUpperCase(),
+        nicNo: cleanNic,
         epfNo: epfNo.trim() || undefined,
         tradeGroup: tradeGroupName,
         tradeGroupId,
         dailyRate: parseFloat(dailyRate) || 0,
         isOperator,
         documentUrl: empDocumentUrl || undefined,
-        status: 'pending_approval',
+        status: 'active',
         isSiteWalkIn: true,
       };
 
       if (isExtTrade) {
         payload.businessPartnerId = selectedPartnerId;
-        const matched = existingPartners.find((p) => p.id === selectedPartnerId);
+        const matched = mergedPartners.find((p) => p.id === selectedPartnerId);
         if (matched) {
           payload.businessPartner = matched.name;
           payload.businessPartnerCode = matched.code;
@@ -237,13 +289,18 @@ export default function DirectSiteRegisterModal({
       await api.post('/employees', payload);
 
       // 3. Complete and notify
-      toast.success(`${fullName.trim()} registered at site gate (Pending Approval).`, { title: 'Registered' });
-      resetForm();
+      toast.success(
+        `${fullName.trim()} registered and active for time cards. Click "Send to Head Office" when ready to email details.`,
+        { title: 'Registered' }
+      );
       onSuccess();
-      onClose();
+      performClose();
     } catch (err: any) {
       console.error('Direct site registration failed:', err);
-      const msg = err.response?.data?.error || 'Registration failed. Please verify the information and try again.';
+      const msg =
+        err?.response?.data?.error ||
+        err?.message ||
+        'Registration failed. Please verify the information and try again.';
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -254,15 +311,80 @@ export default function DirectSiteRegisterModal({
   if (!isOpen) return null;
 
   return (
+    <>
     <SlidePanel
       open={isOpen}
-      onClose={onClose}
-      title="Direct Site Registration (Walk-in)"
-      subtitle="Enroll walk-in personnel or subcontractor workers at the project gate."
-      icon={<UserPlus size={18} />}
-      size="lg"
+      onClose={() => {
+        if (!showDiscardConfirm) handleRequestClose();
+      }}
+      title={mode === 'bulk' ? 'Bulk Direct Site Registration (Walk-in)' : 'Direct Site Registration (Walk-in)'}
+      subtitle={
+        mode === 'bulk'
+          ? 'Enroll multiple walk-in personnel or subcontractor crews at once (All-or-Nothing validation).'
+          : 'Enroll walk-in personnel or subcontractor workers at the project gate.'
+      }
+      icon={mode === 'bulk' ? <Users size={18} /> : <UserPlus size={18} />}
+      size={mode === 'bulk' ? '2xl' : 'lg'}
     >
-      <form onSubmit={handleSubmit} className="space-y-5 text-slate-900 dark:text-zinc-50">
+      {/* Mode Switcher */}
+      <div
+        role="tablist"
+        aria-label="Direct registration mode"
+        className="inline-flex p-1 mb-5 rounded-xl bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'single'}
+          onClick={() => {
+            setErrorMessage(null);
+            setMode('single');
+          }}
+          className={[
+            'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+            mode === 'single'
+              ? 'bg-white dark:bg-obsidian-700 text-slate-900 dark:text-zinc-50 shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100',
+          ].join(' ')}
+        >
+          <UserPlus size={14} />
+          <span>Single Walk-In</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'bulk'}
+          onClick={() => {
+            setErrorMessage(null);
+            setMode('bulk');
+          }}
+          className={[
+            'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+            mode === 'bulk'
+              ? 'bg-white dark:bg-obsidian-700 text-slate-900 dark:text-zinc-50 shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100',
+          ].join(' ')}
+        >
+          <Users size={14} />
+          <span>Bulk Register (Grid / Paste)</span>
+        </button>
+      </div>
+
+      {mode === 'bulk' ? (
+        <BulkDirectRegisterPanel
+          tradeGroups={tradeGroups}
+          isLoadingTradeGroups={isLoadingTradeGroups}
+          existingPartners={mergedPartners}
+          onRequestNewPartner={() => setShowQuickBpModal(true)}
+          onDirtyChange={setHasUnsavedBulk}
+          onClose={handleRequestClose}
+          onSuccess={() => {
+            onSuccess();
+            performClose();
+          }}
+        />
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5 text-slate-900 dark:text-zinc-50">
         <FormErrorBanner message={errorMessage} />
 
         {/* 1. Trade Group Classification Banner */}
@@ -284,37 +406,43 @@ export default function DirectSiteRegisterModal({
 
         {/* Subcontractor / Business Partner Section (If Supply) */}
         {isExtTrade && (
-          <div className="p-4 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-1">
+          <div className="p-4 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-2">
                 <Building2 size={15} className="text-blue-700 dark:text-blue-400" />
-                <span>Subcontractor Details</span>
+                <span>Subcontractor / Business Partner</span>
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Register new subcontractors in{' '}
-                <span className="font-semibold text-slate-700 dark:text-zinc-200">Master Data &gt; Business Partners</span>
-              </span>
+              <button
+                type="button"
+                onClick={() => setShowQuickBpModal(true)}
+                className="inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-lg bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/35 text-blue-700 dark:text-blue-300 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                <Building2 size={12} />
+                <span>+ New BP (Quick Register)</span>
+              </button>
             </div>
 
             <div>
               <Select
-                label="Select Registered Business Partner"
+                label="Select Business Partner"
                 required
                 value={selectedPartnerId}
                 onChange={(e) => setSelectedPartnerId(e.target.value)}
               >
                 <option value="">-- Choose Subcontractor / Labour Supplier --</option>
-                {existingPartners.map((bp) => (
+                {mergedPartners.map((bp) => (
                   <option key={bp.id} value={bp.id}>
-                    {bp.code} — {bp.name} {bp.status === 'pending_approval' ? '⚠️ (Pending HO Approval)' : ''}
+                    {bp.code} — {bp.name}
+                    {bp.isDirectRegistered && !bp.hoEmailSentAt ? ' (New · Unsent HO)' : ''}
                   </option>
                 ))}
               </Select>
-              {existingPartners.find((p) => p.id === selectedPartnerId)?.status === 'pending_approval' && (
-                <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-1.5">
-                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
+              {mergedPartners.find((p) => p.id === selectedPartnerId)?.isDirectRegistered &&
+                !mergedPartners.find((p) => p.id === selectedPartnerId)?.hoEmailSentAt && (
+                <div className="mt-2 p-2.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-lg text-blue-900 dark:text-blue-200 text-[11px] flex items-start gap-1.5">
+                  <AlertTriangle size={13} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
                   <div>
-                    <strong>Subcontractor Pending HO Approval:</strong> This partner is awaiting Super Admin verification. You can enroll this worker now, but payroll disbursement will be held until both the worker and subcontractor are approved.
+                    <strong>New BP (Active Immediately):</strong> Both this worker and partner can be used for time cards right away. Remember to send both in <strong>Send to Head Office</strong>.
                   </div>
                 </div>
               )}
@@ -475,7 +603,7 @@ export default function DirectSiteRegisterModal({
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={handleRequestClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button
@@ -484,12 +612,36 @@ export default function DirectSiteRegisterModal({
             icon={<UserPlus size={15} />}
             disabled={isUploadingEmpDoc}
             isLoading={isSubmitting}
-            loadingText="Submitting to Head Office..."
+            loadingText="Registering Personnel..."
           >
-            Enroll Personnel (Pending HO Approval)
+            Enroll Personnel
           </Button>
         </div>
       </form>
+      )}
     </SlidePanel>
+    <ConfirmDialog
+      open={showDiscardConfirm}
+      title="Discard Unsaved Workers?"
+      description="You have entered worker rows in Bulk Register that have not been submitted yet. Closing now will discard them."
+      confirmLabel="Discard & Close"
+      cancelLabel="Keep Editing"
+      confirmVariant="danger"
+      onConfirm={performClose}
+      onClose={() => setShowDiscardConfirm(false)}
+    />
+    <DirectSitePartnerRegisterModal
+      isOpen={showQuickBpModal}
+      onClose={() => setShowQuickBpModal(false)}
+      onSuccess={(created) => {
+        setLocalPartners((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
+        setSelectedPartnerId(created.id);
+      }}
+      onSelectExisting={(existing) => {
+        setLocalPartners((prev) => [existing, ...prev.filter((p) => p.id !== existing.id)]);
+        setSelectedPartnerId(existing.id);
+      }}
+    />
+    </>
   );
 }

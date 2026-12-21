@@ -45,7 +45,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
       root.style.colorScheme = 'light';
-      metaTheme?.setAttribute('content', '#FFFFFF');
+      metaTheme?.setAttribute('content', '#E5EAF0');
     }
   }, [theme]);
 

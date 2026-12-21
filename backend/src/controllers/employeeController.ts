@@ -7,6 +7,7 @@ import {
   isPriceModelEmployeeType,
   pickRateFromPriceModel,
   resolveProjectTradeRate,
+  computeInitialSiteRate,
   validateProjectTradeRatesPayload,
   saveProjectTradeRatesAndSyncEmployees,
   validateTimeEntrySyncOptions,
@@ -25,6 +26,19 @@ import {
   getTransfersByCorporateIds,
   isEmployeeEffectiveOnSiteForDate,
 } from '../utils/transferEffectiveHelper';
+import {
+  normalizeNic,
+  isValidNicOrPassport,
+  formatNicConflictMessage,
+  findNicConflict,
+  pickNicConflictFromOwners,
+  type ExistingNicOwner,
+} from '../utils/nicHelper';
+import {
+  buildDirectRegistrationExcelBuffer,
+  type DirectRegistrationExportRow,
+} from '../utils/hoExcelBuilder';
+import { sendDirectRegistrationHOEmail } from '../services/emailService';
 import { count, error } from 'console';
 
 // Re-export getDefaultTenantId for backwards compatibility
@@ -52,7 +66,10 @@ const employeeSelectOptimized = {
       epfNo: true,
       isOperator: true,
       documentUrl: true,
+      isDirectRegistered: true,
+      hoEmailSentAt: true,
       status: true,
+      createdAt: true,
       tradeGroup: {
         select: {
           id: true,
@@ -106,9 +123,9 @@ function formatEmployee(emp: any) {
   if (!isPayable) {
     payrollStatus = 'HOLD_PENDING_HO_APPROVAL';
     if (!isEmployeeActive && !isPartnerActive) {
-      lockReason = 'Both Employee and Business Partner are pending Head Office Super Admin approval';
+      lockReason = 'Both Employee and Business Partner are inactive or pending approval';
     } else if (!isEmployeeActive) {
-      lockReason = 'Employee dossier is pending Head Office Super Admin approval';
+      lockReason = 'Employee record is inactive or pending verification';
     } else {
       lockReason = 'Business Partner BR & Dossier is pending Head Office Super Admin approval';
     }
@@ -131,6 +148,9 @@ function formatEmployee(emp: any) {
     status: emp.status || 'active',
     corporateStatus: corp.status || 'active',
     documentUrl: corp.documentUrl || null,
+    isDirectRegistered: Boolean(corp.isDirectRegistered),
+    hoEmailSentAt: corp.hoEmailSentAt || null,
+    registeredAt: corp.createdAt || null,
     tradeGroupId: effectiveTradeGroup?.id || null,
     tradeGroup: effectiveTradeGroup?.name || 'General Labour',
     employeeType: resolvedEmpType,
@@ -416,7 +436,9 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
       req.body.tenantId ||
       (await getDefaultTenantId());
 
-    const targetStatus = status || (isSiteWalkIn ? 'pending_approval' : 'active');
+    const isDirectWalkIn = Boolean(isSiteWalkIn);
+    // Direct site registrations are immediately active so site admins can assign & record time cards without waiting for Super Admin approval.
+    const targetStatus = isDirectWalkIn ? 'active' : (status || 'active');
 
     // Retrieve Project Code for provisional sequence prefix
     const projRecord = await prisma.mF_P_Project.findUnique({
@@ -425,16 +447,8 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
     });
     const projCode = projRecord?.projectCode || 'SITE';
 
-    let cleanCode = employeeCode?.trim();
-    if (!cleanCode) {
-      if (targetStatus === 'pending_approval') {
-        const empCount = await prisma.mF_G_Employee.count();
-        cleanCode = `${projCode}-TMP-${String(empCount + 1).padStart(3, '0')}`;
-      } else {
-        cleanCode = `EMP${Date.now().toString().slice(-4)}`;
-      }
-    }
-    const cleanNic = String(nicNo).trim().toUpperCase();
+    let cleanCode = employeeCode?.trim().toUpperCase();
+    const cleanNic = normalizeNic(nicNo);
 
     const resolvedBpId = await resolveOrCreateBusinessPartner(projectId, {
       id: businessPartnerId,
@@ -468,6 +482,16 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
     }
 
     const resolvedType = tgRecord.employeeType;
+    if (!isValidNicOrPassport(cleanNic, resolvedType === 'FOREIGN')) {
+      res.status(400).json({
+        error:
+          resolvedType === 'FOREIGN'
+            ? `Invalid ID / Passport format ("${cleanNic}").`
+            : `Invalid Sri Lankan NIC format ("${cleanNic}"). Expected 9 digits + V/X or 12 digits.`,
+      });
+      return;
+    }
+
     const isExt = isExternalEmployeeType(resolvedType);
     const finalBpId = isExt ? resolvedBpId : null;
 
@@ -482,41 +506,85 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
       : 0;
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Ensure Corporate Employee exists
-      let corpEmp = await tx.mF_G_Employee.findFirst({
-        where: {
-          OR: [{ employeeCode: cleanCode }, { nicNo: cleanNic }],
-        },
+      // 1. Enforce NIC uniqueness:
+      //    - INTERNAL: strictly unique globally (same code transfers between sites)
+      //    - EXTERNAL (SUPPLY / FOREIGN): allowed across different sites with new codes, blocked on same site
+      const existingByNic = await findNicConflict({
+        nic: cleanNic,
+        employeeType: resolvedType,
+        projectId,
+        db: tx,
       });
 
-      if (!corpEmp) {
-        corpEmp = await tx.mF_G_Employee.create({
-          data: {
-            employeeCode: cleanCode,
-            fullName: fullName?.trim() || callingName.trim(),
-            nicNo: cleanNic,
-            epfNo: epfNo?.trim() || null,
-            dailyRate: !isPriceModelEmployeeType(resolvedType) && parsedManualRate > 0 ? parsedManualRate : null,
-            isOperator: isOperatorBool,
-            tradeGroupId: resolvedTradeGroupId,
-            corporateBusinessPartnerId: finalBpId,
-            documentUrl: documentUrl?.trim() || null,
-            status: targetStatus,
-          },
-        });
-      } else if (documentUrl) {
-        corpEmp = await tx.mF_G_Employee.update({
-          where: { id: corpEmp.id },
-          data: { documentUrl: documentUrl.trim() },
+      if (existingByNic) {
+        throw Object.assign(new Error(formatNicConflictMessage(cleanNic, existingByNic, projectId)), {
+          statusCode: 409,
         });
       }
 
-      const projectRate = isPriceModelEmployeeType(resolvedType)
-        ? await resolveProjectTradeRate(projectId, resolvedTradeGroupId)
-        : null;
-      const resolvedSiteRate = isPriceModelEmployeeType(resolvedType)
-        ? (projectRate ?? (parsedManualRate > 0 ? parsedManualRate : 0))
-        : (parsedManualRate > 0 ? parsedManualRate : Number(corpEmp.dailyRate || 0));
+      // Generate collision-free provisional TMP code if none was provided
+      let finalCode = cleanCode;
+      if (!finalCode) {
+        if (isDirectWalkIn || targetStatus === 'pending_approval') {
+          const tmpPrefix = `${projCode}-TMP-`;
+          const existingTmps = await tx.mF_G_Employee.findMany({
+            where: { employeeCode: { startsWith: tmpPrefix } },
+            select: { employeeCode: true },
+          });
+          const used = new Set(existingTmps.map((e) => e.employeeCode.toUpperCase()));
+          let maxSeq = 0;
+          for (const e of existingTmps) {
+            const suffix = e.employeeCode.slice(tmpPrefix.length);
+            if (/^\d+$/.test(suffix)) {
+              maxSeq = Math.max(maxSeq, parseInt(suffix, 10));
+            }
+          }
+          let seq = maxSeq + 1;
+          finalCode = `${tmpPrefix}${String(seq).padStart(3, '0')}`;
+          while (used.has(finalCode.toUpperCase())) {
+            seq += 1;
+            finalCode = `${tmpPrefix}${String(seq).padStart(3, '0')}`;
+          }
+        } else {
+          finalCode = `EMP${Date.now().toString().slice(-6)}`;
+        }
+      }
+
+      const existingByCode = await tx.mF_G_Employee.findUnique({
+        where: { employeeCode: finalCode },
+        select: { id: true },
+      });
+      if (existingByCode) {
+        throw Object.assign(new Error(`Employee Code ${finalCode} already exists.`), {
+          statusCode: 409,
+        });
+      }
+
+      const corpEmp = await tx.mF_G_Employee.create({
+        data: {
+          employeeCode: finalCode,
+          fullName: fullName?.trim() || callingName.trim(),
+          nicNo: cleanNic,
+          epfNo: epfNo?.trim() || null,
+          dailyRate: !isPriceModelEmployeeType(resolvedType) && parsedManualRate > 0 ? parsedManualRate : null,
+          isOperator: isOperatorBool,
+          tradeGroupId: resolvedTradeGroupId,
+          corporateBusinessPartnerId: finalBpId,
+          currentProjectId: projectId,
+          documentUrl: documentUrl?.trim() || null,
+          isDirectRegistered: isDirectWalkIn,
+          hoEmailSentAt: null,
+          status: targetStatus,
+        },
+      });
+
+      const projectRate = await resolveProjectTradeRate(projectId, resolvedTradeGroupId);
+      const { dailyRate: resolvedSiteRate, hasSpecialRate } = computeInitialSiteRate({
+        employeeType: resolvedType,
+        projectTradeRate: projectRate,
+        manualRate: parsedManualRate > 0 ? parsedManualRate : null,
+        corporateRate: corpEmp.dailyRate !== null && corpEmp.dailyRate !== undefined ? Number(corpEmp.dailyRate) : null,
+      });
 
       // 2. Create Site Employee enrollment
       const siteEmp = await tx.mF_P_Employee.create({
@@ -525,6 +593,7 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
           corporateEmployeeId: corpEmp.id,
           callingName: callingName.trim(),
           dailyRate: resolvedSiteRate,
+          hasSpecialRate,
           isOperator: isOperatorBool,
           tradeGroupId: resolvedTradeGroupId,
           businessPartnerId: finalBpId,
@@ -539,6 +608,10 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
     res.status(201).json(formatEmployee(result));
   } catch (error: any) {
     console.error('Error creating employee:', error);
+    if (error?.statusCode === 409) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     if (error.code === 'P2002') {
       res.status(409).json({ error: 'Employee already exists in this project' });
       return;
@@ -547,11 +620,385 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
   }
 };
 
+// 3b. POST /api/employees/batch-direct-register — Atomic (All-or-Nothing) Bulk Direct Site Registration
+export const batchDirectRegisterEmployees = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawItems = req.body?.employees || req.body?.items || [];
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      res.status(400).json({ error: 'At least one worker row is required.' });
+      return;
+    }
+    if (rawItems.length > 200) {
+      res.status(400).json({ error: 'Maximum 200 workers can be registered in a single batch.' });
+      return;
+    }
+
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      req.body?.projectId ||
+      req.body?.tenantId ||
+      (await getDefaultTenantId());
+
+    const [projRecord, allTradeGroups, allBusinessPartners, priceModel, internalRates] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true },
+      }),
+      prisma.mF_G_TradeGroup.findMany({
+        select: { id: true, code: true, name: true, employeeType: true, skillLevel: true },
+      }),
+      prisma.mF_G_BusinessPartner.findMany({
+        select: { id: true, code: true, name: true, status: true },
+      }),
+      prisma.mF_P_TradeRate.findUnique({
+        where: { projectId },
+      }),
+      getProjectInternalTradeRatesList(projectId),
+    ]);
+
+    const projCode = projRecord?.projectCode || 'SITE';
+
+    const tgById = new Map<string, (typeof allTradeGroups)[0]>();
+    const tgByKey = new Map<string, (typeof allTradeGroups)[0]>();
+    for (const tg of allTradeGroups) {
+      tgById.set(tg.id, tg);
+      tgByKey.set(tg.id.toLowerCase().trim(), tg);
+      tgByKey.set(tg.code.toLowerCase().trim(), tg);
+      tgByKey.set(tg.name.toLowerCase().trim(), tg);
+    }
+
+    const bpById = new Map<string, (typeof allBusinessPartners)[0]>();
+    const bpByKey = new Map<string, (typeof allBusinessPartners)[0]>();
+    for (const bp of allBusinessPartners) {
+      bpById.set(bp.id, bp);
+      bpByKey.set(bp.id.toLowerCase().trim(), bp);
+      bpByKey.set(bp.code.toLowerCase().trim(), bp);
+      bpByKey.set(bp.name.toLowerCase().trim(), bp);
+    }
+
+    const internalRateByTgId = new Map<string, number>();
+    for (const r of internalRates) {
+      const val = Number(r.dailyRate);
+      if (Number.isFinite(val) && val > 0) {
+        internalRateByTgId.set(r.tradeGroupId, val);
+      }
+    }
+
+    const normalizedNics = Array.from(
+      new Set(rawItems.map((item: any) => normalizeNic(item?.nicNo)).filter(Boolean))
+    );
+
+    const existingOwnersByNic = new Map<string, ExistingNicOwner[]>();
+
+    if (normalizedNics.length > 0) {
+      const existingCorpEmps = await prisma.mF_G_Employee.findMany({
+        where: {
+          OR: normalizedNics.map((nic) => ({ nicNo: { equals: nic, mode: 'insensitive' as const } })),
+        },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          nicNo: true,
+          status: true,
+          currentProjectId: true,
+          tradeGroup: { select: { employeeType: true } },
+          currentProject: { select: { id: true, projectCode: true, projectName: true } },
+          projectEmployees: {
+            select: {
+              id: true,
+              projectId: true,
+              status: true,
+              project: { select: { id: true, projectCode: true, projectName: true } },
+            },
+          },
+        },
+      });
+      for (const emp of existingCorpEmps) {
+        const key = normalizeNic(emp.nicNo);
+        const list = existingOwnersByNic.get(key) || [];
+        list.push(emp);
+        existingOwnersByNic.set(key, list);
+      }
+    }
+
+    interface RowError {
+      rowIndex: number;
+      nicNo: string;
+      field?: string;
+      reason: string;
+    }
+
+    interface PreparedWorker {
+      fullName: string;
+      callingName: string;
+      nicNo: string;
+      epfNo: string | null;
+      tradeGroupId: string;
+      businessPartnerId: string | null;
+      corpDailyRate: number | null;
+      siteDailyRate: number;
+      isOperator: boolean;
+      documentUrl: string | null;
+    }
+
+    const errors: RowError[] = [];
+    const prepared: PreparedWorker[] = [];
+    const seenNicRows = new Map<string, number>();
+
+    rawItems.forEach((raw: any, rowIndex: number) => {
+      const fullName = String(raw?.fullName ?? '').trim();
+      const callingName = String(raw?.callingName ?? '').trim();
+      const nicNo = normalizeNic(raw?.nicNo);
+      const epfNo = String(raw?.epfNo ?? '').trim() || null;
+      const documentUrl = String(raw?.documentUrl ?? '').trim() || null;
+
+      let rowHasError = false;
+      const pushErr = (field: string, reason: string) => {
+        rowHasError = true;
+        errors.push({ rowIndex, nicNo, field, reason });
+      };
+
+      if (!fullName) {
+        pushErr('fullName', 'Full Name is required.');
+      }
+      if (!callingName) {
+        pushErr('callingName', 'Calling Name is required.');
+      }
+
+      const tgIdRaw = String(raw?.tradeGroupId ?? '').trim();
+      const tgNameRaw = String(raw?.tradeGroup ?? '').trim();
+      const resolvedTg =
+        (tgIdRaw ? tgById.get(tgIdRaw) || tgByKey.get(tgIdRaw.toLowerCase()) : undefined) ||
+        (tgNameRaw ? tgByKey.get(tgNameRaw.toLowerCase()) : undefined);
+
+      if (!resolvedTg) {
+        pushErr('tradeGroupId', 'Valid Trade Group is required.');
+      }
+
+      const allowPassport = resolvedTg?.employeeType === 'FOREIGN';
+      if (!nicNo) {
+        pushErr('nicNo', 'NIC number is required.');
+      } else if (!isValidNicOrPassport(nicNo, allowPassport)) {
+        pushErr(
+          'nicNo',
+          allowPassport
+            ? `Invalid Passport / ID format ("${nicNo}").`
+            : `Invalid Sri Lankan NIC format ("${nicNo}"). Expected 9 digits + V/X or 12 digits.`
+        );
+      } else if (seenNicRows.has(nicNo)) {
+        const firstIdx = seenNicRows.get(nicNo)!;
+        pushErr('nicNo', `Duplicate NIC in batch (matches row #${firstIdx + 1}). Duplicate NICs are not allowed on the same site.`);
+      } else {
+        seenNicRows.set(nicNo, rowIndex);
+        const nicOwners = existingOwnersByNic.get(nicNo) || [];
+        const nicConflict = pickNicConflictFromOwners(nicOwners, resolvedTg?.employeeType, projectId);
+        if (nicConflict) {
+          pushErr('nicNo', formatNicConflictMessage(nicNo, nicConflict, projectId));
+        }
+      }
+
+      let resolvedBpId: string | null = null;
+      if (resolvedTg && isExternalEmployeeType(resolvedTg.employeeType)) {
+        const bpIdRaw = String(raw?.businessPartnerId ?? '').trim();
+        const bpCodeOrNameRaw = String(
+          raw?.businessPartnerCode || raw?.businessPartnerName || raw?.businessPartner || ''
+        ).trim();
+        const matchedBp =
+          (bpIdRaw ? bpById.get(bpIdRaw) || bpByKey.get(bpIdRaw.toLowerCase()) : undefined) ||
+          (bpCodeOrNameRaw ? bpByKey.get(bpCodeOrNameRaw.toLowerCase()) : undefined);
+        if (!matchedBp) {
+          pushErr('businessPartnerId', 'Business Partner is required for Supply trade groups.');
+        } else {
+          resolvedBpId = matchedBp.id;
+        }
+      }
+
+      let siteDailyRate = 0;
+      let corpDailyRate: number | null = null;
+      if (resolvedTg) {
+        const usesPriceModel = isPriceModelEmployeeType(resolvedTg.employeeType);
+        if (usesPriceModel) {
+          const modelRate = priceModel
+            ? pickRateFromPriceModel(priceModel, resolvedTg.employeeType, resolvedTg.skillLevel)
+            : null;
+          siteDailyRate = Number(modelRate ?? 0);
+          corpDailyRate = null;
+        } else {
+          const rawRate = raw?.dailyRate;
+          if (rawRate !== undefined && rawRate !== null && String(rawRate).trim() !== '') {
+            const parsed = Number(rawRate);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+              pushErr('dailyRate', 'Daily rate must be a non-negative number.');
+            } else if (parsed === 0) {
+              siteDailyRate = internalRateByTgId.get(resolvedTg.id) ?? 0;
+            } else {
+              siteDailyRate = parsed;
+            }
+          } else {
+            siteDailyRate = internalRateByTgId.get(resolvedTg.id) ?? 0;
+          }
+          corpDailyRate = siteDailyRate > 0 ? siteDailyRate : null;
+        }
+      }
+
+      if (!rowHasError && resolvedTg) {
+        const isOp =
+          raw?.isOperator !== undefined
+            ? Boolean(raw.isOperator === true || raw.isOperator === 'true')
+            : ['operator', 'driver', 'heavy operator'].some((t) => resolvedTg.name.toLowerCase().includes(t));
+
+        prepared.push({
+          fullName,
+          callingName,
+          nicNo,
+          epfNo,
+          tradeGroupId: resolvedTg.id,
+          businessPartnerId: resolvedBpId,
+          corpDailyRate,
+          siteDailyRate,
+          isOperator: isOp,
+          documentUrl,
+        });
+      }
+    });
+
+    if (errors.length > 0) {
+      res.status(400).json({
+        error: `Validation failed on ${errors.length} issue${errors.length === 1 ? '' : 's'}. No workers were registered.`,
+        errors,
+      });
+      return;
+    }
+
+    const createdSiteEmployees = await prisma.$transaction(
+      async (tx) => {
+        // Re-verify NIC uniqueness inside transaction to guard against concurrent submissions
+        const concurrentExisting = await tx.mF_G_Employee.findMany({
+          where: {
+            OR: prepared.map((w) => ({ nicNo: { equals: w.nicNo, mode: 'insensitive' as const } })),
+          },
+          select: { nicNo: true },
+        });
+        if (concurrentExisting.length > 0) {
+          const conflictSet = new Set(concurrentExisting.map((e) => normalizeNic(e.nicNo)));
+          const conflictErrs: RowError[] = [];
+          prepared.forEach((w, idx) => {
+            if (conflictSet.has(w.nicNo)) {
+              conflictErrs.push({
+                rowIndex: idx,
+                nicNo: w.nicNo,
+                field: 'nicNo',
+                reason: `NIC ${w.nicNo} was registered concurrently. Please refresh and verify.`,
+              });
+            }
+          });
+          throw Object.assign(new Error('Concurrent NIC conflict detected.'), {
+            statusCode: 409,
+            validationErrors: conflictErrs,
+          });
+        }
+
+        // Compute highest existing TMP sequence for this project code to avoid P2002 collisions
+        const tmpPrefix = `${projCode}-TMP-`;
+        const existingTmpCodes = await tx.mF_G_Employee.findMany({
+          where: { employeeCode: { startsWith: tmpPrefix } },
+          select: { employeeCode: true },
+        });
+
+        const usedCodes = new Set<string>();
+        let maxSeq = 0;
+        for (const rec of existingTmpCodes) {
+          usedCodes.add(rec.employeeCode.toUpperCase());
+          const suffix = rec.employeeCode.slice(tmpPrefix.length);
+          const parsedSeq = /^\d+$/.test(suffix) ? parseInt(suffix, 10) : NaN;
+          if (!isNaN(parsedSeq) && parsedSeq > maxSeq) {
+            maxSeq = parsedSeq;
+          }
+        }
+
+        let nextSeq = maxSeq + 1;
+        const created: any[] = [];
+
+        for (const worker of prepared) {
+          let candidateCode = `${tmpPrefix}${String(nextSeq).padStart(3, '0')}`;
+          while (usedCodes.has(candidateCode.toUpperCase())) {
+            nextSeq += 1;
+            candidateCode = `${tmpPrefix}${String(nextSeq).padStart(3, '0')}`;
+          }
+          usedCodes.add(candidateCode.toUpperCase());
+          nextSeq += 1;
+
+          const corpEmp = await tx.mF_G_Employee.create({
+            data: {
+              employeeCode: candidateCode,
+              fullName: worker.fullName,
+              nicNo: worker.nicNo,
+              epfNo: worker.epfNo,
+              dailyRate: worker.corpDailyRate,
+              isOperator: worker.isOperator,
+              tradeGroupId: worker.tradeGroupId,
+              corporateBusinessPartnerId: worker.businessPartnerId,
+              currentProjectId: projectId,
+              documentUrl: worker.documentUrl,
+              isDirectRegistered: true,
+              hoEmailSentAt: null,
+              status: 'active',
+            },
+          });
+
+          const siteEmp = await tx.mF_P_Employee.create({
+            data: {
+              projectId,
+              corporateEmployeeId: corpEmp.id,
+              callingName: worker.callingName,
+              dailyRate: worker.siteDailyRate,
+              isOperator: worker.isOperator,
+              tradeGroupId: worker.tradeGroupId,
+              businessPartnerId: worker.businessPartnerId,
+              status: 'active',
+            },
+            select: employeeSelectOptimized,
+          });
+
+          created.push(siteEmp);
+        }
+
+        return created;
+      },
+      { timeout: 20000 }
+    );
+
+    res.status(201).json({
+      success: true,
+      total: createdSiteEmployees.length,
+      createdCount: createdSiteEmployees.length,
+      employees: createdSiteEmployees.map(formatEmployee),
+    });
+  } catch (error: any) {
+    console.error('Error in batchDirectRegisterEmployees:', error);
+    if (error?.statusCode === 409 && Array.isArray(error?.validationErrors)) {
+      res.status(409).json({
+        error: error.message || 'Concurrent NIC conflict detected.',
+        errors: error.validationErrors,
+      });
+      return;
+    }
+    if (error?.code === 'P2002') {
+      res.status(409).json({ error: 'Duplicate employee code or project enrollment conflict. Please retry.' });
+      return;
+    }
+    res.status(500).json({ error: error?.message || 'Failed to bulk register workers' });
+  }
+};
+
 // 4. PUT /api/employees/:id — Update employee
 export const updateEmployee = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParam(req.params.id);
     const {
+      employeeCode,
       callingName,
       dailyRate,
       resetToTradeGroupRate,
@@ -561,6 +1008,7 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
       tradeGroupId: bodyTradeGroupId,
       businessPartnerId,
       businessPartnerName,
+      documentUrl,
     } = req.body || {};
 
     const existing = await prisma.mF_P_Employee.findUnique({
@@ -568,6 +1016,7 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
       select: {
         id: true,
         projectId: true,
+        corporateEmployeeId: true,
         callingName: true,
         tradeGroupId: true,
         businessPartnerId: true,
@@ -578,6 +1027,11 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
         tradeGroup: { select: { id: true, name: true, code: true, employeeType: true, skillLevel: true } },
         corporateEmployee: {
           select: {
+            employeeCode: true,
+            status: true,
+            documentUrl: true,
+            isDirectRegistered: true,
+            hoEmailSentAt: true,
             tradeGroupId: true,
             tradeGroup: { select: { id: true, name: true, code: true, employeeType: true, skillLevel: true } },
           },
@@ -688,22 +1142,94 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
     }
 
     // Site Admin updates are strictly scoped to site-level MF_P_Employee fields;
-    // corporate master fields (employeeCode, fullName, nicNo, epfNo) stay protected in MF_G_Employee.
+    // corporate master fields (fullName, nicNo, epfNo) stay protected in MF_G_Employee,
+    // except:
+    //  1. Attaching/updating the identity dossier PDF before the direct-registered worker is emailed to Head Office.
+    //  2. Replacing a temporary (-TMP-) code with the official permanent code received from Head Office.
+    const nextDocUrl = documentUrl !== undefined ? (String(documentUrl || '').trim() || null) : undefined;
+    const canUpdateDossier =
+      Boolean(existing.corporateEmployee?.isDirectRegistered && !existing.corporateEmployee?.hoEmailSentAt) ||
+      existing.status === 'pending_approval' ||
+      existing.corporateEmployee?.status === 'pending_approval';
+    const shouldUpdateDoc =
+      nextDocUrl !== undefined &&
+      canUpdateDossier &&
+      nextDocUrl !== (existing.corporateEmployee?.documentUrl ?? null);
+
+    const currentCorpCode = String(existing.corporateEmployee?.employeeCode || '').trim();
+    const isCurrentCodeTemp = /-TMP-/i.test(currentCorpCode);
+    let nextOfficialCode: string | null = null;
+    if (employeeCode !== undefined) {
+      const normalizedNextCode = String(employeeCode || '').trim().toUpperCase();
+      if (normalizedNextCode !== currentCorpCode.toUpperCase()) {
+        if (!isCurrentCodeTemp) {
+          res.status(403).json({
+            error: 'Only temporary (TMP) employee codes can be replaced by Site Admin. Permanent corporate codes are managed by Head Office.',
+          });
+          return;
+        }
+        if (!normalizedNextCode) {
+          res.status(400).json({ error: 'Official Employee Code cannot be empty.' });
+          return;
+        }
+        if (/-TMP-/i.test(normalizedNextCode)) {
+          res.status(400).json({ error: 'Please enter the official permanent Employee Code from Head Office (not a TMP code).' });
+          return;
+        }
+        if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(normalizedNextCode)) {
+          res.status(400).json({ error: 'Invalid Employee Code format. Use letters, numbers, "-" or "_" without spaces.' });
+          return;
+        }
+        const duplicateCode = await prisma.mF_G_Employee.findFirst({
+          where: {
+            employeeCode: { equals: normalizedNextCode, mode: 'insensitive' },
+            id: { not: existing.corporateEmployeeId },
+          },
+          select: { id: true, employeeCode: true, fullName: true },
+        });
+        if (duplicateCode) {
+          res.status(409).json({
+            error: `Employee Code ${normalizedNextCode} is already assigned to ${duplicateCode.fullName} (${duplicateCode.employeeCode}).`,
+          });
+          return;
+        }
+        nextOfficialCode = normalizedNextCode;
+      }
+    }
+
+    const corpUpdateData: Record<string, any> = {};
+    if (shouldUpdateDoc) corpUpdateData.documentUrl = nextDocUrl;
+    if (nextOfficialCode) corpUpdateData.employeeCode = nextOfficialCode;
+
     const hasSiteUpdates = Object.keys(updateData).length > 0;
-    const refreshed = hasSiteUpdates
-      ? await prisma.mF_P_Employee.update({
+    const hasCorpUpdates = Object.keys(corpUpdateData).length > 0;
+    const refreshed = await prisma.$transaction(async (tx) => {
+      if (hasCorpUpdates) {
+        await tx.mF_G_Employee.update({
+          where: { id: existing.corporateEmployeeId },
+          data: corpUpdateData,
+        });
+      }
+      if (hasSiteUpdates) {
+        return tx.mF_P_Employee.update({
           where: { id },
           data: updateData,
           select: employeeSelectOptimized,
-        })
-      : await prisma.mF_P_Employee.findUnique({
-          where: { id },
-          select: employeeSelectOptimized,
         });
+      }
+      return tx.mF_P_Employee.findUnique({
+        where: { id },
+        select: employeeSelectOptimized,
+      });
+    });
 
     res.json(formatEmployee(refreshed));
   } catch (error: any) {
     console.error('Error updating employee:', error);
+    if (error?.code === 'P2002') {
+      res.status(409).json({ error: 'Employee Code is already assigned to another employee.' });
+      return;
+    }
     res.status(500).json({ error: 'Failed to update employee' });
   }
 };
@@ -780,38 +1306,39 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
       return;
     }
 
-    const nics = items.map((i: any) => i.nicNo).filter(Boolean) as string[];
     const codes = items.map((i: any) => i.code).filter(Boolean) as string[];
 
-    const existingEmployees = await prisma.mF_P_Employee.findMany({
-      where: {
-        OR: [
-          nics.length > 0 ? { corporateEmployee: { nicNo: { in: nics } } } : undefined,
-          codes.length > 0 ? { corporateEmployee: { employeeCode: { in: codes } } } : undefined,
-        ].filter(Boolean) as any,
-      },
-      select: {
-        id: true,
-        projectId: true,
-        status: true,
-        project: {
+    // Cross-site status is matched STRICTLY by employeeCode (not NIC), because external workers
+    // can share the same NIC across different sites under distinct employee codes.
+    const existingEmployees = codes.length > 0
+      ? await prisma.mF_P_Employee.findMany({
+          where: {
+            corporateEmployee: { employeeCode: { in: codes } },
+          },
           select: {
             id: true,
-            projectName: true,
-            subdomain: true,
-            projectCode: true,
+            projectId: true,
+            status: true,
+            project: {
+              select: {
+                id: true,
+                projectName: true,
+                subdomain: true,
+                projectCode: true,
+              },
+            },
+            corporateEmployee: {
+              select: {
+                employeeCode: true,
+                nicNo: true,
+                fullName: true,
+                tradeGroup: { select: { employeeType: true } },
+              },
+            },
           },
-        },
-        corporateEmployee: {
-          select: {
-            employeeCode: true,
-            nicNo: true,
-            fullName: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+          orderBy: { createdAt: 'desc' },
+        })
+      : [];
 
     const resultMap: Record<
       string,
@@ -821,14 +1348,14 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
         currentSiteCode?: string;
         currentTenantId?: string;
         employeeId?: string;
+        employeeType?: string;
       }
     > = {};
 
     for (const item of items) {
+      const codeUpper = String(item.code || '').trim().toUpperCase();
       const matches = existingEmployees.filter(
-        (emp) =>
-          (item.nicNo && emp.corporateEmployee.nicNo === item.nicNo) ||
-          (item.code && emp.corporateEmployee.employeeCode === item.code)
+        (emp) => codeUpper && emp.corporateEmployee.employeeCode.toUpperCase() === codeUpper
       );
 
       const inCurrent = matches.find((m) => m.projectId === currentProjectId && m.status === 'active');
@@ -841,6 +1368,7 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
           currentSiteCode: inCurrent.project?.projectCode || inCurrent.project?.subdomain,
           currentTenantId: inCurrent.projectId,
           employeeId: inCurrent.id,
+          employeeType: inCurrent.corporateEmployee.tradeGroup?.employeeType || 'INTERNAL',
         };
       } else if (inOther) {
         resultMap[item.code] = {
@@ -849,6 +1377,7 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
           currentSiteCode: inOther.project?.projectCode || inOther.project?.subdomain,
           currentTenantId: inOther.projectId,
           employeeId: inOther.id,
+          employeeType: inOther.corporateEmployee.tradeGroup?.employeeType || 'INTERNAL',
         };
       } else {
         resultMap[item.code] = { status: 'available' };
@@ -889,21 +1418,40 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const cleanCode = employeeCode?.trim();
-    const cleanNic = nicNo.trim();
+    const cleanCode = employeeCode?.trim().toUpperCase();
+    const cleanNic = normalizeNic(nicNo);
 
-    // 1. Find corporate employee
-    let corpEmp = await prisma.mF_G_Employee.findFirst({
-      where: {
-        OR: [
-          { nicNo: cleanNic },
-          cleanCode ? { employeeCode: cleanCode } : undefined,
-        ].filter(Boolean) as any,
-      },
-    });
+    // 1. Find corporate employee — prioritize employeeCode so external employees sharing the same NIC never collide
+    let corpEmp = cleanCode
+      ? await prisma.mF_G_Employee.findUnique({
+          where: { employeeCode: cleanCode },
+          include: { tradeGroup: true },
+        })
+      : null;
+
+    if (!corpEmp && !cleanCode) {
+      const matches = await prisma.mF_G_Employee.findMany({
+        where: { nicNo: { equals: cleanNic, mode: 'insensitive' } },
+        include: { tradeGroup: true },
+      });
+      if (matches.length > 1) {
+        res.status(400).json({
+          error: `Multiple employee records found for NIC ${cleanNic}. Please provide employeeCode to transfer an internal employee.`,
+        });
+        return;
+      }
+      corpEmp = matches[0] || null;
+    }
 
     if (!corpEmp) {
       res.status(404).json({ error: 'Corporate employee not found. Transfer requires an existing Corporate Master record.' });
+      return;
+    }
+
+    if (isExternalEmployeeType(corpEmp.tradeGroup?.employeeType)) {
+      res.status(400).json({
+        error: `Only INTERNAL employees can be transferred. ${corpEmp.employeeCode} (${corpEmp.fullName}) is an external (${corpEmp.tradeGroup?.employeeType}) employee and must be registered with a new employee code at the new site.`,
+      });
       return;
     }
 
@@ -963,35 +1511,23 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
         },
       });
 
-      // Resolve business partner and trade group for target site
-      const targetBpId = businessPartnerName
-        ? await resolveOrCreateBusinessPartner(targetProjectId, { name: businessPartnerName })
-        : corpEmp.corporateBusinessPartnerId || null;
+      // Internal employees do not belong to an external business partner
+      const targetBpId = null;
       const targetTradeGroupId = (await resolveTradeGroup(tradeGroup)) || corpEmp.tradeGroupId;
 
-      // Resolve daily rate: explicit input -> corporate employee rate -> project trade rate (no silent 1400 default)
-      let resolvedSiteDailyRate: number | null = null;
+      // Resolve daily rate: explicit manual input -> target project's Trade Group rate (0 if unconfigured).
+      // Never falls back to legacy corporate dailyRate.
+      let resolvedSiteDailyRate = 0;
       if (dailyRate !== undefined && dailyRate !== null && String(dailyRate).trim() !== '') {
         const parsed = parseFloat(String(dailyRate));
-        if (!Number.isFinite(parsed) || parsed <= 0) {
-          throw Object.assign(new Error('Daily rate must be a valid number greater than 0'), { statusCode: 400 });
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          throw Object.assign(new Error('Daily rate must be a valid non-negative number'), { statusCode: 400 });
         }
         resolvedSiteDailyRate = parsed;
-      } else if (corpEmp.dailyRate !== null && Number(corpEmp.dailyRate) > 0) {
-        resolvedSiteDailyRate = Number(corpEmp.dailyRate);
       } else {
         const effectiveTgId = targetTradeGroupId || corpEmp.tradeGroupId;
         const tradeRate = await resolveProjectTradeRate(targetProjectId, effectiveTgId);
-        if (tradeRate !== null && tradeRate > 0) {
-          resolvedSiteDailyRate = tradeRate;
-        }
-      }
-
-      if (resolvedSiteDailyRate === null || resolvedSiteDailyRate <= 0) {
-        throw Object.assign(
-          new Error('Daily rate is required. Please configure a Project Trade Rate or provide a valid daily rate.'),
-          { statusCode: 400 }
-        );
+        resolvedSiteDailyRate = tradeRate !== null && tradeRate > 0 ? tradeRate : 0;
       }
 
       // Upsert into target site
@@ -1492,12 +2028,14 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
         : (corpEmp.corporateBusinessPartnerId || (bpCodeOrName ? bpMap.get(bpCodeOrName.toLowerCase().trim()) : null) || null);
 
       const callingName = (item.callingName || corpEmp.fullName || 'Worker').trim().split(' ')[0] || 'Worker';
-      const projectRate = isPriceModelEmployeeType(empType)
-        ? await resolveProjectTradeRate(projectId, resolvedTgId)
-        : null;
-      const dailyRate = isPriceModelEmployeeType(empType)
-        ? (projectRate ?? (Number(corpEmp.dailyRate || item.dailyRate) || 0))
-        : (Number(corpEmp.dailyRate || item.dailyRate) || 0);
+      const projectRate = await resolveProjectTradeRate(projectId, resolvedTgId);
+      const itemRateNum = Number(item.dailyRate);
+      const { dailyRate, hasSpecialRate } = computeInitialSiteRate({
+        employeeType: empType,
+        projectTradeRate: projectRate,
+        manualRate: Number.isFinite(itemRateNum) && itemRateNum > 0 ? itemRateNum : null,
+        corporateRate: corpEmp.dailyRate !== null && corpEmp.dailyRate !== undefined ? Number(corpEmp.dailyRate) : null,
+      });
 
       const isOperator =
         item.isOperator !== undefined
@@ -1514,6 +2052,7 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
         update: {
           callingName,
           dailyRate,
+          hasSpecialRate,
           tradeGroupId: resolvedTgId,
           businessPartnerId: resolvedBpId,
           isOperator,
@@ -1524,6 +2063,7 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
           corporateEmployeeId: corpEmp.id,
           callingName,
           dailyRate,
+          hasSpecialRate,
           tradeGroupId: resolvedTgId,
           businessPartnerId: resolvedBpId,
           isOperator,
@@ -1726,5 +2266,372 @@ export const upsertSupplyAndForingTradeRate = async (req: Request, res: Response
   } catch (error: any) {
     console.error('Error saving supply project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to save supply project trade rates' });
+  }
+};
+
+// ── Head Office Direct Registration Excel Email Dispatch ─────────────────────
+
+function buildAbsoluteDocumentUrl(req: Request, rawUrl?: string | null): string | null {
+  const trimmed = String(rawUrl ?? '').trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const configuredBase = (process.env.BACKEND_URL || process.env.PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+  if (configuredBase) {
+    return `${configuredBase}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  }
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const proto = forwardedProto || req.protocol || 'http';
+  const host = req.get('host');
+  if (host) {
+    return `${proto}://${host}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  }
+  return trimmed;
+}
+
+function mapSiteEmployeeForHoDispatch(emp: any, project: { projectCode: string; projectName: string }, req: Request) {
+  const corp = emp.corporateEmployee || {};
+  const effectiveTg = emp.tradeGroup || corp.tradeGroup || null;
+  const employeeType = effectiveTg?.employeeType || 'INTERNAL';
+  const skillLevel = effectiveTg?.skillLevel || 'SKILLED';
+  const isExternal = isExternalEmployeeType(employeeType);
+  const effectiveBp = isExternal ? (emp.businessPartner || corp.corporateBusinessPartner || null) : null;
+
+  return {
+    id: emp.id,
+    corporateEmployeeId: emp.corporateEmployeeId,
+    employeeCode: corp.employeeCode || emp.id,
+    fullName: corp.fullName || emp.callingName || '',
+    callingName: emp.callingName || corp.fullName || '',
+    nicNo: corp.nicNo || '',
+    epfNo: corp.epfNo || null,
+    tradeGroupCode: effectiveTg?.code || '',
+    tradeGroupName: effectiveTg?.name || 'General Labour',
+    employeeType,
+    skillLevel,
+    isExternal,
+    businessPartnerCode: effectiveBp?.code || null,
+    businessPartnerName: effectiveBp?.name || null,
+    dailyRate: emp.dailyRate !== null && emp.dailyRate !== undefined ? Number(emp.dailyRate) : 0,
+    isOperator: Boolean(emp.isOperator ?? corp.isOperator ?? false),
+    registeredAt: corp.createdAt || new Date(),
+    documentUrl: buildAbsoluteDocumentUrl(req, corp.documentUrl),
+    rawDocumentUrl: corp.documentUrl || null,
+    projectCode: project.projectCode,
+    projectName: project.projectName,
+  };
+}
+
+// GET /api/employees/ho-dispatch-pending — Unsent direct-registered workers grouped by Internal / External
+export const getPendingHoDispatchEmployees = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      (await getDefaultTenantId());
+
+    const [project, records] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true, projectName: true },
+      }),
+      prisma.mF_P_Employee.findMany({
+        where: {
+          projectId,
+          corporateEmployee: {
+            isDirectRegistered: true,
+            hoEmailSentAt: null,
+          },
+        },
+        select: {
+          id: true,
+          corporateEmployeeId: true,
+          callingName: true,
+          dailyRate: true,
+          isOperator: true,
+          tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+          businessPartner: { select: { id: true, code: true, name: true, status: true } },
+          corporateEmployee: {
+            select: {
+              employeeCode: true,
+              fullName: true,
+              nicNo: true,
+              epfNo: true,
+              isOperator: true,
+              documentUrl: true,
+              createdAt: true,
+              tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+              corporateBusinessPartner: { select: { id: true, code: true, name: true, status: true } },
+            },
+          },
+        },
+        orderBy: { corporateEmployee: { createdAt: 'desc' } },
+      }),
+    ]);
+
+    const projInfo = {
+      projectCode: project?.projectCode || 'SITE',
+      projectName: project?.projectName || 'Project Site',
+    };
+
+    const items = records.map((rec) => mapSiteEmployeeForHoDispatch(rec, projInfo, req));
+    const internal = items.filter((item) => !item.isExternal);
+    const external = items.filter((item) => item.isExternal);
+
+    res.json({
+      items,
+      internal,
+      external,
+      total: items.length,
+      internalCount: internal.length,
+      externalCount: external.length,
+      config: {
+        internalEmailConfigured: Boolean((process.env.HO_INTERNAL_LABOR_EMAIL || '').trim()),
+        externalEmailConfigured: Boolean((process.env.HO_EXTERNAL_LABOR_EMAIL || '').trim()),
+        smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching pending HO dispatch employees:', error);
+    res.status(500).json({ error: error?.message || 'Failed to load pending Head Office dispatch records' });
+  }
+};
+
+// POST /api/employees/send-to-ho — Email unsent direct-registered workers as Internal & External Excel attachments
+export const sendDirectRegisteredEmployeesToHO = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.body?.projectId as string) ||
+      (req.body?.tenantId as string) ||
+      (await getDefaultTenantId());
+
+    const requestedIds = Array.isArray(req.body?.employeeIds)
+      ? req.body.employeeIds.map((id: any) => String(id || '').trim()).filter(Boolean)
+      : [];
+
+    const [project, submitter] = await Promise.all([
+      prisma.mF_P_Project.findUnique({
+        where: { id: projectId },
+        select: { id: true, projectCode: true, projectName: true },
+      }),
+      req.user?.userId
+        ? prisma.mF_P_User.findUnique({
+            where: { id: req.user.userId },
+            select: { fullName: true, username: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const projInfo = {
+      projectCode: project?.projectCode || 'SITE',
+      projectName: project?.projectName || 'Project Site',
+    };
+
+    const records = await prisma.mF_P_Employee.findMany({
+      where: {
+        projectId,
+        ...(requestedIds.length > 0 ? { id: { in: requestedIds } } : {}),
+        corporateEmployee: {
+          isDirectRegistered: true,
+          hoEmailSentAt: null,
+        },
+      },
+      select: {
+        id: true,
+        corporateEmployeeId: true,
+        callingName: true,
+        dailyRate: true,
+        isOperator: true,
+        tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+        businessPartner: { select: { id: true, code: true, name: true, status: true } },
+        corporateEmployee: {
+          select: {
+            employeeCode: true,
+            fullName: true,
+            nicNo: true,
+            epfNo: true,
+            isOperator: true,
+            documentUrl: true,
+            createdAt: true,
+            tradeGroup: { select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } },
+            corporateBusinessPartner: { select: { id: true, code: true, name: true, status: true } },
+          },
+        },
+      },
+      orderBy: { corporateEmployee: { employeeCode: 'asc' } },
+    });
+
+    if (records.length === 0) {
+      res.status(400).json({ error: 'No unsent direct-registered employees found to send to Head Office.' });
+      return;
+    }
+
+    const mapped = records.map((rec) => mapSiteEmployeeForHoDispatch(rec, projInfo, req));
+    const internalItems = mapped.filter((i) => !i.isExternal);
+    const externalItems = mapped.filter((i) => i.isExternal);
+
+    const internalEmail = (process.env.HO_INTERNAL_LABOR_EMAIL || '').trim();
+    const externalEmail = (process.env.HO_EXTERNAL_LABOR_EMAIL || '').trim();
+    const dateStamp = new Date().toISOString().split('T')[0];
+    const submittedBy = submitter?.fullName || submitter?.username || undefined;
+    const now = new Date();
+
+    const errors: string[] = [];
+    let sentCount = 0;
+
+    const toExportRow = (item: (typeof mapped)[number]): DirectRegistrationExportRow => ({
+      projectCode: item.projectCode,
+      projectName: item.projectName,
+      employeeCode: item.employeeCode,
+      fullName: item.fullName,
+      callingName: item.callingName,
+      nicNo: item.nicNo,
+      epfNo: item.epfNo,
+      tradeGroupCode: item.tradeGroupCode,
+      tradeGroupName: item.tradeGroupName,
+      employeeType: item.employeeType,
+      skillLevel: item.skillLevel,
+      businessPartnerCode: item.businessPartnerCode,
+      businessPartnerName: item.businessPartnerName,
+      dailyRate: item.dailyRate,
+      isOperator: item.isOperator,
+      registeredAt: item.registeredAt,
+      documentUrl: item.documentUrl,
+    });
+
+    const internalResult: { count: number; sent: boolean; mock?: boolean; error?: string } = {
+      count: internalItems.length,
+      sent: false,
+    };
+    const externalResult: { count: number; sent: boolean; mock?: boolean; error?: string } = {
+      count: externalItems.length,
+      sent: false,
+    };
+
+    if (internalItems.length > 0) {
+      if (!internalEmail) {
+        const msg = 'HO_INTERNAL_LABOR_EMAIL is not configured in backend environment (.env).';
+        internalResult.error = msg;
+        errors.push(`Internal labors (${internalItems.length}): ${msg}`);
+      } else {
+        const excelBuffer = await buildDirectRegistrationExcelBuffer({
+          category: 'INTERNAL',
+          projectCode: projInfo.projectCode,
+          projectName: projInfo.projectName,
+          rows: internalItems.map(toExportRow),
+          generatedAt: now,
+        });
+        const excelFilename = `${projInfo.projectCode}_Internal_Labors_${dateStamp}.xlsx`;
+        const emailOutcome = await sendDirectRegistrationHOEmail({
+          to: internalEmail,
+          category: 'INTERNAL',
+          projectCode: projInfo.projectCode,
+          projectName: projInfo.projectName,
+          recordCount: internalItems.length,
+          excelFilename,
+          excelBuffer,
+          submittedBy,
+          previewRows: internalItems.map((i) => ({
+            employeeCode: i.employeeCode,
+            fullName: i.fullName,
+            nicNo: i.nicNo,
+            tradeGroupName: i.tradeGroupName,
+          })),
+        });
+
+        if (emailOutcome.success) {
+          await prisma.mF_G_Employee.updateMany({
+            where: { id: { in: internalItems.map((i) => i.corporateEmployeeId) } },
+            data: { hoEmailSentAt: now },
+          });
+          internalResult.sent = true;
+          internalResult.mock = emailOutcome.mock;
+          sentCount += internalItems.length;
+        } else {
+          const msg = emailOutcome.error || 'Failed to send Internal labors email.';
+          internalResult.error = msg;
+          errors.push(`Internal labors (${internalItems.length}): ${msg}`);
+        }
+      }
+    }
+
+    if (externalItems.length > 0) {
+      if (!externalEmail) {
+        const msg = 'HO_EXTERNAL_LABOR_EMAIL is not configured in backend environment (.env).';
+        externalResult.error = msg;
+        errors.push(`External labors (${externalItems.length}): ${msg}`);
+      } else {
+        const excelBuffer = await buildDirectRegistrationExcelBuffer({
+          category: 'EXTERNAL',
+          projectCode: projInfo.projectCode,
+          projectName: projInfo.projectName,
+          rows: externalItems.map(toExportRow),
+          generatedAt: now,
+        });
+        const excelFilename = `${projInfo.projectCode}_External_Labors_${dateStamp}.xlsx`;
+        const emailOutcome = await sendDirectRegistrationHOEmail({
+          to: externalEmail,
+          category: 'EXTERNAL',
+          projectCode: projInfo.projectCode,
+          projectName: projInfo.projectName,
+          recordCount: externalItems.length,
+          excelFilename,
+          excelBuffer,
+          submittedBy,
+          previewRows: externalItems.map((i) => ({
+            employeeCode: i.employeeCode,
+            fullName: i.fullName,
+            nicNo: i.nicNo,
+            tradeGroupName: i.tradeGroupName,
+            businessPartnerName: i.businessPartnerName,
+          })),
+        });
+
+        if (emailOutcome.success) {
+          await prisma.mF_G_Employee.updateMany({
+            where: { id: { in: externalItems.map((i) => i.corporateEmployeeId) } },
+            data: { hoEmailSentAt: now },
+          });
+          externalResult.sent = true;
+          externalResult.mock = emailOutcome.mock;
+          sentCount += externalItems.length;
+        } else {
+          const msg = emailOutcome.error || 'Failed to send External labors email.';
+          externalResult.error = msg;
+          errors.push(`External labors (${externalItems.length}): ${msg}`);
+        }
+      }
+    }
+
+    const totalExpected = mapped.length;
+    if (sentCount === 0 && errors.length > 0) {
+      res.status(500).json({
+        success: false,
+        error: errors.join(' | '),
+        sentCount: 0,
+        results: { internal: internalResult, external: externalResult },
+        errors,
+      });
+      return;
+    }
+
+    const partial = sentCount > 0 && sentCount < totalExpected;
+    res.json({
+      success: true,
+      partial,
+      sentCount,
+      totalCount: totalExpected,
+      results: { internal: internalResult, external: externalResult },
+      errors,
+      message: partial
+        ? `Sent ${sentCount} of ${totalExpected} worker(s). Some groups failed: ${errors.join(' | ')}`
+        : `Successfully emailed ${sentCount} worker(s) to Head Office.`,
+    });
+  } catch (error: any) {
+    console.error('Error sending direct-registered employees to HO:', error);
+    res.status(500).json({ error: error?.message || 'Failed to send employee details to Head Office' });
   }
 };

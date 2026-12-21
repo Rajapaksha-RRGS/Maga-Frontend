@@ -35,14 +35,14 @@ Use this approved color palette whenever designing, updating, or styling fronten
   --maga-danger-text: #F87171;
 }
 
-/* Light Mode — Crisp Daylight */
+/* Light Mode — Cool Soft Slate (Eye-Care) */
 [data-theme="light"] {
-  --maga-bg: #F8FAFC;            /* Main canvas */
-  --maga-card: #FFFFFF;          /* Panels, cards & modals */
-  --maga-input: #F1F5F9;         /* Inputs, table headers & subtle fills */
-  --maga-elevated: #E2E8F0;      /* Elevated surfaces */
-  --maga-border: #E2E8F0;        /* Hairline dividers */
-  --maga-border-strong: #CBD5E1; /* Strong borders */
+  --maga-bg: #E5EAF0;            /* Main canvas */
+  --maga-card: #F4F6F9;          /* Panels, cards & modals */
+  --maga-input: #E8EDF3;         /* Inputs, table headers & subtle fills */
+  --maga-elevated: #DDE3EC;      /* Elevated surfaces */
+  --maga-border: #CFD6E0;        /* Hairline dividers */
+  --maga-border-strong: #B8C3D1; /* Strong borders */
 
   --maga-text: #0F172A;          /* Primary headings & data */
   --maga-text-muted: #475569;    /* Labels & secondary text */
@@ -50,7 +50,7 @@ Use this approved color palette whenever designing, updating, or styling fronten
 
   --maga-accent: #1D4ED8;        /* Primary CTAs */
   --maga-accent-hover: #1E40AF;  /* Hover state */
-  --maga-accent-soft: #EFF6FF;
+  --maga-accent-soft: #DBEAFE;
   --maga-accent-border: #2563EB;
 
   --maga-success-bg: #DCFCE7;

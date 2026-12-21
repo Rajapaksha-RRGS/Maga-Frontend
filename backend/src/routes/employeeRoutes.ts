@@ -3,6 +3,7 @@ import {
   getAllEmployees,
   getEmployeeById,
   createEmployee,
+  batchDirectRegisterEmployees,
   updateEmployee,
   updateEmployeeStatus,
   deleteEmployee,
@@ -11,25 +12,21 @@ import {
   getCorporateEmployeesCatalog,
   getSiteEmployeePool,
   batchEnrollEmployees,
+  getPendingHoDispatchEmployees,
+  sendDirectRegisteredEmployeesToHO,
   getCurrentProjectTradeRates,
   upsertCurrentProjectTradeRates,
   upsertSupplyAndForingTradeRate,
   UpdateInternalTreadeRate
   
 } from '../controllers/employeeController';
-import {
-  getPendingCorporateEmployees,
-  approveCorporateEmployee,
-  rejectCorporateEmployee,
-} from '../controllers/corporateController';
 import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 
 const router = Router();
 
-// Pending & Approvals (Admin)
-router.get('/pending', requireAdmin, getPendingCorporateEmployees);
-router.post('/:id/approve', requireAdmin, approveCorporateEmployee);
-router.post('/:id/reject', requireAdmin, rejectCorporateEmployee);
+// Direct Registration Head Office Excel Email Dispatch (Admin)
+router.get('/ho-dispatch-pending', requireAdmin, getPendingHoDispatchEmployees);
+router.post('/send-to-ho', requireAdmin, sendDirectRegisteredEmployeesToHO);
 
 // Cross-tenant & Transfer routes (catalog is open for read; mutations require admin)
 router.get('/corporate-master', requireAuth, getCorporateEmployeesCatalog);
@@ -45,6 +42,7 @@ router.get('/site-pool', requireAuth, getSiteEmployeePool);
 router.get('/', requireAuth, getAllEmployees);
 router.get('/:id', requireAuth, getEmployeeById);
 router.post('/batch-enroll', requireAdmin, batchEnrollEmployees);
+router.post('/batch-direct-register', requireAdmin, batchDirectRegisterEmployees);
 router.post('/', requireAdmin, createEmployee);
 router.put('/:id', requireAdmin, updateEmployee);
 router.patch('/:id/status', requireAdmin, updateEmployeeStatus);

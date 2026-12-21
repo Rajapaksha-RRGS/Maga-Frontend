@@ -78,6 +78,9 @@ export default function SAActivityCodesPage() {
   const [formError, setFormError] = useState('');
 
   // Form Fields
+  const [parentForSub, setParentForSub] = useState<CorporateActivityCodeItem | null>(null);
+  const [subSeparator, setSubSeparator] = useState<'/' | '-'>('-');
+  const [subSuffix, setSubSuffix] = useState('');
   const [formCode, setFormCode] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formUnit, setFormUnit] = useState('m3');
@@ -142,6 +145,8 @@ export default function SAActivityCodesPage() {
 
   const openAddModal = () => {
     setEditingCode(null);
+    setParentForSub(null);
+    setSubSuffix('');
     setFormCode('');
     setFormDescription('');
     setFormUnit('m3');
@@ -149,8 +154,22 @@ export default function SAActivityCodesPage() {
     setIsModalOpen(true);
   };
 
+  const openAddSubModal = (parent: CorporateActivityCodeItem) => {
+    setEditingCode(null);
+    setParentForSub(parent);
+    setSubSeparator('-');
+    setSubSuffix('');
+    setFormCode('');
+    setFormDescription('');
+    setFormUnit(parent.unit || '');
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
   const openEditModal = (ac: CorporateActivityCodeItem) => {
     setEditingCode(ac);
+    setParentForSub(null);
+    setSubSuffix('');
     setFormCode(ac.code);
     setFormDescription(ac.description);
     setFormUnit(ac.unit || '');
@@ -160,7 +179,19 @@ export default function SAActivityCodesPage() {
 
   const handleSaveActivityCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formCode.trim() || !formDescription.trim()) {
+    const resolvedCode = parentForSub
+      ? `${parentForSub.code.trim().toUpperCase()}${subSeparator}${subSuffix.trim().toUpperCase()}`
+      : formCode.trim().toUpperCase();
+
+    if (parentForSub && !subSuffix.trim()) {
+      setFormError('Please enter the sub-activity suffix.');
+      return;
+    }
+    if (parentForSub && !/^[A-Z0-9][A-Z0-9_-]*$/.test(subSuffix.trim().toUpperCase())) {
+      setFormError('Suffix may only contain letters, numbers, "-" or "_".');
+      return;
+    }
+    if (!resolvedCode || !formDescription.trim()) {
       setFormError('Activity Code and Description are required.');
       return;
     }
@@ -184,16 +215,21 @@ export default function SAActivityCodesPage() {
         }
         toast.success(`Activity code ${editingCode.code} updated.`, { title: 'Updated' });
       } else {
-        // Create
+        // Create (Master or Official ERP Master Sub-Activity)
         const res = await api.post('/corporate/activity-codes', {
-          code: formCode.trim().toUpperCase(),
+          code: resolvedCode,
           description: formDescription.trim(),
           unit: formUnit.trim() || null,
         });
         if (res.data?.activityCode) {
           setActivityCodes((prev) => [res.data.activityCode, ...prev]);
         }
-        toast.success(`Activity code ${formCode.trim().toUpperCase()} created.`, { title: 'Saved' });
+        toast.success(
+          parentForSub
+            ? `ERP Master sub-activity ${resolvedCode} created.`
+            : `Activity code ${resolvedCode} created.`,
+          { title: 'Saved' }
+        );
       }
       setIsModalOpen(false);
     } catch (err: any) {
@@ -487,6 +523,17 @@ export default function SAActivityCodesPage() {
                       {/* Actions */}
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          {classification === 'STANDARD_MASTER' && (
+                            <button
+                              type="button"
+                              onClick={() => openAddSubModal(ac)}
+                              title={`Add official ERP sub-activity under ${ac.code}`}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 border border-blue-200 dark:border-blue-500/30 transition-colors cursor-pointer mr-1"
+                            >
+                              <Split size={11} />
+                              <span>Sub</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openEditModal(ac)}
@@ -525,23 +572,86 @@ export default function SAActivityCodesPage() {
       <SlidePanel
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingCode ? 'Edit Activity Code' : 'Add Corporate Activity Code'}
-        subtitle="Corporate standard construction activity & unit of measure"
-        icon={<Layers size={18} />}
+        title={
+          editingCode
+            ? 'Edit Activity Code'
+            : parentForSub
+            ? `Add ERP Sub-Activity`
+            : 'Add Corporate Activity Code'
+        }
+        subtitle={
+          parentForSub
+            ? `Official ERP sub-activity under master ${parentForSub.code} — exports as its own code in ERP Upload Sheet`
+            : 'Corporate standard construction activity & unit of measure'
+        }
+        icon={parentForSub ? <Split size={18} /> : <Layers size={18} />}
       >
         <form onSubmit={handleSaveActivityCode} className="flex flex-col gap-4">
           <FormErrorBanner message={formError} />
 
-          <Input
-            label="Activity Code"
-            required
-            type="text"
-            disabled={!!editingCode}
-            placeholder="e.g. ACT-101, EXC-01, CONC-02"
-            value={formCode}
-            onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-            className="font-mono uppercase"
-          />
+          {parentForSub ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-slate-700 dark:text-zinc-200">
+                  Sub-Activity Code (Master Prefix Locked) <span className="text-red-500">*</span>
+                </label>
+                <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                  <span>Separator:</span>
+                  {(['-', '/'] as const).map((sep) => (
+                    <button
+                      key={sep}
+                      type="button"
+                      onClick={() => setSubSeparator(sep)}
+                      className={[
+                        'px-1.5 py-0.5 rounded font-mono font-bold border cursor-pointer',
+                        subSeparator === sep
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-300 border-slate-300 dark:border-obsidian-700',
+                      ].join(' ')}
+                    >
+                      {sep}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-stretch rounded-lg border border-slate-300 dark:border-obsidian-700 overflow-hidden focus-within:ring-2 focus-within:ring-violet-500">
+                <span className="px-3 py-2 bg-slate-100 dark:bg-obsidian-800 border-r border-slate-300 dark:border-obsidian-700 font-mono text-xs font-bold text-slate-600 dark:text-zinc-300 select-none flex items-center whitespace-nowrap">
+                  {parentForSub.code.trim().toUpperCase()}
+                  {subSeparator}
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={subSuffix}
+                  onChange={(e) =>
+                    setSubSuffix(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+                  }
+                  placeholder="e.g. M, 01, E"
+                  className="flex-1 min-w-0 px-3 py-2 text-xs font-mono font-bold uppercase bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 outline-none placeholder:text-slate-400"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Preview:{' '}
+                <span className="font-mono font-semibold text-violet-700 dark:text-violet-400">
+                  {parentForSub.code.trim().toUpperCase()}
+                  {subSeparator}
+                  {subSuffix.trim().toUpperCase() || '___'}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <Input
+              label="Activity Code"
+              required
+              type="text"
+              disabled={!!editingCode}
+              placeholder="e.g. 01-10-10-00, ZIDLE, ZOTHE"
+              value={formCode}
+              onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+              className="font-mono uppercase"
+            />
+          )}
 
           <Input
             label="Work Package / Task Description"

@@ -19,6 +19,7 @@ export interface ActivityCode {
   projectCode?: string;
   parentActivityId?: string | null;
   isDerived?: boolean;
+  subActivityOrigin?: 'ERP_MASTER' | 'SITE_CUSTOM' | null;
   corporateActivityCodeId?: string | null;
   corporateActivityCode?: {
     id: string;
@@ -64,6 +65,7 @@ export async function getAll(projectCode?: string, forceRefresh: boolean = false
         projectCode: item.projectCode || undefined,
         parentActivityId: item.parentActivityId || null,
         isDerived: Boolean(item.isDerived),
+        subActivityOrigin: item.subActivityOrigin || null,
         corporateActivityCodeId: item.corporateActivityCodeId || null,
         corporateActivityCode: item.corporateActivityCode || null,
         parentActivity: item.parentActivity || null,
@@ -100,6 +102,7 @@ export async function create(data: ActivityCodeFormData): Promise<ActivityCode> 
     projectCode: item.projectCode,
     parentActivityId: item.parentActivityId || null,
     isDerived: Boolean(item.isDerived),
+    subActivityOrigin: item.subActivityOrigin || null,
     parentActivity: item.parentActivity || null,
     corporateActivityCode: item.corporateActivityCode || null,
   };

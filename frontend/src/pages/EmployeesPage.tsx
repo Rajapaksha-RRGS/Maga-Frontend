@@ -10,6 +10,7 @@ import {
   Loader2,
   Users,
   RotateCcw,
+  Mail,
 } from 'lucide-react';
 import api, { getCurrentTenantId } from '../config/api';
 import { toast } from '../context/ToastContext';
@@ -24,6 +25,10 @@ import SlidePanel from '../components/SlidePanel';
 import EmptyState from '../components/EmptyState';
 import EmployeeImportView from '../features/employees/components/EmployeeImportView';
 import DirectSiteRegisterModal from '../features/employees/components/DirectSiteRegisterModal';
+import SendToHeadOfficeModal from '../features/employees/components/SendToHeadOfficeModal';
+import SendTransfersToHrModal, {
+  type PendingHrTransferItem,
+} from '../features/employees/components/SendTransfersToHrModal';
 import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -79,12 +84,15 @@ export default function EmployeesPage() {
   const tenantId = getCurrentTenantId() || 'default';
   const partnersQueryKey = useMemo(() => ['business-partners', 'corporate', tenantId] as const, [tenantId]);
   const transfersQueryKey = useMemo(() => ['corporate-transfers-pending', tenantId] as const, [tenantId]);
+  const hrPendingTransfersQueryKey = useMemo(() => ['corporate-transfers-hr-pending', tenantId] as const, [tenantId]);
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [isProcessingTransfer, setIsProcessingTransfer] = useState(false);
   const [isDirectRegisterModalOpen, setIsDirectRegisterModalOpen] = useState(false);
+  const [isSendHoModalOpen, setIsSendHoModalOpen] = useState(false);
+  const [isSendTransfersHrModalOpen, setIsSendTransfersHrModalOpen] = useState(false);
   const [releasingTransfer, setReleasingTransfer] = useState<PendingTransferItem | null>(null);
   const [effectiveReleaseDate, setEffectiveReleaseDate] = useState<string>('');
   const [releaseRemarks, setReleaseRemarks] = useState<string>('');
@@ -128,6 +136,31 @@ export default function EmployeesPage() {
   const outboundTransfers = useMemo(
     () => transfersData?.outbound ?? [],
     [transfersData?.outbound]
+  );
+
+  const { data: hrPendingTransfersData, refetch: refetchHrPendingTransfers } = useQuery<{
+    total: number;
+    recipientConfigured: boolean;
+    recipientEmail: string | null;
+    items: PendingHrTransferItem[];
+  }>({
+    queryKey: hrPendingTransfersQueryKey,
+    queryFn: async () => {
+      const res = await api.get('/corporate/transfers/hr-dispatch-pending');
+      return {
+        total: res.data?.total ?? 0,
+        recipientConfigured: Boolean(res.data?.recipientConfigured),
+        recipientEmail: res.data?.recipientEmail || null,
+        items: res.data?.items || [],
+      };
+    },
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+  });
+
+  const hrPendingTransfers = useMemo(
+    () => hrPendingTransfersData?.items ?? [],
+    [hrPendingTransfersData?.items]
   );
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
@@ -330,6 +363,11 @@ export default function EmployeesPage() {
     closePanel();
   };
 
+  const unsentHoCount = useMemo(
+    () => employees.filter((e) => e.isDirectRegistered && !e.hoEmailSentAt).length,
+    [employees]
+  );
+
   // Partner names for filter: prefer registered partners, fallback to employee derived
   const filterPartnerNames =
     registeredPartners.length > 0
@@ -363,6 +401,15 @@ export default function EmployeesPage() {
             breadcrumbs={[{ label: 'Master Data' }, { label: 'Employee Master' }]}
             actions={
               <>
+                <Button
+                  id="site-send-ho-btn"
+                  variant={unsentHoCount > 0 ? 'secondary' : 'outline'}
+                  icon={<Mail size={16} />}
+                  title="Email unsent direct-registered employee Excel sheets to Head Office"
+                  onClick={() => setIsSendHoModalOpen(true)}
+                >
+                  Send to Head Office{unsentHoCount > 0 ? ` (${unsentHoCount})` : ''}
+                </Button>
                 <Button
                   id="site-direct-register-btn"
                   variant="emerald-outline"
@@ -446,16 +493,18 @@ export default function EmployeesPage() {
             >
               <ArrowRightLeft size={16} />
               <span>Transfer Requests</span>
-              {(pendingTransfers.length > 0 || outboundTransfers.length > 0) && (
+              {(pendingTransfers.length > 0 || outboundTransfers.length > 0 || hrPendingTransfers.length > 0) && (
                 <span
                   className={[
                     'text-[11px] font-semibold px-2 py-0.5 rounded-full',
                     pendingTransfers.length > 0
                       ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40'
+                      : hrPendingTransfers.length > 0
+                      ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-500/40'
                       : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300',
                   ].join(' ')}
                 >
-                  {pendingTransfers.length + outboundTransfers.length}
+                  {pendingTransfers.length + outboundTransfers.length + hrPendingTransfers.length}
                 </span>
               )}
             </button>
@@ -463,6 +512,46 @@ export default function EmployeesPage() {
 
           {activeTab === 'workforce' ? (
             <>
+              {/* Compact Action-Required Strip when direct-registered employees haven't been emailed to Head Office */}
+              {unsentHoCount > 0 && (
+                <div className="mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200 font-medium">
+                    <Mail size={15} className="text-blue-700 dark:text-blue-400 flex-shrink-0" />
+                    <span>
+                      <strong>{unsentHoCount}</strong> direct-registered worker
+                      {unsentHoCount !== 1 ? 's are' : ' is'} active on site and waiting to be emailed to Head Office (Internal / External Excel).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSendHoModalOpen(true)}
+                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Send to Head Office
+                  </button>
+                </div>
+              )}
+
+              {/* Compact Action-Required Strip when approved inbound transfers haven't been emailed to HR */}
+              {hrPendingTransfers.length > 0 && (
+                <div className="mb-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-medium">
+                    <Mail size={15} className="text-emerald-700 dark:text-emerald-400 flex-shrink-0" />
+                    <span>
+                      <strong>{hrPendingTransfers.length}</strong> approved internal employee transfer
+                      {hrPendingTransfers.length !== 1 ? 's are' : ' is'} waiting to be emailed to HR (Excel sheet).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSendTransfersHrModalOpen(true)}
+                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Send Transfers to HR ({hrPendingTransfers.length})
+                  </button>
+                </div>
+              )}
+
               {/* Compact Action-Required Strip when inbound releases are pending */}
               {pendingTransfers.length > 0 && (
                 <div className="mb-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -659,12 +748,65 @@ export default function EmployeesPage() {
           ) : (
             <div className="space-y-5">
               {/* Empty state when no transfers exist */}
-              {pendingTransfers.length === 0 && outboundTransfers.length === 0 && (
+              {pendingTransfers.length === 0 && outboundTransfers.length === 0 && hrPendingTransfers.length === 0 && (
                 <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm p-6 text-center">
                   <EmptyState
                     icon={<ArrowRightLeft size={32} />}
-                    message="No pending inbound or outbound transfer requests."
+                    message="No pending inbound, outbound, or HR-unsent transfer requests."
                   />
+                </div>
+              )}
+
+              {/* Approved Transfers Waiting to be Sent to HR (Batch Excel Email) */}
+              {hrPendingTransfers.length > 0 && (
+                <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 shadow-xs animate-in fade-in">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-bold text-xs sm:text-sm">
+                        <Mail size={16} className="text-emerald-700 dark:text-emerald-400" />
+                        <span>Approved Transfers — Ready to Send to HR ({hrPendingTransfers.length})</span>
+                      </div>
+                      <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                        These internal employees were approved and transferred into your site. Collect and send them together as one Excel sheet to HR.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsSendTransfersHrModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs cursor-pointer transition-colors"
+                    >
+                      <Mail size={14} />
+                      <span>Send to HR (Excel)</span>
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {hrPendingTransfers.slice(0, 8).map((item) => (
+                      <div
+                        key={item.id}
+                        className="bg-white dark:bg-obsidian-900 px-3.5 py-2.5 rounded-lg border border-emerald-200/80 dark:border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-slate-900 dark:text-zinc-50">{item.fullName}</span>
+                          <span className="font-mono text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-obsidian-800 px-1.5 py-0.5 rounded text-[11px]">
+                            {item.employeeCode}
+                          </span>
+                          <span className="text-slate-600 dark:text-zinc-300">({item.tradeGroupName})</span>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600 dark:text-zinc-300">
+                          <span className="text-amber-700 dark:text-amber-400 font-semibold">{item.fromProjectCode}</span>
+                          <span>→</span>
+                          <span className="text-blue-700 dark:text-blue-400 font-semibold">{item.toProjectCode}</span>
+                          <span className="text-slate-400">·</span>
+                          <span>{new Date(item.effectiveDate).toISOString().split('T')[0]}</span>
+                        </div>
+                      </div>
+                    ))}
+                    {hrPendingTransfers.length > 8 && (
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300 pl-1">
+                        +{hrPendingTransfers.length - 8} more transferred employee(s) — click "Send to HR (Excel)" to review all.
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -830,6 +972,27 @@ export default function EmployeesPage() {
           void invalidateSiteLaborPool(queryClient);
         }}
         existingPartners={registeredPartners}
+      />
+
+      {/* Send Direct Registrations to Head Office Modal */}
+      <SendToHeadOfficeModal
+        isOpen={isSendHoModalOpen}
+        onClose={() => setIsSendHoModalOpen(false)}
+        onSuccess={() => {
+          void refresh();
+          void queryClient.invalidateQueries({ queryKey: partnersQueryKey });
+        }}
+        initialFocus="employees"
+      />
+
+      {/* Send Approved Transfers to HR Modal */}
+      <SendTransfersToHrModal
+        isOpen={isSendTransfersHrModalOpen}
+        onClose={() => setIsSendTransfersHrModalOpen(false)}
+        onSuccess={() => {
+          void refetchHrPendingTransfers();
+          void refetchTransfers();
+        }}
       />
 
       {/* ── Releasing PM Handshake Release Modal ──────────────────────── */}

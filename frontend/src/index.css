@@ -29,12 +29,14 @@
   /* slate-900 — body text */
   --color-neutral-muted: #475569;
   /* slate-600 */
-  --color-surface: #f8fafc;
-  /* slate-50  — page background */
-  --color-card: #ffffff;
-  --color-input: #f1f5f9;
-  --color-border: #e2e8f0;
-  /* slate-200 */
+  --color-surface: #e5eaf0;
+  /* cool soft slate — main page background (eye-friendly light mode) */
+  --color-card: #f4f6f9;
+  /* cool soft slate card surface — eliminates harsh #FFFFFF glare */
+  --color-input: #e8edf3;
+  /* inputs, table headers & subtle fills */
+  --color-border: #cfd6e0;
+  /* crisp hairline divider for cool slate surfaces */
 }
 
 html.dark {
@@ -262,7 +264,7 @@ html:not(.dark) textarea:not([class*="dark:text-"]) {
 html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="range"]):not([class*="dark:"]):not(.bg-transparent),
 html:not(.dark) select:not([class*="dark:"]):not(.bg-transparent),
 html:not(.dark) textarea:not([class*="dark:"]):not(.bg-transparent) {
-  background-color: #ffffff;
+  background-color: #eef1f6;
 }
 
 /* Dark mode universal form controls (Obsidian #18181b surface, #fafafa text, #27272a border) */
@@ -290,13 +292,13 @@ html:not(.dark) select {
   color-scheme: light !important;
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a;
-  background-color: #ffffff;
+  background-color: #eef1f6;
 }
 
 html:not(.dark) select option,
 html:not(.dark) select optgroup {
   color-scheme: light !important;
-  background-color: #ffffff !important;
+  background-color: #f4f6f9 !important;
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   font-family: var(--font-sans) !important;
@@ -358,10 +360,10 @@ html.dark textarea::placeholder {
 input:disabled,
 select:disabled,
 textarea:disabled {
-  background-color: #f8fafc !important; /* slate-50 */
+  background-color: #dfe5ed !important;
   color: #64748b !important; /* slate-500 */
   -webkit-text-fill-color: #64748b !important;
-  border-color: #cbd5e1 !important;
+  border-color: #b8c3d1 !important;
   cursor: not-allowed;
 }
 
@@ -399,6 +401,74 @@ html.dark textarea:disabled {
 .dark input[class*="dark:text-blue-300"] {
   color: #bfdbfe !important;
   -webkit-text-fill-color: #bfdbfe !important;
+}
+
+/* ── Cool Soft Slate Light Mode (Screen Only — Print Remains Crisp White) ───
+   Eliminates harsh #FFFFFF glare across all pages while preserving high
+   contrast (#0F172A text) and keeping Neutral Obsidian Dark Mode untouched.
+─────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  html:not(.dark),
+  html:not(.dark) body,
+  html:not(.dark) #root,
+  html:not(.dark) main {
+    background-color: #e5eaf0;
+  }
+
+  /* Soften pure white cards, panels, modals, sticky headers */
+  html:not(.dark) .bg-white {
+    background-color: #f4f6f9;
+  }
+  html:not(.dark) .bg-white\/95,
+  html:not(.dark) .bg-white\/90,
+  html:not(.dark) .bg-white\/85,
+  html:not(.dark) .bg-white\/80 {
+    background-color: rgba(244, 246, 249, 0.92);
+  }
+  html:not(.dark) .hover\:bg-white:hover {
+    background-color: #f7f9fb;
+  }
+
+  /* Soften subtle fills, table headers, and secondary surfaces */
+  html:not(.dark) .bg-slate-50 {
+    background-color: #e8edf3;
+  }
+  html:not(.dark) .bg-slate-50\/90,
+  html:not(.dark) .bg-slate-50\/80,
+  html:not(.dark) .bg-slate-50\/70,
+  html:not(.dark) .bg-slate-50\/60,
+  html:not(.dark) .bg-slate-50\/50 {
+    background-color: rgba(232, 237, 243, 0.85);
+  }
+  html:not(.dark) .hover\:bg-slate-50:hover,
+  html:not(.dark) .hover\:bg-slate-50\/80:hover {
+    background-color: #e2e8f0;
+  }
+
+  /* Give clear elevation to tabs, chips & active trays */
+  html:not(.dark) .bg-slate-100 {
+    background-color: #dde3ec;
+  }
+  html:not(.dark) .bg-slate-100\/95,
+  html:not(.dark) .bg-slate-100\/90,
+  html:not(.dark) .bg-slate-100\/80,
+  html:not(.dark) .bg-slate-100\/70,
+  html:not(.dark) .bg-slate-100\/60 {
+    background-color: rgba(221, 227, 236, 0.9);
+  }
+
+  /* Clearer hairline borders against Cool Soft Slate surfaces */
+  html:not(.dark) .border-slate-200,
+  html:not(.dark) .border-slate-200\/80,
+  html:not(.dark) .border-slate-200\/70 {
+    border-color: #cfd6e0;
+  }
+  html:not(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #dae0e8;
+  }
+  html:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #cfd6e0;
+  }
 }
 
 @media print {

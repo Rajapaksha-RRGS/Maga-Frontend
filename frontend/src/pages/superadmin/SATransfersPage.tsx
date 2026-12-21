@@ -30,7 +30,9 @@ import {
   ShieldCheck,
   RotateCcw,
   Loader2,
+  Mail,
 } from 'lucide-react';
+import SendTransfersToHrModal from '../../features/employees/components/SendTransfersToHrModal';
 import api from '../../config/api';
 import { toast } from '../../context/ToastContext';
 import PageHeader from '../../components/PageHeader';
@@ -62,7 +64,8 @@ interface EmployeeTransfer {
     employeeCode: string;
     fullName: string;
     nicNo?: string;
-    tradeGroup?: { name: string } | null;
+    epfNo?: string | null;
+    tradeGroup?: { name: string; employeeType?: string } | null;
   };
   fromProjectId?: string | null;
   toProjectId: string;
@@ -71,6 +74,7 @@ interface EmployeeTransfer {
   startDate: string;
   endDate?: string | null;
   createdAt?: string;
+  hrEmailSentAt?: string | null;
   status: string;
   remarks?: string | null;
 }
@@ -114,6 +118,7 @@ interface EmployeeOption {
   fullName: string;
   nicNo?: string;
   tradeGroup?: string;
+  employeeType?: string;
   currentProject?: { id: string; projectCode: string; projectName: string } | null;
   activeProject?: { id: string; projectCode: string; projectName: string } | null;
 }
@@ -170,7 +175,7 @@ const STATUS_META: Record<
 
 const TRANSFER_TYPE_LABELS: Record<TransferKind, string> = {
   handshake: 'Site Handshake',
-  hq: 'HQ Mobilization',
+  hq: 'Pool Mobilization',
   direct: 'Direct Transfer',
 };
 
@@ -389,6 +394,7 @@ export default function SATransfersPage() {
   const [eqRemarks, setEqRemarks] = useState('');
   const [isEqSubmitting, setIsEqSubmitting] = useState(false);
   const [eqModalError, setEqModalError] = useState('');
+  const [isSendHrModalOpen, setIsSendHrModalOpen] = useState(false);
 
   // ── Data Fetching ───────────────────────────────────────────────────────────
 
@@ -706,9 +712,15 @@ export default function SATransfersPage() {
     setIsLoadingEmpOptions(true);
     try {
       const empRes = await api.get('/corporate/employees?status=active');
-      const empItems: EmployeeOption[] = empRes.data?.items ?? [];
+      const allEmpItems: EmployeeOption[] = empRes.data?.items ?? [];
+      // Only INTERNAL employees can be transferred between sites
+      const empItems = allEmpItems.filter(
+        (e) => String(e.employeeType || 'INTERNAL').toUpperCase() === 'INTERNAL'
+      );
       setEmployees(empItems);
-      const targetEmpId = preselectedEmployeeId || empItems[0]?.id || '';
+      const targetEmpId = preselectedEmployeeId && empItems.some((e) => e.id === preselectedEmployeeId)
+        ? preselectedEmployeeId
+        : empItems[0]?.id || '';
       setSelectedEmpId(targetEmpId);
       const matchedEmp = empItems.find((e) => e.id === targetEmpId);
       const currentProjId = matchedEmp?.activeProject?.id || matchedEmp?.currentProject?.id;
@@ -831,6 +843,18 @@ export default function SATransfersPage() {
     [equipmentList, selectedEqId],
   );
 
+  const hrUnsentTransferCount = useMemo(
+    () =>
+      transfers.filter(
+        (t) =>
+          Boolean(t.fromProjectId) &&
+          (t.status === 'active' || t.status === 'transferred') &&
+          !t.hrEmailSentAt &&
+          String(t.corporateEmployee?.tradeGroup?.employeeType || 'INTERNAL').toUpperCase() === 'INTERNAL'
+      ).length,
+    [transfers]
+  );
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
@@ -842,6 +866,15 @@ export default function SATransfersPage() {
         breadcrumbs={[{ label: 'Super Admin' }, { label: 'Transfers' }]}
         actions={
           <>
+            {activeTab !== 'equipment' && hrUnsentTransferCount > 0 && (
+              <Button
+                variant="outline"
+                icon={<Mail size={15} />}
+                onClick={() => setIsSendHrModalOpen(true)}
+              >
+                Send to HR ({hrUnsentTransferCount})
+              </Button>
+            )}
             <button
               type="button"
               onClick={() => setIsGuideOpen(true)}
@@ -1001,7 +1034,7 @@ export default function SATransfersPage() {
                   className={FILTER_CONTROL_CLASS}
                 >
                   <option value="all">All Sites</option>
-                  <option value="hq">Central Pool (HQ)</option>
+                  <option value="hq">Central Pool</option>
                   {sortedProjects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.projectCode} — {p.projectName}
@@ -1045,7 +1078,7 @@ export default function SATransfersPage() {
                   <option value="all">All</option>
                   <option value="direct">Direct Transfer</option>
                   <option value="handshake">Site Handshake</option>
-                  <option value="hq">HQ Mobilization</option>
+                  <option value="hq">Pool Mobilization</option>
                 </select>
               </FloatingField>
             )}
@@ -1077,7 +1110,7 @@ export default function SATransfersPage() {
                   className={FILTER_CONTROL_CLASS}
                 >
                   <option value="all">All Sites</option>
-                  <option value="hq">Central Yard (HQ)</option>
+                  <option value="hq">Central Yard</option>
                   {sortedProjects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.projectCode} — {p.projectName}
@@ -1153,7 +1186,7 @@ export default function SATransfersPage() {
                       className={FILTER_CONTROL_CLASS}
                     >
                       <option value="all">All Sites</option>
-                      <option value="hq">Central Pool (HQ)</option>
+                      <option value="hq">Central Pool</option>
                       {sortedProjects.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.projectCode} — {p.projectName}
@@ -1176,7 +1209,7 @@ export default function SATransfersPage() {
                     >
                       <option value="all">All Destination Sites</option>
                       {activeTab === 'equipment' && (
-                        <option value="hq">Central Yard (HQ)</option>
+                        <option value="hq">Central Yard</option>
                       )}
                       {sortedProjects.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1436,7 +1469,7 @@ export default function SATransfersPage() {
                         </div>
                         <div className="inline-flex items-center gap-1.5 text-xs">
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 font-mono text-slate-700 dark:text-zinc-300">
-                            {t.fromProject?.projectCode ?? 'HQ Pool'}
+                            {t.fromProject?.projectCode ?? 'Central Pool'}
                           </span>
                           <ArrowRight size={12} className="text-slate-400 dark:text-zinc-500 shrink-0" />
                           <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 font-mono text-blue-700 dark:text-blue-400 font-medium">
@@ -1446,7 +1479,22 @@ export default function SATransfersPage() {
                       </td>
 
                       <td className="px-4 py-4">
-                        <TransferStatusPill status={t.status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <TransferStatusPill status={t.status} />
+                          {Boolean(t.fromProjectId) && (t.status === 'active' || t.status === 'transferred') && (
+                            <span
+                              className={[
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border',
+                                t.hrEmailSentAt
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+                              ].join(' ')}
+                            >
+                              <Mail size={10} />
+                              {t.hrEmailSentAt ? 'HR Sent' : 'HR Pending'}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="px-4 py-4 text-slate-700 dark:text-zinc-200 whitespace-nowrap">
@@ -1587,7 +1635,7 @@ export default function SATransfersPage() {
                     <span>
                       {selectedEmpTransfer.fromProject
                         ? `${selectedEmpTransfer.fromProject.projectCode} — ${selectedEmpTransfer.fromProject.projectName || ''}`
-                        : 'Central Pool (HQ)'}
+                        : 'Central Pool'}
                     </span>
                   </div>
                 </div>
@@ -1806,6 +1854,10 @@ export default function SATransfersPage() {
         <form onSubmit={handleCreateEmployeeTransfer} className="space-y-4">
           <FormErrorBanner message={modalError} />
 
+          <div className="rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-500/10 px-3 py-2 text-[11px] text-blue-900 dark:text-blue-200">
+            Only <strong>INTERNAL</strong> employees can be transferred (same employee code moves across sites). External workers receive a new employee code when registered at a new site.
+          </div>
+
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
@@ -1844,7 +1896,7 @@ export default function SATransfersPage() {
                 const siteCode = emp.activeProject?.projectCode || emp.currentProject?.projectCode;
                 return (
                   <option key={emp.id} value={emp.id}>
-                    {emp.employeeCode} — {emp.fullName} {siteCode ? `(${siteCode})` : '(HQ Pool)'}
+                    {emp.employeeCode} — {emp.fullName} {siteCode ? `(${siteCode})` : '(Central Pool)'}
                   </option>
                 );
               })}
@@ -1857,7 +1909,7 @@ export default function SATransfersPage() {
               <span className="font-mono font-semibold text-slate-800 dark:text-zinc-100">
                 {selectedModalEmployee.activeProject?.projectCode ||
                   selectedModalEmployee.currentProject?.projectCode ||
-                  'Central Pool (HQ)'}
+                  'Central Pool'}
               </span>
             </div>
           )}
@@ -1967,7 +2019,7 @@ export default function SATransfersPage() {
             <div className="rounded-xl border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 px-3.5 py-2.5 text-xs flex items-center justify-between">
               <span className="text-slate-500 dark:text-zinc-400">Current Location:</span>
               <span className="font-mono font-semibold text-slate-800 dark:text-zinc-100">
-                {selectedModalEquipment.currentProject?.projectCode || 'Central Yard (HQ)'}
+                {selectedModalEquipment.currentProject?.projectCode || 'Central Yard'}
               </span>
             </div>
           )}
@@ -1977,7 +2029,7 @@ export default function SATransfersPage() {
             value={selectedEqProjectId}
             onChange={(e) => setSelectedEqProjectId(e.target.value)}
           >
-            <option value="">Central Equipment Yard (Return to HQ)</option>
+            <option value="">Central Equipment Yard (Release from Site)</option>
             {sortedProjects.map((proj) => (
               <option key={proj.id} value={proj.id}>
                 {proj.projectCode} — {proj.projectName}
@@ -2077,6 +2129,15 @@ export default function SATransfersPage() {
         isProcessing={isRejecting}
         onConfirm={handleConfirmReject}
         onClose={() => setRejectTarget(null)}
+      />
+
+      {/* ── Batch Send Approved Transfers to HR Modal ─────────────────────────── */}
+      <SendTransfersToHrModal
+        isOpen={isSendHrModalOpen}
+        onClose={() => setIsSendHrModalOpen(false)}
+        onSuccess={() => {
+          void loadAllData(false);
+        }}
       />
     </div>
   );

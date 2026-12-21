@@ -23,20 +23,29 @@ export default function AiAssistantDrawer({ open, onClose, theme = 'admin' }: Pr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 md:p-7"
       role="dialog"
       aria-modal="true"
       aria-label="Mäga AI Assistant"
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/50 backdrop-blur-[3px] transition-opacity"
+        className="fixed inset-0 bg-slate-950/55 dark:bg-black/70 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Centered floating rounded popup */}
-      <div className="relative z-10 w-full max-w-3xl h-[84vh] max-h-[740px] min-h-[420px] rounded-3xl overflow-hidden bg-white dark:bg-obsidian-900 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)] border border-slate-200 dark:border-obsidian-700 flex flex-col">
+      {/* Spacious floating copilot modal */}
+      <div
+        className={[
+          'relative z-10 w-full max-w-4xl h-[88vh] max-h-[800px] min-h-[460px]',
+          'rounded-3xl overflow-hidden flex flex-col',
+          'bg-[#F4F6F9] dark:bg-[#0C0C0F]',
+          'border border-[#CFD6E0] dark:border-[#27272A]',
+          'shadow-[0_32px_90px_-20px_rgba(15,23,42,0.45)] dark:shadow-[0_32px_90px_-20px_rgba(0,0,0,0.8)]',
+          'animate-in fade-in zoom-in-95 duration-200',
+        ].join(' ')}
+      >
         <AiChatWorkspace variant="drawer" theme={theme} onClose={onClose} />
       </div>
     </div>

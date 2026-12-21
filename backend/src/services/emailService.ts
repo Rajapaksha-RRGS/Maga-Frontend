@@ -59,7 +59,13 @@ async function sendMailSafe(options: {
   subject: string;
   html: string;
   text?: string;
-}): Promise<{ success: boolean; messageId?: string }> {
+  attachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }>;
+  skipTestCc?: boolean;
+}): Promise<{ success: boolean; messageId?: string; error?: string; mock?: boolean }> {
   try {
     const transporter = getTransporter();
     const smtpUser = process.env.SMTP_USER;
@@ -70,11 +76,11 @@ async function sendMailSafe(options: {
         ? `"MAGA Mobilization Portal" <${smtpUser}>`
         : process.env.SMTP_FROM || (smtpUser ? `"MAGA Mobilization Portal" <${smtpUser}>` : 'MAGA Mobilization Portal <no-reply@maga.lk>');
 
-    let toRecipients = Array.isArray(options.to) ? options.to.filter(Boolean) : [options.to];
-    let ccRecipients = Array.isArray(options.cc) ? options.cc.filter(Boolean) : (options.cc ? [options.cc] : []);
+    let toRecipients = Array.isArray(options.to) ? options.to.filter(Boolean) : [options.to].filter(Boolean);
+    let ccRecipients = Array.isArray(options.cc) ? options.cc.filter(Boolean) : (options.cc ? [options.cc].filter(Boolean) : []);
 
     // For developer testing: if project emails in DB are dummy (@maga.lk), always CC the test SMTP_USER so they see the real email
-    if (smtpUser && !toRecipients.includes(smtpUser) && !ccRecipients.includes(smtpUser)) {
+    if (!options.skipTestCc && smtpUser && !toRecipients.includes(smtpUser) && !ccRecipients.includes(smtpUser)) {
       ccRecipients.push(smtpUser);
     }
 
@@ -83,7 +89,7 @@ async function sendMailSafe(options: {
         toRecipients = [smtpUser];
       } else {
         console.warn('[EMAIL SERVICE] No valid recipient specified. Skipping dispatch.');
-        return { success: false };
+        return { success: false, error: 'No valid recipient email specified.' };
       }
     }
 
@@ -93,10 +99,13 @@ async function sendMailSafe(options: {
       console.log(`   To:      ${toRecipients.join(', ')}`);
       if (ccRecipients.length > 0) console.log(`   CC:      ${ccRecipients.join(', ')}`);
       console.log(`   Subject: ${options.subject}`);
+      if (options.attachments?.length) {
+        console.log(`   Files:   ${options.attachments.map((a) => `${a.filename} (${a.content.length} bytes)`).join(', ')}`);
+      }
       console.log(`   Notice:  SMTP_USER is not configured in .env. To send real emails,`);
       console.log(`            set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in backend/.env`);
       console.log('─────────────────────────────────────────────────────────────────');
-      return { success: true, messageId: `mock-${Date.now()}` };
+      return { success: true, mock: true, messageId: `mock-${Date.now()}` };
     }
 
     console.log(`[EMAIL SERVICE] Sending email to: ${toRecipients.join(', ')} (CC: ${ccRecipients.join(', ')}) ...`);
@@ -108,14 +117,15 @@ async function sendMailSafe(options: {
       subject: options.subject,
       text: options.text || 'Please view this message in an HTML-capable email viewer.',
       html: options.html,
+      attachments: options.attachments,
     });
 
     console.log(`[EMAIL SERVICE] SUCCESS! Email delivered with ID: ${info.messageId}`);
     return { success: true, messageId: info.messageId };
-  } catch (error) {
+  } catch (error: any) {
     console.error('[EMAIL SERVICE ERROR] Failed to send email:', error);
-    // Return gracefully so the transfer transaction does not fail due to SMTP server issues
-    return { success: false };
+    // Return gracefully so the calling transaction does not crash due to SMTP server issues
+    return { success: false, error: error?.message || 'SMTP dispatch failed.' };
   }
 }
 
@@ -506,5 +516,434 @@ export async function sendTransferRejectedEmail(data: TransferNotificationPayloa
     to: recipients.length > 0 ? recipients : ['projectmanager@maga.lk'],
     subject: `[DECLINED] Inter-Site Transfer Request: ${data.employee.employeeCode} - ${data.employee.fullName}`,
     html,
+  });
+}
+
+// ── 4. SEND DIRECT SITE REGISTRATION EXCEL REPORT TO HEAD OFFICE ────────────
+export interface DirectRegistrationEmailPayload {
+  to: string;
+  category: 'INTERNAL' | 'EXTERNAL';
+  projectCode: string;
+  projectName: string;
+  recordCount: number;
+  excelFilename: string;
+  excelBuffer: Buffer;
+  submittedBy?: string;
+  previewRows: Array<{
+    employeeCode: string;
+    fullName: string;
+    nicNo: string;
+    tradeGroupName: string;
+    businessPartnerName?: string | null;
+  }>;
+}
+
+export async function sendDirectRegistrationHOEmail(
+  data: DirectRegistrationEmailPayload
+): Promise<{ success: boolean; messageId?: string; error?: string; mock?: boolean }> {
+  const isExternal = data.category === 'EXTERNAL';
+  const categoryLabel = isExternal ? 'External Labors (Supply / Foreign)' : 'Internal Labors';
+  const sentAtStr = new Date().toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const escapeHtml = (val: string) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const maxPreview = 15;
+  const shownRows = data.previewRows.slice(0, maxPreview);
+  const remaining = Math.max(0, data.previewRows.length - shownRows.length);
+
+  const tableRowsHtml = shownRows
+    .map(
+      (r, idx) => `
+      <tr style="background: ${idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF'};">
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; font-weight: 600; color: #0F172A; font-size: 12px;">${escapeHtml(r.employeeCode)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #1E293B; font-size: 12px;">${escapeHtml(r.fullName)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; color: #334155; font-size: 12px;">${escapeHtml(r.nicNo)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #334155; font-size: 12px;">${escapeHtml(r.tradeGroupName)}</td>
+        ${
+          isExternal
+            ? `<td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #475569; font-size: 12px;">${escapeHtml(r.businessPartnerName || '—')}</td>`
+            : ''
+        }
+      </tr>`
+    )
+    .join('');
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Direct Site Registration — ${categoryLabel}</title>
+    </head>
+    <body style="margin: 0; padding: 24px; background-color: #EDF2F7; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; color: #1E293B;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 700px; margin: 0 auto; background: #FFFFFF; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #CBD5E1;">
+        <tr>
+          <td>
+            ${getMagaHeader(
+              `Direct Site Registered ${categoryLabel}`,
+              `Project Site: ${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})`
+            )}
+
+            <div style="padding: 24px 28px;">
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.5; color: #334155;">
+                Dear <strong>Head Office Team</strong>,
+              </p>
+              <p style="margin: 0 0 18px 0; font-size: 13px; line-height: 1.6; color: #475569;">
+                Please find attached the Excel sheet containing details of <strong>${data.recordCount}</strong> newly direct-registered <strong>${categoryLabel}</strong> worker${data.recordCount === 1 ? '' : 's'} submitted from <strong>${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})</strong>.
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; margin-bottom: 20px;">
+                <tr>
+                  <td style="padding: 12px 16px; font-size: 12px; color: #334155; line-height: 1.7;">
+                    <div><strong>Project:</strong> ${escapeHtml(data.projectCode)} — ${escapeHtml(data.projectName)}</div>
+                    <div><strong>Category:</strong> ${categoryLabel}</div>
+                    <div><strong>Total Workers:</strong> ${data.recordCount}</div>
+                    <div><strong>Submitted At:</strong> ${sentAtStr}${data.submittedBy ? ` by ${escapeHtml(data.submittedBy)}` : ''}</div>
+                    <div><strong>Attachment:</strong> <code>${escapeHtml(data.excelFilename)}</code></div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; border-collapse: collapse; margin-bottom: 14px;">
+                <thead>
+                  <tr style="background: #0F172A; color: #FFFFFF; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;">
+                    <th align="left" style="padding: 9px 10px;">Code</th>
+                    <th align="left" style="padding: 9px 10px;">Full Name</th>
+                    <th align="left" style="padding: 9px 10px;">NIC / Passport</th>
+                    <th align="left" style="padding: 9px 10px;">Trade Group</th>
+                    ${isExternal ? '<th align="left" style="padding: 9px 10px;">Business Partner</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+
+              ${
+                remaining > 0
+                  ? `<p style="font-size: 12px; color: #64748B; margin: 0 0 14px 0;">...and <strong>${remaining}</strong> more record${remaining === 1 ? '' : 's'} included in the attached Excel file.</p>`
+                  : ''
+              }
+
+              <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
+                These workers are active on the project site for daily assignment and time card recording. Full details and document links are in the attached Excel workbook (<code>${escapeHtml(data.excelFilename)}</code>).
+              </p>
+            </div>
+
+            ${getMagaFooter()}
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  return sendMailSafe({
+    to: data.to,
+    skipTestCc: true,
+    subject: `[Direct Site Registration - ${isExternal ? 'External' : 'Internal'}] ${data.projectCode} - ${data.recordCount} Worker${data.recordCount === 1 ? '' : 's'} (${new Date().toISOString().split('T')[0]})`,
+    text: `Attached is ${data.excelFilename} containing ${data.recordCount} direct-registered ${categoryLabel} record(s) from ${data.projectCode} - ${data.projectName}.`,
+    html,
+    attachments: [
+      {
+        filename: data.excelFilename,
+        content: data.excelBuffer,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    ],
+  });
+}
+
+// ── 5. SEND DIRECT SITE REGISTRATION BUSINESS PARTNERS EXCEL TO HEAD OFFICE ───
+export interface DirectRegistrationBpEmailPayload {
+  to: string;
+  projectCode: string;
+  projectName: string;
+  recordCount: number;
+  excelFilename: string;
+  excelBuffer: Buffer;
+  submittedBy?: string;
+  previewRows: Array<{
+    code: string;
+    name: string;
+    brNumber?: string | null;
+    contactPerson?: string | null;
+    phone?: string | null;
+    siteWorkerCount: number;
+  }>;
+}
+
+export async function sendDirectRegistrationBpHOEmail(
+  data: DirectRegistrationBpEmailPayload
+): Promise<{ success: boolean; messageId?: string; error?: string; mock?: boolean }> {
+  const sentAtStr = new Date().toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const escapeHtml = (val: string) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const maxPreview = 15;
+  const shownRows = data.previewRows.slice(0, maxPreview);
+  const remaining = Math.max(0, data.previewRows.length - shownRows.length);
+
+  const tableRowsHtml = shownRows
+    .map(
+      (r, idx) => `
+      <tr style="background: ${idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF'};">
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; font-weight: 600; color: #0F172A; font-size: 12px;">${escapeHtml(r.code)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #1E293B; font-size: 12px;">${escapeHtml(r.name)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; color: #334155; font-size: 12px;">${escapeHtml(r.brNumber || '—')}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #334155; font-size: 12px;">${escapeHtml(r.contactPerson || '—')}${r.phone ? ` (${escapeHtml(r.phone)})` : ''}</td>
+        <td align="center" style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #0F172A; font-size: 12px; font-weight: 600;">${r.siteWorkerCount}</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Direct Site Registration — Business Partners</title>
+    </head>
+    <body style="margin: 0; padding: 24px; background-color: #EDF2F7; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; color: #1E293B;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 720px; margin: 0 auto; background: #FFFFFF; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #CBD5E1;">
+        <tr>
+          <td>
+            ${getMagaHeader(
+              'Direct Site Registered Business Partners / Subcontractors',
+              `Project Site: ${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})`
+            )}
+
+            <div style="padding: 24px 28px;">
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.5; color: #334155;">
+                Dear <strong>Head Office Team</strong>,
+              </p>
+              <p style="margin: 0 0 18px 0; font-size: 13px; line-height: 1.6; color: #475569;">
+                Please find attached the Excel sheet containing details of <strong>${data.recordCount}</strong> newly direct-registered <strong>Business Partner / Subcontractor</strong> entit${data.recordCount === 1 ? 'y' : 'ies'} submitted from <strong>${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})</strong>.
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; margin-bottom: 20px;">
+                <tr>
+                  <td style="padding: 12px 16px; font-size: 12px; color: #334155; line-height: 1.7;">
+                    <div><strong>Project:</strong> ${escapeHtml(data.projectCode)} — ${escapeHtml(data.projectName)}</div>
+                    <div><strong>Category:</strong> Business Partners / Subcontractors</div>
+                    <div><strong>Total Partners:</strong> ${data.recordCount}</div>
+                    <div><strong>Submitted At:</strong> ${sentAtStr}${data.submittedBy ? ` by ${escapeHtml(data.submittedBy)}` : ''}</div>
+                    <div><strong>Attachment:</strong> <code>${escapeHtml(data.excelFilename)}</code></div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; border-collapse: collapse; margin-bottom: 14px;">
+                <thead>
+                  <tr style="background: #0F172A; color: #FFFFFF; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;">
+                    <th align="left" style="padding: 9px 10px;">Temp Code</th>
+                    <th align="left" style="padding: 9px 10px;">Company / Name</th>
+                    <th align="left" style="padding: 9px 10px;">BR No</th>
+                    <th align="left" style="padding: 9px 10px;">Contact</th>
+                    <th align="center" style="padding: 9px 10px;">Workers</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+
+              ${
+                remaining > 0
+                  ? `<p style="font-size: 12px; color: #64748B; margin: 0 0 14px 0;">...and <strong>${remaining}</strong> more partner${remaining === 1 ? '' : 's'} included in the attached Excel file.</p>`
+                  : ''
+              }
+
+              <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
+                Please issue official permanent Business Partner codes so the site administrator can replace the temporary <code>BP-TMP-XXXX</code> codes in the portal. Full details and BR dossier links are in the attached Excel workbook (<code>${escapeHtml(data.excelFilename)}</code>).
+              </p>
+            </div>
+
+            ${getMagaFooter()}
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  return sendMailSafe({
+    to: data.to,
+    skipTestCc: true,
+    subject: `[Direct Site Registration - Business Partners] ${data.projectCode} - ${data.recordCount} Partner${data.recordCount === 1 ? '' : 's'} (${new Date().toISOString().split('T')[0]})`,
+    text: `Attached is ${data.excelFilename} containing ${data.recordCount} direct-registered Business Partner record(s) from ${data.projectCode} - ${data.projectName}.`,
+    html,
+    attachments: [
+      {
+        filename: data.excelFilename,
+        content: data.excelBuffer,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    ],
+  });
+}
+
+// ── 6. SEND APPROVED INTERNAL TRANSFERS BATCH EXCEL TO HR ─────────────────────
+export interface HrTransferBatchEmailPayload {
+  to: string;
+  projectCode: string;
+  projectName: string;
+  recordCount: number;
+  excelFilename: string;
+  excelBuffer: Buffer;
+  submittedBy?: string;
+  previewRows: Array<{
+    employeeCode: string;
+    fullName: string;
+    nicNo: string;
+    tradeGroupName: string;
+    fromProjectCode: string;
+    toProjectCode: string;
+    effectiveDate: string;
+  }>;
+}
+
+export async function sendHrTransferBatchEmail(
+  data: HrTransferBatchEmailPayload
+): Promise<{ success: boolean; messageId?: string; error?: string; mock?: boolean }> {
+  const sentAtStr = new Date().toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const escapeHtml = (val: string) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const maxPreview = 20;
+  const shownRows = data.previewRows.slice(0, maxPreview);
+  const remaining = Math.max(0, data.previewRows.length - shownRows.length);
+
+  const tableRowsHtml = shownRows
+    .map(
+      (r, idx) => `
+      <tr style="background: ${idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF'};">
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; font-weight: 600; color: #0F172A; font-size: 12px;">${escapeHtml(r.employeeCode)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #1E293B; font-size: 12px;">${escapeHtml(r.fullName)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; color: #334155; font-size: 12px;">${escapeHtml(r.nicNo)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; color: #334155; font-size: 12px;">${escapeHtml(r.tradeGroupName)}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; color: #B45309; font-weight: 600; font-size: 12px;">${escapeHtml(r.fromProjectCode)} &rarr; <span style="color: #0369A1;">${escapeHtml(r.toProjectCode)}</span></td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #E2E8F0; font-family: monospace; color: #334155; font-size: 12px;">${escapeHtml(r.effectiveDate)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Internal Employee Transfers — HR Update Required</title>
+    </head>
+    <body style="margin: 0; padding: 24px; background-color: #EDF2F7; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; color: #1E293B;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 740px; margin: 0 auto; background: #FFFFFF; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #CBD5E1;">
+        <tr>
+          <td>
+            ${getMagaHeader(
+              'ACTION REQUIRED: Internal Employee Transfer Update (HR / ERP)',
+              `Receiving Project Site: ${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})`
+            )}
+
+            <div style="padding: 24px 28px;">
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.5; color: #334155;">
+                Dear <strong>Human Resources (HR) Team</strong>,
+              </p>
+              <p style="margin: 0 0 18px 0; font-size: 13px; line-height: 1.6; color: #475569;">
+                The following <strong>${data.recordCount}</strong> internal employee${data.recordCount === 1 ? '' : 's'} have been <strong>approved and released</strong> by their previous project station${data.recordCount === 1 ? '' : 's'} and transferred to <strong>${escapeHtml(data.projectName)} (${escapeHtml(data.projectCode)})</strong>. Please update/transfer their details accordingly in your HR &amp; ERP records.
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; margin-bottom: 20px;">
+                <tr>
+                  <td style="padding: 12px 16px; font-size: 12px; color: #334155; line-height: 1.7;">
+                    <div><strong>Receiving Project:</strong> ${escapeHtml(data.projectCode)} — ${escapeHtml(data.projectName)}</div>
+                    <div><strong>Employee Category:</strong> Internal Employees Only</div>
+                    <div><strong>Total Transfers:</strong> ${data.recordCount}</div>
+                    <div><strong>Submitted At:</strong> ${sentAtStr}${data.submittedBy ? ` by ${escapeHtml(data.submittedBy)}` : ''}</div>
+                    <div><strong>Attachment:</strong> <code>${escapeHtml(data.excelFilename)}</code></div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; border-collapse: collapse; margin-bottom: 14px;">
+                <thead>
+                  <tr style="background: #0F172A; color: #FFFFFF; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;">
+                    <th align="left" style="padding: 9px 10px;">Code</th>
+                    <th align="left" style="padding: 9px 10px;">Full Name</th>
+                    <th align="left" style="padding: 9px 10px;">NIC No</th>
+                    <th align="left" style="padding: 9px 10px;">Trade Group</th>
+                    <th align="left" style="padding: 9px 10px;">Transfer Route</th>
+                    <th align="left" style="padding: 9px 10px;">Effective Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+
+              ${
+                remaining > 0
+                  ? `<p style="font-size: 12px; color: #64748B; margin: 0 0 14px 0;">...and <strong>${remaining}</strong> more transferred employee${remaining === 1 ? '' : 's'} included in the attached Excel file.</p>`
+                  : ''
+              }
+
+              <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
+                Full transfer details including EPF numbers, project names, effective release dates, and remarks are attached in the Excel workbook (<code>${escapeHtml(data.excelFilename)}</code>).
+              </p>
+            </div>
+
+            ${getMagaFooter()}
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  return sendMailSafe({
+    to: data.to,
+    skipTestCc: true,
+    subject: `[Employee Transfer Notice - HR Update] ${data.projectCode} - ${data.recordCount} Employee${data.recordCount === 1 ? '' : 's'} (${new Date().toISOString().split('T')[0]})`,
+    text: `Attached is ${data.excelFilename} containing ${data.recordCount} approved internal employee transfer(s) to ${data.projectCode} - ${data.projectName}. Please update their details in HR/ERP.`,
+    html,
+    attachments: [
+      {
+        filename: data.excelFilename,
+        content: data.excelBuffer,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    ],
   });
 }

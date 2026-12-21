@@ -54,7 +54,6 @@ interface SupervisorCommandBarProps {
   onRetrySave?: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
-  quickRosterControl?: React.ReactNode;
 }
 
 function getStatusPillMeta(status?: string) {
@@ -110,7 +109,6 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
   onRetrySave,
   onRefresh,
   isRefreshing,
-  quickRosterControl,
 }) => {
   const isToday = selectedDate === getTodayLocalDateString();
 
@@ -209,9 +207,8 @@ export const SupervisorCommandBar: React.FC<SupervisorCommandBarProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Quick Roster, Save State & Refresh */}
+        {/* Right Controls: Save State & Refresh */}
         <div className="flex items-center gap-2 flex-wrap">
-          {quickRosterControl}
           {selectedSupervisorId && (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300">
               {saveState === 'saving' ? (

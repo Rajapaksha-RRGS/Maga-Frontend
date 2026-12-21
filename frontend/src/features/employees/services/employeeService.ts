@@ -38,6 +38,9 @@ export interface Employee {
   employeeType?: string;
   skillLevel?: string;
   documentUrl?: string | null;
+  isDirectRegistered?: boolean;
+  hoEmailSentAt?: string | null;
+  registeredAt?: string | null;
   status: 'active' | 'inactive' | 'pending_approval' | 'rejected' | string;
   corporateStatus?: string;
   isApproved?: boolean;
@@ -102,6 +105,9 @@ function mapEmployee(raw: any): Employee {
     employeeType: raw.employeeType || (raw.businessPartnerId || raw.businessPartner ? 'SUPPLY' : 'INTERNAL'),
     skillLevel: raw.skillLevel || raw.skill_level || 'SKILLED',
     documentUrl: raw.documentUrl || raw.document_url || null,
+    isDirectRegistered: Boolean(raw.isDirectRegistered),
+    hoEmailSentAt: raw.hoEmailSentAt || null,
+    registeredAt: raw.registeredAt || null,
     status: raw.status || 'active',
     corporateStatus: raw.corporateStatus || raw.status || 'active',
     isApproved: raw.isApproved ?? (raw.status === 'active'),
@@ -239,6 +245,133 @@ export interface BatchEnrollResult {
   enrolledCount: number;
   failedCount: number;
   errors: Array<{ code: string; reason: string }>;
+}
+
+export interface BatchDirectRegisterRowInput {
+  fullName: string;
+  callingName: string;
+  nicNo: string;
+  epfNo?: string;
+  tradeGroupId: string;
+  tradeGroup: string;
+  businessPartnerId?: string;
+  dailyRate?: number;
+  isOperator: boolean;
+  documentUrl?: string;
+}
+
+export interface BatchDirectRegisterRowError {
+  rowIndex: number;
+  nicNo: string;
+  field?: string;
+  reason: string;
+}
+
+export interface BatchDirectRegisterResult {
+  success: boolean;
+  total: number;
+  createdCount: number;
+  employees: Employee[];
+}
+
+/** Bulk direct site walk-in registration (All-or-Nothing transactional insert) */
+export async function batchDirectRegister(
+  employees: BatchDirectRegisterRowInput[]
+): Promise<BatchDirectRegisterResult> {
+  const res = await apiFetch(`${API_URL}/employees/batch-direct-register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ employees }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Bulk direct registration failed') as Error & {
+      errors?: BatchDirectRegisterRowError[];
+      status?: number;
+    };
+    err.errors = Array.isArray(data?.errors) ? data.errors : undefined;
+    err.status = res.status;
+    throw err;
+  }
+  cacheManager.invalidate('employees');
+  cacheManager.invalidate('reports');
+  cacheManager.invalidate('dashboard');
+  cacheManager.invalidate('assignments:context');
+  return data;
+}
+
+export interface PendingHoDispatchItem {
+  id: string;
+  corporateEmployeeId: string;
+  employeeCode: string;
+  fullName: string;
+  callingName: string;
+  nicNo: string;
+  epfNo: string | null;
+  tradeGroupCode: string;
+  tradeGroupName: string;
+  employeeType: string;
+  skillLevel: string;
+  isExternal: boolean;
+  businessPartnerCode: string | null;
+  businessPartnerName: string | null;
+  dailyRate: number;
+  isOperator: boolean;
+  registeredAt: string;
+  documentUrl: string | null;
+  projectCode: string;
+  projectName: string;
+}
+
+export interface PendingHoDispatchResponse {
+  items: PendingHoDispatchItem[];
+  internal: PendingHoDispatchItem[];
+  external: PendingHoDispatchItem[];
+  total: number;
+  internalCount: number;
+  externalCount: number;
+  config: {
+    internalEmailConfigured: boolean;
+    externalEmailConfigured: boolean;
+    smtpConfigured: boolean;
+  };
+}
+
+export interface SendToHoResponse {
+  success: boolean;
+  partial?: boolean;
+  sentCount: number;
+  totalCount?: number;
+  results: {
+    internal: { count: number; sent: boolean; mock?: boolean; error?: string };
+    external: { count: number; sent: boolean; mock?: boolean; error?: string };
+  };
+  errors: string[];
+  message?: string;
+  error?: string;
+}
+
+export async function getPendingHoDispatch(): Promise<PendingHoDispatchResponse> {
+  const res = await apiFetch(`${API_URL}/employees/ho-dispatch-pending`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to fetch unsent Head Office registration list');
+  }
+  return data;
+}
+
+export async function sendEmployeesToHeadOffice(employeeIds?: string[]): Promise<SendToHoResponse> {
+  const res = await apiFetch(`${API_URL}/employees/send-to-ho`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(employeeIds && employeeIds.length > 0 ? { employeeIds } : {}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to send employee details to Head Office');
+  }
+  cacheManager.invalidate('employees');
+  return data;
 }
 
 /** Bulk enroll corporate employees to current site in a single network round-trip */

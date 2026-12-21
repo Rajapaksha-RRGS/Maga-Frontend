@@ -52,10 +52,13 @@ function fmtCellHours(val: number): string {
 export const ManpowerSheetView: React.FC = () => {
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const [date, setDate] = useState<string>(todayStr);
+  const [workerType, setWorkerType] = useState<'labor' | 'operator'>('labor');
   const [supervisorId, setSupervisorId] = useState<string>('all');
   const [employeeQuery, setEmployeeQuery] = useState<string>('');
   const [status, setStatus] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'interactive' | 'paper'>('paper');
+
+  const isOperatorSheet = workerType === 'operator';
 
   const [data, setData] = useState<ManpowerSheetResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -71,6 +74,7 @@ export const ManpowerSheetView: React.FC = () => {
         supervisorId,
         employeeQuery: employeeQuery.trim() || undefined,
         status,
+        workerType,
       });
       setData(res);
     } catch (err) {
@@ -80,11 +84,11 @@ export const ManpowerSheetView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [date, supervisorId, employeeQuery, status]);
+  }, [date, supervisorId, employeeQuery, status, workerType]);
 
   useEffect(() => {
     loadSheet();
-  }, [date, supervisorId, status]);
+  }, [date, supervisorId, status, workerType]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +131,44 @@ export const ManpowerSheetView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* ── Separate Sheet Switcher: Employee (Labor) vs Operator ── */}
+      <div
+        role="tablist"
+        aria-label="Manpower sheet category"
+        className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 self-start gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workerType === 'labor'}
+          onClick={() => setWorkerType('labor')}
+          className={[
+            'inline-flex items-center gap-2 px-4 min-h-[40px] rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            workerType === 'labor'
+              ? 'bg-white dark:bg-obsidian-900 text-blue-700 dark:text-blue-400 shadow-2xs border border-slate-200 dark:border-obsidian-700'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
+          ].join(' ')}
+        >
+          <Users size={15} />
+          <span>Employee Manpower Sheet</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={workerType === 'operator'}
+          onClick={() => setWorkerType('operator')}
+          className={[
+            'inline-flex items-center gap-2 px-4 min-h-[40px] rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            workerType === 'operator'
+              ? 'bg-white dark:bg-obsidian-900 text-blue-700 dark:text-blue-400 shadow-2xs border border-slate-200 dark:border-obsidian-700'
+              : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
+          ].join(' ')}
+        >
+          <Truck size={15} />
+          <span>Operator Manpower Sheet</span>
+        </button>
+      </div>
+
       {/* ── Filter Bar ── */}
       <form
         onSubmit={handleSubmit}
@@ -252,13 +294,18 @@ export const ManpowerSheetView: React.FC = () => {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
-                <Users size={13} className="text-blue-500" /> Workforce Loaded
+                {isOperatorSheet ? (
+                  <Truck size={13} className="text-blue-500" />
+                ) : (
+                  <Users size={13} className="text-blue-500" />
+                )}
+                {isOperatorSheet ? 'Operators Loaded' : 'Employees Loaded'}
               </span>
               <span className="text-xl font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                 {summaryStats.workers}
               </span>
               <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                {summaryStats.labor} Labor · {summaryStats.operators} Operators
+                {isOperatorSheet ? 'Operators Sheet' : 'Employees / Labors Sheet'}
               </span>
             </div>
 
@@ -294,7 +341,7 @@ export const ManpowerSheetView: React.FC = () => {
                 {summaryStats.distHrs.toFixed(2)} <span className="text-xs font-normal text-slate-400">hrs</span>
               </span>
               <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Activities &amp; Operator Equipment
+                {isOperatorSheet ? 'Equipment & Machine Hours' : 'Activity Hour Splits'}
               </span>
             </div>
           </div>
@@ -370,7 +417,7 @@ export const ManpowerSheetView: React.FC = () => {
       {!isLoading && !hasSheets && (
         <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs">
           <EmptyState
-            message={`No manpower entries found for ${date}${
+            message={`No ${isOperatorSheet ? 'operator' : 'employee (labor)'} manpower entries found for ${date}${
               supervisorId !== 'all' ? ' under the selected supervisor' : ''
             }. Try another date, supervisor, or switch status to "All (incl. Drafts)".`}
           />
@@ -425,7 +472,9 @@ export const ManpowerSheetView: React.FC = () => {
                             colSpan={6}
                             className="border border-slate-900 bg-slate-200 text-center font-extrabold text-[13px] tracking-wide py-1 px-2"
                           >
-                            DAILY RECORD OF MANPOWER DISTRIBUTION
+                            {isOperatorSheet
+                              ? 'DAILY RECORD OF MANPOWER DISTRIBUTION — OPERATORS'
+                              : 'DAILY RECORD OF MANPOWER DISTRIBUTION — EMPLOYEES / LABORS'}
                           </td>
                         </tr>
                         <tr>
@@ -484,10 +533,10 @@ export const ManpowerSheetView: React.FC = () => {
                       <thead>
                         <tr>
                           <th rowSpan={5} className="w-[11%] border border-slate-900 p-1 font-bold text-center">
-                            Activity Code
+                            {isOperatorSheet ? 'Equipment / Code' : 'Activity Code'}
                           </th>
                           <th rowSpan={5} className="w-[24%] border border-slate-900 p-1 font-bold text-center">
-                            Description
+                            {isOperatorSheet ? 'Equipment Name / Description' : 'Description'}
                           </th>
                           <th className="w-[9%] border border-slate-900 bg-slate-50 p-1 font-bold italic text-center">
                             Emp. No
@@ -641,7 +690,9 @@ export const ManpowerSheetView: React.FC = () => {
                     Supervisor: {supSheet.supervisorName}
                   </span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-obsidian-700 text-slate-700 dark:text-zinc-200 font-medium">
-                    {supSheet.totals.laborCount} Labor · {supSheet.totals.operatorCount} Operators
+                    {isOperatorSheet
+                      ? `${supSheet.totals.operatorCount} Operator${supSheet.totals.operatorCount === 1 ? '' : 's'}`
+                      : `${supSheet.totals.laborCount} Employee${supSheet.totals.laborCount === 1 ? '' : 's'}`}
                   </span>
                 </div>
                 <div className="text-xs text-slate-600 dark:text-zinc-300 font-mono">

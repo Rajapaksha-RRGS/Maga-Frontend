@@ -135,8 +135,8 @@ export async function resolveProjectTradeRate(
 /**
  * Resolve the site-level dailyRate for a corporate employee entering a project:
  * - Supply / Foreign workers use the destination project's Price Model rate (0 if not configured yet).
- * - Internal workers use the destination project's Internal Trade Group rate if configured,
- *   otherwise fall back to their corporate dailyRate (0 if not configured).
+ * - Internal workers use the destination project's Internal Trade Group rate (0 if not configured yet).
+ * - Never falls back to the corporate employee's legacy `dailyRate`.
  */
 export async function resolveSiteEmployeeDailyRate(
   projectId: string,
@@ -146,16 +146,73 @@ export async function resolveSiteEmployeeDailyRate(
     tradeGroup?: { employeeType?: EmployeeType | string | null } | null;
   }
 ): Promise<number> {
-  if (isPriceModelEmployeeType(corporateEmployee.tradeGroup?.employeeType)) {
-    const pmRate = await resolveProjectTradeRate(projectId, corporateEmployee.tradeGroupId);
-    return pmRate ?? 0;
+  const tradeRate = await resolveProjectTradeRate(projectId, corporateEmployee.tradeGroupId);
+  return tradeRate !== null && Number.isFinite(tradeRate) && tradeRate > 0 ? tradeRate : 0;
+}
+
+export interface InitialSiteRateInput {
+  employeeType: EmployeeType | string | null | undefined;
+  projectTradeRate: number | null;
+  manualRate?: number | null;
+  corporateRate?: number | null;
+  existingSiteRate?: number | null;
+  existingHasSpecialRate?: boolean;
+}
+
+/**
+ * Compute the site-level `dailyRate` and `hasSpecialRate` flag when provisioning
+ * or re-importing an employee onto a project:
+ * - Supply / Foreign workers always follow the project's Price Model (`0` if unconfigured, `hasSpecialRate: false`).
+ * - Internal workers with an explicit positive manual rate (> 0) mark `hasSpecialRate`
+ *   only when no matching project Internal Trade Group rate exists or when it differs from it.
+ * - Internal workers without a positive manual rate inherit the project's Internal Trade Group
+ *   rate (`0` if unconfigured — NEVER falls back to legacy corporate `dailyRate`) with `hasSpecialRate: false`,
+ *   unless they already have a valid site Special Rate (> 0).
+ */
+export function computeInitialSiteRate(input: InitialSiteRateInput): {
+  dailyRate: number;
+  hasSpecialRate: boolean;
+} {
+  const usesPriceModel = isPriceModelEmployeeType(input.employeeType);
+  const toPositive = (val: unknown): number | null => {
+    if (val === undefined || val === null || val === '') return null;
+    const num = Number(val);
+    return Number.isFinite(num) && num > 0 ? num : null;
+  };
+
+  const projRate = toPositive(input.projectTradeRate);
+  const manual = toPositive(input.manualRate);
+  const existingSite = toPositive(input.existingSiteRate);
+
+  if (usesPriceModel) {
+    return {
+      dailyRate: projRate ?? 0,
+      hasSpecialRate: false,
+    };
   }
-  const internalPmRate = await resolveProjectTradeRate(projectId, corporateEmployee.tradeGroupId);
-  if (internalPmRate !== null && internalPmRate > 0) {
-    return internalPmRate;
+
+  if (manual !== null) {
+    return {
+      dailyRate: manual,
+      hasSpecialRate: projRate === null ? true : manual !== projRate,
+    };
   }
-  const corpRate = Number(corporateEmployee.dailyRate ?? 0);
-  return Number.isFinite(corpRate) && corpRate > 0 ? corpRate : 0;
+
+  if (projRate !== null) {
+    if (input.existingHasSpecialRate && existingSite !== null && existingSite >= projRate) {
+      return { dailyRate: existingSite, hasSpecialRate: true };
+    }
+    return { dailyRate: projRate, hasSpecialRate: false };
+  }
+
+  if (input.existingHasSpecialRate && existingSite !== null) {
+    return { dailyRate: existingSite, hasSpecialRate: true };
+  }
+
+  return {
+    dailyRate: 0,
+    hasSpecialRate: false,
+  };
 }
 
 export const PRICE_MODEL_NUMERIC_FIELDS = [

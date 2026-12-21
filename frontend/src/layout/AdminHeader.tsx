@@ -26,23 +26,60 @@ import {
   Sunset,
   Moon,
   Crown,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications, type NotificationItem } from '../context/NotificationContext';
+import { api } from '../config/api';
 import ThemeToggle from '../components/ThemeToggle';
 import InstallAppButton from '../components/InstallAppButton';
+
+interface SwitcherProject {
+  id: string;
+  projectCode: string;
+  projectName: string;
+}
 
 interface Props {
   onOpenMobileNav: () => void;
 }
 
 export default function AdminHeader({ onOpenMobileNav }: Props) {
-  const { user, logout, tenantName } = useAuth();
+  const { user, logout, tenantName, switchActiveSite, resetToGlobalTenant } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead, removeNotification } =
     useNotifications();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [siteProjects, setSiteProjects] = useState<SwitcherProject[]>([]);
+
+  const isSuperAdmin = user?.role === 'super_admin';
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let cancelled = false;
+    api
+      .get('/corporate/projects')
+      .then((res) => {
+        if (cancelled) return;
+        const items = res.data?.items ?? res.data ?? [];
+        if (Array.isArray(items)) {
+          setSiteProjects(
+            items.map((p: any) => ({
+              id: p.id,
+              projectCode: p.projectCode,
+              projectName: p.projectName,
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // Silently ignore if project list fails to load in header
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSuperAdmin]);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -172,10 +209,44 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
 
           <span className="hidden sm:inline-block text-slate-300 dark:text-zinc-700">•</span>
 
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200/80 dark:border-obsidian-700 px-2 py-0.5 rounded-full truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0 animate-pulse" />
-            <span className="truncate">{tenantName || 'Mäga Engineering'}</span>
-          </div>
+          {isSuperAdmin ? (
+            <div
+              className={[
+                'flex items-center gap-1.5 text-[11px] font-medium rounded-full px-2 py-0.5 border min-w-0 max-w-[260px]',
+                user?.tenantId === 'GLOBAL' || !user?.tenantId
+                  ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+                  : 'bg-slate-50 dark:bg-obsidian-850 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200',
+              ].join(' ')}
+              title="Switch active project site (Super Admin)"
+            >
+              <Building2 size={12} className="shrink-0 opacity-75" />
+              <select
+                aria-label="Switch active project site"
+                value={user?.tenantId && user.tenantId !== 'GLOBAL' ? user.tenantId : ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  if (!nextId) return;
+                  const match = siteProjects.find((p) => p.id === nextId);
+                  if (match) {
+                    switchActiveSite(match.id, `${match.projectCode} — ${match.projectName}`);
+                  }
+                }}
+                className="bg-transparent outline-none text-[11px] font-semibold truncate cursor-pointer pr-1 min-w-0 max-w-[210px] dark:bg-obsidian-850"
+              >
+                <option value="">Select Project Site…</option>
+                {siteProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.projectCode} — {p.projectName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200/80 dark:border-obsidian-700 px-2 py-0.5 rounded-full truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0 animate-pulse" />
+              <span className="truncate">{tenantName || 'Mäga Engineering'}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -195,10 +266,13 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
         <InstallAppButton variant="header" />
 
         {/* Quick Switch to Super Admin Portal (If Super Admin) */}
-        {user?.role === 'super_admin' && (
+        {isSuperAdmin && (
           <button
             type="button"
-            onClick={() => navigate('/super-admin')}
+            onClick={() => {
+              resetToGlobalTenant();
+              navigate('/super-admin');
+            }}
             className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 transition-colors cursor-pointer"
             title="Switch to Head Office Super Admin Portal"
           >
@@ -379,10 +453,11 @@ export default function AdminHeader({ onOpenMobileNav }: Props) {
                 >
                   Dashboard
                 </button>
-                {user?.role === 'super_admin' && (
+                {isSuperAdmin && (
                   <button
                     type="button"
                     onClick={() => {
+                      resetToGlobalTenant();
                       navigate('/super-admin');
                       setUserMenuOpen(false);
                     }}

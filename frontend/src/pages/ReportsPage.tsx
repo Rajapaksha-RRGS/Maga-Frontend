@@ -127,7 +127,7 @@ export default function ReportsPage() {
     activeTab === 'time-card' || activeTab === 'equipment-summary' || selectedCategory === 'manpower';
 
   return (
-    <div className="px-4 md:px-6 py-5 max-w-7xl mx-auto flex flex-col gap-5 print:p-0 print:gap-0 print:max-w-none">
+    <div className="w-full min-w-0 px-4 md:px-6 py-5 flex flex-col gap-5 print:p-0 print:gap-0 print:max-w-none">
       {/* ── Top Bar: PageHeader, Category Switcher & Export ── */}
       <div className="print:hidden">
         <PageHeader
@@ -139,7 +139,7 @@ export default function ReportsPage() {
               <div
                 role="group"
                 aria-label="Report category"
-                className="flex items-center p-1 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs"
+                className="flex flex-wrap items-center p-1 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs max-w-full"
               >
                 <button
                   type="button"
