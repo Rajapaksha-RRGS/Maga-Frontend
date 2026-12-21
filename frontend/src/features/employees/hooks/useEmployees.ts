@@ -199,13 +199,19 @@ export function useEmployees(): UseEmployeesReturn {
 
   const deleteEmployee = async (id: string) => {
     try {
-      await employeeService.deleteEmployee(id);
+      const result = await employeeService.deleteEmployee(id);
       queryClient.setQueryData<Employee[]>(listQueryKey, (prev = []) =>
         prev.filter((e) => e.id !== id)
       );
-      toast.success('Employee deleted.', { title: 'Deleted' });
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete employee'));
+      toast.success(result.message || 'Temporary employee deleted.', { title: 'Deleted' });
+    } catch (err: any) {
+      if (err?.code === 'HAS_TIME_ENTRIES' || err?.status === 409) {
+        toast.warning(getErrorMessage(err, 'Cannot delete employee with time entries.'), {
+          title: 'Cannot Delete',
+        });
+      } else {
+        toast.error(getErrorMessage(err, 'Failed to delete employee'));
+      }
       throw err;
     }
   };

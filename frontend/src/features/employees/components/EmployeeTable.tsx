@@ -3,7 +3,7 @@
  * Visible md+ only (hidden below md via DataTable).
  */
 import { useMemo } from 'react';
-import { Lock, FileText, Search, X, Mail } from 'lucide-react';
+import { Lock, FileText, Search, X, Mail, Trash2 } from 'lucide-react';
 import DataTable, { type Column } from '../../../components/DataTable';
 import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import StatusBadge from '../../../components/StatusBadge';
@@ -15,6 +15,7 @@ interface EmployeeTableProps {
   data: Employee[];
   onRowClick: (emp: Employee) => void;
   onToggleStatus?: (id: string, currentStatus: 'active' | 'inactive') => void;
+  onDelete?: (emp: Employee) => void;
   search?: string;
   onSearchChange?: (val: string) => void;
   businessPartners?: string[];
@@ -32,6 +33,7 @@ export default function EmployeeTable({
   data,
   onRowClick,
   onToggleStatus,
+  onDelete,
   search = '',
   onSearchChange,
   businessPartners = [],
@@ -279,6 +281,21 @@ export default function EmployeeTable({
             >
               {e.status === 'active' ? 'Deactivate' : 'Activate'}
             </button>
+            {onDelete && /-TMP-/i.test(e.employeeCode || '') && (
+              <button
+                type="button"
+                onClick={(evt) => {
+                  evt.stopPropagation();
+                  onDelete(e);
+                }}
+                title="Delete temporary employee"
+                aria-label={`Delete temporary employee ${e.employeeCode || e.fullName}`}
+                className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50/70 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200 dark:border-rose-500/30 transition-colors cursor-pointer"
+              >
+                <Trash2 size={12} />
+                <span>Delete</span>
+              </button>
+            )}
           </div>
         ),
       },
@@ -286,6 +303,7 @@ export default function EmployeeTable({
     ],
     [
       onToggleStatus,
+      onDelete,
       search,
       onSearchChange,
       businessPartners,

@@ -1258,32 +1258,100 @@ export const updateEmployeeStatus = async (req: Request, res: Response): Promise
   }
 };
 
-// 6. DELETE /api/employees/:id — Delete or soft-deactivate
+// 6. DELETE /api/employees/:id — Hard-delete TEMP employees only if they have no operational history
 export const deleteEmployee = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParam(req.params.id);
 
-    const [assignmentsCount, opAssignmentsCount, entriesCount] = await Promise.all([
-      prisma.mF_OP_DailyAssignment.count({ where: { employeeId: id } }),
-      prisma.mF_OP_DailyEquipmentAssignment.count({ where: { operatorId: id } }),
-      prisma.mF_OP_TimeEntry.count({ where: { employeeId: id } }),
-    ]);
+    const existing = await prisma.mF_P_Employee.findUnique({
+      where: { id },
+      include: {
+        corporateEmployee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            nicNo: true,
+          },
+        },
+      },
+    });
 
-    const totalUsage = assignmentsCount + opAssignmentsCount + entriesCount;
-    if (totalUsage > 0) {
-      await prisma.mF_P_Employee.update({
-        where: { id },
-        data: { status: 'inactive' },
-      });
-      res.json({ message: 'Employee deactivated successfully (has operational history)' });
+    if (!existing) {
+      res.status(404).json({ error: 'Employee not found.' });
       return;
     }
 
-    await prisma.mF_P_Employee.delete({
-      where: { id },
+    // Enforce project scoping for non-super-admin users
+    const scopedProjectId = req.resolvedProjectId;
+    if (scopedProjectId && req.user?.role !== 'super_admin' && existing.projectId !== scopedProjectId) {
+      res.status(403).json({ error: 'You do not have permission to delete an employee from another project.' });
+      return;
+    }
+
+    const employeeCode = existing.corporateEmployee?.employeeCode || '';
+    const isTempEmployee = /-TMP-/i.test(employeeCode);
+
+    if (!isTempEmployee) {
+      res.status(400).json({
+        code: 'NOT_TEMP_EMPLOYEE',
+        error: 'Only temporary (TMP) employees can be deleted. Permanent employees can only be deactivated.',
+      });
+      return;
+    }
+
+    const [entriesCount, assignmentsCount, opAssignmentsCount, adjustmentsCount] = await Promise.all([
+      prisma.mF_OP_TimeEntry.count({ where: { employeeId: id } }),
+      prisma.mF_OP_DailyAssignment.count({ where: { employeeId: id } }),
+      prisma.mF_OP_DailyEquipmentAssignment.count({ where: { operatorId: id } }),
+      prisma.mF_OP_TimeCardAdjustment.count({ where: { employeeId: id } }),
+    ]);
+
+    const totalUsage = entriesCount + assignmentsCount + opAssignmentsCount + adjustmentsCount;
+    if (totalUsage > 0) {
+      const reasons: string[] = [];
+      if (entriesCount > 0) reasons.push(`${entriesCount} time ${entriesCount === 1 ? 'entry' : 'entries'}`);
+      if (assignmentsCount > 0) reasons.push(`${assignmentsCount} daily ${assignmentsCount === 1 ? 'assignment' : 'assignments'}`);
+      if (opAssignmentsCount > 0) reasons.push(`${opAssignmentsCount} equipment operator ${opAssignmentsCount === 1 ? 'assignment' : 'assignments'}`);
+      if (adjustmentsCount > 0) reasons.push(`${adjustmentsCount} time card ${adjustmentsCount === 1 ? 'adjustment' : 'adjustments'}`);
+
+      res.status(409).json({
+        code: 'HAS_TIME_ENTRIES',
+        error: `Cannot delete ${employeeCode} because this employee already has ${reasons.join(', ')}. Please deactivate them instead.`,
+        counts: {
+          timeEntries: entriesCount,
+          assignments: assignmentsCount,
+          operatorAssignments: opAssignmentsCount,
+          adjustments: adjustmentsCount,
+        },
+      });
+      return;
+    }
+
+    let deletedCorporateRecord = false;
+    await prisma.$transaction(async (tx) => {
+      await tx.mF_P_Employee.delete({
+        where: { id },
+      });
+
+      const [otherSiteLinks, transferCount] = await Promise.all([
+        tx.mF_P_Employee.count({ where: { corporateEmployeeId: existing.corporateEmployeeId } }),
+        tx.mF_G_EmployeeTransfer.count({ where: { corporateEmployeeId: existing.corporateEmployeeId } }),
+      ]);
+
+      // Remove orphaned temporary corporate record so the NIC can be re-registered cleanly if added by mistake
+      if (otherSiteLinks === 0 && transferCount === 0) {
+        await tx.mF_G_Employee.delete({
+          where: { id: existing.corporateEmployeeId },
+        });
+        deletedCorporateRecord = true;
+      }
     });
 
-    res.json({ message: 'Employee deleted successfully' });
+    res.json({
+      message: `Temporary employee ${employeeCode} deleted successfully.`,
+      deletedCorporateRecord,
+    });
   } catch (error: any) {
     console.error('Error deleting employee:', error);
     res.status(500).json({ error: 'Failed to delete employee' });

@@ -77,6 +77,7 @@ export default function EmployeesPage() {
     activateEmployee,
     deactivateEmployee,
     toggleStatus,
+    deleteEmployee,
     refresh,
   } = useEmployees();
 
@@ -101,6 +102,9 @@ export default function EmployeesPage() {
     item: PendingTransferItem;
     isOutbound: boolean;
   } | null>(null);
+  const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(null);
+  const [isDeletingEmployee, setIsDeletingEmployee] = useState(false);
+  const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
 
   const {
     data: registeredPartners = [],
@@ -361,6 +365,31 @@ export default function EmployeesPage() {
     await activateEmployee(id);
     void invalidateSiteLaborPool(queryClient);
     closePanel();
+  };
+
+  const openDeleteDialog = (emp: Employee) => {
+    setDeleteWarning(null);
+    setDeletingEmployee(emp);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingEmployee) return;
+    setIsDeletingEmployee(true);
+    try {
+      await deleteEmployee(deletingEmployee.id);
+      void invalidateSiteLaborPool(queryClient);
+      setDeletingEmployee(null);
+      setDeleteWarning(null);
+    } catch (err: any) {
+      if (err?.code === 'HAS_TIME_ENTRIES' || err?.status === 409) {
+        setDeleteWarning(err?.message || 'This employee already has time entries and cannot be deleted. Please deactivate them instead.');
+      } else {
+        setDeletingEmployee(null);
+        setDeleteWarning(null);
+      }
+    } finally {
+      setIsDeletingEmployee(false);
+    }
   };
 
   const unsentHoCount = useMemo(
@@ -712,6 +741,7 @@ export default function EmployeesPage() {
                     data={filteredEmployees}
                     onRowClick={openEdit}
                     onToggleStatus={toggleStatus}
+                    onDelete={openDeleteDialog}
                     search={search}
                     onSearchChange={setSearch}
                     businessPartners={filterPartnerNames}
@@ -732,6 +762,7 @@ export default function EmployeesPage() {
                       data={filteredEmployees}
                       onCardClick={openEdit}
                       onToggleStatus={toggleStatus}
+                      onDelete={openDeleteDialog}
                     />
                   )}
                 </>
@@ -1162,6 +1193,45 @@ export default function EmployeesPage() {
         isProcessing={isProcessingTransfer}
         onConfirm={handleConfirmReject}
         onClose={() => setRejectingTransfer(null)}
+      />
+
+      {/* ── Delete Temporary Employee Dialog ───── */}
+      <ConfirmDialog
+        open={Boolean(deletingEmployee)}
+        title={deleteWarning ? 'Cannot Delete Employee' : 'Delete Temporary Employee'}
+        subtitle={
+          deletingEmployee
+            ? `${deletingEmployee.fullName || deletingEmployee.callingName} (${deletingEmployee.employeeCode || deletingEmployee.id})`
+            : undefined
+        }
+        description={
+          deleteWarning
+            ? deleteWarning
+            : 'Are you sure you want to permanently delete this temporary (TMP) employee? This is only allowed when no time entries or assignments exist.'
+        }
+        confirmLabel={deleteWarning ? 'Deactivate Instead' : 'Delete Employee'}
+        cancelLabel={deleteWarning ? 'Close' : 'Cancel'}
+        confirmVariant={deleteWarning ? 'primary' : 'danger'}
+        isProcessing={isDeletingEmployee}
+        onConfirm={async () => {
+          if (!deletingEmployee) return;
+          if (deleteWarning) {
+            const targetId = deletingEmployee.id;
+            setDeletingEmployee(null);
+            setDeleteWarning(null);
+            if (deletingEmployee.status === 'active') {
+              await handleDeactivate(targetId);
+            }
+            return;
+          }
+          await handleConfirmDelete();
+        }}
+        onClose={() => {
+          if (!isDeletingEmployee) {
+            setDeletingEmployee(null);
+            setDeleteWarning(null);
+          }
+        }}
       />
     </div>
   );

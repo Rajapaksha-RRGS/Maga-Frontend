@@ -392,19 +392,38 @@ export async function batchEnroll(items: any[]): Promise<BatchEnrollResult> {
   return res.json();
 }
 
-/** Delete an employee by ID on backend */
-export async function deleteEmployee(id: string): Promise<void> {
+export interface DeleteEmployeeError extends Error {
+  status?: number;
+  code?: string;
+  counts?: {
+    timeEntries: number;
+    assignments: number;
+    operatorAssignments: number;
+    adjustments: number;
+  };
+}
+
+/** Delete a temporary (TMP) employee by ID on backend */
+export async function deleteEmployee(id: string): Promise<{ message: string; deletedCorporateRecord?: boolean }> {
   const res = await apiFetch(`${API_URL}/employees/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const errData = await res.json().catch(() => null);
-    throw new Error(errData?.error || 'Failed to delete employee');
+    const err = new Error(data?.error || 'Failed to delete employee') as DeleteEmployeeError;
+    err.status = res.status;
+    err.code = data?.code;
+    err.counts = data?.counts;
+    throw err;
   }
   cacheManager.invalidate('employees');
   cacheManager.invalidate('reports');
   cacheManager.invalidate('dashboard');
   cacheManager.invalidate('assignments:context');
+  return {
+    message: data?.message || 'Employee deleted successfully.',
+    deletedCorporateRecord: Boolean(data?.deletedCorporateRecord),
+  };
 }
 
 /** Unique business partners derived dynamically from employee data */

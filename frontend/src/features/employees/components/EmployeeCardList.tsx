@@ -1,5 +1,5 @@
 
-import { Lock, FileText, Mail } from 'lucide-react';
+import { Lock, FileText, Mail, Trash2 } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
@@ -8,9 +8,10 @@ interface EmployeeCardListProps {
   data: Employee[];
   onCardClick: (emp: Employee) => void;
   onToggleStatus?: (id: string, currentStatus: 'active' | 'inactive') => void;
+  onDelete?: (emp: Employee) => void;
 }
 
-export default function EmployeeCardList({ data, onCardClick, onToggleStatus }: EmployeeCardListProps) {
+export default function EmployeeCardList({ data, onCardClick, onToggleStatus, onDelete }: EmployeeCardListProps) {
   return (
     <CardList
       data={data}
@@ -89,6 +90,17 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus }: 
                 }`}
               >
                 {emp.status === 'active' ? 'Deactivate' : 'Activate'}
+              </button>
+            )}
+            {onDelete && /-TMP-/i.test(emp.employeeCode || '') && (
+              <button
+                type="button"
+                onClick={() => onDelete(emp)}
+                aria-label={`Delete temporary employee ${emp.employeeCode || emp.fullName}`}
+                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded font-medium text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 transition-colors cursor-pointer"
+              >
+                <Trash2 size={11} />
+                <span>Delete</span>
               </button>
             )}
           </div>
