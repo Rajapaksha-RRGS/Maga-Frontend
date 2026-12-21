@@ -65,9 +65,9 @@ export default function SendTransfersToHrModal({
       setIsLoading(true);
       setErrorMessage(null);
       try {
+        const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
         const res = await api.get<PendingHrTransferResponse>(
-          '/corporate/transfers/hr-dispatch-pending',
-          projectId ? { params: { projectId } } : undefined
+          `/corporate/transfers/hr-dispatch-pending${query}`
         );
         if (cancelled) return;
         const payload = res.data;
