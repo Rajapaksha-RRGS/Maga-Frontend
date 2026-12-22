@@ -14,7 +14,7 @@ import Select from '../../../components/Select';
 import Input from '../../../components/Input';
 import Button from '../../../components/Button';
 import FormErrorBanner from '../../../components/FormErrorBanner';
-import { UserCheck, UserX, Upload, FileText, CheckCircle2, ExternalLink, X } from 'lucide-react';
+import { UserCheck, UserX, UserMinus, Upload, FileText, CheckCircle2, ExternalLink, X } from 'lucide-react';
 import api, { getCurrentTenantId, getFileUrl } from '../../../config/api';
 import { cacheManager } from '../../../utils/cacheManager';
 import {
@@ -24,6 +24,7 @@ import {
   normalizeEmployeeTypeClient,
   normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
+  isExternalWorkerTypeClient,
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
   pickProjectTradeRateClient,
@@ -36,6 +37,7 @@ interface EmployeeFormProps {
   onSave: (data: EmployeeFormData | Partial<EmployeeFormData>) => Promise<void>;
   onDeactivate?: (id: string) => Promise<void>;
   onActivate?: (id: string) => Promise<void>;
+  onResign?: (emp: Employee) => void;
   onCancel: () => void;
 }
 
@@ -45,6 +47,7 @@ export default function EmployeeForm({
   onSave,
   onDeactivate,
   onActivate,
+  onResign,
   onCancel,
 }: EmployeeFormProps) {
   const [employeeCode, setEmployeeCode] = useState('');
@@ -56,7 +59,7 @@ export default function EmployeeForm({
   const [dailyRate, setDailyRate] = useState('0');
   const [resetToTradeGroupRate, setResetToTradeGroupRate] = useState(false);
   const [epfNo, setEpfNo] = useState('');
-  const [status, setStatus] = useState<'active' | 'inactive' | 'pending_approval' | 'rejected'>('active');
+  const [status, setStatus] = useState<'active' | 'inactive' | 'resigned' | 'pending_approval' | 'rejected'>('active');
   const [documentUrl, setDocumentUrl] = useState<string | null>(null);
   const [documentFileName, setDocumentFileName] = useState<string | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
@@ -382,12 +385,16 @@ export default function EmployeeForm({
                 Pending HO Approval
               </span>
             ) : (
-              <StatusBadge status={status === 'active' ? 'active' : 'inactive'} />
+              <StatusBadge status={status === 'active' ? 'active' : status === 'resigned' ? 'resigned' : 'inactive'} />
             )}
           </div>
           {status === 'pending_approval' ? (
             <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
               Legacy pending record
+            </span>
+          ) : status === 'resigned' ? (
+            <span className="text-[11px] text-red-700 dark:text-[#F87171] font-medium font-mono">
+              {employee.lastWorkingDate ? `Last day: ${employee.lastWorkingDate}` : 'Resigned'}
             </span>
           ) : (
             <Select
@@ -400,6 +407,15 @@ export default function EmployeeForm({
               <option value="inactive">Inactive</option>
             </Select>
           )}
+        </div>
+      )}
+
+      {employee && employee.status === 'resigned' && (
+        <div className="p-3 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-[rgba(239,68,68,0.12)] text-red-800 dark:text-[#F87171] text-xs space-y-1">
+          <div className="font-semibold">Employee Resigned</div>
+          <div>Reason: {employee.resignationReason || '—'}</div>
+          {employee.lastWorkingDate && <div>Last Working Date: <span className="font-mono font-semibold">{employee.lastWorkingDate}</span></div>}
+          {employee.resignationRemarks && <div className="italic">"{employee.resignationRemarks}"</div>}
         </div>
       )}
 
@@ -632,7 +648,7 @@ export default function EmployeeForm({
 
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           {employee && employee.status === 'active' && onDeactivate && (
             <Button
               variant="outline"
@@ -678,6 +694,17 @@ export default function EmployeeForm({
               }}
             >
               Activate
+            </Button>
+          )}
+          {employee && employee.status !== 'resigned' && onResign && isExternalWorkerTypeClient(derivedEmployeeType) && (
+            <Button
+              variant="danger"
+              size="sm"
+              icon={<UserMinus size={15} />}
+              disabled={isSaving || isStatusChanging}
+              onClick={() => onResign(employee)}
+            >
+              Resign
             </Button>
           )}
         </div>

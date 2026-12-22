@@ -27,6 +27,19 @@ export function isExternalEmployeeType(type?: EmployeeType | string | null): boo
   return String(type ?? '').trim().toUpperCase() === 'SUPPLY';
 }
 
+/**
+ * Only INTERNAL employees are transferable between sites.
+ * Both SUPPLY and FOREIGN workers are external (X) and cannot be transferred.
+ */
+export function isTransferableEmployeeType(type?: EmployeeType | string | null): boolean {
+  const val = String(type ?? '').trim().toUpperCase();
+  return val === 'INTERNAL' || val === '';
+}
+
+export function isExternalWorkerType(type?: EmployeeType | string | null): boolean {
+  return !isTransferableEmployeeType(type);
+}
+
 export function isPriceModelEmployeeType(type?: EmployeeType | string | null): boolean {
   const val = String(type ?? '').trim().toUpperCase();
   return val === 'FOREIGN' || isExternalEmployeeType(val);

@@ -1,17 +1,19 @@
 
-import { Lock, FileText, Mail, Trash2 } from 'lucide-react';
+import { Lock, FileText, Mail, Trash2, UserMinus } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
+import { isExternalWorkerTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeCardListProps {
   data: Employee[];
   onCardClick: (emp: Employee) => void;
   onToggleStatus?: (id: string, currentStatus: 'active' | 'inactive') => void;
+  onResign?: (emp: Employee) => void;
   onDelete?: (emp: Employee) => void;
 }
 
-export default function EmployeeCardList({ data, onCardClick, onToggleStatus, onDelete }: EmployeeCardListProps) {
+export default function EmployeeCardList({ data, onCardClick, onToggleStatus, onResign, onDelete }: EmployeeCardListProps) {
   return (
     <CardList
       data={data}
@@ -76,10 +78,10 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
                 <span>Pending HO</span>
               </span>
             ) : (
-              <StatusBadge status={emp.status === 'active' ? 'active' : 'inactive'} />
+              <StatusBadge status={emp.status === 'active' ? 'active' : emp.status === 'resigned' ? 'resigned' : 'inactive'} />
             )}
 
-            {onToggleStatus && emp.status !== 'pending_approval' && (
+            {onToggleStatus && emp.status !== 'pending_approval' && emp.status !== 'resigned' && (
               <button
                 type="button"
                 onClick={() => onToggleStatus(emp.id, emp.status as any)}
@@ -91,6 +93,22 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
               >
                 {emp.status === 'active' ? 'Deactivate' : 'Activate'}
               </button>
+            )}
+            {onResign && emp.status !== 'resigned' && isExternalWorkerTypeClient(emp.employeeType) && (
+              <button
+                type="button"
+                onClick={() => onResign(emp)}
+                aria-label={`Resign employee ${emp.employeeCode || emp.fullName}`}
+                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded font-medium text-red-700 dark:text-[#F87171] bg-red-50/70 dark:bg-[rgba(239,68,68,0.12)] border border-red-200 dark:border-red-500/30 transition-colors cursor-pointer"
+              >
+                <UserMinus size={11} />
+                <span>Resign</span>
+              </button>
+            )}
+            {emp.status === 'resigned' && emp.lastWorkingDate && (
+              <span className="text-[10px] font-mono text-slate-500 dark:text-[#71717A]">
+                Left {emp.lastWorkingDate}
+              </span>
             )}
             {onDelete && /-TMP-/i.test(emp.employeeCode || '') && (
               <button

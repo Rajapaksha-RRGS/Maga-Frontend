@@ -153,6 +153,12 @@ const STATUS_META: Record<
       'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/30',
     icon: Clock,
   },
+  scheduled: {
+    label: 'Scheduled',
+    badgeClass:
+      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-400 dark:border-sky-500/30',
+    icon: Calendar,
+  },
   transferred: {
     label: 'Transferred',
     badgeClass:
@@ -163,6 +169,12 @@ const STATUS_META: Record<
     label: 'Rejected',
     badgeClass:
       'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30',
+    icon: XCircle,
+  },
+  cancelled: {
+    label: 'Cancelled',
+    badgeClass:
+      'bg-slate-100 text-slate-600 border-slate-200 dark:bg-obsidian-850 dark:text-zinc-400 dark:border-obsidian-700',
     icon: XCircle,
   },
   released: {
@@ -848,7 +860,7 @@ export default function SATransfersPage() {
       transfers.filter(
         (t) =>
           Boolean(t.fromProjectId) &&
-          (t.status === 'active' || t.status === 'transferred') &&
+          (t.status === 'scheduled' || t.status === 'active' || t.status === 'transferred') &&
           !t.hrEmailSentAt &&
           String(t.corporateEmployee?.tradeGroup?.employeeType || 'INTERNAL').toUpperCase() === 'INTERNAL'
       ).length,
@@ -1053,12 +1065,16 @@ export default function SATransfersPage() {
                   <option value="all">All</option>
                   <option value="active">Active</option>
                   {activeTab === 'requests' && (
-                    <option value="pending_approval">Pending Approval</option>
+                    <>
+                      <option value="pending_approval">Pending Approval</option>
+                      <option value="scheduled">Scheduled</option>
+                    </>
                   )}
                   <option value="transferred">Transferred</option>
                   {activeTab === 'requests' && (
                     <>
                       <option value="rejected">Rejected</option>
+                      <option value="cancelled">Cancelled</option>
                       <option value="released">Released</option>
                     </>
                   )}

@@ -30,6 +30,18 @@ export function isExternalEmployeeTypeClient(type?: string | null): boolean {
   return normalizeEmployeeTypeClient(type) === 'SUPPLY';
 }
 
+/**
+ * Only INTERNAL employees can be transferred between sites.
+ * Both SUPPLY and FOREIGN workers are external (X) and cannot be transferred.
+ */
+export function isTransferableEmployeeTypeClient(type?: string | null): boolean {
+  return normalizeEmployeeTypeClient(type) === 'INTERNAL';
+}
+
+export function isExternalWorkerTypeClient(type?: string | null): boolean {
+  return !isTransferableEmployeeTypeClient(type);
+}
+
 export function isPriceModelEmployeeTypeClient(type?: string | null): boolean {
   const normalized = normalizeEmployeeTypeClient(type);
   return normalized === 'SUPPLY' || normalized === 'FOREIGN';

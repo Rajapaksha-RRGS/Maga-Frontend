@@ -30,6 +30,7 @@ import {
   normalizeEmployeeTypeClient,
   normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
+  isTransferableEmployeeTypeClient,
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
   normalizeNicClient,
@@ -308,9 +309,16 @@ export default function SAEmployeesPage() {
       setEditError('Invalid NIC / Passport format.');
       return;
     }
-    const duplicateOwner = employees.find(
-      (emp) => emp.id !== editingEmployee.id && normalizeNicClient(emp.nicNo) === cleanEditNic
-    );
+    const isEditInternal = isTransferableEmployeeTypeClient(editDerivedType);
+    const duplicateOwner = employees.find((emp) => {
+      if (emp.id === editingEmployee.id) return false;
+      if (emp.status === 'resigned') return false;
+      if (normalizeNicClient(emp.nicNo) !== cleanEditNic) return false;
+      if (isEditInternal) return true;
+      const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
+      const targetSiteId = editingEmployee.activeProject?.id || editingEmployee.currentProject?.id || null;
+      return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
+    });
     if (duplicateOwner) {
       setEditError(
         `NIC ${cleanEditNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
@@ -366,7 +374,18 @@ export default function SAEmployeesPage() {
       setAddError('Invalid NIC / Passport format.');
       return;
     }
-    const duplicateOwner = employees.find((emp) => normalizeNicClient(emp.nicNo) === cleanFormNic);
+    const isAddInternal = isTransferableEmployeeTypeClient(addDerivedType);
+    const selectedTargetProj = projects.find(
+      (p) => p.id === formInitialProject || p.projectCode === formInitialProject
+    );
+    const duplicateOwner = employees.find((emp) => {
+      if (emp.status === 'resigned') return false;
+      if (normalizeNicClient(emp.nicNo) !== cleanFormNic) return false;
+      if (isAddInternal) return true;
+      const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
+      const targetSiteId = selectedTargetProj?.id || null;
+      return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
+    });
     if (duplicateOwner) {
       setAddError(
         `NIC ${cleanFormNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
@@ -642,9 +661,6 @@ export default function SAEmployeesPage() {
                     allLabel="All Trade Groups"
                   />
                 </th>
-                <th className="px-3 py-2 text-right font-normal text-[11px] text-slate-400 dark:text-zinc-400 select-none">
-                  —
-                </th>
                 <th className="px-3 py-2 text-left font-normal">
                   <select
                     aria-label="Filter by current site"
@@ -679,6 +695,7 @@ export default function SAEmployeesPage() {
                     <option value="all">All Status</option>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
+                    <option value="resigned">Resigned</option>
                   </select>
                 </th>
                 <th className="px-3 py-2 text-right font-normal">
@@ -780,6 +797,10 @@ export default function SAEmployeesPage() {
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                           <CheckCircle2 size={10} /> Active
                         </span>
+                      ) : emp.status === 'resigned' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-red-700 dark:text-[#F87171] bg-red-50 dark:bg-[rgba(239,68,68,0.12)] border border-red-200 dark:border-red-500/30 px-2 py-0.5 rounded-full">
+                          Resigned
+                        </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded-full">
                           Inactive
@@ -796,19 +817,21 @@ export default function SAEmployeesPage() {
                         >
                           <Pencil size={13} />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTransferTarget(emp);
-                            setTransferError('');
-                            if (projects.length > 0) setTransferProject(projects[0].id);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-400 hover:text-violet-900 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                          title="Transfer to another project"
-                        >
-                          <GitMerge size={12} className="text-[#C9A84C]" />
-                          <span>Transfer</span>
-                        </button>
+                        {isTransferableEmployeeTypeClient(emp.employeeType) && emp.status !== 'resigned' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTransferTarget(emp);
+                              setTransferError('');
+                              if (projects.length > 0) setTransferProject(projects[0].id);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-400 hover:text-violet-900 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                            title="Transfer to another project"
+                          >
+                            <GitMerge size={12} className="text-[#C9A84C]" />
+                            <span>Transfer</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1172,6 +1195,9 @@ export default function SAEmployeesPage() {
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
+                  {!isTransferableEmployeeTypeClient(editDerivedType) && (
+                    <option value="resigned">Resigned</option>
+                  )}
                 </Select>
               </div>
 

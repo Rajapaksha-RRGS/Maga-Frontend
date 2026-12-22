@@ -4,7 +4,7 @@
  * Implements:
  *   - Screen Real Estate & Readability: Clean, high-density Interactive Table View by default
  *   - Consistency Across All Reports: Matches BpBillTable & SummaryTable design language
- *   - Comprehensive Payroll Columns: Emp Code, Name, Trade, Contractor, Rate, Days, OT, Gross, Deductions, Net Pay
+ *   - Comprehensive Payroll Columns: Emp Code, Name, Trade, Contractor, Rate, Days, OT, Gross, Deductions
  *   - Quick-Access "View Card" Modal: Inspect 31-day daily In/Out grid & physical print sheet on demand
  *   - Excel Export: Downloads official Maga formatted Time Card & Wage workbook
  */
@@ -150,14 +150,12 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
     let totalOtHours = 0;
     let grossPay = 0;
     let deductions = 0;
-    let netPay = 0;
 
     for (const c of filteredCards) {
       totalDays += c.totals?.totalDays || 0;
       totalOtHours += c.totals?.totalOtHours || 0;
       grossPay += c.totals?.grossPay || 0;
       deductions += c.totals?.deductions?.total || 0;
-      netPay += c.totals?.netPay || 0;
     }
 
     return {
@@ -166,7 +164,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       totalOtHours,
       grossPay,
       deductions,
-      netPay,
     };
   }, [filteredCards]);
 
@@ -284,7 +281,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       </div>
 
       {/* ── KPI Metric Summary Cards (Consistent with BpBill & RunningChart) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 print:hidden">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:hidden">
         <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
           <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 uppercase tracking-wide flex items-center gap-1.5">
             <Users size={14} className="text-slate-500 dark:text-zinc-400" /> Active Workers
@@ -318,15 +315,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           </span>
           <span className="text-lg font-semibold text-slate-900 dark:text-zinc-50 tabular-nums">
             LKR {formatLKR(totals.grossPay)}
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-emerald-200/90 dark:border-emerald-500/30 bg-emerald-50/30 p-3.5 flex flex-col gap-1 shadow-2xs col-span-2 sm:col-span-1">
-          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300 uppercase tracking-wide flex items-center gap-1.5">
-            <DollarSign size={14} className="text-emerald-700 dark:text-emerald-400" /> Net Payable
-          </span>
-          <span className="text-lg font-bold text-emerald-950 dark:text-emerald-200 tabular-nums">
-            LKR {formatLKR(totals.netPay)}
           </span>
         </div>
       </div>
@@ -601,7 +589,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   <th className="px-3 py-3 text-right whitespace-nowrap">OT Hours</th>
                   <th className="px-3.5 py-3 text-right whitespace-nowrap">Gross Pay</th>
                   <th className="px-3.5 py-3 text-right whitespace-nowrap">Deductions</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Net Payable</th>
                   <th className="px-3.5 py-3 text-center whitespace-nowrap">Action</th>
                 </tr>
               </thead>
@@ -732,16 +719,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                       {c.totals.deductions?.total > 0 ? `-${formatLKR(c.totals.deductions.total)}` : '—'}
                     </td>
 
-                    {/* Net Payable */}
-                    <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-950 dark:text-emerald-200 tabular-nums whitespace-nowrap bg-emerald-50/30 dark:bg-emerald-500/10">
-                      <div>{c.totals.netPay > 0 ? formatLKR(c.totals.netPay) : '0.00'}</div>
-                      {(c.totals.excessDeduction || 0) > 0 && (
-                        <div className="text-[9px] font-sans font-semibold text-rose-700 dark:text-rose-400">
-                          Excess ded. {formatLKR(c.totals.excessDeduction || 0)}
-                        </div>
-                      )}
-                    </td>
-
                     {/* Action: Adjust & View Card */}
                     <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
@@ -787,9 +764,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                   </td>
                   <td className="px-3.5 py-3 text-right font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
                     {totals.deductions > 0 ? `-${formatLKR(totals.deductions)}` : '0.00'}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold text-emerald-950 dark:text-emerald-200 tabular-nums bg-emerald-50/50 dark:bg-emerald-500/10">
-                    LKR {formatLKR(totals.netPay)}
                   </td>
                   <td className="px-3.5 py-3 text-center text-slate-400 dark:text-zinc-400">
                     —

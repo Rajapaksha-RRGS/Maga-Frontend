@@ -1552,7 +1552,7 @@ export async function exportTimeCardToExcel(
     },
   });
 
-  // Set Column Widths (14 columns)
+  // Set Column Widths (13 columns)
   ws.columns = [
     { width: 14 }, // Col 1: Emp Code
     { width: 26 }, // Col 2: Full Name
@@ -1567,7 +1567,6 @@ export async function exportTimeCardToExcel(
     { width: 15 }, // Col 11: Allowances / Other (LKR)
     { width: 16 }, // Col 12: Gross Pay (LKR)
     { width: 16 }, // Col 13: Deductions (LKR)
-    { width: 18 }, // Col 14: Net Payable (LKR)
   ];
 
   const companyName = tenant?.company_name || 'Mäga Engineering (Pvt) Ltd';
@@ -1605,7 +1604,7 @@ export async function exportTimeCardToExcel(
   cA4.alignment = { horizontal: 'left', vertical: 'middle' };
 
   // ── Header Right: Metadata ──
-  ws.mergeCells('G1:N1');
+  ws.mergeCells('G1:M1');
   const cTitle = ws.getCell('G1');
   cTitle.value = 'MONTHLY TIME CARD & WAGE SUMMARY';
   cTitle.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
@@ -1616,7 +1615,7 @@ export async function exportTimeCardToExcel(
   cDateLbl.value = 'Month';
   cDateLbl.font = { name: 'Calibri', size: 9, bold: true };
   cDateLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H2:N2');
+  ws.mergeCells('H2:M2');
   const cDateVal = ws.getCell('H2');
   cDateVal.value = monthStr;
   cDateVal.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1D4ED8' } };
@@ -1626,7 +1625,7 @@ export async function exportTimeCardToExcel(
   cPrepLbl.value = 'Prepared By';
   cPrepLbl.font = { name: 'Calibri', size: 9, bold: true };
   cPrepLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H3:N3');
+  ws.mergeCells('H3:M3');
   const cPrepVal = ws.getCell('H3');
   cPrepVal.value = author;
   cPrepVal.font = { name: 'Calibri', size: 9 };
@@ -1636,7 +1635,7 @@ export async function exportTimeCardToExcel(
   cCountLbl.value = 'Total Workers';
   cCountLbl.font = { name: 'Calibri', size: 9, bold: true };
   cCountLbl.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.mergeCells('H4:N4');
+  ws.mergeCells('H4:M4');
   const cCountVal = ws.getCell('H4');
   cCountVal.value = `${data.cards.length} Active Records`;
   cCountVal.font = { name: 'Calibri', size: 9, bold: true };
@@ -1650,7 +1649,7 @@ export async function exportTimeCardToExcel(
   cSiteLbl.alignment = { horizontal: 'left', vertical: 'middle' };
   cSiteLbl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
 
-  ws.mergeCells('D5:N5');
+  ws.mergeCells('D5:M5');
   const cSiteVal = ws.getCell('D5');
   cSiteVal.value = siteStr;
   cSiteVal.font = { name: 'Calibri', size: 9.5, bold: true };
@@ -1675,7 +1674,6 @@ export async function exportTimeCardToExcel(
     'Allow. / Other',
     'Gross Pay (LKR)',
     'Deductions (LKR)',
-    'Net Payable (LKR)',
   ];
 
   const headerRow = ws.getRow(7);
@@ -1698,7 +1696,6 @@ export async function exportTimeCardToExcel(
   let sumAllowances = 0;
   let sumGross = 0;
   let sumDeductions = 0;
-  let sumNet = 0;
 
   data.cards.forEach((c) => {
     const row = ws.getRow(currentRow);
@@ -1716,7 +1713,6 @@ export async function exportTimeCardToExcel(
     sumAllowances += extraEarnings;
     sumGross += c.totals.grossPay || 0;
     sumDeductions += c.totals.deductions?.total || 0;
-    sumNet += c.totals.netPay || 0;
 
     row.getCell(1).value = c.employeeCode;
     row.getCell(1).font = { name: 'Calibri', size: 9.5, bold: true };
@@ -1777,12 +1773,7 @@ export async function exportTimeCardToExcel(
     row.getCell(13).numFmt = '#,##0.00';
     row.getCell(13).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    row.getCell(14).value = c.totals.netPay;
-    row.getCell(14).numFmt = '#,##0.00';
-    row.getCell(14).font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
-    row.getCell(14).alignment = { horizontal: 'right', vertical: 'middle' };
-
-    for (let col = 1; col <= 14; col++) {
+    for (let col = 1; col <= 13; col++) {
       row.getCell(col).border = THIN_BORDER;
     }
     currentRow++;
@@ -1833,12 +1824,7 @@ export async function exportTimeCardToExcel(
   totalRow.getCell(13).alignment = { horizontal: 'right', vertical: 'middle' };
   totalRow.getCell(13).font = { name: 'Calibri', size: 9.5, bold: true };
 
-  totalRow.getCell(14).value = sumNet;
-  totalRow.getCell(14).numFmt = '#,##0.00';
-  totalRow.getCell(14).alignment = { horizontal: 'right', vertical: 'middle' };
-  totalRow.getCell(14).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
-
-  for (let col = 1; col <= 14; col++) {
+  for (let col = 1; col <= 13; col++) {
     const cell = totalRow.getCell(col);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     cell.border = {
@@ -1862,7 +1848,7 @@ export async function exportTimeCardToExcel(
   ws.getCell(`G${currentRow}`).value = '____________________________________';
   ws.getCell(`G${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
 
-  ws.mergeCells(`K${currentRow}:N${currentRow}`);
+  ws.mergeCells(`K${currentRow}:M${currentRow}`);
   ws.getCell(`K${currentRow}`).value = '____________________________________';
   ws.getCell(`K${currentRow}`).alignment = { horizontal: 'center', vertical: 'bottom' };
 
@@ -1879,12 +1865,12 @@ export async function exportTimeCardToExcel(
   ws.getCell(`G${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
   ws.getCell(`G${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells(`K${currentRow}:N${currentRow}`);
+  ws.mergeCells(`K${currentRow}:M${currentRow}`);
   ws.getCell(`K${currentRow}`).value = 'APPROVED BY (PROJECT MANAGER / AGM)';
   ws.getCell(`K${currentRow}`).font = { name: 'Calibri', size: 8.5, bold: true };
   ws.getCell(`K${currentRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  applyFooter(ws, currentRow + 1, 14);
+  applyFooter(ws, currentRow + 1, 13);
 
   // ── Optional Audit Sheet: Rate Slabs & Adjustments Detail ──
   const hasDetail = data.cards.some(

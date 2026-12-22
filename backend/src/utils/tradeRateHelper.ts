@@ -3,6 +3,8 @@ import prisma from '../config/prisma';
 import { warn } from 'console';
 import {
   isExternalEmployeeType,
+  isExternalWorkerType,
+  isTransferableEmployeeType,
   isPriceModelEmployeeType,
   pickRateFromPriceModel,
   ProjectPriceModelValues,
@@ -15,6 +17,8 @@ import {
 
 export {
   isExternalEmployeeType,
+  isExternalWorkerType,
+  isTransferableEmployeeType,
   isPriceModelEmployeeType,
   pickRateFromPriceModel,
   ProjectPriceModelValues,

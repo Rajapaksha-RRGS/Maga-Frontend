@@ -53,6 +53,7 @@ export default function EmployeeFilters({
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
+          <option value="resigned">Resigned</option>
         </Select>
       )}
 

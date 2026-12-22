@@ -41,7 +41,11 @@ export interface Employee {
   isDirectRegistered?: boolean;
   hoEmailSentAt?: string | null;
   registeredAt?: string | null;
-  status: 'active' | 'inactive' | 'pending_approval' | 'rejected' | string;
+  status: 'active' | 'inactive' | 'resigned' | 'pending_approval' | 'rejected' | string;
+  resignedAt?: string | null;
+  lastWorkingDate?: string | null;
+  resignationReason?: string | null;
+  resignationRemarks?: string | null;
   corporateStatus?: string;
   isApproved?: boolean;
   isPayable?: boolean;
@@ -109,6 +113,10 @@ function mapEmployee(raw: any): Employee {
     hoEmailSentAt: raw.hoEmailSentAt || null,
     registeredAt: raw.registeredAt || null,
     status: raw.status || 'active',
+    resignedAt: raw.resignedAt || null,
+    lastWorkingDate: raw.lastWorkingDate || null,
+    resignationReason: raw.resignationReason || null,
+    resignationRemarks: raw.resignationRemarks || null,
     corporateStatus: raw.corporateStatus || raw.status || 'active',
     isApproved: raw.isApproved ?? (raw.status === 'active'),
     isPayable: raw.isPayable ?? (raw.status === 'active'),
@@ -237,6 +245,49 @@ export async function activate(id: string): Promise<Employee> {
 /** Deactivate employee on backend */
 export async function deactivate(id: string): Promise<Employee> {
   return updateStatus(id, 'inactive');
+}
+
+export interface ResignEmployeePayload {
+  lastWorkingDate: string;
+  reason: string;
+  remarks?: string;
+}
+
+export interface ResignEmployeeResult {
+  success: boolean;
+  message: string;
+  employee: Employee;
+  warnings?: {
+    futureAssignments: number;
+    futureOperatorAssignments: number;
+    futureTimeEntries: number;
+  };
+}
+
+/** Formally resign an employee (keeps NIC pure — no trailing '0' mutation) */
+export async function resignEmployee(
+  id: string,
+  payload: ResignEmployeePayload
+): Promise<ResignEmployeeResult> {
+  const res = await apiFetch(`${API_URL}/employees/${encodeURIComponent(id)}/resign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to resign employee');
+  }
+  cacheManager.invalidate('employees');
+  cacheManager.invalidate('reports');
+  cacheManager.invalidate('dashboard');
+  cacheManager.invalidate('assignments:context');
+  return {
+    success: true,
+    message: data?.message || 'Employee marked as resigned.',
+    employee: mapEmployee(data.employee),
+    warnings: data?.warnings,
+  };
 }
 
 export interface BatchEnrollResult {

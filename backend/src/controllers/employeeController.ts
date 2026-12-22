@@ -4,6 +4,7 @@ import '../middleware/tenantMiddleware';
 import { getDefaultTenantId } from '../utils/tenantHelper';
 import {
   isExternalEmployeeType,
+  isTransferableEmployeeType,
   isPriceModelEmployeeType,
   pickRateFromPriceModel,
   resolveProjectTradeRate,
@@ -22,9 +23,12 @@ import {
   saveExternalTradeRatesAndSyncEmployees,
 } from '../utils/externalTradeRateHelper';
 import {
+  getColomboTodayUtc,
   getEffectiveCorporateEmployeeIdsForSite,
   getTransfersByCorporateIds,
   isEmployeeEffectiveOnSiteForDate,
+  normalizeToUtcDate,
+  syncDueScheduledTransfers,
 } from '../utils/transferEffectiveHelper';
 import {
   normalizeNic,
@@ -58,6 +62,10 @@ const employeeSelectOptimized = {
   hasSpecialRate: true,
   isOperator: true,
   status: true,
+  resignedAt: true,
+  lastWorkingDate: true,
+  resignationReason: true,
+  resignationRemarks: true,
   corporateEmployee: {
     select: {
       employeeCode: true,
@@ -146,6 +154,10 @@ function formatEmployee(emp: any) {
     hasSpecialRate: Boolean(emp.hasSpecialRate),
     isOperator: Boolean(emp.isOperator ?? corp.isOperator ?? false),
     status: emp.status || 'active',
+    resignedAt: emp.resignedAt || null,
+    lastWorkingDate: emp.lastWorkingDate ? new Date(emp.lastWorkingDate).toISOString().split('T')[0] : null,
+    resignationReason: emp.resignationReason || null,
+    resignationRemarks: emp.resignationRemarks || null,
     corporateStatus: corp.status || 'active',
     documentUrl: corp.documentUrl || null,
     isDirectRegistered: Boolean(corp.isDirectRegistered),
@@ -179,6 +191,7 @@ function parseDate(dateStr: string): Date {
 // 1. GET /api/employees — List all employees scoped to project
 export const getAllEmployees = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncDueScheduledTransfers();
     const { status, tradeGroup, businessPartner, date, search, page, limit } = req.query;
     const projectId =
       req.resolvedProjectId ||
@@ -1245,6 +1258,23 @@ export const updateEmployeeStatus = async (req: Request, res: Response): Promise
       return;
     }
 
+    const existing = await prisma.mF_P_Employee.findUnique({
+      where: { id },
+      select: { id: true, status: true, projectId: true },
+    });
+
+    if (!existing) {
+      res.status(404).json({ error: 'Employee not found.' });
+      return;
+    }
+
+    if (existing.status === 'resigned') {
+      res.status(409).json({
+        error: 'Resigned employees cannot be toggled back to active/inactive. If returning to work, register them again with a new employee code.',
+      });
+      return;
+    }
+
     const updated = await prisma.mF_P_Employee.update({
       where: { id },
       data: { status },
@@ -1255,6 +1285,158 @@ export const updateEmployeeStatus = async (req: Request, res: Response): Promise
   } catch (error: any) {
     console.error('Error updating employee status:', error);
     res.status(500).json({ error: 'Failed to update employee status' });
+  }
+};
+
+// 5B. POST /api/employees/:id/resign — Formally resign employee (keeps NIC pure — NO trailing '0')
+export const resignEmployee = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = getParam(req.params.id);
+    const { lastWorkingDate, reason, remarks } = req.body || {};
+
+    if (!lastWorkingDate || !/^\d{4}-\d{2}-\d{2}/.test(String(lastWorkingDate))) {
+      res.status(400).json({ error: 'A valid Last Working Date (YYYY-MM-DD) is required.' });
+      return;
+    }
+
+    const cleanReason = String(reason || '').trim();
+    if (!cleanReason) {
+      res.status(400).json({ error: 'Resignation reason is required.' });
+      return;
+    }
+
+    const existing = await prisma.mF_P_Employee.findUnique({
+      where: { id },
+      include: {
+        tradeGroup: { select: { employeeType: true } },
+        corporateEmployee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            nicNo: true,
+            status: true,
+            tradeGroup: { select: { employeeType: true } },
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      res.status(404).json({ error: 'Employee not found.' });
+      return;
+    }
+
+    // Project scope check for non-super-admin users
+    const scopedProjectId = req.resolvedProjectId || req.resolvedTenantId;
+    if (scopedProjectId && req.user?.role !== 'super_admin' && existing.projectId !== scopedProjectId) {
+      res.status(403).json({ error: 'You do not have permission to resign an employee from another project.' });
+      return;
+    }
+
+    // Only external workers (SUPPLY / FOREIGN) can be resigned; internal staff transfer or are deactivated.
+    const effectiveEmployeeType =
+      existing.tradeGroup?.employeeType ||
+      existing.corporateEmployee?.tradeGroup?.employeeType ||
+      'INTERNAL';
+    if (isTransferableEmployeeType(effectiveEmployeeType)) {
+      res.status(400).json({
+        error: `Only external (SUPPLY / FOREIGN) employees can be resigned. ${existing.corporateEmployee.employeeCode} (${existing.corporateEmployee.fullName}) is an INTERNAL employee — use Transfer or Deactivate instead.`,
+      });
+      return;
+    }
+
+    if (existing.status === 'resigned') {
+      res.status(409).json({ error: 'This employee is already marked as resigned.' });
+      return;
+    }
+
+    const lastDayUtc = normalizeToUtcDate(String(lastWorkingDate));
+    const now = new Date();
+    const cleanRemarks = remarks ? String(remarks).trim() : null;
+    const resignedById = req.user?.userId || null;
+
+    // Count any open future assignments/entries after lastWorkingDate so UI can display clear feedback
+    const [futureAssignments, futureOpAssignments, futureTimeEntries] = await Promise.all([
+      prisma.mF_OP_DailyAssignment.count({
+        where: { employeeId: id, dailySheet: { projectId: existing.projectId, date: { gt: lastDayUtc } } },
+      }),
+      prisma.mF_OP_DailyEquipmentAssignment.count({
+        where: { operatorId: id, dailySheet: { projectId: existing.projectId, date: { gt: lastDayUtc } } },
+      }),
+      prisma.mF_OP_TimeEntry.count({
+        where: { employeeId: id, projectId: existing.projectId, date: { gt: lastDayUtc } },
+      }),
+    ]);
+
+    const updatedSiteEmployee = await prisma.$transaction(async (tx) => {
+      const siteUpdated = await tx.mF_P_Employee.update({
+        where: { id },
+        data: {
+          status: 'resigned',
+          resignedAt: now,
+          lastWorkingDate: lastDayUtc,
+          resignationReason: cleanReason,
+          resignationRemarks: cleanRemarks,
+          resignedById,
+        },
+        select: employeeSelectOptimized,
+      });
+
+      // Cancel any pending/scheduled transfers involving this employee if they were resigned
+      await tx.mF_G_EmployeeTransfer.updateMany({
+        where: {
+          corporateEmployeeId: existing.corporateEmployeeId,
+          status: { in: ['pending_approval', 'scheduled'] },
+          OR: [{ fromProjectId: existing.projectId }, { toProjectId: existing.projectId }],
+        },
+        data: {
+          status: 'cancelled',
+          cancelledById: resignedById,
+          cancelledAt: now,
+          remarks: `Auto-cancelled due to employee resignation (${lastWorkingDate}).`,
+        },
+      });
+
+      // If no other active/pending site links exist, mark corporate employee as resigned too (NIC stays untouched!)
+      const otherActiveLinks = await tx.mF_P_Employee.count({
+        where: {
+          corporateEmployeeId: existing.corporateEmployeeId,
+          id: { not: id },
+          status: { in: ['active', 'pending_approval'] },
+        },
+      });
+
+      if (otherActiveLinks === 0) {
+        await tx.mF_G_Employee.update({
+          where: { id: existing.corporateEmployeeId },
+          data: {
+            status: 'resigned',
+            resignedAt: now,
+            lastWorkingDate: lastDayUtc,
+            resignationReason: cleanReason,
+            resignationRemarks: cleanRemarks,
+            resignedById,
+          },
+        });
+      }
+
+      return siteUpdated;
+    });
+
+    res.json({
+      success: true,
+      message: `${existing.corporateEmployee.employeeCode} (${existing.corporateEmployee.fullName}) marked as resigned effective after ${lastDayUtc.toISOString().split('T')[0]}.`,
+      employee: formatEmployee(updatedSiteEmployee),
+      warnings: {
+        futureAssignments,
+        futureOperatorAssignments: futureOpAssignments,
+        futureTimeEntries,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error resigning employee:', error);
+    res.status(500).json({ error: error?.message || 'Failed to resign employee' });
   }
 };
 
@@ -1516,9 +1698,16 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    if (isExternalEmployeeType(corpEmp.tradeGroup?.employeeType)) {
+    if (!isTransferableEmployeeType(corpEmp.tradeGroup?.employeeType)) {
       res.status(400).json({
         error: `Only INTERNAL employees can be transferred. ${corpEmp.employeeCode} (${corpEmp.fullName}) is an external (${corpEmp.tradeGroup?.employeeType}) employee and must be registered with a new employee code at the new site.`,
+      });
+      return;
+    }
+
+    if (corpEmp.status === 'resigned') {
+      res.status(400).json({
+        error: `Cannot transfer ${corpEmp.employeeCode} (${corpEmp.fullName}) because this employee has resigned.`,
       });
       return;
     }
@@ -1706,6 +1895,7 @@ export const getCorporateEmployeesCatalog = async (req: Request, res: Response):
 // 10. GET /api/employees/site-pool — List site employee pool with real-time claiming status
 export const getSiteEmployeePool = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncDueScheduledTransfers();
     const projectId =
       req.resolvedProjectId ||
       req.resolvedTenantId ||
@@ -1717,10 +1907,7 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
     const supervisorId = req.query.supervisorId as string;
     const typeFilter = req.query.type as 'labor' | 'operator' | 'all';
     
-    let targetDate = (() => {
-      const now = new Date();
-      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    })();
+    let targetDate = getColomboTodayUtc();
     if (dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
       targetDate = new Date(Date.UTC(y, m - 1, d));
@@ -1738,6 +1925,11 @@ export const getSiteEmployeePool = async (req: Request, res: Response): Promise<
       prisma.mF_P_Employee.findMany({
         where: {
           projectId,
+          // Exclude resigned employees whose last working date is before targetDate
+          NOT: {
+            status: 'resigned',
+            OR: [{ lastWorkingDate: null }, { lastWorkingDate: { lt: targetDate } }],
+          },
           ...(isOperatorFilter !== undefined
             ? isOperatorFilter
               ? { OR: [{ isOperator: true }, { corporateEmployee: { isOperator: true } }] }

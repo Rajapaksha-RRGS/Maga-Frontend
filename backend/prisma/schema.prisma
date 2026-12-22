@@ -110,6 +110,11 @@ model MF_G_Employee {
   documentUrl                String?   @map("document_url")
   isDirectRegistered         Boolean   @default(false) @map("is_direct_registered")
   hoEmailSentAt              DateTime? @map("ho_email_sent_at")
+  resignedAt                 DateTime? @map("resigned_at")
+  lastWorkingDate            DateTime? @map("last_working_date") @db.Date
+  resignationReason          String?   @map("resignation_reason")
+  resignationRemarks         String?   @map("resignation_remarks")
+  resignedById               String?   @map("resigned_by_id")
   status                     String    @default("active")
   createdAt                  DateTime  @default(now()) @map("created_at")
 
@@ -177,8 +182,14 @@ model MF_G_EmployeeTransfer {
   toProjectId         String    @map("to_project_id")
   startDate           DateTime  @map("start_date") @db.Date
   endDate             DateTime? @map("end_date") @db.Date
-  status              String    @default("active") // "active" | "transferred" | "released"
+  status              String    @default("active") // "pending_approval" | "scheduled" | "active" | "transferred" | "rejected" | "cancelled" | "released"
   remarks             String?
+  requestedById       String?   @map("requested_by_id")
+  approvedById        String?   @map("approved_by_id")
+  approvedAt          DateTime? @map("approved_at")
+  rejectedById        String?   @map("rejected_by_id")
+  cancelledById       String?   @map("cancelled_by_id")
+  cancelledAt         DateTime? @map("cancelled_at")
   hrEmailSentAt       DateTime? @map("hr_email_sent_at")
   createdAt           DateTime  @default(now()) @map("created_at")
 
@@ -304,8 +315,13 @@ model MF_P_Employee {
   dailyRate           Decimal  @default(0.00) @map("daily_rate") @db.Decimal(10, 2)
   hasSpecialRate      Boolean  @default(false) @map("has_special_rate")
   isOperator          Boolean  @default(false) @map("is_operator")
-  status              String   @default("active")
-  createdAt           DateTime @default(now()) @map("created_at")
+  status              String    @default("active") // "active" | "inactive" | "resigned" | "pending_approval" | "rejected"
+  resignedAt          DateTime? @map("resigned_at")
+  lastWorkingDate     DateTime? @map("last_working_date") @db.Date
+  resignationReason   String?   @map("resignation_reason")
+  resignationRemarks  String?   @map("resignation_remarks")
+  resignedById        String?   @map("resigned_by_id")
+  createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
   project              MF_P_Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)

@@ -1,6 +1,6 @@
 import { EmployeeType } from '@prisma/client';
 import prisma from '../config/prisma';
-import { isExternalEmployeeType } from './tradeRateHelper';
+import { isExternalWorkerType } from './tradeRateHelper';
 
 export function normalizeNic(raw: unknown): string {
   return String(raw ?? '').replace(/\s+/g, '').toUpperCase();
@@ -94,7 +94,8 @@ export async function findAllEmployeesByNic(
 
 /**
  * Checks whether an existing employee with the same NIC conflicts under MAGA's rules:
- * - INTERNAL employees: globally unique NIC (same code transfers between sites).
+ * - Resigned employees are ignored (NIC stays pure — no trailing '0' mutation needed).
+ * - INTERNAL employees: globally unique NIC among non-resigned records (same code transfers between sites).
  * - EXTERNAL (SUPPLY / FOREIGN) employees: allowed on DIFFERENT sites with different codes,
  *   but BLOCKED if an active/pending employee with the same NIC already exists on the SAME site.
  */
@@ -104,16 +105,26 @@ export function pickNicConflictFromOwners(
   targetProjectId?: string | null,
   excludeEmployeeId?: string
 ): ExistingNicOwner | null {
-  const candidates = excludeEmployeeId ? owners.filter((o) => o.id !== excludeEmployeeId) : owners;
+  const candidates = (excludeEmployeeId ? owners.filter((o) => o.id !== excludeEmployeeId) : owners).filter(
+    (o) => o.status !== 'resigned'
+  );
   if (candidates.length === 0) return null;
 
-  const isExternal = isExternalEmployeeType(employeeType);
+  const isExternal = isExternalWorkerType(employeeType);
   if (!isExternal) {
-    // Internal employees must have a globally unique NIC
-    return candidates[0];
+    // Internal employees must have a globally unique NIC among non-resigned records
+    const activeConflict = candidates.find((owner) => {
+      if (owner.projectEmployees.length === 0) {
+        return owner.status === 'active' || owner.status === 'pending_approval' || owner.status === 'inactive';
+      }
+      return owner.projectEmployees.some(
+        (pe) => pe.status === 'active' || pe.status === 'pending_approval' || pe.status === 'inactive'
+      );
+    });
+    return activeConflict || null;
   }
 
-  // External employees: only block duplicate NIC on the SAME project site (active/pending)
+  // External (SUPPLY / FOREIGN) employees: only block duplicate NIC on the SAME project site (active/pending)
   if (!targetProjectId) {
     return null;
   }

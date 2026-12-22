@@ -29,6 +29,7 @@ import SendToHeadOfficeModal from '../features/employees/components/SendToHeadOf
 import SendTransfersToHrModal, {
   type PendingHrTransferItem,
 } from '../features/employees/components/SendTransfersToHrModal';
+import ResignEmployeeModal from '../features/employees/components/ResignEmployeeModal';
 import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -76,6 +77,7 @@ export default function EmployeesPage() {
     updateEmployee,
     activateEmployee,
     deactivateEmployee,
+    resignEmployee,
     toggleStatus,
     deleteEmployee,
     refresh,
@@ -105,6 +107,8 @@ export default function EmployeesPage() {
   const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(null);
   const [isDeletingEmployee, setIsDeletingEmployee] = useState(false);
   const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
+  const [resigningEmployee, setResigningEmployee] = useState<Employee | null>(null);
+  const [isResigningEmployee, setIsResigningEmployee] = useState(false);
 
   const {
     data: registeredPartners = [],
@@ -365,6 +369,25 @@ export default function EmployeesPage() {
     await activateEmployee(id);
     void invalidateSiteLaborPool(queryClient);
     closePanel();
+  };
+
+  const openResignModal = (emp: Employee) => {
+    setResigningEmployee(emp);
+  };
+
+  const handleConfirmResign = async (payload: { lastWorkingDate: string; reason: string; remarks?: string }) => {
+    if (!resigningEmployee) return;
+    setIsResigningEmployee(true);
+    try {
+      await resignEmployee(resigningEmployee.id, payload);
+      setResigningEmployee(null);
+      if (editingEmployee?.id === resigningEmployee.id) {
+        closePanel();
+      }
+      await Promise.all([refetchTransfers(), invalidateSiteLaborPool(queryClient)]);
+    } finally {
+      setIsResigningEmployee(false);
+    }
   };
 
   const openDeleteDialog = (emp: Employee) => {
@@ -741,6 +764,7 @@ export default function EmployeesPage() {
                     data={filteredEmployees}
                     onRowClick={openEdit}
                     onToggleStatus={toggleStatus}
+                    onResign={openResignModal}
                     onDelete={openDeleteDialog}
                     search={search}
                     onSearchChange={setSearch}
@@ -762,6 +786,7 @@ export default function EmployeesPage() {
                       data={filteredEmployees}
                       onCardClick={openEdit}
                       onToggleStatus={toggleStatus}
+                      onResign={openResignModal}
                       onDelete={openDeleteDialog}
                     />
                   )}
@@ -876,7 +901,7 @@ export default function EmployeesPage() {
                             </span>
                             {req.startDate && (
                               <span className="text-slate-600 dark:text-zinc-300 flex items-center gap-1 ml-1">
-                                <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
+                                <Clock size={11} /> Effective: {req.startDate.split('T')[0]}
                               </span>
                             )}
                             {req.remarks && (
@@ -946,7 +971,7 @@ export default function EmployeesPage() {
                             </span>
                             {req.startDate && (
                               <span className="text-slate-600 dark:text-zinc-300 flex items-center gap-1 ml-1">
-                                <Clock size={11} /> Effective: {new Date(req.startDate).toLocaleDateString()}
+                                <Clock size={11} /> Effective: {req.startDate.split('T')[0]}
                               </span>
                             )}
                             {req.remarks && (
@@ -989,6 +1014,10 @@ export default function EmployeesPage() {
           onSave={handleSave}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+          onResign={(emp) => {
+            closePanel();
+            openResignModal(emp);
+          }}
           onCancel={closePanel}
         />
       </SlidePanel>
@@ -1193,6 +1222,16 @@ export default function EmployeesPage() {
         isProcessing={isProcessingTransfer}
         onConfirm={handleConfirmReject}
         onClose={() => setRejectingTransfer(null)}
+      />
+
+      {/* ── Resign Employee Modal (keeps NIC clean, no trailing '0') ───── */}
+      <ResignEmployeeModal
+        employee={resigningEmployee}
+        isProcessing={isResigningEmployee}
+        onConfirm={handleConfirmResign}
+        onClose={() => {
+          if (!isResigningEmployee) setResigningEmployee(null);
+        }}
       />
 
       {/* ── Delete Temporary Employee Dialog ───── */}

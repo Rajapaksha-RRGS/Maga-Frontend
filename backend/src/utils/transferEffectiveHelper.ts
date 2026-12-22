@@ -1,6 +1,7 @@
 import prisma from '../config/prisma';
+import { resolveSiteEmployeeDailyRate } from './tradeRateHelper';
 
-const EFFECTIVE_TRANSFER_STATUSES = ['active', 'transferred'] as const;
+const EFFECTIVE_TRANSFER_STATUSES = ['active', 'transferred', 'scheduled'] as const;
 
 export interface TransferRecordSlice {
   corporateEmployeeId: string;
@@ -35,19 +36,39 @@ function coversDate(t: TransferRecordSlice, targetTime: number): boolean {
 
 /**
  * Determines whether a corporate employee is effective at `projectId` on `targetDate`
- * based on their transfer ledger (`MF_G_EmployeeTransfer` with status 'active' | 'transferred')
+ * based on their resignation cutoff (`lastWorkingDate`), transfer ledger (`MF_G_EmployeeTransfer`),
  * and fallback site status when no transfer history exists.
  */
 export function isEmployeeEffectiveOnSiteForDate(
   projectId: string,
   targetDate: Date,
   siteStatus: string,
-  corpTransfers: TransferRecordSlice[]
+  corpTransfers: TransferRecordSlice[],
+  lastWorkingDate?: Date | null
 ): { effective: boolean; reason?: string } {
   const targetTime = normalizeToUtcDate(targetDate).getTime();
 
+  // Resigned employees are strictly blocked AFTER their last working date
+  if (siteStatus === 'resigned') {
+    if (lastWorkingDate) {
+      const lastDayTime = normalizeToUtcDate(lastWorkingDate).getTime();
+      if (targetTime > lastDayTime) {
+        return {
+          effective: false,
+          reason: `Employee resigned (last working date: ${formatIsoDate(lastWorkingDate)}).`,
+        };
+      }
+      // On or before lastWorkingDate, allow historical/final-day entries
+    } else {
+      return {
+        effective: false,
+        reason: 'Employee has resigned from this site.',
+      };
+    }
+  }
+
   if (corpTransfers.length === 0) {
-    if (siteStatus === 'active' || siteStatus === 'pending_approval') {
+    if (siteStatus === 'active' || siteStatus === 'pending_approval' || siteStatus === 'resigned') {
       return { effective: true };
     }
     return { effective: false, reason: `Employee status is '${siteStatus}' on this site.` };
@@ -141,7 +162,7 @@ export async function getEffectiveCorporateEmployeeIdsForSite(
 ): Promise<Set<string>> {
   const siteEmployees = await prisma.mF_P_Employee.findMany({
     where: { projectId },
-    select: { corporateEmployeeId: true, status: true },
+    select: { corporateEmployeeId: true, status: true, lastWorkingDate: true },
   });
 
   if (siteEmployees.length === 0) return new Set();
@@ -157,7 +178,8 @@ export async function getEffectiveCorporateEmployeeIdsForSite(
       projectId,
       targetDate,
       emp.status,
-      corpTransfers
+      corpTransfers,
+      emp.lastWorkingDate
     );
     if (effective) {
       effectiveSet.add(emp.corporateEmployeeId);
@@ -194,6 +216,7 @@ export async function validateEmployeesEffectiveOnSite(
       id: true,
       corporateEmployeeId: true,
       status: true,
+      lastWorkingDate: true,
       corporateEmployee: {
         select: { employeeCode: true, fullName: true },
       },
@@ -224,7 +247,8 @@ export async function validateEmployeesEffectiveOnSite(
       projectId,
       targetDate,
       emp.status,
-      corpTransfers
+      corpTransfers,
+      emp.lastWorkingDate
     );
     if (!check.effective) {
       invalidEmployees.push({
@@ -237,4 +261,164 @@ export async function validateEmployeesEffectiveOnSite(
   }
 
   return { valid: invalidEmployees.length === 0, invalidEmployees };
+}
+
+/**
+ * Returns today's calendar date in Sri Lanka (Asia/Colombo) normalized to UTC midnight
+ * so date-only `@db.Date` comparisons flip right at 00:00 IST instead of 05:30 IST.
+ */
+export function getColomboTodayUtc(): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = Number(parts.find((p) => p.type === 'year')?.value);
+  const m = Number(parts.find((p) => p.type === 'month')?.value);
+  const d = Number(parts.find((p) => p.type === 'day')?.value);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+const SCHEDULED_SYNC_COOLDOWN_MS = 60 * 1000;
+let lastScheduledSyncAt = 0;
+let lastScheduledSyncDay = 0;
+let inFlightScheduledSync: Promise<number> | null = null;
+
+/**
+ * Promotes any approved future-dated ('scheduled') transfers whose startDate <= today (Asia/Colombo)
+ * into 'active', closing prior transfers and syncing site employee active/inactive statuses.
+ * Throttled with a 60s cooldown + single-flight guard so high-traffic endpoints (e.g. GET /api/employees)
+ * do not hit the database on every request; resets automatically when the Colombo date rolls over midnight.
+ */
+export async function syncDueScheduledTransfers(): Promise<number> {
+  const todayColombo = getColomboTodayUtc();
+  const todayKey = todayColombo.getTime();
+  const nowMs = Date.now();
+
+  if (
+    lastScheduledSyncDay === todayKey &&
+    nowMs - lastScheduledSyncAt < SCHEDULED_SYNC_COOLDOWN_MS
+  ) {
+    return 0;
+  }
+
+  if (inFlightScheduledSync) {
+    return inFlightScheduledSync;
+  }
+
+  inFlightScheduledSync = (async () => {
+    try {
+      const dueTransfers = await prisma.mF_G_EmployeeTransfer.findMany({
+        where: {
+          status: 'scheduled',
+          startDate: { lte: todayColombo },
+        },
+        include: {
+          corporateEmployee: {
+            select: {
+              id: true,
+              fullName: true,
+              tradeGroupId: true,
+              tradeGroup: { select: { employeeType: true, skillLevel: true } },
+              corporateBusinessPartnerId: true,
+              isOperator: true,
+            },
+          },
+        },
+        orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+      });
+
+      if (dueTransfers.length === 0) {
+        lastScheduledSyncDay = todayKey;
+        lastScheduledSyncAt = Date.now();
+        return 0;
+      }
+
+      let promotedCount = 0;
+      for (const t of dueTransfers) {
+        try {
+          await prisma.$transaction(async (tx) => {
+            await tx.mF_G_EmployeeTransfer.updateMany({
+              where: {
+                corporateEmployeeId: t.corporateEmployeeId,
+                status: 'active',
+                id: { not: t.id },
+                endDate: null,
+              },
+              data: {
+                status: 'transferred',
+                endDate: t.startDate,
+              },
+            });
+
+            await tx.mF_G_EmployeeTransfer.update({
+              where: { id: t.id },
+              data: { status: 'active' },
+            });
+
+            if (t.fromProjectId) {
+              await tx.mF_P_Employee.updateMany({
+                where: {
+                  corporateEmployeeId: t.corporateEmployeeId,
+                  projectId: t.fromProjectId,
+                  status: { not: 'resigned' },
+                },
+                data: { status: 'inactive' },
+              });
+            }
+
+            const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(t.toProjectId, {
+              tradeGroupId: t.corporateEmployee.tradeGroupId,
+              tradeGroup: t.corporateEmployee.tradeGroup,
+            });
+
+            await tx.mF_P_Employee.upsert({
+              where: {
+                projectId_corporateEmployeeId: {
+                  projectId: t.toProjectId,
+                  corporateEmployeeId: t.corporateEmployeeId,
+                },
+              },
+              update: {
+                status: 'active',
+                dailyRate: targetSiteDailyRate,
+                tradeGroupId: t.corporateEmployee.tradeGroupId,
+                businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
+                isOperator: t.corporateEmployee.isOperator,
+                hasSpecialRate: false,
+              },
+              create: {
+                projectId: t.toProjectId,
+                corporateEmployeeId: t.corporateEmployeeId,
+                callingName: t.corporateEmployee.fullName.split(' ')[0] || t.corporateEmployee.fullName,
+                status: 'active',
+                dailyRate: targetSiteDailyRate,
+                hasSpecialRate: false,
+                tradeGroupId: t.corporateEmployee.tradeGroupId,
+                businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
+                isOperator: t.corporateEmployee.isOperator,
+              },
+            });
+
+            await tx.mF_G_Employee.update({
+              where: { id: t.corporateEmployeeId },
+              data: { currentProjectId: t.toProjectId },
+            });
+          });
+          promotedCount++;
+        } catch (err) {
+          console.error(`[TRANSFER SYNC] Failed to promote scheduled transfer ${t.id}:`, err);
+        }
+      }
+
+      lastScheduledSyncDay = todayKey;
+      lastScheduledSyncAt = Date.now();
+      return promotedCount;
+    } finally {
+      inFlightScheduledSync = null;
+    }
+  })();
+
+  return inFlightScheduledSync;
 }

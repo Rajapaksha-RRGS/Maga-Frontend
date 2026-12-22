@@ -3,18 +3,19 @@
  * Visible md+ only (hidden below md via DataTable).
  */
 import { useMemo } from 'react';
-import { Lock, FileText, Search, X, Mail, Trash2 } from 'lucide-react';
+import { Lock, FileText, Search, X, Mail, Trash2, UserMinus } from 'lucide-react';
 import DataTable, { type Column } from '../../../components/DataTable';
 import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import StatusBadge from '../../../components/StatusBadge';
 import { getFileUrl } from '../../../config/api';
 import type { Employee } from '../services/employeeService';
-import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
+import { isExternalEmployeeTypeClient, isExternalWorkerTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeTableProps {
   data: Employee[];
   onRowClick: (emp: Employee) => void;
   onToggleStatus?: (id: string, currentStatus: 'active' | 'inactive') => void;
+  onResign?: (emp: Employee) => void;
   onDelete?: (emp: Employee) => void;
   search?: string;
   onSearchChange?: (val: string) => void;
@@ -33,6 +34,7 @@ export default function EmployeeTable({
   data,
   onRowClick,
   onToggleStatus,
+  onResign,
   onDelete,
   search = '',
   onSearchChange,
@@ -199,6 +201,7 @@ export default function EmployeeTable({
                 <option value="">All Status</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
+                <option value="resigned">Resigned</option>
               </select>
             )
           : undefined,
@@ -213,7 +216,9 @@ export default function EmployeeTable({
                 <span>Pending</span>
               </span>
             ) : (
-              <StatusBadge status={e.status === 'active' ? 'active' : 'inactive'} />
+              <span title={e.status === 'resigned' && e.lastWorkingDate ? `Last working date: ${e.lastWorkingDate}${e.resignationReason ? ` — ${e.resignationReason}` : ''}` : undefined}>
+                <StatusBadge status={e.status === 'active' ? 'active' : e.status === 'resigned' ? 'resigned' : 'inactive'} />
+              </span>
             )}
             {/-TMP-/i.test(e.employeeCode || '') && (
               <span
@@ -266,21 +271,44 @@ export default function EmployeeTable({
                 <span>Dossier</span>
               </a>
             )}
-            <button
-              type="button"
-              onClick={(evt) => {
-                evt.stopPropagation();
-                onToggleStatus?.(e.id, e.status as any);
-              }}
-              title={e.status === 'active' ? 'Deactivate employee' : 'Activate employee'}
-              className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
-                e.status === 'active'
-                  ? 'text-slate-500 dark:text-zinc-400 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-obsidian-700'
-                  : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30'
-              }`}
-            >
-              {e.status === 'active' ? 'Deactivate' : 'Activate'}
-            </button>
+            {e.status !== 'resigned' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={(evt) => {
+                    evt.stopPropagation();
+                    onToggleStatus?.(e.id, e.status as any);
+                  }}
+                  title={e.status === 'active' ? 'Deactivate employee' : 'Activate employee'}
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
+                    e.status === 'active'
+                      ? 'text-slate-500 dark:text-zinc-400 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-obsidian-700'
+                      : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30'
+                  }`}
+                >
+                  {e.status === 'active' ? 'Deactivate' : 'Activate'}
+                </button>
+                {onResign && isExternalWorkerTypeClient(e.employeeType) && (
+                  <button
+                    type="button"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      onResign(e);
+                    }}
+                    title="Mark employee as resigned (keeps NIC clean)"
+                    aria-label={`Resign employee ${e.employeeCode || e.fullName}`}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded font-medium text-red-700 dark:text-[#F87171] hover:text-red-800 bg-red-50/70 dark:bg-[rgba(239,68,68,0.12)] hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 transition-colors cursor-pointer"
+                  >
+                    <UserMinus size={12} />
+                    <span>Resign</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="text-[11px] font-mono text-slate-500 dark:text-[#71717A]">
+                {e.lastWorkingDate ? `Left ${e.lastWorkingDate}` : 'Resigned'}
+              </span>
+            )}
             {onDelete && /-TMP-/i.test(e.employeeCode || '') && (
               <button
                 type="button"
@@ -303,6 +331,7 @@ export default function EmployeeTable({
     ],
     [
       onToggleStatus,
+      onResign,
       onDelete,
       search,
       onSearchChange,

@@ -437,30 +437,8 @@ export async function buildTimeCardsForProject(
     },
   });
 
-  // 4.1 Operator Assignments
-  const opAssignments = await db.mF_OP_DailyEquipmentAssignment.findMany({
-    where: {
-      dailySheet: {
-        projectId,
-        date: { gte: startDate, lte: endDate },
-      },
-      ...(targetEmpFilter ? { operatorId: targetEmpFilter } : {}),
-    },
-    select: {
-      operatorId: true,
-      dailySheet: { select: { date: true } },
-      equipment: {
-        select: {
-          corporateEquipment: {
-            select: { standardEquipmentNumber: true, vehicleNo: true },
-          },
-        },
-      },
-      dailyLog: { select: { workingHours: true, netRunningHours: true } },
-    },
-  });
-
-  // 4.2 Monthly Time Card Adjustments (graceful notice if migration not yet applied)
+  // 4.1 Monthly Time Card Adjustments (graceful notice if migration not yet applied)
+  // Note: Operator pay is driven strictly by MF_OP_TimeEntry records, never by equipment assignments/logs.
   let allAdjustments: TimeCardAdjustmentRecord[] = [];
   let migrationPending = false;
   try {
@@ -490,19 +468,6 @@ export async function buildTimeCardsForProject(
     const key = `${te.employeeId}_${dStr}`;
     if (!entryMap.has(key)) entryMap.set(key, []);
     entryMap.get(key)!.push(te);
-  }
-  for (const oa of opAssignments) {
-    const dStr = oa.dailySheet.date.toISOString().slice(0, 10);
-    const key = `${oa.operatorId}_${dStr}`;
-    if (!entryMap.has(key)) entryMap.set(key, []);
-    const hours = Number(oa.dailyLog?.workingHours || oa.dailyLog?.netRunningHours || 8);
-    entryMap.get(key)!.push({
-      inTime: null,
-      outTime: null,
-      shiftHours: hours,
-      overtimeHours: 0,
-      equipment: oa.equipment,
-    });
   }
 
   // Group adjustments by employeeId

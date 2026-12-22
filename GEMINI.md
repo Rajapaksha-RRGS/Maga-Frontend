@@ -1,5 +1,5 @@
 ---
-description: Maga App official UI theme color palette (Neutral Obsidian Dark & Crisp Daylight)
+description: Maga App official UI theme color palette (Neutral Obsidian Dark & Crisp Daylight) and coding/commenting rules
 ---
 
 # Maga App — Saved UI Color Palette & Theme Tokens
@@ -71,3 +71,11 @@ Use this approved color palette whenever designing, updating, or styling fronten
 - **Status Badges**: Pill badges (`rounded-full`) using the semantic `--maga-success-*`, `--maga-warning-*`, and `--maga-danger-*` pairs.
 - **Sticky Headers**: Translucent `var(--maga-card)` (`85%` opacity) with `backdrop-blur-md` and bottom `var(--maga-border)`.
 - **Theme Switcher Active Tab**: Dark mode `#27272A` bg / `#FAFAFA` text; Light mode `#FFFFFF` bg / `#0F172A` text.
+
+## Coding & Commenting Rules
+
+Always follow these rules before and while writing or modifying code:
+
+- **Document non-obvious logic first**: Before implementing complex functions, business rules, or state/API flows, write a brief, clear comment explaining the **intent ("why")**, key **edge cases**, and **data/flow assumptions** so future agents and developers can understand it immediately without re-tracing everything.
+- **Keep comments concise and high-signal**: Summarize what a block or function achieves and why it is done that way. Do **not** add noisy comments that just restate obvious syntax (e.g. `// loop through items`).
+- **Keep comments updated**: Whenever existing logic changes, update or remove outdated comments in the same edit so comments never contradict the code.

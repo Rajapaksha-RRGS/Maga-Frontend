@@ -41,6 +41,7 @@ interface UseEmployeesReturn {
   updateEmployee: (id: string, data: Partial<EmployeeFormData>) => Promise<void>;
   activateEmployee: (id: string) => Promise<void>;
   deactivateEmployee: (id: string) => Promise<void>;
+  resignEmployee: (id: string, payload: employeeService.ResignEmployeePayload) => Promise<employeeService.ResignEmployeeResult>;
   toggleStatus: (id: string, currentStatus: 'active' | 'inactive') => Promise<void>;
   deleteEmployee: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -185,6 +186,29 @@ export function useEmployees(): UseEmployeesReturn {
     }
   };
 
+  const resignEmployee = async (id: string, payload: employeeService.ResignEmployeePayload) => {
+    try {
+      const result = await employeeService.resignEmployee(id, payload);
+      applyUpdatedEmployee(result.employee);
+      const warnTotal =
+        (result.warnings?.futureAssignments || 0) +
+        (result.warnings?.futureOperatorAssignments || 0) +
+        (result.warnings?.futureTimeEntries || 0);
+      if (warnTotal > 0) {
+        toast.warning(
+          `${result.message} Note: ${warnTotal} record(s) exist after ${payload.lastWorkingDate}.`,
+          { title: 'Employee Resigned' }
+        );
+      } else {
+        toast.success(result.message, { title: 'Employee Resigned' });
+      }
+      return result;
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to resign employee'));
+      throw err;
+    }
+  };
+
   const toggleStatus = async (id: string, currentStatus: 'active' | 'inactive') => {
     const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
@@ -241,6 +265,7 @@ export function useEmployees(): UseEmployeesReturn {
     updateEmployee,
     activateEmployee,
     deactivateEmployee,
+    resignEmployee,
     toggleStatus,
     deleteEmployee,
     refresh,

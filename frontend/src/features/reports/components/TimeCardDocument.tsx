@@ -12,7 +12,6 @@ export const TimeCardDocument: React.FC<TimeCardDocumentProps> = ({ card }) => {
   const otAdjHours = totals.otAdjustmentHours ?? 0;
   const otAdjPay = totals.otAdjustmentPay ?? 0;
   const hasOtAdjustment = Math.abs(otAdjHours) > 0.001 || Math.abs(otAdjPay) > 0.001;
-  const excessDeduction = totals.excessDeduction ?? 0;
   const baseDays = totals.baseDays ?? totals.totalDays;
   const baseOtHours = totals.baseOtHours ?? totals.totalOtHours;
   const baseBasicPay = totals.baseBasicPay ?? totals.basicPay;
@@ -329,19 +328,6 @@ export const TimeCardDocument: React.FC<TimeCardDocumentProps> = ({ card }) => {
               <div className="pt-1 mt-1 border-t border-slate-300 flex justify-between font-bold text-slate-800">
                 <span>Total Deductions</span>
                 <span className="font-mono">{fmtMoney(totals.deductions.total)}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Net Pay Box */}
-          <div className="mt-2 pt-1 border-t-2 border-slate-900 flex flex-col gap-0.5 bg-emerald-50/80 p-1.5 rounded border border-emerald-200">
-            <div className="flex justify-between items-center font-bold text-xs">
-              <span className="uppercase tracking-wider text-emerald-900">Net Payable:</span>
-              <span className="font-mono text-sm text-emerald-950">{fmtMoney(totals.netPay)}</span>
-            </div>
-            {excessDeduction > 0 && (
-              <div className="text-[8.5px] font-semibold text-rose-700 text-right">
-                Net capped at 0.00 (Excess ded.: {fmtMoney(excessDeduction)})
               </div>
             )}
           </div>

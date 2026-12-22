@@ -20,6 +20,8 @@ import {
   normalizeEmployeeType,
   normalizeSkillLevel,
   isExternalEmployeeType,
+  isExternalWorkerType,
+  isTransferableEmployeeType,
   isPriceModelEmployeeType,
   resolveProjectTradeRate,
   resolveSiteEmployeeDailyRate,
@@ -29,6 +31,7 @@ import {
   validateTimeEntrySyncOptions,
   getProjectInternalTradeRatesList,
 } from '../utils/tradeRateHelper';
+import { getColomboTodayUtc, normalizeToUtcDate, syncDueScheduledTransfers } from '../utils/transferEffectiveHelper';
 import {
   validateInternalTradeRatesPayload,
   saveInternalTradeRatesAndSyncEmployees,
@@ -41,6 +44,7 @@ import {
   sendTransferRequestedEmail,
   sendTransferApprovedEmail,
   sendTransferRejectedEmail,
+  sendTransferCancelledEmail,
   sendHrTransferBatchEmail,
   verifyTransferTokenPayload,
 } from '../services/emailService';
@@ -354,6 +358,7 @@ export const getCorporateStats = async (_req: Request, res: Response): Promise<v
 // ── 2. GET /api/corporate/transfers ───────────────────────────────────────────
 export const getCorporateTransfers = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncDueScheduledTransfers();
     const { status, search } = req.query;
 
     const where: any = {};
@@ -427,14 +432,23 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
       return;
     }
 
-    if (isExternalEmployeeType(corpEmp.tradeGroup?.employeeType)) {
+    if (!isTransferableEmployeeType(corpEmp.tradeGroup?.employeeType)) {
       res.status(400).json({
         error: `Only INTERNAL employees can be transferred. ${corpEmp.employeeCode} (${corpEmp.fullName}) is an external (${corpEmp.tradeGroup?.employeeType}) employee and must be registered with a new employee code at the new site.`,
       });
       return;
     }
 
-    const effectiveStartDate = startDate ? new Date(startDate) : new Date();
+    if (corpEmp.status === 'resigned') {
+      res.status(400).json({
+        error: `Cannot transfer ${corpEmp.employeeCode} (${corpEmp.fullName}) because this employee has resigned.`,
+      });
+      return;
+    }
+
+    const todayColombo = getColomboTodayUtc();
+    const effectiveStartDate = startDate ? normalizeToUtcDate(String(startDate)) : todayColombo;
+    const isFutureScheduled = effectiveStartDate.getTime() > todayColombo.getTime();
 
     // Identify fromProjectId if not provided
     let resolvedFromProjectId = fromProjectId;
@@ -451,86 +465,124 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Close any existing open transfers
-      await tx.mF_G_EmployeeTransfer.updateMany({
-        where: {
-          corporateEmployeeId,
-          status: 'active',
-          endDate: null,
-        },
-        data: {
-          status: 'transferred',
-          endDate: effectiveStartDate,
-        },
-      });
+      if (!isFutureScheduled) {
+        // 1. Close any existing open transfers immediately when effective today/past
+        await tx.mF_G_EmployeeTransfer.updateMany({
+          where: {
+            corporateEmployeeId,
+            status: 'active',
+            endDate: null,
+          },
+          data: {
+            status: 'transferred',
+            endDate: effectiveStartDate,
+          },
+        });
+      }
 
-      // 2. Insert new transfer ledger record
+      // 2. Insert new transfer ledger record ('scheduled' for future dates, 'active' for today/past)
       const transfer = await tx.mF_G_EmployeeTransfer.create({
         data: {
           corporateEmployeeId,
           fromProjectId: resolvedFromProjectId,
           toProjectId,
           startDate: effectiveStartDate,
-          status: 'active',
+          status: isFutureScheduled ? 'scheduled' : 'active',
+          approvedById: req.user?.userId || null,
+          approvedAt: new Date(),
           remarks: remarks || `Dispatched to project by Super Admin`,
         },
         include: {
-          corporateEmployee: true,
+          corporateEmployee: { include: { tradeGroup: { select: { name: true } } } },
           fromProject: true,
           toProject: true,
         },
       });
 
-      // 3. Deactivate from previous project site
-      if (resolvedFromProjectId) {
-        await tx.mF_P_Employee.updateMany({
-          where: { corporateEmployeeId, projectId: resolvedFromProjectId },
-          data: { status: 'inactive' },
-        });
-      }
+      if (!isFutureScheduled) {
+        // 3. Deactivate from previous project site
+        if (resolvedFromProjectId) {
+          await tx.mF_P_Employee.updateMany({
+            where: { corporateEmployeeId, projectId: resolvedFromProjectId, status: { not: 'resigned' } },
+            data: { status: 'inactive' },
+          });
+        }
 
-      // 4. Upsert into target site
-      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corpEmp);
-      await tx.mF_P_Employee.upsert({
-        where: {
-          projectId_corporateEmployeeId: {
+        // 4. Upsert into target site (target site rate, 0 if unconfigured)
+        const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corpEmp);
+        await tx.mF_P_Employee.upsert({
+          where: {
+            projectId_corporateEmployeeId: {
+              projectId: toProjectId,
+              corporateEmployeeId,
+            },
+          },
+          update: {
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corpEmp.tradeGroupId,
+            businessPartnerId: corpEmp.corporateBusinessPartnerId,
+            isOperator: corpEmp.isOperator,
+          },
+          create: {
             projectId: toProjectId,
             corporateEmployeeId,
+            callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corpEmp.tradeGroupId,
+            businessPartnerId: corpEmp.corporateBusinessPartnerId,
+            isOperator: corpEmp.isOperator,
           },
-        },
-        update: {
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corpEmp.tradeGroupId,
-          businessPartnerId: corpEmp.corporateBusinessPartnerId,
-          isOperator: corpEmp.isOperator,
-        },
-        create: {
-          projectId: toProjectId,
-          corporateEmployeeId,
-          callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corpEmp.tradeGroupId,
-          businessPartnerId: corpEmp.corporateBusinessPartnerId,
-          isOperator: corpEmp.isOperator,
-        },
-      });
+        });
 
-      // 5. Update corporate employee currentProjectId
-      await tx.mF_G_Employee.update({
-        where: { id: corporateEmployeeId },
-        data: {
-          currentProjectId: toProjectId,
-        },
-      });
+        // 5. Update corporate employee currentProjectId
+        await tx.mF_G_Employee.update({
+          where: { id: corporateEmployeeId },
+          data: {
+            currentProjectId: toProjectId,
+          },
+        });
+      }
 
       return transfer;
     });
 
+    // Notify both Site A and Site B PMs on Super Admin direct transfers
+    if (result.toProject) {
+      sendTransferApprovedEmail({
+        transferId: result.id,
+        employee: {
+          fullName: corpEmp.fullName,
+          employeeCode: corpEmp.employeeCode,
+          nicNo: corpEmp.nicNo,
+          tradeGroupName: corpEmp.tradeGroup?.name,
+        },
+        fromProject: {
+          projectCode: result.fromProject?.projectCode || 'POOL',
+          projectName: result.fromProject?.projectName || 'Central Pool',
+          email: result.fromProject?.email,
+          projectManager: result.fromProject?.projectManager,
+        },
+        toProject: {
+          projectCode: result.toProject.projectCode,
+          projectName: result.toProject.projectName,
+          email: result.toProject.email,
+          projectManager: result.toProject.projectManager,
+        },
+        requestedDate: effectiveStartDate,
+        effectiveReleaseDate: effectiveStartDate,
+        releaseRemarks: remarks || (isFutureScheduled ? 'Scheduled by Head Office Super Admin.' : 'Dispatched by Head Office Super Admin.'),
+      }).catch((e) => console.error('[EMAIL ERROR] Failed to send direct transfer email:', e));
+    }
+
     res.status(201).json({
       success: true,
-      message: 'Transfer successfully executed',
+      message: isFutureScheduled
+        ? `Transfer scheduled for ${effectiveStartDate.toISOString().split('T')[0]}`
+        : 'Transfer successfully executed',
       transfer: result,
     });
   } catch (error: any) {
@@ -568,9 +620,16 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
       return;
     }
 
-    if (isExternalEmployeeType(corpEmp.tradeGroup?.employeeType)) {
+    if (!isTransferableEmployeeType(corpEmp.tradeGroup?.employeeType)) {
       res.status(400).json({
         error: `Only INTERNAL employees can be transferred. ${corpEmp.employeeCode} (${corpEmp.fullName}) is an external (${corpEmp.tradeGroup?.employeeType}) employee and must be registered with a new employee code at the new site.`,
+      });
+      return;
+    }
+
+    if (corpEmp.status === 'resigned') {
+      res.status(400).json({
+        error: `Cannot request transfer for ${corpEmp.employeeCode} (${corpEmp.fullName}) because this employee has resigned.`,
       });
       return;
     }
@@ -616,7 +675,7 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
       return;
     }
 
-    const effectiveStartDate = startDate ? new Date(startDate) : new Date();
+    const effectiveStartDate = startDate ? normalizeToUtcDate(String(startDate)) : normalizeToUtcDate(new Date());
 
     const transfer = await prisma.mF_G_EmployeeTransfer.create({
       data: {
@@ -625,6 +684,7 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
         toProjectId: targetProj.id,
         startDate: effectiveStartDate,
         status: 'pending_approval',
+        requestedById: req.user?.userId || null,
         remarks: remarks || `Transfer requested by site ${targetProj.projectCode}`,
       },
       include: {
@@ -677,6 +737,7 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
 // ── 3C. GET /api/corporate/transfers/pending (Pending requests for project) ───
 export const getPendingCorporateTransfers = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncDueScheduledTransfers();
     const isSuperAdmin = req.user?.role === 'super_admin';
 
     const rawProjectId = isSuperAdmin
@@ -817,9 +878,16 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
       return;
     }
 
-    if (isExternalEmployeeType(transfer.corporateEmployee?.tradeGroup?.employeeType)) {
+    if (!isTransferableEmployeeType(transfer.corporateEmployee?.tradeGroup?.employeeType)) {
       res.status(400).json({
         error: `Only INTERNAL employees can be transferred. ${transfer.corporateEmployee.employeeCode} (${transfer.corporateEmployee.fullName}) is an external (${transfer.corporateEmployee.tradeGroup?.employeeType}) employee.`,
+      });
+      return;
+    }
+
+    if (transfer.corporateEmployee?.status === 'resigned') {
+      res.status(400).json({
+        error: `Cannot approve transfer: ${transfer.corporateEmployee.employeeCode} (${transfer.corporateEmployee.fullName}) has resigned.`,
       });
       return;
     }
@@ -849,24 +917,30 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
     const { corporateEmployeeId, fromProjectId, toProjectId, corporateEmployee, toProject } = transfer;
 
     // Use Releasing PM's actual effective release date if adjusted, otherwise fallback to requested startDate
-    const finalReleaseDate = effectiveReleaseDate ? new Date(effectiveReleaseDate) : transfer.startDate;
+    const finalReleaseDate = effectiveReleaseDate
+      ? normalizeToUtcDate(String(effectiveReleaseDate))
+      : normalizeToUtcDate(transfer.startDate);
+    const todayColombo = getColomboTodayUtc();
+    const isFutureScheduled = finalReleaseDate.getTime() > todayColombo.getTime();
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Close older active transfers up to the effective release date
-      await tx.mF_G_EmployeeTransfer.updateMany({
-        where: {
-          corporateEmployeeId,
-          status: 'active',
-          id: { not: id },
-          endDate: null,
-        },
-        data: {
-          status: 'transferred',
-          endDate: finalReleaseDate,
-        },
-      });
+      if (!isFutureScheduled) {
+        // 1. Close older active transfers up to the effective release date
+        await tx.mF_G_EmployeeTransfer.updateMany({
+          where: {
+            corporateEmployeeId,
+            status: 'active',
+            id: { not: id },
+            endDate: null,
+          },
+          data: {
+            status: 'transferred',
+            endDate: finalReleaseDate,
+          },
+        });
+      }
 
-      // 2. Mark this transfer as active with final release date and remarks
+      // 2. Mark this transfer as 'scheduled' (future date) or 'active' (today/past)
       const formattedRemarks = releaseRemarks
         ? `${transfer.remarks ? transfer.remarks + ' | ' : ''}Released on ${finalReleaseDate.toISOString().split('T')[0]}: ${releaseRemarks}`
         : transfer.remarks;
@@ -874,8 +948,10 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
       const updatedTransfer = await tx.mF_G_EmployeeTransfer.update({
         where: { id },
         data: {
-          status: 'active',
+          status: isFutureScheduled ? 'scheduled' : 'active',
           startDate: finalReleaseDate,
+          approvedById: req.user?.userId || null,
+          approvedAt: new Date(),
           remarks: formattedRemarks,
         },
         include: {
@@ -885,49 +961,53 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
         },
       });
 
-      // 3. Deactivate from old project site
-      if (fromProjectId) {
-        await tx.mF_P_Employee.updateMany({
-          where: { corporateEmployeeId, projectId: fromProjectId },
-          data: { status: 'inactive' },
-        });
-      }
+      if (!isFutureScheduled) {
+        // 3. Deactivate from old project site
+        if (fromProjectId) {
+          await tx.mF_P_Employee.updateMany({
+            where: { corporateEmployeeId, projectId: fromProjectId, status: { not: 'resigned' } },
+            data: { status: 'inactive' },
+          });
+        }
 
-      // 4. Activate / Upsert into target site
-      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
-      await tx.mF_P_Employee.upsert({
-        where: {
-          projectId_corporateEmployeeId: {
+        // 4. Activate / Upsert into target site (target site rate, 0 if unconfigured)
+        const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
+        await tx.mF_P_Employee.upsert({
+          where: {
+            projectId_corporateEmployeeId: {
+              projectId: toProjectId,
+              corporateEmployeeId,
+            },
+          },
+          update: {
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corporateEmployee.tradeGroupId,
+            businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
+            isOperator: corporateEmployee.isOperator,
+          },
+          create: {
             projectId: toProjectId,
             corporateEmployeeId,
+            callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corporateEmployee.tradeGroupId,
+            businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
+            isOperator: corporateEmployee.isOperator,
           },
-        },
-        update: {
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corporateEmployee.tradeGroupId,
-          businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
-          isOperator: corporateEmployee.isOperator,
-        },
-        create: {
-          projectId: toProjectId,
-          corporateEmployeeId,
-          callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corporateEmployee.tradeGroupId,
-          businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
-          isOperator: corporateEmployee.isOperator,
-        },
-      });
+        });
 
-      // 5. Update corporate employee currentProjectId
-      await tx.mF_G_Employee.update({
-        where: { id: corporateEmployeeId },
-        data: {
-          currentProjectId: toProjectId,
-        },
-      });
+        // 5. Update corporate employee currentProjectId
+        await tx.mF_G_Employee.update({
+          where: { id: corporateEmployeeId },
+          data: {
+            currentProjectId: toProjectId,
+          },
+        });
+      }
 
       return updatedTransfer;
     });
@@ -998,6 +1078,7 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
 
     // Security Check: Only the involved project sites or Super Admin can reject or cancel
     const isSuperAdmin = req.user?.role === 'super_admin';
+    let isCancelledByRequester = false;
 
     if (!isSuperAdmin) {
       const rawRequesterProject =
@@ -1019,19 +1100,28 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
         });
         return;
       }
+
+      isCancelledByRequester = isRequestingSite && !isReleasingSite;
     }
 
+    const nextStatus = isCancelledByRequester ? 'cancelled' : 'rejected';
     const updated = await prisma.mF_G_EmployeeTransfer.update({
       where: { id },
       data: {
-        status: 'rejected',
-        remarks: reason ? `Rejected: ${reason}` : 'Transfer request rejected by releasing project.',
+        status: nextStatus,
+        ...(isCancelledByRequester
+          ? { cancelledById: req.user?.userId || null, cancelledAt: new Date() }
+          : { rejectedById: req.user?.userId || null }),
+        remarks: reason
+          ? `${isCancelledByRequester ? 'Cancelled' : 'Rejected'}: ${reason}`
+          : isCancelledByRequester
+          ? 'Transfer request cancelled by requesting project.'
+          : 'Transfer request rejected by releasing project.',
       },
     });
 
-    // Dispatch Official Rejection Email to Requesting Project
     if (transfer.fromProject && transfer.toProject) {
-      sendTransferRejectedEmail({
+      const emailPayload = {
         transferId: id,
         employee: {
           fullName: transfer.corporateEmployee.fullName,
@@ -1052,11 +1142,24 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
           projectManager: transfer.toProject.projectManager,
         },
         requestedDate: transfer.startDate,
-        reason: reason || 'Not specified by releasing project manager.',
-      }).catch((e) => console.error('[EMAIL ERROR] Failed to send transfer rejection email:', e));
+        reason: reason || (isCancelledByRequester ? 'Withdrawn by requesting project site.' : 'Not specified by releasing project manager.'),
+      };
+      if (isCancelledByRequester) {
+        sendTransferCancelledEmail(emailPayload).catch((e) =>
+          console.error('[EMAIL ERROR] Failed to send transfer cancellation email:', e)
+        );
+      } else {
+        sendTransferRejectedEmail(emailPayload).catch((e) =>
+          console.error('[EMAIL ERROR] Failed to send transfer rejection email:', e)
+        );
+      }
     }
 
-    res.json({ success: true, message: 'Transfer request rejected.', transfer: updated });
+    res.json({
+      success: true,
+      message: isCancelledByRequester ? 'Transfer request cancelled.' : 'Transfer request rejected.',
+      transfer: updated,
+    });
   } catch (error: any) {
     console.error('Error rejecting transfer:', error);
     res.status(500).json({ error: error.message || 'Failed to reject transfer' });
@@ -1155,33 +1258,55 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
       return;
     }
 
-    if (isExternalEmployeeType(transfer.corporateEmployee?.tradeGroup?.employeeType)) {
+    if (
+      payload.approverEmail &&
+      transfer.fromProject?.email &&
+      payload.approverEmail !== transfer.fromProject.email.trim().toLowerCase()
+    ) {
+      res.status(403).json({ error: 'This authorization link is not valid for the current releasing site contact.' });
+      return;
+    }
+
+    if (!isTransferableEmployeeType(transfer.corporateEmployee?.tradeGroup?.employeeType)) {
       res.status(400).json({
         error: `Only INTERNAL employees can be transferred. ${transfer.corporateEmployee.employeeCode} (${transfer.corporateEmployee.fullName}) is an external (${transfer.corporateEmployee.tradeGroup?.employeeType}) employee.`,
       });
       return;
     }
 
+    if (transfer.corporateEmployee?.status === 'resigned') {
+      res.status(400).json({
+        error: `Cannot approve transfer: ${transfer.corporateEmployee.employeeCode} (${transfer.corporateEmployee.fullName}) has resigned.`,
+      });
+      return;
+    }
+
     const { corporateEmployeeId, fromProjectId, toProjectId, corporateEmployee, toProject } = transfer;
 
-    const finalReleaseDate = effectiveReleaseDate ? new Date(effectiveReleaseDate) : transfer.startDate;
+    const finalReleaseDate = effectiveReleaseDate
+      ? normalizeToUtcDate(String(effectiveReleaseDate))
+      : normalizeToUtcDate(transfer.startDate);
+    const todayColombo = getColomboTodayUtc();
+    const isFutureScheduled = finalReleaseDate.getTime() > todayColombo.getTime();
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Close older active transfers
-      await tx.mF_G_EmployeeTransfer.updateMany({
-        where: {
-          corporateEmployeeId,
-          status: 'active',
-          id: { not: id },
-          endDate: null,
-        },
-        data: {
-          status: 'transferred',
-          endDate: finalReleaseDate,
-        },
-      });
+      if (!isFutureScheduled) {
+        // 1. Close older active transfers
+        await tx.mF_G_EmployeeTransfer.updateMany({
+          where: {
+            corporateEmployeeId,
+            status: 'active',
+            id: { not: id },
+            endDate: null,
+          },
+          data: {
+            status: 'transferred',
+            endDate: finalReleaseDate,
+          },
+        });
+      }
 
-      // 2. Mark this transfer as active
+      // 2. Mark this transfer as 'scheduled' or 'active'
       const formattedRemarks = releaseRemarks
         ? `${transfer.remarks ? transfer.remarks + ' | ' : ''}Released on ${finalReleaseDate.toISOString().split('T')[0]}: ${releaseRemarks}`
         : transfer.remarks;
@@ -1189,8 +1314,9 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
       const updatedTransfer = await tx.mF_G_EmployeeTransfer.update({
         where: { id },
         data: {
-          status: 'active',
+          status: isFutureScheduled ? 'scheduled' : 'active',
           startDate: finalReleaseDate,
+          approvedAt: new Date(),
           remarks: formattedRemarks,
         },
         include: {
@@ -1200,49 +1326,53 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
         },
       });
 
-      // 3. Deactivate from old project site
-      if (fromProjectId) {
-        await tx.mF_P_Employee.updateMany({
-          where: { corporateEmployeeId, projectId: fromProjectId },
-          data: { status: 'inactive' },
-        });
-      }
+      if (!isFutureScheduled) {
+        // 3. Deactivate from old project site
+        if (fromProjectId) {
+          await tx.mF_P_Employee.updateMany({
+            where: { corporateEmployeeId, projectId: fromProjectId, status: { not: 'resigned' } },
+            data: { status: 'inactive' },
+          });
+        }
 
-      // 4. Activate / Upsert into target site
-      const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
-      await tx.mF_P_Employee.upsert({
-        where: {
-          projectId_corporateEmployeeId: {
+        // 4. Activate / Upsert into target site (target site rate, 0 if unconfigured)
+        const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(toProjectId, corporateEmployee);
+        await tx.mF_P_Employee.upsert({
+          where: {
+            projectId_corporateEmployeeId: {
+              projectId: toProjectId,
+              corporateEmployeeId,
+            },
+          },
+          update: {
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corporateEmployee.tradeGroupId,
+            businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
+            isOperator: corporateEmployee.isOperator,
+          },
+          create: {
             projectId: toProjectId,
             corporateEmployeeId,
+            callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
+            status: 'active',
+            dailyRate: targetSiteDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corporateEmployee.tradeGroupId,
+            businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
+            isOperator: corporateEmployee.isOperator,
           },
-        },
-        update: {
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corporateEmployee.tradeGroupId,
-          businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
-          isOperator: corporateEmployee.isOperator,
-        },
-        create: {
-          projectId: toProjectId,
-          corporateEmployeeId,
-          callingName: corporateEmployee.fullName.split(' ')[0] || corporateEmployee.fullName,
-          status: 'active',
-          dailyRate: targetSiteDailyRate,
-          tradeGroupId: corporateEmployee.tradeGroupId,
-          businessPartnerId: corporateEmployee.corporateBusinessPartnerId,
-          isOperator: corporateEmployee.isOperator,
-        },
-      });
+        });
 
-      // 5. Update corporate employee currentProjectId
-      await tx.mF_G_Employee.update({
-        where: { id: corporateEmployeeId },
-        data: {
-          currentProjectId: toProjectId,
-        },
-      });
+        // 5. Update corporate employee currentProjectId
+        await tx.mF_G_Employee.update({
+          where: { id: corporateEmployeeId },
+          data: {
+            currentProjectId: toProjectId,
+          },
+        });
+      }
 
       return updatedTransfer;
     });
@@ -1319,6 +1449,15 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
       return;
     }
 
+    if (
+      payload.approverEmail &&
+      transfer.fromProject?.email &&
+      payload.approverEmail !== transfer.fromProject.email.trim().toLowerCase()
+    ) {
+      res.status(403).json({ error: 'This authorization link is not valid for the current releasing site contact.' });
+      return;
+    }
+
     const updated = await prisma.mF_G_EmployeeTransfer.update({
       where: { id },
       data: {
@@ -1384,7 +1523,7 @@ export const getPendingHrTransferDispatch = async (req: Request, res: Response):
     }
 
     const where: any = {
-      status: { in: ['active', 'transferred'] },
+      status: { in: ['scheduled', 'active', 'transferred'] },
       fromProjectId: { not: null },
       hrEmailSentAt: null,
       corporateEmployee: {
@@ -1487,7 +1626,7 @@ export const sendTransfersToHR = async (req: Request, res: Response): Promise<vo
       : [];
 
     const where: any = {
-      status: { in: ['active', 'transferred'] },
+      status: { in: ['scheduled', 'active', 'transferred'] },
       fromProjectId: { not: null },
       hrEmailSentAt: null,
       corporateEmployee: {
@@ -1613,6 +1752,7 @@ export const sendTransfersToHR = async (req: Request, res: Response): Promise<vo
 // ── 4. GET /api/corporate/employees ───────────────────────────────────────────
 export const getCorporateEmployees = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncDueScheduledTransfers();
     const { search, tradeGroupId, status, employeeType, page, limit } = req.query;
 
     const where: any = {};
@@ -1654,6 +1794,10 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
           corporateBusinessPartnerId: true,
           currentProjectId: true,
           documentUrl: true,
+          resignedAt: true,
+          lastWorkingDate: true,
+          resignationReason: true,
+          resignationRemarks: true,
           tradeGroup: { select: { code: true, name: true, employeeType: true, skillLevel: true } },
           corporateBusinessPartner: { select: { code: true, name: true } },
           currentProject: { select: { id: true, projectCode: true, projectName: true } },
@@ -1692,6 +1836,10 @@ export const getCorporateEmployees = async (req: Request, res: Response): Promis
       currentProject: emp.currentProject || null,
       activeProject: emp.projectEmployees[0]?.project || null,
       documentUrl: emp.documentUrl || null,
+      resignedAt: emp.resignedAt || null,
+      lastWorkingDate: emp.lastWorkingDate ? emp.lastWorkingDate.toISOString().split('T')[0] : null,
+      resignationReason: emp.resignationReason || null,
+      resignationRemarks: emp.resignationRemarks || null,
     }));
 
     res.json(
@@ -1941,6 +2089,13 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
           return;
         }
       }
+    }
+
+    if (status === 'resigned' && isTransferableEmployeeType(targetTg.employeeType)) {
+      res.status(400).json({
+        error: `Only external (SUPPLY / FOREIGN) employees can be marked as resigned. ${existing.employeeCode} (${existing.fullName}) is an INTERNAL employee.`,
+      });
+      return;
     }
 
     const isExt = isExternalEmployeeType(targetTg.employeeType);

@@ -3,21 +3,37 @@ import nodemailer from 'nodemailer';
 import jwt from 'jsonwebtoken';
 
 // ── JWT Magic Link Token Helpers ───────────────────────────────────────────
-export function generateTransferApprovalToken(transferId: string): string {
-  const secret = process.env.JWT_SECRET || 'mokada-wenne';
-  return jwt.sign(
-    { transferId, action: 'release_transfer' },
-    secret,
-    { expiresIn: '14d' }
-  );
+function getTransferJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable must be configured for transfer authorization tokens.');
+  }
+  return secret;
 }
 
-export function verifyTransferTokenPayload(token: string): { transferId: string } | null {
+export function generateTransferApprovalToken(transferId: string, approverEmail?: string | null): string {
+  const secret = getTransferJwtSecret();
+  const payload: Record<string, string> = {
+    transferId,
+    action: 'release_transfer',
+  };
+  if (approverEmail && approverEmail.trim()) {
+    payload.approverEmail = approverEmail.trim().toLowerCase();
+  }
+  return jwt.sign(payload, secret, { expiresIn: '72h' });
+}
+
+export function verifyTransferTokenPayload(
+  token: string
+): { transferId: string; approverEmail?: string } | null {
   try {
-    const secret = process.env.JWT_SECRET || 'mokada-wenne';
+    const secret = getTransferJwtSecret();
     const decoded = jwt.verify(token, secret) as any;
     if (decoded && decoded.transferId && decoded.action === 'release_transfer') {
-      return { transferId: decoded.transferId };
+      return {
+        transferId: decoded.transferId,
+        ...(decoded.approverEmail ? { approverEmail: String(decoded.approverEmail).trim().toLowerCase() } : {}),
+      };
     }
     return null;
   } catch {
@@ -244,7 +260,7 @@ export async function sendTransferRequestedEmail(data: TransferNotificationPaylo
     year: 'numeric',
   });
 
-  const token = generateTransferApprovalToken(data.transferId);
+  const token = generateTransferApprovalToken(data.transferId, data.fromProject.email);
   const baseUrl = getFrontendBaseUrl();
   const reviewPortalUrl = `${baseUrl}/transfers/review?token=${token}`;
 
@@ -515,6 +531,63 @@ export async function sendTransferRejectedEmail(data: TransferNotificationPayloa
   await sendMailSafe({
     to: recipients.length > 0 ? recipients : ['projectmanager@maga.lk'],
     subject: `[DECLINED] Inter-Site Transfer Request: ${data.employee.employeeCode} - ${data.employee.fullName}`,
+    html,
+  });
+}
+
+// ── 3B. SEND TRANSFER CANCELLED EMAIL (Withdrawn by Requesting Site) ───────
+export async function sendTransferCancelledEmail(
+  data: TransferNotificationPayload & { reason?: string }
+): Promise<void> {
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Transfer Request Cancelled</title>
+    </head>
+    <body style="margin: 0; padding: 24px; background-color: #EDF2F7; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; color: #1E293B;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 650px; margin: 0 auto; background: #FFFFFF; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #CBD5E1;">
+        <tr>
+          <td>
+            ${getMagaHeader(
+              `NOTICE: Inter-Site Transfer Request Cancelled`,
+              `Request withdrawn for ${data.employee.fullName} (${data.employee.employeeCode})`
+            )}
+
+            <div style="padding: 24px 28px;">
+              <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.5; color: #334155;">
+                Dear <strong>Project Manager</strong> (<strong>${data.fromProject.projectName}</strong>),
+              </p>
+              <p style="margin: 0 0 18px 0; font-size: 13px; line-height: 1.6; color: #475569;">
+                The transfer request submitted by <strong>${data.toProject.projectName} (${data.toProject.projectCode})</strong> for <strong>${data.employee.fullName} (${data.employee.employeeCode})</strong> has been <strong>cancelled</strong> by the requesting site. No action is required from your station.
+              </p>
+
+              <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 14px 18px; margin-bottom: 20px;">
+                <div style="font-size: 12px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px;">
+                  Cancellation Remarks:
+                </div>
+                <div style="font-size: 13px; color: #475569; margin-top: 6px; font-style: italic;">
+                  "${data.reason || 'Withdrawn by requesting project site.'}"
+                </div>
+              </div>
+            </div>
+
+            ${getMagaFooter()}
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  const recipients = [data.fromProject.email].filter(Boolean) as string[];
+  const ccRecipients = [data.toProject.email].filter(Boolean) as string[];
+
+  await sendMailSafe({
+    to: recipients.length > 0 ? recipients : ['projectmanager@maga.lk'],
+    cc: ccRecipients,
+    subject: `[CANCELLED] Inter-Site Transfer Request: ${data.employee.employeeCode} - ${data.employee.fullName}`,
     html,
   });
 }
