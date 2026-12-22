@@ -3371,19 +3371,24 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
 
     const { from, to, prevFrom, prevTo } = resolveCostDashboardRange(dateFrom, dateTo, month, year);
     const currentDateFilter = buildDateFilter(from, to)!;
-    const prevDateFilter = buildDateFilter(prevFrom, prevTo)!;
     const allowedStatuses = includeDrafts ? ['draft', 'submitted', 'approved'] : ['submitted', 'approved'];
+    // Fetch all entries strictly before the selected period once, then derive
+    // previous-period MoM comparison, YTD, and project-to-date cumulative totals
+    // from the same set to avoid duplicate DB scans and boundary double-counting.
+    const priorEndDate = new Date(currentDateFilter.gte!.getTime() - 86400000);
+    const priorToDateStr = priorEndDate.toISOString().split('T')[0];
+    const priorDateFilter = { lt: currentDateFilter.gte! };
 
     const [
       project,
       priceModel,
       internalTradeRates,
       currentCalendarMap,
-      prevCalendarMap,
+      priorCalendarMap,
       timeEntries,
-      prevTimeEntries,
+      priorTimeEntries,
       equipAssignments,
-      prevEquipAssignments,
+      priorEquipAssignments,
     ] = await Promise.all([
       prisma.mF_P_Project.findUnique({
         where: { id: projectId },
@@ -3392,7 +3397,7 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
       prisma.mF_P_TradeRate.findUnique({ where: { projectId } }),
       prisma.mF_P_InternalTradeRate.findMany({ where: { projectId } }),
       getProjectCalendarDayMap(projectId, from, to),
-      getProjectCalendarDayMap(projectId, prevFrom, prevTo),
+      getProjectCalendarDayMap(projectId, undefined, priorToDateStr),
       prisma.mF_OP_TimeEntry.findMany({
         where: { projectId, date: currentDateFilter, status: { in: allowedStatuses } },
         include: {
@@ -3414,13 +3419,25 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
         },
       }),
       prisma.mF_OP_TimeEntry.findMany({
-        where: { projectId, date: prevDateFilter, status: { in: allowedStatuses } },
-        include: {
-          effectiveDayType: true,
+        where: { projectId, date: priorDateFilter, status: { in: allowedStatuses } },
+        select: {
+          employeeId: true,
+          date: true,
+          inTime: true,
+          outTime: true,
+          breakHours: true,
+          isLunchDeducted: true,
+          isDinnerDeducted: true,
+          shiftHours: true,
+          overtimeHours: true,
+          appliedDailyRate: true,
+          effectiveDayType: { select: { code: true, name: true, rateMultiplier: true } },
           employee: {
-            include: {
-              tradeGroup: true,
-              corporateEmployee: { include: { tradeGroup: true } },
+            select: {
+              dailyRate: true,
+              tradeGroupId: true,
+              tradeGroup: { select: { employeeType: true, skillLevel: true } },
+              corporateEmployee: { select: { tradeGroup: { select: { employeeType: true, skillLevel: true } } } },
             },
           },
         },
@@ -3453,14 +3470,28 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
         where: {
           dailySheet: {
             projectId,
-            date: prevDateFilter,
+            date: priorDateFilter,
             status: { in: allowedStatuses },
           },
           dailyLog: { isNot: null },
         },
-        include: {
-          equipment: { include: { corporateEquipment: true } },
-          dailyLog: { include: { activities: true } },
+        select: {
+          dailySheet: { select: { date: true } },
+          equipment: {
+            select: {
+              costRate: true,
+              corporateEquipment: { select: { costRate: true } },
+            },
+          },
+          dailyLog: {
+            select: {
+              totalUtilization: true,
+              netRunningHours: true,
+              workingHours: true,
+              idleHours: true,
+              activities: { select: { utilization: true } },
+            },
+          },
         },
       }),
     ]);
@@ -3792,19 +3823,130 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
       eqAgg.cost += cost;
     }
 
-    // 3. Previous period totals for trend comparison (day-aggregated per employee)
+    // 3. Derive previous period totals + PTD/YTD cumulative totals from prior entries (date < from)
+    const ytdYear = to.substring(0, 4);
+    const ytdStart = `${ytdYear}-01-01`;
     let prevLaborCost = 0;
-    for (const calc of computeDayGroupLaborCosts(prevTimeEntries, prevCalendarMap)) {
-      prevLaborCost += calc.totalCost;
-    }
     let prevEquipmentCost = 0;
-    for (const asgn of prevEquipAssignments) {
-      prevEquipmentCost += computeEquipLogUtil(asgn.dailyLog) * resolveEquipCostRate(asgn.equipment);
+    let priorLaborCostTotal = 0;
+    let priorEquipmentCostTotal = 0;
+    let priorYtdLaborCost = 0;
+    let priorYtdEquipmentCost = 0;
+    const dateBounds: { earliest: string | null } = { earliest: null };
+
+    const monthlyTotalsMap = new Map<string, { laborCost: number; equipmentCost: number }>();
+    const addMonthlyBucket = (dateKey: string, laborDelta: number, equipDelta: number) => {
+      if (!dateBounds.earliest || dateKey < dateBounds.earliest) dateBounds.earliest = dateKey;
+      const monthKey = dateKey.substring(0, 7);
+      if (!monthlyTotalsMap.has(monthKey)) {
+        monthlyTotalsMap.set(monthKey, { laborCost: 0, equipmentCost: 0 });
+      }
+      const bucket = monthlyTotalsMap.get(monthKey)!;
+      bucket.laborCost += laborDelta;
+      bucket.equipmentCost += equipDelta;
+    };
+
+    for (const calc of computeDayGroupLaborCosts(priorTimeEntries, priorCalendarMap)) {
+      priorLaborCostTotal += calc.totalCost;
+      if (calc.dateKey >= prevFrom && calc.dateKey <= prevTo) {
+        prevLaborCost += calc.totalCost;
+      }
+      if (calc.dateKey >= ytdStart && calc.dateKey <= to) {
+        priorYtdLaborCost += calc.totalCost;
+      }
+      addMonthlyBucket(calc.dateKey, calc.totalCost, 0);
+    }
+    for (const asgn of priorEquipAssignments) {
+      const dateKey = asgn.dailySheet.date.toISOString().split('T')[0];
+      const cost = computeEquipLogUtil(asgn.dailyLog) * resolveEquipCostRate(asgn.equipment);
+      priorEquipmentCostTotal += cost;
+      if (dateKey >= prevFrom && dateKey <= prevTo) {
+        prevEquipmentCost += cost;
+      }
+      if (dateKey >= ytdStart && dateKey <= to) {
+        priorYtdEquipmentCost += cost;
+      }
+      addMonthlyBucket(dateKey, 0, cost);
+    }
+
+    // Fold current period's daily totals into monthly cumulative & YTD buckets (no overlap with date < from)
+    let currentYtdLaborCost = 0;
+    let currentYtdEquipmentCost = 0;
+    for (const day of dailyMap.values()) {
+      addMonthlyBucket(day.date, day.laborCost, day.equipmentCost);
+      if (day.date >= ytdStart && day.date <= to) {
+        currentYtdLaborCost += day.laborCost;
+        currentYtdEquipmentCost += day.equipmentCost;
+      }
     }
 
     const laborCost = regularLaborCost + otLaborCost;
     const totalCost = laborCost + equipmentCost;
     const prevTotalCost = prevLaborCost + prevEquipmentCost;
+
+    const projectToDateLaborCost = priorLaborCostTotal + laborCost;
+    const projectToDateEquipmentCost = priorEquipmentCostTotal + equipmentCost;
+    const projectToDateCost = projectToDateLaborCost + projectToDateEquipmentCost;
+    const yearToDateLaborCost = priorYtdLaborCost + currentYtdLaborCost;
+    const yearToDateEquipmentCost = priorYtdEquipmentCost + currentYtdEquipmentCost;
+    const yearToDateCost = yearToDateLaborCost + yearToDateEquipmentCost;
+
+    // Fill inactive gap months between earliest recorded cost and `to` so the cumulative curve stays continuous.
+    const monthlySeries: Array<{
+      month: string;
+      laborCost: number;
+      equipmentCost: number;
+      monthlyCost: number;
+      cumulativeCost: number;
+      cumulativeLaborCost: number;
+      cumulativeEquipmentCost: number;
+    }> = [];
+    if (dateBounds.earliest) {
+      const startMonthKey = dateBounds.earliest.substring(0, 7);
+      const endMonthKey = to.substring(0, 7);
+      const [sy, sm] = startMonthKey.split('-').map(Number);
+      const [ey, em] = endMonthKey.split('-').map(Number);
+      let cy = sy;
+      let cm = sm;
+      let runLabor = 0;
+      let runEquip = 0;
+      let guard = 0;
+      while ((cy < ey || (cy === ey && cm <= em)) && guard < 240) {
+        const key = `${cy}-${String(cm).padStart(2, '0')}`;
+        const bucket = monthlyTotalsMap.get(key) || { laborCost: 0, equipmentCost: 0 };
+        runLabor += bucket.laborCost;
+        runEquip += bucket.equipmentCost;
+        monthlySeries.push({
+          month: key,
+          laborCost: round2(bucket.laborCost),
+          equipmentCost: round2(bucket.equipmentCost),
+          monthlyCost: round2(bucket.laborCost + bucket.equipmentCost),
+          cumulativeCost: round2(runLabor + runEquip),
+          cumulativeLaborCost: round2(runLabor),
+          cumulativeEquipmentCost: round2(runEquip),
+        });
+        cm += 1;
+        if (cm > 12) {
+          cm = 1;
+          cy += 1;
+        }
+        guard += 1;
+      }
+    }
+
+    const cumulative = {
+      projectToDateCost: round2(projectToDateCost),
+      projectToDateLaborCost: round2(projectToDateLaborCost),
+      projectToDateEquipmentCost: round2(projectToDateEquipmentCost),
+      yearToDateCost: round2(yearToDateCost),
+      yearToDateLaborCost: round2(yearToDateLaborCost),
+      yearToDateEquipmentCost: round2(yearToDateEquipmentCost),
+      ytdYear,
+      startDate: dateBounds.earliest,
+      asOfDate: to,
+      monthCount: monthlySeries.length,
+      monthlySeries,
+    };
 
     const dailyTrend = Array.from(dailyMap.values())
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -3905,6 +4047,7 @@ export const getCostDashboardAnalytics = async (req: Request, res: Response): Pr
         estimatedIdleCost: round2(estimatedIdleCost),
       },
       dailyTrend,
+      cumulative,
       resourceMix,
       activityCosts,
       tradeGroupCosts,

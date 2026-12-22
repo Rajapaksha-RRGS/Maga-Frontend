@@ -39,7 +39,7 @@ import {
   AlertTriangle,
   Shield,
   Layers,
-  BarChart3,
+  ExternalLink,
 } from 'lucide-react';
 import { api } from '../../config/api';
 import { toast } from '../../context/ToastContext';
@@ -416,7 +416,8 @@ export default function SAProjectsPage() {
   };
 
   return (
-    <div className="px-4 md:px-6 py-5 max-w-7xl mx-auto space-y-6 bg-slate-50 dark:bg-obsidian-850 min-h-screen text-slate-800 dark:text-zinc-100">
+    // Match the fluid full-width flex layout used across other Super Admin pages so resizing never clips or leaves fixed dead space
+    <div className="w-full min-w-0 px-4 md:px-6 py-5 flex flex-col gap-5 min-h-0 text-slate-800 dark:text-zinc-100">
       <PageHeader
         title="Project Master Directory"
         badge={`${totalProjectsCount} Sites`}
@@ -446,27 +447,29 @@ export default function SAProjectsPage() {
 
       {/* ── Temporary Password Notification Banner ──────────────────── */}
       {tempPasswordResult && (
-        <div className="flex items-start sm:items-center gap-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/40 rounded-xl px-4 py-3 shadow-sm animate-fade-in">
-          <CheckCircle2 size={20} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-              Site Admin Credentials for <span className="font-bold underline">{tempPasswordResult.name}</span>:
-            </p>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              {tempPasswordResult.username && (
-                <span className="text-xs font-mono text-slate-700 dark:text-zinc-200 bg-white dark:bg-obsidian-900 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/30">
-                  Username: <strong>{tempPasswordResult.username}</strong>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/40 rounded-xl px-4 py-3 shadow-sm animate-fade-in">
+          <div className="flex items-start gap-3 flex-1 min-w-0">
+            <CheckCircle2 size={20} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                Site Admin Credentials for <span className="font-bold underline">{tempPasswordResult.name}</span>:
+              </p>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                {tempPasswordResult.username && (
+                  <span className="text-xs font-mono text-slate-700 dark:text-zinc-200 bg-white dark:bg-obsidian-900 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/30">
+                    Username: <strong>{tempPasswordResult.username}</strong>
+                  </span>
+                )}
+                <span className="text-xs font-mono text-emerald-900 dark:text-emerald-200 bg-white dark:bg-obsidian-900 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-500/40 font-bold">
+                  Password: <strong>{tempPasswordResult.password}</strong>
                 </span>
-              )}
-              <span className="text-xs font-mono text-emerald-900 dark:text-emerald-200 bg-white dark:bg-obsidian-900 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-500/40 font-bold">
-                Password: <strong>{tempPasswordResult.password}</strong>
-              </span>
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 italic">
-                (Please copy and securely deliver this temporary password to the site engineer)
-              </span>
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 italic">
+                  (Please copy and securely deliver this temporary password to the site engineer)
+                </span>
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
             <button
               onClick={handleCopyPassword}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
@@ -494,55 +497,55 @@ export default function SAProjectsPage() {
       )}
 
       {/* ── Stats Metric Cards ───────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 w-full min-w-0">
         {/* Total Sites */}
-        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 shrink-0">
             <Building2 size={20} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl font-bold text-slate-900 dark:text-zinc-50">{totalProjectsCount}</div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Total Registered Sites</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">Total Registered Sites</div>
           </div>
         </div>
 
         {/* Active Sites */}
-        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shrink-0">
             <CheckCircle2 size={20} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{activeProjectsCount}</div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Active Operations</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">Active Operations</div>
           </div>
         </div>
 
         {/* Allocated Workforce */}
-        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 shrink-0">
             <Users size={20} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl font-bold text-slate-900 dark:text-zinc-50">{totalWorkforce}</div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Workforce Allocated</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">Workforce Allocated</div>
           </div>
         </div>
 
         {/* Machinery Deployed */}
-        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400">
+        <div className="bg-white dark:bg-obsidian-900 rounded-xl p-4 border border-slate-200 dark:border-obsidian-700 shadow-sm flex items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0">
             <Wrench size={20} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl font-bold text-slate-900 dark:text-zinc-50">{totalEquipment}</div>
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Machinery Deployed</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium truncate">Machinery Deployed</div>
           </div>
         </div>
       </div>
 
       {/* ── Search & Filter Controls ─────────────────────────────────── */}
-      <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-4 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="relative flex-1 max-w-md">
+      <div className="w-full min-w-0 bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 p-4 shadow-sm flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        <div className="relative flex-1 min-w-0 lg:max-w-md">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-400" />
           <input
             type="text"
@@ -554,7 +557,7 @@ export default function SAProjectsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 min-w-0">
           {/* Enterprise Unit Filter */}
           <Select
             aria-label="Filter by division or enterprise unit"
@@ -571,12 +574,12 @@ export default function SAProjectsPage() {
           </Select>
 
           {/* Status Tabs */}
-          <div className="inline-flex rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 p-1 text-xs">
+          <div className="flex flex-wrap sm:inline-flex rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50 dark:bg-obsidian-850 p-1 text-xs max-w-full">
             {(['all', 'active', 'on_hold', 'completed', 'suspended'] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
-                className={`px-2.5 py-1 rounded-md capitalize transition-colors font-medium cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md capitalize transition-colors font-medium cursor-pointer whitespace-nowrap ${
                   statusFilter === s
                     ? 'bg-white dark:bg-obsidian-900 text-violet-800 dark:text-violet-300 shadow-sm font-semibold'
                     : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50'
@@ -598,18 +601,18 @@ export default function SAProjectsPage() {
       )}
 
       {/* ── Scrollable Projects Table ────────────────────────────────── */}
-      <div className="bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-340px)]">
+      <div className="w-full min-w-0 bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-sm overflow-hidden">
+        <div className="w-full overflow-x-auto overflow-y-auto min-h-[240px] max-h-[calc(100vh-340px)]">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-sm border-b border-slate-200 dark:border-obsidian-700 text-[11px] font-bold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3">Site Code</th>
-                <th className="px-4 py-3">Project Title & Description</th>
-                
-                <th className="px-4 py-3">Location & Address</th>
-                <th className="px-4 py-3">Resources</th>
-                <th className="px-4 py-3">Status</th> 
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 whitespace-nowrap">Site Code</th>
+                <th className="px-4 py-3 whitespace-nowrap">Project Title & Description</th>
+                <th className="px-4 py-3 whitespace-nowrap">Manager & Unit</th>
+                <th className="px-4 py-3 whitespace-nowrap">Location & Address</th>
+                <th className="px-4 py-3 whitespace-nowrap">Resources</th>
+                <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 text-slate-700 dark:text-zinc-200">
@@ -765,32 +768,18 @@ export default function SAProjectsPage() {
                     {/* Actions */}
                     <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                        {/* Open Site Data Entry (1-click switch as Super Admin) */}
+                        {/* Single entry point into the site's Admin portal so Super Admin can access Data Entry, Reports, and all site tools from one place */}
                         <button
                           type="button"
                           onClick={() => {
                             switchActiveSite(proj.id, `${proj.projectCode} — ${proj.projectName}`);
-                            navigate('/admin/time-entry');
+                            navigate('/admin');
                           }}
-                          title={`Open Daily Time Entry for ${proj.projectCode}`}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                          title={`Open ${proj.projectCode} site portal (Data Entry, Reports & all site tools)`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Clock size={11} />
-                          <span>Data Entry</span>
-                        </button>
-
-                        {/* Open Site Reports (1-click switch as Super Admin) */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            switchActiveSite(proj.id, `${proj.projectCode} — ${proj.projectName}`);
-                            navigate('/admin/reports');
-                          }}
-                          title={`Open Reports Studio for ${proj.projectCode}`}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <BarChart3 size={11} />
-                          <span>Reports</span>
+                          <ExternalLink size={11} />
+                          <span>Open Site</span>
                         </button>
 
                         {/* Edit Project */}

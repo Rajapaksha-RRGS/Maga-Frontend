@@ -9,17 +9,18 @@
  *   - Business partner spend leaderboard
  *   - Equipment efficiency table with utilization bars
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
+  ComposedChart, Line,
 } from 'recharts';
 import {
   TrendingUp, Minus,
   DollarSign, Users, Truck, Clock, Fuel, AlertTriangle,
   ArrowUpRight, ArrowDownRight,
   Calendar, RotateCw,
-  Layers, Wrench, Briefcase,
+  Layers, Wrench, Briefcase, LineChart as LineChartIcon,
 } from 'lucide-react';
 import type { CostDashboardData } from '../services/costDashboardService';
 import Select from '../../../components/Select';
@@ -128,6 +129,7 @@ function ChartCard({
   title,
   subtitle,
   icon,
+  headerRight,
   children,
   className = '',
   noPad = false,
@@ -135,22 +137,26 @@ function ChartCard({
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  headerRight?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   noPad?: boolean;
 }) {
   return (
     <div className={`bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/80 dark:border-obsidian-700 shadow-sm dark:shadow-none flex flex-col overflow-hidden transition-shadow hover:shadow-md ${className}`}>
-      <div className="px-5 pt-5 pb-3 flex items-center gap-2 flex-shrink-0">
-        {icon && (
-          <div className="w-7 h-7 rounded-lg bg-slate-50 dark:bg-obsidian-850 flex items-center justify-center flex-shrink-0">
-            {icon}
+      <div className="px-5 pt-5 pb-3 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          {icon && (
+            <div className="w-7 h-7 rounded-lg bg-slate-50 dark:bg-obsidian-850 flex items-center justify-center flex-shrink-0">
+              {icon}
+            </div>
+          )}
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100 leading-tight">{title}</h3>
+            {subtitle && <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">{subtitle}</p>}
           </div>
-        )}
-        <div>
-          <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100 leading-tight">{title}</h3>
-          {subtitle && <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">{subtitle}</p>}
         </div>
+        {headerRight && <div className="flex-shrink-0">{headerRight}</div>}
       </div>
       <div className={noPad ? 'flex-1 min-h-0' : 'px-5 pb-5 flex-1 min-h-0'}>
         {children}
@@ -180,6 +186,49 @@ function TrendTooltip({ active, payload, label }: any) {
       <div className="border-t border-slate-100 dark:border-obsidian-700 mt-1.5 pt-1.5 flex justify-between font-bold text-slate-900 dark:text-zinc-50">
         <span>Total</span>
         <span className="tabular-nums">{fmtCompact(payload.reduce((s: number, p: any) => s + (p.value || 0), 0))}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ── Custom Tooltip for Cumulative Chart ──────────────────────────────────── */
+
+const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function fmtMonthLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${MONTH_SHORT_NAMES[m - 1]} ${y}`;
+}
+
+function CumulativeTooltip({ active, payload, currency, mode }: any) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="bg-white/95 dark:bg-obsidian-900/95 backdrop-blur-sm rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-lg px-4 py-3 text-xs min-w-[190px]">
+      <p className="font-bold text-slate-700 dark:text-zinc-200 mb-2">{fmtMonthLabel(row.month)}</p>
+      <div className="flex items-center justify-between gap-4 py-0.5">
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#3b82f6]" />
+          <span className="text-slate-500 dark:text-zinc-400">Labor</span>
+        </div>
+        <span className="font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">{fmtCurrency(row.laborCost, currency)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4 py-0.5">
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#6366f1]" />
+          <span className="text-slate-500 dark:text-zinc-400">Equipment</span>
+        </div>
+        <span className="font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">{fmtCurrency(row.equipmentCost, currency)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4 py-0.5">
+        <span className="text-slate-500 dark:text-zinc-400">Monthly Total</span>
+        <span className="font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">{fmtCurrency(row.monthlyCost, currency)}</span>
+      </div>
+      <div className="border-t border-slate-100 dark:border-obsidian-700 mt-1.5 pt-1.5 flex items-center justify-between gap-4 font-bold text-emerald-600 dark:text-emerald-400">
+        <span>{mode === 'ytd' ? 'YTD Cumulative' : 'PTD Cumulative'}</span>
+        <span className="tabular-nums">{fmtCurrency(row.viewCumulative, currency)}</span>
       </div>
     </div>
   );
@@ -321,8 +370,9 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
     ? { backgroundColor: '#121215', borderRadius: '12px', border: '1px solid #27272A', color: '#FAFAFA', fontSize: '11px', boxShadow: '0 8px 24px rgba(0,0,0,0.45)' }
     : { borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' };
 
-  const { period, kpis, dailyTrend, resourceMix, activityCosts, tradeGroupCosts, businessPartnerSpend, equipmentEfficiency } = data;
+  const { period, kpis, dailyTrend, cumulative, resourceMix, activityCosts, tradeGroupCosts, businessPartnerSpend, equipmentEfficiency } = data;
   const currency = period.currency || 'LKR';
+  const [cumulativeMode, setCumulativeMode] = useState<'ptd' | 'ytd'>('ptd');
 
   const trendData = useMemo(() => {
     return dailyTrend.map((d) => ({
@@ -330,6 +380,29 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
       dateLabel: d.date.substring(5), // MM-DD
     }));
   }, [dailyTrend]);
+
+  // Re-baseline the cumulative series to 0 at Jan 1 when viewing YTD so the curve
+  // reflects current-year spend only instead of carrying prior-year totals.
+  const cumulativeSeries = useMemo(() => {
+    if (!cumulative?.monthlySeries?.length) return [];
+    const base = cumulativeMode === 'ytd'
+      ? cumulative.monthlySeries.filter((m) => m.month.startsWith(cumulative.ytdYear))
+      : cumulative.monthlySeries;
+
+    let running = 0;
+    return base.map((m) => {
+      running = cumulativeMode === 'ytd' ? running + m.monthlyCost : m.cumulativeCost;
+      return {
+        ...m,
+        monthLabel: fmtMonthLabel(m.month),
+        viewCumulative: running,
+      };
+    });
+  }, [cumulative, cumulativeMode]);
+
+  const ptdTotal = cumulative?.projectToDateCost ?? 0;
+  const ytdSharePct = ptdTotal > 0 ? ((cumulative?.yearToDateCost ?? 0) / ptdTotal) * 100 : 0;
+  const periodSharePct = ptdTotal > 0 ? (kpis.totalCost / ptdTotal) * 100 : 0;
 
   // Filter out zero-cost resource mix entries for cleaner donut
   const donutData = useMemo(() => resourceMix.filter((r) => r.cost > 0), [resourceMix]);
@@ -482,6 +555,134 @@ export default function CostDashboardPanel({ data, isRefreshing, onRefresh, filt
           </div>
         </ChartCard>
       </div>
+
+      {/* ── Row 2.5: Cumulative Cost (Project-to-Date / YTD) ─────────────── */}
+      {cumulative && (
+        <ChartCard
+          title={cumulativeMode === 'ytd' ? `Cumulative Cost — YTD (${cumulative.ytdYear})` : 'Cumulative Cost — Project to Date'}
+          subtitle={
+            cumulativeMode === 'ytd'
+              ? `${cumulative.ytdYear}-01-01 → ${cumulative.asOfDate}`
+              : `${cumulative.startDate || cumulative.asOfDate} → ${cumulative.asOfDate} · ${cumulative.monthCount} ${cumulative.monthCount === 1 ? 'month' : 'months'}`
+          }
+          icon={<LineChartIcon size={14} className="text-emerald-500" />}
+          headerRight={
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-obsidian-800 border border-slate-200/80 dark:border-obsidian-700" role="group" aria-label="Cumulative view range">
+              <button
+                type="button"
+                aria-pressed={cumulativeMode === 'ptd'}
+                onClick={() => setCumulativeMode('ptd')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  cumulativeMode === 'ptd'
+                    ? 'bg-white dark:bg-obsidian-700 text-slate-900 dark:text-zinc-50 shadow-xs'
+                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+                }`}
+              >
+                PTD
+              </button>
+              <button
+                type="button"
+                aria-pressed={cumulativeMode === 'ytd'}
+                onClick={() => setCumulativeMode('ytd')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  cumulativeMode === 'ytd'
+                    ? 'bg-white dark:bg-obsidian-700 text-slate-900 dark:text-zinc-50 shadow-xs'
+                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+                }`}
+              >
+                YTD {cumulative.ytdYear}
+              </button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            {/* Summary Metrics Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-emerald-200/60 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 px-4 py-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Project-to-Date Total</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-zinc-50 tabular-nums mt-0.5">{fmtCurrency(cumulative.projectToDateCost, currency)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  Labor {fmtCompact(cumulative.projectToDateLaborCost)} · Equip {fmtCompact(cumulative.projectToDateEquipmentCost)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850 px-4 py-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">YTD {cumulative.ytdYear} Total</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-zinc-50 tabular-nums mt-0.5">{fmtCurrency(cumulative.yearToDateCost, currency)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  {ytdSharePct.toFixed(1)}% of Project-to-Date
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 dark:border-obsidian-700 bg-slate-50/70 dark:bg-obsidian-850 px-4 py-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Selected Period Share</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-zinc-50 tabular-nums mt-0.5">{periodSharePct.toFixed(1)}%</p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  {fmtCurrency(kpis.totalCost, currency)} of PTD
+                </p>
+              </div>
+            </div>
+
+            {/* Monthly Bars + Cumulative S-Curve */}
+            {cumulativeSeries.length > 0 ? (
+              <>
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={cumulativeSeries} margin={{ top: 10, right: 8, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                      <XAxis dataKey="monthLabel" tick={{ fontSize: 10, fill: tickColor }} tickLine={false} axisLine={false} />
+                      <YAxis
+                        yAxisId="monthly"
+                        tick={{ fontSize: 10, fill: tickColor }}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(v: number) => fmtCompact(v)}
+                      />
+                      <YAxis
+                        yAxisId="cumulative"
+                        orientation="right"
+                        tick={{ fontSize: 10, fill: '#10b981' }}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(v: number) => fmtCompact(v)}
+                      />
+                      <RechartsTooltip content={<CumulativeTooltip currency={currency} mode={cumulativeMode} />} />
+                      <Bar yAxisId="monthly" dataKey="laborCost" stackId="m" fill="#3b82f6" maxBarSize={36} name="Labor" />
+                      <Bar yAxisId="monthly" dataKey="equipmentCost" stackId="m" fill="#6366f1" radius={[4, 4, 0, 0]} maxBarSize={36} name="Equipment" />
+                      <Line
+                        yAxisId="cumulative"
+                        type="monotone"
+                        dataKey="viewCumulative"
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        dot={{ r: 3, fill: '#10b981', strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: '#10b981', stroke: isDark ? '#121215' : '#ffffff', strokeWidth: 2 }}
+                        name={cumulativeMode === 'ytd' ? 'YTD Cumulative' : 'PTD Cumulative'}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-2 border-t border-slate-100 dark:border-obsidian-700 text-[11px] text-slate-500 dark:text-zinc-400">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#3b82f6]" />
+                    Monthly Labor
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#6366f1]" />
+                    Monthly Equipment
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-4 h-0.5 rounded-full bg-[#10b981]" />
+                    {cumulativeMode === 'ytd' ? 'YTD Cumulative Total (right axis)' : 'PTD Cumulative Total (right axis)'}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="h-[180px] flex items-center justify-center text-xs text-slate-400 dark:text-zinc-400">
+                No cumulative cost data available up to {cumulative.asOfDate}
+              </div>
+            )}
+          </div>
+        </ChartCard>
+      )}
 
       {/* ── Row 3: Activity Costs + Trade Group Costs ───────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

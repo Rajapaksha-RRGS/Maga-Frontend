@@ -15,19 +15,33 @@
  * - Instant in-memory caching for snappy navigation
  */
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { 
-  Clock, 
-  Zap, 
-  Users, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+  Cell,
+  LabelList,
+} from 'recharts';
+import {
+  Clock,
+  Zap,
+  Users,
   Activity,
   ArrowUpRight,
   Plus,
   Loader2,
-  Calendar
+  Calendar,
+  BarChart3,
+  List,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BackendTimeEntry, ActivityCode } from '../../time-entries/services/timeEntryService';
 import * as timeEntrySvc from '../../time-entries/services/timeEntryService';
+import { useTheme } from '../../../context/ThemeContext';
 
 interface SupervisorStatus {
   id: string;
@@ -72,9 +86,17 @@ function formatHours(val: number): string {
   return val.toFixed(1);
 }
 
+function formatCompactHours(val: unknown): string {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+  return num % 1 === 0 ? `${num}h` : `${num.toFixed(1)}h`;
+}
+
 // ── Harmonious Soft Pastel Palettes for Construction Activities ──
 const COLOR_PALETTES = [
   {
+    fill: '#10B981',
     gradient: 'from-emerald-400 to-teal-400',
     bgLight: 'bg-emerald-50/70 dark:bg-emerald-500/10',
     border: 'border-emerald-200/80 dark:border-emerald-500/30',
@@ -83,6 +105,7 @@ const COLOR_PALETTES = [
     otBadge: 'bg-emerald-100/60 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300',
   },
   {
+    fill: '#3B82F6',
     gradient: 'from-sky-400 to-blue-400',
     bgLight: 'bg-blue-50/70 dark:bg-blue-500/10',
     border: 'border-blue-200/80 dark:border-blue-500/30',
@@ -91,6 +114,7 @@ const COLOR_PALETTES = [
     otBadge: 'bg-blue-100/60 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300',
   },
   {
+    fill: '#8B5CF6',
     gradient: 'from-purple-400 to-indigo-300',
     bgLight: 'bg-purple-50/70 dark:bg-purple-500/10',
     border: 'border-purple-200/80 dark:border-purple-500/30',
@@ -99,6 +123,7 @@ const COLOR_PALETTES = [
     otBadge: 'bg-purple-100/60 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300',
   },
   {
+    fill: '#F59E0B',
     gradient: 'from-amber-400 to-orange-300',
     bgLight: 'bg-amber-50/70 dark:bg-amber-500/10',
     border: 'border-amber-200/80 dark:border-amber-500/30',
@@ -107,6 +132,7 @@ const COLOR_PALETTES = [
     otBadge: 'bg-amber-100/60 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
   },
   {
+    fill: '#F43F5E',
     gradient: 'from-rose-400 to-pink-300',
     bgLight: 'bg-rose-50/70 dark:bg-rose-500/10',
     border: 'border-rose-200/80 dark:border-rose-500/30',
@@ -115,6 +141,7 @@ const COLOR_PALETTES = [
     otBadge: 'bg-rose-100/60 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300',
   },
   {
+    fill: '#06B6D4',
     gradient: 'from-cyan-400 to-teal-300',
     bgLight: 'bg-cyan-50/70 dark:bg-cyan-500/10',
     border: 'border-cyan-200/80 dark:border-cyan-500/30',
@@ -124,10 +151,56 @@ const COLOR_PALETTES = [
   },
 ];
 
+interface ActivityChartDatum {
+  code: string;
+  name: string;
+  hours: number;
+  pct: number;
+  workers: number;
+  fill: string;
+}
+
+interface ActivityTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: ActivityChartDatum }>;
+}
+
+function ActivityBarTooltip({ active, payload }: ActivityTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const d = payload[0].payload;
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-[#27272A] bg-white/95 dark:bg-[#121215]/95 backdrop-blur-md px-3 py-2.5 shadow-lg text-xs max-w-[240px]">
+      <div className="flex items-center gap-2 mb-1">
+        <span
+          className="w-2.5 h-2.5 rounded-xs shrink-0"
+          style={{ backgroundColor: d.fill }}
+        />
+        <span className="font-mono font-bold text-slate-900 dark:text-[#FAFAFA]">
+          {d.code}
+        </span>
+      </div>
+      <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA] mb-2 leading-snug">
+        {d.name}
+      </p>
+      <div className="flex items-center justify-between gap-4 border-t border-slate-100 dark:border-[#27272A] pt-1.5 font-mono">
+        <span className="font-bold text-slate-900 dark:text-[#FAFAFA]">
+          {formatHours(d.hours)}h ({d.pct}%)
+        </span>
+        <span className="text-[11px] text-slate-500 dark:text-[#71717A]">
+          {d.workers} worker{d.workers !== 1 ? 's' : ''}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function TodayActivityPanel({
   todayEntries = [],
   activityCodes = [],
 }: Props) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const [viewMode, setViewMode] = useState<'chart' | 'list'>('chart');
   // Current calendar snapshot
   const now = useMemo(() => new Date(), []);
   const currentY = useMemo(() => now.getFullYear(), [now]);
@@ -295,6 +368,7 @@ export default function TodayActivityPanel({
       workerIds: Set<string>;
     }>();
 
+    const allWorkerIds = new Set<string>();
     (entries || []).forEach((entry) => {
       (entry.activitySplits || []).forEach((split) => {
         const rawCode = split.activityCode?.code || (split.activityCodeId ? `ACT-${split.activityCodeId.slice(0, 4)}` : '');
@@ -327,6 +401,7 @@ export default function TodayActivityPanel({
         item.hours += splitHours;
         if (entry.employeeId) {
           item.workerIds.add(entry.employeeId);
+          allWorkerIds.add(entry.employeeId);
         }
       });
     });
@@ -346,14 +421,13 @@ export default function TodayActivityPanel({
     if (activeList.length > 0) {
       const totH = activeList.reduce((sum, i) => sum + i.hours, 0);
       const totOt = activeList.reduce((sum, i) => sum + i.otHours, 0);
-      const totW = activeList.reduce((sum, i) => sum + i.workers, 0);
 
       return {
         isLive: true,
         items: activeList,
         totalHours: totH,
         totalOtHours: totOt,
-        totalWorkers: totW,
+        totalWorkers: allWorkerIds.size,
       };
     }
 
@@ -381,6 +455,38 @@ export default function TodayActivityPanel({
       totalWorkers: 0,
     };
   }, [entries, activityCodes, activityCodeMap]);
+
+  // Group overflow beyond top 10 into "OTHERS" so X-axis labels remain legible on the Bar Chart.
+  const chartData = useMemo<ActivityChartDatum[]>(() => {
+    if (!isLive || totalHours <= 0) return [];
+    const maxIndividual = 10;
+    const primary = items.slice(0, maxIndividual);
+    const overflow = items.slice(maxIndividual);
+
+    const mapped: ActivityChartDatum[] = primary.map((item) => ({
+      code: item.code,
+      name: item.name,
+      hours: Number(item.hours.toFixed(1)),
+      pct: Math.round((item.hours / totalHours) * 100),
+      workers: item.workers,
+      fill: item.fill,
+    }));
+
+    if (overflow.length > 0) {
+      const otherHours = overflow.reduce((s, i) => s + i.hours, 0);
+      const otherWorkers = overflow.reduce((s, i) => s + i.workers, 0);
+      mapped.push({
+        code: 'OTHERS',
+        name: `${overflow.length} other activity code${overflow.length !== 1 ? 's' : ''} (switch to List to view all)`,
+        hours: Number(otherHours.toFixed(1)),
+        pct: Math.round((otherHours / totalHours) * 100),
+        workers: otherWorkers,
+        fill: isDark ? '#52525B' : '#94A3B8',
+      });
+    }
+
+    return mapped;
+  }, [isLive, items, totalHours, isDark]);
 
   return (
     <div className="bg-white dark:bg-obsidian-900 rounded-2xl border border-slate-200/80 dark:border-obsidian-700 shadow-xs p-5 flex flex-col h-[480px] transition-colors">
@@ -491,9 +597,44 @@ export default function TodayActivityPanel({
               title="Reset to Today"
             >
               <Calendar size={12} className="text-emerald-600 dark:text-emerald-400" />
-              
             </button>
           )}
+
+          {/* View Switcher: Bar Chart vs Ranked List */}
+          <div
+            role="group"
+            aria-label="Chart view toggle"
+            className="inline-flex items-center bg-slate-100 dark:bg-[#18181B] border border-slate-200/90 dark:border-[#27272A] rounded-xl p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('chart')}
+              aria-pressed={viewMode === 'chart'}
+              title="Bar chart view"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'chart'
+                  ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-[#FAFAFA] shadow-2xs'
+                  : 'text-slate-500 dark:text-[#A1A1AA] hover:text-slate-800 dark:hover:text-[#FAFAFA]'
+              }`}
+            >
+              <BarChart3 size={13} />
+              <span className="hidden sm:inline">Chart</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              title="List view"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-[#FAFAFA] shadow-2xs'
+                  : 'text-slate-500 dark:text-[#A1A1AA] hover:text-slate-800 dark:hover:text-[#FAFAFA]'
+              }`}
+            >
+              <List size={13} />
+              <span className="hidden sm:inline">List</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -562,9 +703,86 @@ export default function TodayActivityPanel({
             <span>Manage Activity Codes</span>
           </Link>
         </div>
+      ) : viewMode === 'chart' ? (
+        isLive && chartData.length > 0 ? (
+          <div className="flex-1 min-h-0 w-full pt-1 pb-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                margin={{ top: 20, right: 12, left: -12, bottom: chartData.length > 5 ? 24 : 8 }}
+                barCategoryGap="24%"
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke={isDark ? '#27272A' : '#E2E8F0'}
+                />
+                <XAxis
+                  dataKey="code"
+                  axisLine={{ stroke: isDark ? '#27272A' : '#CFD6E0' }}
+                  tickLine={false}
+                  interval={0}
+                  angle={chartData.length > 5 ? -28 : 0}
+                  textAnchor={chartData.length > 5 ? 'end' : 'middle'}
+                  height={chartData.length > 5 ? 44 : 28}
+                  tick={{
+                    fill: isDark ? '#A1A1AA' : '#475569',
+                    fontSize: 10,
+                    fontWeight: 600,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: isDark ? '#71717A' : '#64748B', fontSize: 10 }}
+                  tickFormatter={(v) => (Number(v) >= 1000 ? `${(Number(v) / 1000).toFixed(1)}k` : `${v}`)}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }}
+                  content={<ActivityBarTooltip />}
+                />
+                <Bar dataKey="hours" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                  {chartData.map((entry) => (
+                    <Cell key={entry.code} fill={entry.fill} />
+                  ))}
+                  <LabelList
+                    dataKey="hours"
+                    position="top"
+                    formatter={formatCompactHours}
+                    style={{
+                      fill: isDark ? '#FAFAFA' : '#0F172A',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-8 px-4 text-center border border-dashed border-slate-200 dark:border-[#27272A] rounded-xl bg-slate-50/50 dark:bg-[#18181B]/60">
+            <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#121215] border border-slate-200 dark:border-[#27272A] flex items-center justify-center mb-2.5 shadow-2xs">
+              <BarChart3 size={18} className="text-slate-400 dark:text-[#71717A]" />
+            </div>
+            <p className="text-xs font-bold text-slate-700 dark:text-[#FAFAFA]">No Activity Hours Recorded</p>
+            <p className="text-[11px] text-slate-400 dark:text-[#A1A1AA] mt-1 max-w-xs">
+              No logged hours found for {displayLabel}.
+            </p>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#1F1F24] hover:bg-slate-200 dark:hover:bg-[#27272A] text-slate-700 dark:text-[#FAFAFA] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <List size={13} />
+              <span>View Configured Codes ({items.length})</span>
+            </button>
+          </div>
+        )
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1.5 custom-scrollbar">
-          {/* ── Visualization: Horizontal Bar Chart View ── */}
+          {/* ── Visualization: Ranked Progress List View ── */}
           <div className="space-y-3 pt-0.5 pb-2">
             {items.map((act, index) => {
               const pct = totalHours > 0 ? Math.round((act.hours / totalHours) * 100) : 0;

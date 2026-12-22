@@ -47,6 +47,30 @@ export interface DailyTrendItem {
   totalCost: number;
 }
 
+export interface MonthlyCumulativeItem {
+  month: string;                  // YYYY-MM
+  laborCost: number;
+  equipmentCost: number;
+  monthlyCost: number;
+  cumulativeCost: number;
+  cumulativeLaborCost: number;
+  cumulativeEquipmentCost: number;
+}
+
+export interface CostDashboardCumulative {
+  projectToDateCost: number;
+  projectToDateLaborCost: number;
+  projectToDateEquipmentCost: number;
+  yearToDateCost: number;
+  yearToDateLaborCost: number;
+  yearToDateEquipmentCost: number;
+  ytdYear: string;
+  startDate: string | null;
+  asOfDate: string;
+  monthCount: number;
+  monthlySeries: MonthlyCumulativeItem[];
+}
+
 export interface ResourceMixItem {
   key: string;
   label: string;
@@ -102,6 +126,7 @@ export interface CostDashboardData {
   period: CostDashboardPeriod;
   kpis: CostDashboardKpis;
   dailyTrend: DailyTrendItem[];
+  cumulative?: CostDashboardCumulative;
   resourceMix: ResourceMixItem[];
   activityCosts: ActivityCostItem[];
   tradeGroupCosts: TradeGroupCostItem[];

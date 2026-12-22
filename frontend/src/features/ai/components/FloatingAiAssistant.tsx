@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import magaLogo from '../../../assets/maga-logo-47321F1221-seeklogo.com.png';
 import AiAssistantDrawer from './AiAssistantDrawer';
 
 interface Props {
@@ -56,57 +57,15 @@ function savePosition(pos: Position): void {
   }
 }
 
-/** Crisp custom Mäga 4-diamond geometric mark */
-function MagaOrbLogo({ isSA }: { isSA: boolean }) {
-  const diamondFill = isSA ? '#C9A84C' : '#0D6E6E';
-  const diamondDarkFill = isSA ? '#E2C36B' : '#14B8A6';
-
+// Official company logo PNG on a white backing so the dark-teal mark stays crisp in both light and dark modes
+function MagaOrbLogo() {
   return (
-    <div className="flex flex-col items-center justify-center leading-none">
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="transition-transform duration-150 group-hover:scale-105"
-      >
-        {/* Top diamond */}
-        <path
-          d="M16 3L20.8 7.8L16 12.6L11.2 7.8L16 3Z"
-          fill="currentColor"
-          className={isSA ? 'text-[#C9A84C]' : 'text-[#0D5C63] dark:text-emerald-400'}
-        />
-        {/* Left diamond */}
-        <path
-          d="M7.8 11.2L12.6 16L7.8 20.8L3 16L7.8 11.2Z"
-          fill={diamondFill}
-          className="dark:opacity-95"
-        />
-        {/* Right diamond */}
-        <path
-          d="M24.2 11.2L29 16L24.2 20.8L19.4 16L24.2 11.2Z"
-          fill={diamondDarkFill}
-        />
-        {/* Bottom diamond */}
-        <path
-          d="M16 19.4L20.8 24.2L16 29L11.2 24.2L16 19.4Z"
-          fill="currentColor"
-          className={isSA ? 'text-[#C9A84C]' : 'text-[#0D5C63] dark:text-emerald-400'}
-        />
-      </svg>
-      <span
-        className={[
-          'text-[8px] font-extrabold tracking-[0.14em] uppercase mt-0.5',
-          isSA
-            ? 'text-amber-700 dark:text-[#E2C36B]'
-            : 'text-[#0D5C63] dark:text-emerald-300',
-        ].join(' ')}
-      >
-        MÄGA
-      </span>
-    </div>
+    <img
+      src={magaLogo}
+      alt="MäGA"
+      draggable={false}
+      className="w-full h-full object-contain transition-transform duration-150 group-hover:scale-105 select-none"
+    />
   );
 }
 
@@ -261,11 +220,11 @@ export default function FloatingAiAssistant({ theme = 'admin' }: Props) {
               'transition-transform duration-150',
             ].join(' ')}
           >
-            {/* Clean matte circular badge with Mäga logo */}
+            {/* Clean matte circular badge with official Mäga logo */}
             <span
               className={[
-                'relative w-full h-full rounded-full flex items-center justify-center',
-                'bg-white dark:bg-obsidian-900',
+                'relative w-full h-full rounded-full flex items-center justify-center p-1.5',
+                'bg-white',
                 'shadow-[0_8px_22px_rgba(15,23,42,0.16)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.55)]',
                 isSA
                   ? 'border-2 border-[#C9A84C]/70 dark:border-[#C9A84C]/60 group-hover:border-[#C9A84C]'
@@ -273,7 +232,7 @@ export default function FloatingAiAssistant({ theme = 'admin' }: Props) {
                 'transition-colors duration-150',
               ].join(' ')}
             >
-              <MagaOrbLogo isSA={isSA} />
+              <MagaOrbLogo />
             </span>
 
             {/* Subtle AI badge at bottom-right corner */}

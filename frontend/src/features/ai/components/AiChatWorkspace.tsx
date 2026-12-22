@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import magaLogo from '../../../assets/maga-logo-47321F1221-seeklogo.com.png';
 import { aiService, type AiChatMessage, type AiStatusResponse } from '../services/aiService';
 import MarkdownMessage from './MarkdownMessage';
 
@@ -116,22 +117,15 @@ const SUPER_ADMIN_PROMPTS: PromptCard[] = [
   },
 ];
 
-/** Crisp MäGA 4-diamond geometric mark */
-function MagaAiMark({ size = 18 }: { size?: number }) {
+// Official company logo PNG (rendered inside white containers so the dark-teal mark remains legible in dark mode)
+function MagaAiMark({ className = 'w-full h-full' }: { className?: string }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <path d="M16 3L20.8 7.8L16 12.6L11.2 7.8L16 3Z" fill="currentColor" opacity="0.95" />
-      <path d="M7.8 11.2L12.6 16L7.8 20.8L3 16L7.8 11.2Z" fill="currentColor" opacity="0.7" />
-      <path d="M24.2 11.2L29 16L24.2 20.8L19.4 16L24.2 11.2Z" fill="currentColor" opacity="0.85" />
-      <path d="M16 19.4L20.8 24.2L16 29L11.2 24.2L16 19.4Z" fill="currentColor" opacity="0.95" />
-    </svg>
+    <img
+      src={magaLogo}
+      alt="MäGA"
+      draggable={false}
+      className={`${className} object-contain select-none`}
+    />
   );
 }
 
@@ -331,8 +325,8 @@ export default function AiChatWorkspace({
       {/* ── Sleek Sticky Top Bar ───────────────────────────────────────────── */}
       <header className="relative z-10 px-4 sm:px-5 py-3 bg-[#F4F6F9]/85 dark:bg-[#121215]/85 backdrop-blur-md border-b border-[#CFD6E0] dark:border-[#27272A] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#0F766E] dark:from-[#2563EB] dark:to-[#1D4ED8] text-white flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/20">
-            <MagaAiMark size={20} />
+          <div className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm border border-[#CFD6E0] dark:border-white/20">
+            <MagaAiMark />
           </div>
 
           <div className="min-w-0">
@@ -418,8 +412,8 @@ export default function AiChatWorkspace({
           <div className="min-h-full flex flex-col items-center justify-center max-w-2xl mx-auto py-4">
             {/* Hero Emblem */}
             <div className="relative mb-5">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#1D4ED8] via-[#2563EB] to-[#0D9488] text-white flex items-center justify-center shadow-lg ring-4 ring-white/40 dark:ring-[#1F1F24]">
-                <MagaAiMark size={32} />
+              <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shadow-lg border border-[#CFD6E0] dark:border-white/20 ring-4 ring-white/40 dark:ring-[#1F1F24]">
+                <MagaAiMark />
               </div>
               <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F4F6F9] dark:bg-[#121215] border border-[#CFD6E0] dark:border-[#27272A] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shadow-xs">
                 <Sparkles size={12} />
@@ -510,10 +504,10 @@ export default function AiChatWorkspace({
                       'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs',
                       msg.isError
                         ? 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-[rgba(239,68,68,0.12)] dark:text-[#F87171] border border-red-500/20'
-                        : 'bg-gradient-to-br from-[#1D4ED8] to-[#0F766E] text-white',
+                        : 'bg-white p-1 border border-[#CFD6E0] dark:border-white/20',
                     ].join(' ')}
                   >
-                    {msg.isError ? <AlertTriangle size={15} /> : <MagaAiMark size={16} />}
+                    {msg.isError ? <AlertTriangle size={15} /> : <MagaAiMark />}
                   </div>
 
                   <div className="flex-1 min-w-0">

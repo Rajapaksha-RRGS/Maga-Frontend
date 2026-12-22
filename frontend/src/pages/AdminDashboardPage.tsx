@@ -74,6 +74,7 @@ function CostSkeleton() {
         <SkeletonCard className="lg:col-span-2 min-h-[380px]" />
         <SkeletonCard className="min-h-[380px]" />
       </div>
+      <SkeletonCard className="min-h-[380px]" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SkeletonCard className="min-h-[400px]" />
         <SkeletonCard className="min-h-[400px]" />
