@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { requireAuth, requireAdmin, requireSuperAdmin } from '../middleware/authMiddleware';
 import {
   getCorporateStats,
@@ -42,6 +43,7 @@ import {
   updateCorporateActivityCode,
   deleteCorporateActivityCode,
   bulkImportCorporateActivityCodes,
+  bulkImportCorporateActivityCodesExcel,
   getCorporateProjects,
   createCorporateProject,
   updateCorporateProject,
@@ -50,6 +52,10 @@ import {
 } from '../controllers/corporateController';
 
 const router = Router();
+const excelUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+});
 
 // Executive dashboard stats
 router.get('/stats', requireSuperAdmin, getCorporateStats);
@@ -110,10 +116,16 @@ router.post('/business-partners/bulk-import', requireSuperAdmin, bulkImportCorpo
 router.put('/business-partners/:id', requireSuperAdmin, updateCorporateBusinessPartner);
 router.delete('/business-partners/:id', requireSuperAdmin, deleteCorporateBusinessPartner);
 
-// Global Activity Codes
+// Global Activity Codes (Pure Master Catalog ~10,000 codes)
 router.get('/activity-codes', requireAuth, getCorporateActivityCodes);
 router.post('/activity-codes', requireSuperAdmin, createCorporateActivityCode);
 router.post('/activity-codes/bulk-import', requireSuperAdmin, bulkImportCorporateActivityCodes);
+router.post(
+  '/activity-codes/bulk-import-excel',
+  requireSuperAdmin,
+  excelUpload.single('file'),
+  bulkImportCorporateActivityCodesExcel
+);
 router.put('/activity-codes/:id', requireSuperAdmin, updateCorporateActivityCode);
 router.delete('/activity-codes/:id', requireSuperAdmin, deleteCorporateActivityCode);
 

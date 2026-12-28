@@ -3,7 +3,8 @@ import bcrypt from 'bcrypt';
 import { EmployeeType, SkillLevel } from '@prisma/client';
 import prisma from '../config/prisma';
 import { invalidateTenantResolutionCache } from '../middleware/tenantMiddleware';
-import { classifyActivityCode } from '../utils/activityCodeHelper';
+import { classifyActivityCode, normalizeActivityCode } from '../utils/activityCodeHelper';
+import { parseActivityCodeFile } from '../services/activityCodeExcelService';
 import {
   normalizeNic,
   isValidNicOrPassport,
@@ -3034,10 +3035,14 @@ export const deleteCorporateBusinessPartner = async (req: Request, res: Response
   }
 };
 
-// ── 15. GET /api/corporate/activity-codes ──────────────────────────────────────
+// ── 15. GET /api/corporate/activity-codes (Server-Side Paginated for ~10k+) ────
 export const getCorporateActivityCodes = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { search } = req.query;
+    const { search, unit, codeType } = req.query;
+    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
+    const skip = (page - 1) * limit;
+
     const where: any = {};
     if (search && typeof search === 'string' && search.trim()) {
       const q = search.trim();
@@ -3046,20 +3051,45 @@ export const getCorporateActivityCodes = async (req: Request, res: Response): Pr
         { description: { contains: q, mode: 'insensitive' } },
       ];
     }
+    if (unit && typeof unit === 'string' && unit !== 'all') {
+      where.unit = unit === 'none' ? null : { equals: unit, mode: 'insensitive' };
+    }
+    if (codeType && typeof codeType === 'string' && codeType !== 'all') {
+      where.codeType = codeType.toUpperCase();
+    }
 
-    const items = await prisma.mF_G_ActivityCode.findMany({
-      where,
-      orderBy: { code: 'asc' },
+    const [items, total, masterCount, standaloneCount, catalogTotal] = await Promise.all([
+      prisma.mF_G_ActivityCode.findMany({
+        where,
+        orderBy: { code: 'asc' },
+        skip,
+        take: limit,
+      }),
+      prisma.mF_G_ActivityCode.count({ where }),
+      prisma.mF_G_ActivityCode.count({ where: { codeType: 'MASTER' } }),
+      prisma.mF_G_ActivityCode.count({ where: { codeType: 'STANDALONE' } }),
+      prisma.mF_G_ActivityCode.count(),
+    ]);
+
+    res.json({
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      stats: {
+        total: catalogTotal,
+        masterCount,
+        standaloneCount,
+      },
     });
-
-    res.json({ items, total: items.length });
   } catch (error) {
     console.error('Error fetching corporate activity codes:', error);
     res.status(500).json({ error: 'Failed to fetch corporate activity codes' });
   }
 };
 
-// ── 16. POST /api/corporate/activity-codes ─────────────────────────────────────
+// ── 16. POST /api/corporate/activity-codes (Pure Master / Standalone Only) ─────
 export const createCorporateActivityCode = async (req: Request, res: Response): Promise<void> => {
   try {
     const { code, description, unit } = req.body || {};
@@ -3068,7 +3098,15 @@ export const createCorporateActivityCode = async (req: Request, res: Response): 
       return;
     }
 
-    const cleanCode = String(code).trim().toUpperCase();
+    const cleanCode = normalizeActivityCode(String(code));
+    const cls = classifyActivityCode(cleanCode);
+    if (cls.type === 'DERIVED_CHILD') {
+      res.status(400).json({
+        error: `Derived code "${cleanCode}" cannot be added to ERP Master Catalog (MF_G_ACTIVITY_CODE). Add only original 00-00-00-00 master codes here, and assign derived codes under Project Assignment.`,
+      });
+      return;
+    }
+
     const existing = await prisma.mF_G_ActivityCode.findUnique({
       where: { code: cleanCode },
     });
@@ -3082,6 +3120,7 @@ export const createCorporateActivityCode = async (req: Request, res: Response): 
         code: cleanCode,
         description: String(description).trim(),
         unit: unit ? String(unit).trim() : null,
+        codeType: cls.type === 'STANDARD_MASTER' ? 'MASTER' : 'STANDALONE',
       },
     });
 
@@ -4407,31 +4446,17 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
   }
 };
 
+/**
+ * Bulk imports ONLY pure ERP Master codes (00-00-00-00) and Standalone codes into MF_G_ACTIVITY_CODE.
+ * Derived project codes (e.g. 01-10-10-00-01) are strictly rejected here so the global catalog
+ * stays pure; assign derived codes per project under Project Assignment or Monitoring Excel Import.
+ */
 export const bulkImportCorporateActivityCodes = async (req: Request, res: Response): Promise<void> => {
   try {
     const rawItems = req.body.records || req.body.items || [];
     if (!Array.isArray(rawItems) || rawItems.length === 0) {
       res.status(400).json({ error: 'records array is required' });
       return;
-    }
-
-    const codes = rawItems
-      .map((item: any) => getFieldVal(item, ['code', 'activityCode', 'activity', 'codeNo']).trim().toUpperCase())
-      .filter(Boolean);
-
-    const allProjects = await prisma.mF_P_Project.findMany({
-      select: { id: true, projectCode: true, projectName: true, subdomain: true },
-    });
-
-    const existingCodes = codes.length > 0
-      ? await prisma.mF_G_ActivityCode.findMany({
-          where: { code: { in: codes } },
-        })
-      : [];
-
-    const existingMap = new Map<string, (typeof existingCodes)[0]>();
-    for (const ac of existingCodes) {
-      existingMap.set(ac.code.toUpperCase().trim(), ac);
     }
 
     const errors: Array<{
@@ -4442,30 +4467,20 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
       reason: string;
       suggestion?: string;
     }> = [];
-    let insertedCount = 0;
-    let updatedCount = 0;
 
-    interface ValidActivityOp {
-      rowNum: number;
-      code: string;
-      description: string;
-      unit: string;
-      targetProjects: typeof allProjects;
-      existing?: (typeof existingCodes)[0];
-    }
-
-    const ops: ValidActivityOp[] = [];
-    const seenCodesInBatch = new Map<string, ValidActivityOp>();
+    const seenMap = new Map<
+      string,
+      { rowNum: number; code: string; description: string; unit: string | null; codeType: string }
+    >();
 
     for (let i = 0; i < rawItems.length; i++) {
       const rowNum = i + 1;
       const item = rawItems[i] || {};
-
       if (isRowEmpty(item)) continue;
 
       const rawCode = getFieldVal(item, ['code', 'activityCode', 'activity', 'codeNo']).trim();
       const description = getFieldVal(item, ['description', 'name', 'activityName', 'title']).trim();
-      const unit = getFieldVal(item, ['unit', 'unitOfMeasure', 'uom']).trim() || 'm3';
+      const unit = getFieldVal(item, ['unit', 'unitOfMeasure', 'uom']).trim() || null;
 
       if (!rawCode || !description) {
         errors.push({
@@ -4474,174 +4489,70 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
           name: description || undefined,
           field: !rawCode ? 'Activity Code' : 'Description',
           reason: !rawCode ? 'Activity Code is required' : 'Description is required',
-          suggestion: 'Provide an activity code (e.g. 01-10-10-00) and short description.',
+          suggestion: 'Provide an original master code (00-00-00-00) and description.',
         });
         continue;
       }
 
-      const cleanCode = rawCode.toUpperCase();
-      const existingOp = seenCodesInBatch.get(cleanCode);
+      const cleanCode = normalizeActivityCode(rawCode);
+      const cls = classifyActivityCode(cleanCode);
 
-      // Auto-assign to projects if currentWorkingProject / projectCode specified
-      const rawProject = getFieldVal(item, PROJECT_FIELD_ALIASES);
-
-      let targetProjects: typeof allProjects = [];
-      if (rawProject) {
-        const cleanProject = rawProject.trim().toUpperCase();
-        if (cleanProject === 'ALL' || cleanProject === '*') {
-          targetProjects = allProjects;
-        } else {
-          const parts = rawProject.split(/[,;|]/).map((p: string) => p.trim()).filter(Boolean);
-          for (const part of parts) {
-            const resolved = resolveProjectByCode(part, allProjects);
-            if (resolved) {
-              const fullProj = allProjects.find((p) => p.id === resolved.id);
-              if (fullProj && !targetProjects.some((tp) => tp.id === fullProj.id)) {
-                targetProjects.push(fullProj);
-              }
-            } else {
-              errors.push({
-                row: rowNum,
-                code: cleanCode,
-                name: description,
-                field: 'Current Working Project',
-                reason: `Project site '${part}' was not found in the system.`,
-                suggestion: 'Provide a valid Project Code (e.g. PRJ531, 531) or "ALL" to assign to all projects.',
-              });
-            }
-          }
-        }
-      }
-
-      // If this code was already seen in an earlier row, merge its target projects without throwing a duplicate error!
-      if (existingOp) {
-        if (description) existingOp.description = description;
-        if (unit) existingOp.unit = unit;
-        if (targetProjects.length > 0) {
-          for (const tp of targetProjects) {
-            if (!existingOp.targetProjects.some((p) => p.id === tp.id)) {
-              existingOp.targetProjects.push(tp);
-            }
-          }
-        }
+      if (cls.type === 'DERIVED_CHILD') {
+        errors.push({
+          row: rowNum,
+          code: cleanCode,
+          name: description,
+          field: 'Activity Code',
+          reason: `Derived code "${cleanCode}" is not allowed in the Global Master Catalog (MF_G_ACTIVITY_CODE).`,
+          suggestion: `Keep only base master "${cls.baseCode}" here, and upload derived codes under Project Assignment.`,
+        });
         continue;
       }
 
-      const op: ValidActivityOp = {
+      seenMap.set(cleanCode, {
         rowNum,
         code: cleanCode,
         description,
         unit,
-        targetProjects,
-        existing: existingMap.get(cleanCode),
-      };
-      seenCodesInBatch.set(cleanCode, op);
-      ops.push(op);
+        codeType: cls.type === 'STANDARD_MASTER' ? 'MASTER' : 'STANDALONE',
+      });
     }
 
-    // High performance batch writes using upsert to avoid duplicate key conflicts
-    const BATCH_CHUNK_SIZE = 25;
-    for (let i = 0; i < ops.length; i += BATCH_CHUNK_SIZE) {
-      const chunk = ops.slice(i, i + BATCH_CHUNK_SIZE);
-      await Promise.all(
-        chunk.map(async (op) => {
-          try {
-            const isExisting = Boolean(op.existing || existingMap.get(op.code));
-            const corpRecord = await prisma.mF_G_ActivityCode.upsert({
-              where: { code: op.code },
-              update: {
-                description: op.description,
-                unit: op.unit || (op.existing?.unit ?? null),
-              },
-              create: {
-                code: op.code,
-                description: op.description,
-                unit: op.unit || null,
-              },
-            });
+    const ops = Array.from(seenMap.values());
+    let insertedCount = 0;
+    let updatedCount = 0;
 
-            if (isExisting) {
-              updatedCount++;
-            } else {
-              insertedCount++;
-            }
+    if (ops.length > 0) {
+      const existingRows = await prisma.mF_G_ActivityCode.findMany({
+        where: { code: { in: ops.map((o) => o.code) } },
+        select: { id: true, code: true },
+      });
+      const existingByCode = new Map(existingRows.map((e) => [normalizeActivityCode(e.code), e.id]));
 
-            // If target projects specified, auto-assign/upsert into site projects (MF_L_ACTIVITY_CODE)
-            if (op.targetProjects && op.targetProjects.length > 0) {
-              const classification = classifyActivityCode(op.code);
+      const toCreate = ops
+        .filter((o) => !existingByCode.has(o.code))
+        .map((o) => ({ code: o.code, description: o.description, unit: o.unit, codeType: o.codeType }));
+      const toUpdate = ops.filter((o) => existingByCode.has(o.code));
 
-              for (const proj of op.targetProjects) {
-                let parentActivityId: string | null = null;
-                let isDerived = false;
+      for (let i = 0; i < toCreate.length; i += 500) {
+        await prisma.mF_G_ActivityCode.createMany({
+          data: toCreate.slice(i, i + 500),
+          skipDuplicates: true,
+        });
+      }
+      insertedCount = toCreate.length;
 
-                if (classification.type === 'DERIVED_CHILD') {
-                  isDerived = true;
-                  // Ensure parent master exists in this project using upsert
-                  const corpParent = await prisma.mF_G_ActivityCode.findUnique({
-                    where: { code: classification.baseCode },
-                    select: { id: true, description: true, unit: true },
-                  });
-
-                  const parentAct = await prisma.mF_P_ActivityCode.upsert({
-                    where: {
-                      projectId_code: {
-                        projectId: proj.id,
-                        code: classification.baseCode,
-                      },
-                    },
-                    update: {},
-                    create: {
-                      projectId: proj.id,
-                      code: classification.baseCode,
-                      description: corpParent?.description || `Master Activity ${classification.baseCode}`,
-                      unit: corpParent?.unit || op.unit,
-                      corporateActivityCodeId: corpParent?.id || null,
-                      isDerived: false,
-                    },
-                    select: { id: true },
-                  });
-                  parentActivityId = parentAct.id;
-                }
-
-                await prisma.mF_P_ActivityCode.upsert({
-                  where: {
-                    projectId_code: {
-                      projectId: proj.id,
-                      code: op.code,
-                    },
-                  },
-                  update: {
-                    description: op.description,
-                    unit: op.unit,
-                    corporateActivityCodeId: corpRecord.id,
-                    isDerived,
-                    parentActivityId,
-                  },
-                  create: {
-                    projectId: proj.id,
-                    code: op.code,
-                    description: op.description,
-                    unit: op.unit,
-                    corporateActivityCodeId: corpRecord.id,
-                    isDerived,
-                    parentActivityId,
-                  },
-                });
-              }
-            }
-          } catch (err: any) {
-            const translated = translateError(err, 'activity code', op.code);
-            errors.push({
-              row: op.rowNum,
-              code: op.code,
-              name: op.description,
-              field: 'Database',
-              reason: translated.reason,
-              suggestion: translated.suggestion,
-            });
-          }
-        })
-      );
+      for (let i = 0; i < toUpdate.length; i += 50) {
+        await Promise.all(
+          toUpdate.slice(i, i + 50).map((o) =>
+            prisma.mF_G_ActivityCode.update({
+              where: { id: existingByCode.get(o.code)! },
+              data: { description: o.description, unit: o.unit, codeType: o.codeType },
+            })
+          )
+        );
+      }
+      updatedCount = toUpdate.length;
     }
 
     res.json({
@@ -4656,6 +4567,30 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
   } catch (error: any) {
     console.error('Error in bulkImportCorporateActivityCodes:', error);
     res.status(500).json({ error: error.message || 'Failed to bulk import activity codes' });
+  }
+};
+
+// Fast .xlsx/.csv upload directly into MF_G_ACTIVITY_CODE (handles ~10,000 original master rows)
+export const bulkImportCorporateActivityCodesExcel = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ error: 'Excel/CSV file is required' });
+      return;
+    }
+
+    const { rows } = await parseActivityCodeFile(file.buffer, file.originalname);
+    req.body = {
+      records: rows.map((r) => ({
+        code: r.code,
+        description: r.description,
+        unit: r.unit,
+      })),
+    };
+    await bulkImportCorporateActivityCodes(req, res);
+  } catch (error: any) {
+    console.error('Error in bulkImportCorporateActivityCodesExcel:', error);
+    res.status(400).json({ error: error.message || 'Failed to parse Excel file' });
   }
 };
 

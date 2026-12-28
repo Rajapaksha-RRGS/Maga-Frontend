@@ -1,34 +1,27 @@
 /**
- * ActivityCodeTable.tsx — Desktop table for activity codes with Accordion Tree view.
+ * ActivityCodeTable.tsx — 3-level Accordion Tree for Project Activity Codes.
  *
- * Implements Option 1: Expandable Accordion Tree
- * - Master BOQ codes (00-00-00-00) & Standalone special codes (ZOTHE, ZIDEL) are primary rows.
- * - Derived sub-activities (-M, -E, /01) are grouped directly inside their parent Master code.
- * - 1-Click expandable chevron [▶ / ▼] reveals/hides nested sub-tasks in an indented sub-panel.
- * - Consistent row heights and zero UI clutter.
+ * Groups Monitoring/Super Admin derived codes (-01, -02, etc.) visually under their
+ * base master code (00-00-00-00) with zero phantom DB rows.
+ * Allows Site Admin to click "+ Sub task" on ANY imported code (master OR derived -01).
  */
 import { useState, useMemo, useEffect, Fragment } from 'react';
 import type { ActivityCode } from '../services/activityCodeService';
+import {
+  groupProjectActivityCodes,
+  isSiteCustomActivity,
+} from '../utils/groupActivityCodes';
 import {
   Split,
   Layers,
   CornerDownRight,
   Tag,
-  FolderGit2,
   ChevronRight,
   Pencil,
-  ChevronsUpDown,
   ChevronsDown,
   ChevronsUp,
+  FileSpreadsheet,
 } from 'lucide-react';
-
-const isStandardCode = (code: string) => /^\d{2}-\d{2}-\d{2}-\d{2}/i.test((code || '').trim());
-
-export interface ActivityGroupNode {
-  master: ActivityCode;
-  subActivities: ActivityCode[];
-  isStandalone: boolean;
-}
 
 interface Props {
   data: ActivityCode[];
@@ -37,383 +30,348 @@ interface Props {
   search?: string;
 }
 
+function OriginBadge({ item }: { item: ActivityCode }) {
+  if (isSiteCustomActivity(item)) {
+    return (
+      <span
+        title={`Site-created sub-activity — rolls up to ${item.parentActivity?.code || 'parent'} in ERP Upload Sheet`}
+        className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full whitespace-nowrap"
+      >
+        <Split size={10} />
+        <span>Site Sub → {item.parentActivity?.code || 'Parent'}</span>
+      </span>
+    );
+  }
+  if (item.source === 'MONITORING_EXCEL') {
+    return (
+      <span
+        title="Imported from Monitoring Dept Excel — exports as its own code (SELF) in ERP Upload Sheet"
+        className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-[#4ADE80] bg-emerald-50 dark:bg-[rgba(34,197,94,0.12)] border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full whitespace-nowrap"
+      >
+        <FileSpreadsheet size={10} />
+        <span>Monitoring</span>
+      </span>
+    );
+  }
+  if (item.source === 'SUPER_ADMIN') {
+    return (
+      <span
+        title="Assigned by Super Admin — exports as its own code (SELF) in ERP Upload Sheet"
+        className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded-full whitespace-nowrap"
+      >
+        <Layers size={10} />
+        <span>Assigned</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-[#1F1F24] border border-slate-200 dark:border-[#3F3F46] px-2 py-0.5 rounded-full whitespace-nowrap">
+      <Layers size={10} />
+      <span>ERP Master</span>
+    </span>
+  );
+}
+
 export default function ActivityCodeTable({ data, onRowClick, onDerive, search = '' }: Props) {
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
-  // ── Group Flat Activity List into Master -> Children Tree ──────────────────
-  const { groups, totalSubActivitiesCount } = useMemo(() => {
-    const masterMap = new Map<string, ActivityGroupNode>();
-    const codeToMasterId = new Map<string, string>();
-    const subList: ActivityCode[] = [];
-    let subTotal = 0;
+  const { groups, totalOfficialCount, totalDerivedOfficialCount, totalSiteSubCount } = useMemo(
+    () => groupProjectActivityCodes(data),
+    [data]
+  );
 
-    // Pass 1: Identify all Root Masters and Standalone Codes
-    for (const item of data) {
-      if (!item.isDerived) {
-        masterMap.set(item.id, {
-          master: item,
-          subActivities: [],
-          isStandalone: !isStandardCode(item.code),
-        });
-        codeToMasterId.set(item.code.toUpperCase().trim(), item.id);
-      } else {
-        subList.push(item);
-      }
-    }
-
-    // Pass 2: Map Derived Sub-Activities to their Parent Master
-    for (const sub of subList) {
-      subTotal++;
-      let parentId = sub.parentActivityId;
-
-      // Try resolving by parent code if ID not directly mapped
-      if (!parentId && sub.parentActivity?.code) {
-        parentId = codeToMasterId.get(sub.parentActivity.code.toUpperCase().trim());
-      }
-
-      // Try resolving by base code prefix (e.g. 00-00-20-20 from 00-00-20-20-M)
-      if (!parentId) {
-        const match = sub.code.trim().match(/^(\d{2}-\d{2}-\d{2}-\d{2})/);
-        if (match) {
-          parentId = codeToMasterId.get(match[1].toUpperCase());
-        }
-      }
-
-      if (parentId && masterMap.has(parentId)) {
-        masterMap.get(parentId)!.subActivities.push(sub);
-      } else {
-        // Fallback: If orphan derived activity whose master is absent, show as its own root entry
-        masterMap.set(sub.id, {
-          master: sub,
-          subActivities: [],
-          isStandalone: false,
-        });
-      }
-    }
-
-    // Sort sub-activities by code within each master
-    for (const group of masterMap.values()) {
-      group.subActivities.sort((a, b) => a.code.localeCompare(b.code));
-    }
-
-    // Sort master rows: standard codes first, then standalone
-    const sortedGroups = Array.from(masterMap.values()).sort((a, b) => {
-      if (a.isStandalone !== b.isStandalone) {
-        return a.isStandalone ? 1 : -1;
-      }
-      return a.master.code.localeCompare(b.master.code);
-    });
-
-    return { groups: sortedGroups, totalSubActivitiesCount: subTotal };
-  }, [data]);
-
-  // ── Auto-expand parents if search matches a child sub-activity ─────────────
+  // Auto-expand groups matching search query so nested derived/site sub rows are immediately visible
   useEffect(() => {
-    if (search && search.trim()) {
-      const q = search.trim().toLowerCase();
-      const autoExpand = new Set<string>();
-      for (const group of groups) {
-        const hasMatchingChild = group.subActivities.some(
-          (sub) => sub.code.toLowerCase().includes(q) || sub.description?.toLowerCase().includes(q)
-        );
-        if (hasMatchingChild) {
-          autoExpand.add(group.master.id);
-        }
-      }
-      if (autoExpand.size > 0) {
-        setExpandedIds((prev) => new Set([...prev, ...autoExpand]));
-      }
+    const q = search.trim().toLowerCase();
+    if (!q) return;
+    const toExpand = new Set<string>();
+    for (const g of groups) {
+      const hit = g.officialItems.some(
+        (n) =>
+          n.item.code.toLowerCase().includes(q) ||
+          n.item.description.toLowerCase().includes(q) ||
+          n.siteSubs.some(
+            (s) => s.code.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
+          )
+      );
+      if (hit) toExpand.add(g.groupKey);
+    }
+    if (toExpand.size > 0) {
+      setExpandedGroups((prev) => new Set([...prev, ...toExpand]));
     }
   }, [search, groups]);
 
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => {
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
 
-  const expandAll = () => {
-    const allParentIds = groups
-      .filter((g) => g.subActivities.length > 0)
-      .map((g) => g.master.id);
-    setExpandedIds(new Set(allParentIds));
-  };
-
-  const collapseAll = () => {
-    setExpandedIds(new Set());
-  };
-
-  const allExpandableCount = groups.filter((g) => g.subActivities.length > 0).length;
-  const isAllExpanded = allExpandableCount > 0 && groups.filter((g) => g.subActivities.length > 0).every((g) => expandedIds.has(g.master.id));
+  const collapsibleKeys = groups
+    .filter((g) => !g.isSingleMasterMatch || g.totalSiteSubs > 0)
+    .map((g) => g.groupKey);
+  const allExpanded =
+    collapsibleKeys.length > 0 && collapsibleKeys.every((k) => expandedGroups.has(k));
 
   return (
-    <div className="hidden md:block bg-white dark:bg-obsidian-900 rounded-xl border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden flex flex-col">
-      {/* ── Top Tree Toolbar ────────────────────────────────────────────── */}
-      <div className="px-4 py-2 bg-slate-50/80 dark:bg-obsidian-850/80 border-b border-slate-200 dark:border-obsidian-700 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-slate-700 dark:text-zinc-200">
-            {groups.length} Work Package{groups.length !== 1 ? 's' : ''}
+    <div className="hidden md:flex bg-white dark:bg-[#121215] rounded-2xl border border-slate-200 dark:border-[#27272A] shadow-2xs overflow-hidden flex-col">
+      {/* Toolbar */}
+      <div className="px-4 py-2.5 bg-slate-50/90 dark:bg-[#18181B] border-b border-slate-200 dark:border-[#27272A] flex items-center justify-between text-xs text-slate-500 dark:text-[#A1A1AA]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-semibold text-slate-800 dark:text-[#FAFAFA]">
+            {groups.length} Master Group{groups.length !== 1 ? 's' : ''}
           </span>
-          <span className="text-slate-300 dark:text-zinc-600">•</span>
-          <span className="text-slate-500 dark:text-zinc-400 font-mono">
-            {totalSubActivitiesCount} Derived Sub-activit{totalSubActivitiesCount !== 1 ? 'ies' : 'y'}
-          </span>
+          <span>•</span>
+          <span>{totalOfficialCount} Imported</span>
+          <span>•</span>
+          <span>{totalDerivedOfficialCount} Derived (-01)</span>
+          <span>•</span>
+          <span>{totalSiteSubCount} Site Sub</span>
         </div>
 
-        {allExpandableCount > 0 && (
+        {collapsibleKeys.length > 0 && (
           <button
             type="button"
-            onClick={isAllExpanded ? collapseAll : expandAll}
-            className="flex items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 bg-white dark:bg-obsidian-900 hover:bg-indigo-50/50 dark:hover:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-2xs"
-            title={isAllExpanded ? 'Collapse all sub-activities' : 'Expand all sub-activities'}
+            onClick={() => setExpandedGroups(allExpanded ? new Set() : new Set(collapsibleKeys))}
+            className="inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-400 bg-white dark:bg-[#1F1F24] border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-lg cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-500/10"
           >
-            {isAllExpanded ? (
-              <>
-                <ChevronsUp size={14} className="text-indigo-600 dark:text-indigo-400" />
-                <span>Collapse All</span>
-              </>
-            ) : (
-              <>
-                <ChevronsDown size={14} className="text-indigo-600 dark:text-indigo-400" />
-                <span>Expand All ({allExpandableCount})</span>
-              </>
-            )}
+            {allExpanded ? <ChevronsUp size={13} /> : <ChevronsDown size={13} />}
+            <span>{allExpanded ? 'Collapse All' : `Expand All (${collapsibleKeys.length})`}</span>
           </button>
         )}
       </div>
 
-      {/* ── Table with Accordion Rows ─────────────────────────────────── */}
-      <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-310px)] min-h-[360px]">
+      {/* Table */}
+      <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-300px)] min-h-[340px]">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="sticky top-0 bg-slate-100/95 dark:bg-obsidian-800/95 backdrop-blur-xs z-10 border-b border-slate-200 dark:border-obsidian-700">
-            <tr className="text-slate-600 dark:text-zinc-300 font-semibold uppercase tracking-wide text-[11px]">
-              <th className="w-10 px-2 py-3 text-center" title="Expand / Collapse">
-                <ChevronsUpDown size={13} className="mx-auto text-slate-400 dark:text-zinc-400" />
-              </th>
-              <th className="px-4 py-3 w-[180px] whitespace-nowrap">Activity Code</th>
-              <th className="px-4 py-3 min-w-[260px]">Description</th>
-              <th className="px-4 py-3 w-[150px] whitespace-nowrap">Level / Type</th>
-              <th className="px-4 py-3 w-[90px] whitespace-nowrap">Unit</th>
-              <th className="px-4 py-3 w-[240px] min-w-[240px] whitespace-nowrap text-right pr-6">
-                Actions
-              </th>
+          <thead className="sticky top-0 bg-slate-100/95 dark:bg-[#18181B] backdrop-blur-xs z-10 border-b border-slate-200 dark:border-[#27272A]">
+            <tr className="text-slate-600 dark:text-[#A1A1AA] font-semibold uppercase tracking-wide text-[11px]">
+              <th className="w-10 px-2 py-3 text-center" />
+              <th className="px-3 py-3 w-[190px] whitespace-nowrap">Activity Code</th>
+              <th className="px-3 py-3 min-w-[240px]">Description</th>
+              <th className="px-3 py-3 w-[180px] whitespace-nowrap">Origin / ERP Rule</th>
+              <th className="px-3 py-3 w-[80px] whitespace-nowrap">Unit</th>
+              <th className="px-3 py-3 w-[160px] text-right pr-4 whitespace-nowrap">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
-            {groups.map(({ master, subActivities, isStandalone }) => {
-              const hasChildren = subActivities.length > 0;
-              const isExpanded = expandedIds.has(master.id);
-
-              return (
-                <Fragment key={master.id}>
-                  {/* ── Main Master / Standalone Row ── */}
+          <tbody className="divide-y divide-slate-100 dark:divide-[#27272A]">
+            {groups.map((group) => {
+              // Fast single-row rendering when a bare master code is assigned without derived children
+              if (group.isSingleMasterMatch && group.totalSiteSubs === 0) {
+                const { item, canAddSiteSub } = group.officialItems[0];
+                const inactive = item.status === 'inactive';
+                return (
                   <tr
-                    onClick={() => onRowClick(master)}
-                    className={`transition-colors cursor-pointer select-none ${
-                      isExpanded
-                        ? 'bg-indigo-50/30 dark:bg-indigo-500/10 hover:bg-indigo-50/50 dark:hover:bg-indigo-500/15'
-                        : 'hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 bg-white dark:bg-obsidian-900'
-                    }`}
+                    key={group.groupKey}
+                    onClick={() => onRowClick(item)}
+                    className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-[#18181B] ${inactive ? 'opacity-60' : ''}`}
                   >
-                    {/* Expand Chevron Column */}
-                    <td
-                      className="w-10 px-2 py-3 text-center"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (hasChildren) toggleExpand(master.id);
-                      }}
-                    >
-                      {hasChildren ? (
-                        <button
-                          type="button"
-                          className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 dark:text-zinc-400 hover:text-indigo-700 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer"
-                          title={isExpanded ? 'Collapse sub-activities' : `Expand ${subActivities.length} sub-activity(ies)`}
-                        >
-                          <ChevronRight
-                            size={15}
-                            className={`transition-transform duration-200 ${
-                              isExpanded ? 'rotate-90 text-indigo-700 dark:text-indigo-400' : ''
-                            }`}
-                          />
-                        </button>
-                      ) : (
-                        <span className="inline-block w-2 h-2 rounded-full bg-slate-200 dark:bg-obsidian-700 mx-auto" />
-                      )}
+                    <td className="w-10 px-2 py-3 text-center">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-[#3F3F46]" />
                     </td>
-
-                    {/* Activity Code */}
-                    <td className="px-4 py-3 font-mono font-bold whitespace-nowrap">
-                      {isStandalone ? (
-                        <span className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded shadow-2xs">
-                          {master.code}
-                        </span>
-                      ) : (
-                        <span className="bg-slate-100 dark:bg-obsidian-800 border border-slate-300 dark:border-obsidian-700 text-slate-900 dark:text-zinc-50 px-2 py-0.5 rounded shadow-2xs">
-                          {master.code}
-                        </span>
-                      )}
+                    <td className="px-3 py-3 font-mono font-bold whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 rounded border ${
+                          group.isStandalone
+                            ? 'bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-[#FBBF24]'
+                            : 'bg-slate-100 dark:bg-[#1F1F24] border-slate-300 dark:border-[#3F3F46] text-slate-900 dark:text-[#FAFAFA]'
+                        }`}
+                      >
+                        {item.code}
+                      </span>
                     </td>
-
-                    {/* Description */}
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800 dark:text-zinc-100 text-xs">
-                        {master.description}
+                    <td className="px-3 py-3">
+                      <div className="font-semibold text-slate-800 dark:text-[#FAFAFA] flex items-center gap-2">
+                        <span>{item.description}</span>
+                        {inactive && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#27272A] text-slate-600 dark:text-[#A1A1AA]">
+                            Inactive
+                          </span>
+                        )}
                       </div>
                     </td>
-
-                    {/* Level / Type Badge */}
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {isStandalone ? (
-                        <span
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-0.5 rounded-full"
-                          title="Standalone Overhead/Idle Activity (Non-divisible)"
-                        >
-                          <Tag size={11} className="shrink-0" />
-                          <span>Standalone</span>
+                    <td className="px-3 py-3">
+                      {group.isStandalone ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-[#FBBF24] bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded-full">
+                          <Tag size={10} /> Standalone
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-full">
-                          <Layers size={11} className="shrink-0" />
-                          <span>Master Code</span>
-                        </span>
+                        <OriginBadge item={item} />
                       )}
                     </td>
-
-                    {/* Unit */}
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-zinc-300 whitespace-nowrap">
-                      {master.unit || '—'}
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-4 py-3 whitespace-nowrap text-right pr-6">
-                      <div
-                        className="inline-flex items-center gap-2 whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {/* Derive Button — strictly on Master Codes only (no sub-of-sub!) */}
-                        {!isStandalone && !master.isDerived && !master.parentActivityId && onDerive && (
+                    <td className="px-3 py-3 font-mono text-slate-600 dark:text-[#A1A1AA]">{item.unit || '—'}</td>
+                    <td className="px-3 py-3 text-right pr-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1.5">
+                        {canAddSiteSub && onDerive && !inactive && (
                           <button
                             type="button"
-                            onClick={() => onDerive(master)}
-                            className="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 rounded-lg transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-                            title={`Derive site-specific sub-activity from ${master.code}`}
+                            onClick={() => onDerive(item)}
+                            className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] hover:bg-blue-100 border border-blue-200 dark:border-blue-500/30 rounded-lg cursor-pointer"
                           >
-                            <Split size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
-                            <span>Sub task</span>
+                            <Split size={11} /> Sub task
                           </button>
                         )}
-
-                        {/* Expandable Sub-tasks Counter Pill */}
-                        {hasChildren && (
-                          <button
-                            type="button"
-                            onClick={() => toggleExpand(master.id)}
-                            className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0 ${
-                              isExpanded
-                                ? 'bg-indigo-600 text-white border border-indigo-700 hover:bg-indigo-700'
-                                : 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25'
-                            }`}
-                            title={isExpanded ? 'Click to collapse' : 'Click to view sub-activities'}
-                          >
-                            <FolderGit2 size={12} className={isExpanded ? 'text-indigo-200 shrink-0' : 'text-indigo-500 shrink-0'} />
-                            <span>
-                              {subActivities.length} Sub task{subActivities.length > 1 ? 's' : ''}
-                            </span>
-                            <ChevronRight
-                              size={12}
-                              className={`transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
-                            />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRowClick(item)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-[#1F1F24] cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil size={13} />
+                        </button>
                       </div>
                     </td>
                   </tr>
+                );
+              }
 
-                  {/* ── Expandable Nested Sub-Activities Panel ── */}
-                  {isExpanded && hasChildren && (
-                    <tr className="bg-slate-50/70 dark:bg-obsidian-850/70 border-b border-indigo-100 dark:border-indigo-500/30">
-                      <td colSpan={6} className="p-0">
-                        <div className="py-3 px-6 pl-12 bg-gradient-to-r from-indigo-50/50 dark:from-obsidian-850 via-slate-50/30 dark:via-obsidian-900 to-transparent border-l-4 border-indigo-500 flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
-                            <span className="flex items-center gap-1.5 text-indigo-900 dark:text-indigo-200 font-bold">
-                              <FolderGit2 size={13} className="text-indigo-600 dark:text-indigo-400" />
-                              <span>
-                                Derived Sub-Activities under {master.code} ({subActivities.length})
+              // Multi-row Master Group (groups imported derived codes + site sub-tasks visually)
+              const isExpanded = expandedGroups.has(group.groupKey);
+              return (
+                <Fragment key={group.groupKey}>
+                  <tr
+                    onClick={() => toggleGroup(group.groupKey)}
+                    className={`cursor-pointer select-none ${
+                      isExpanded
+                        ? 'bg-indigo-50/40 dark:bg-[#18181B]'
+                        : 'bg-white dark:bg-[#121215] hover:bg-slate-50 dark:hover:bg-[#18181B]'
+                    }`}
+                  >
+                    <td className="w-10 px-2 py-3 text-center">
+                      <ChevronRight
+                        size={15}
+                        className={`mx-auto text-slate-400 transition-transform ${isExpanded ? 'rotate-90 text-blue-600 dark:text-blue-400' : ''}`}
+                      />
+                    </td>
+                    <td className="px-3 py-3 font-mono font-bold whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-300">
+                        {group.baseCode}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 font-semibold text-slate-800 dark:text-[#FAFAFA]">
+                      {group.baseDescription}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded-full">
+                        <Layers size={10} /> Master Group
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-slate-400">—</td>
+                    <td className="px-3 py-3 text-right pr-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                        {group.officialItems.length} code{group.officialItems.length !== 1 ? 's' : ''}
+                        {group.totalSiteSubs > 0 ? ` • ${group.totalSiteSubs} sub` : ''}
+                      </span>
+                    </td>
+                  </tr>
+
+                  {isExpanded &&
+                    group.officialItems.map(({ item, siteSubs, canAddSiteSub }) => {
+                      const inactive = item.status === 'inactive';
+                      return (
+                        <Fragment key={item.id}>
+                          {/* Level 1: Official Imported Code (Master or Derived -01) */}
+                          <tr
+                            onClick={() => onRowClick(item)}
+                            className={`bg-slate-50/70 dark:bg-[#16161A] hover:bg-blue-50/40 dark:hover:bg-[#1F1F24] cursor-pointer ${inactive ? 'opacity-60' : ''}`}
+                          >
+                            <td className="px-2 py-2.5 text-center border-l-4 border-indigo-500/70">
+                              <CornerDownRight size={13} className="mx-auto text-indigo-400" />
+                            </td>
+                            <td className="px-3 py-2.5 font-mono font-bold whitespace-nowrap pl-5">
+                              <span className="px-2 py-0.5 rounded bg-white dark:bg-[#18181B] border border-slate-300 dark:border-[#3F3F46] text-slate-900 dark:text-[#FAFAFA]">
+                                {item.code}
                               </span>
-                            </span>
-                            <span className="text-[11px] text-slate-400 dark:text-zinc-400 font-normal">
-                              Rolls up to Master BOQ: {master.code} ({master.description})
-                            </span>
-                          </div>
-
-                          <div className="rounded-lg border border-indigo-100 dark:border-indigo-500/30 bg-white dark:bg-obsidian-900 overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-obsidian-700">
-                            {subActivities.map((sub) => (
-                              <div
-                                key={sub.id}
-                                onClick={() => onRowClick(sub)}
-                                className="flex items-center justify-between px-3.5 py-2.5 hover:bg-indigo-50/30 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer group text-xs"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <CornerDownRight size={14} className="text-blue-500 shrink-0" />
-                                  <span className="font-mono text-xs font-bold text-blue-900 dark:text-blue-200 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded shrink-0 shadow-2xs">
-                                    {sub.code}
+                            </td>
+                            <td className="px-3 py-2.5 text-slate-800 dark:text-zinc-200 font-medium">
+                              <div className="flex items-center gap-2">
+                                <span>{item.description}</span>
+                                {inactive && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#27272A] text-slate-600">
+                                    Inactive
                                   </span>
-                                  <span className="font-semibold text-slate-800 dark:text-zinc-100">
-                                    {sub.description}
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center gap-4 shrink-0">
-                                  <span className="font-mono text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-2 py-0.5 rounded">
-                                    {sub.unit ? `Unit: ${sub.unit}` : '—'}
-                                  </span>
-                                  {(() => {
-                                    const isErpMasterSub =
-                                      sub.subActivityOrigin === 'ERP_MASTER' ||
-                                      Boolean(
-                                        sub.corporateActivityCode?.code &&
-                                          sub.corporateActivityCode.code.toUpperCase() === sub.code.toUpperCase()
-                                      );
-                                    return isErpMasterSub ? (
-                                      <span
-                                        title="Official ERP Master sub-activity — exports as its own code in ERP Upload Sheet"
-                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full"
-                                      >
-                                        <Layers size={10} />
-                                        <span>ERP Master Sub</span>
-                                      </span>
-                                    ) : (
-                                      <span
-                                        title={`Site-created sub-activity — rolls up to ${master.code} in ERP Upload Sheet`}
-                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full"
-                                      >
-                                        <Split size={10} />
-                                        <span>Site Sub (→ ERP {master.code})</span>
-                                      </span>
-                                    );
-                                  })()}
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <OriginBadge item={item} />
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                              {item.unit || '—'}
+                            </td>
+                            <td
+                              className="px-3 py-2.5 text-right pr-4 whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="inline-flex items-center gap-1.5">
+                                {canAddSiteSub && onDerive && !inactive && (
                                   <button
                                     type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onRowClick(sub);
-                                    }}
-                                    className="p-1.5 rounded text-slate-400 dark:text-zinc-400 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer"
-                                    title="Edit Sub-Activity"
+                                    onClick={() => onDerive(item)}
+                                    title={`Add site sub-activity under ${item.code}`}
+                                    className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] hover:bg-blue-100 border border-blue-200 dark:border-blue-500/30 rounded-lg cursor-pointer"
                                   >
-                                    <Pencil size={13} />
+                                    <Split size={11} /> Sub task
                                   </button>
-                                </div>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => onRowClick(item)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Pencil size={13} />
+                                </button>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                            </td>
+                          </tr>
+
+                          {/* Level 2: SITE_CUSTOM sub-activities nested directly under their imported parent */}
+                          {siteSubs.map((sub) => (
+                            <tr
+                              key={sub.id}
+                              onClick={() => onRowClick(sub)}
+                              className={`bg-blue-50/30 dark:bg-[rgba(59,130,246,0.06)] hover:bg-blue-50/70 dark:hover:bg-[rgba(59,130,246,0.12)] cursor-pointer ${
+                                sub.status === 'inactive' ? 'opacity-60' : ''
+                              }`}
+                            >
+                              <td className="px-2 py-2 border-l-4 border-blue-500/60" />
+                              <td className="px-3 py-2 font-mono font-bold whitespace-nowrap pl-10">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <CornerDownRight size={12} className="text-blue-500 shrink-0" />
+                                  <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-300">
+                                    {sub.code}
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-slate-700 dark:text-zinc-200">{sub.description}</td>
+                              <td className="px-3 py-2">
+                                <OriginBadge item={sub} />
+                              </td>
+                              <td className="px-3 py-2 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                                {sub.unit || '—'}
+                              </td>
+                              <td className="px-3 py-2 text-right pr-4">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onRowClick(sub);
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </Fragment>
+                      );
+                    })}
                 </Fragment>
               );
             })}

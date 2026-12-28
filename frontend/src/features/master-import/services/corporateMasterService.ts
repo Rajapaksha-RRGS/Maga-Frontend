@@ -1581,21 +1581,19 @@ export const fetchCorporateEmployees = async (forceRefresh = false): Promise<Cor
 export const fetchCorporateActivityCodes = async (forceRefresh = false): Promise<CorporateActivityCode[]> => {
   return cacheManager.fetchWithCache('corporate:activity-codes:catalog', async () => {
     try {
-      const res = await fetch(`${API_URL}/activity-codes/corporate-master`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/activity-codes/corporate-master?page=1&limit=100`, { headers: getHeaders() });
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json();
-      if (Array.isArray(data)) {
-        return data.map((item: any) => ({
-          id: item.id,
-          code: item.code,
-          description: item.description,
-          unit: item.unit || '',
-          projectCode: item.projectCode || '',
-          searchKey: item.searchKey || item.code,
-          activityType: item.activityType || 'Work Package',
-        }));
-      }
-      return [];
+      const rows = Array.isArray(data) ? data : (data?.items ?? []);
+      return rows.map((item: any) => ({
+        id: item.id,
+        code: item.code,
+        description: item.description,
+        unit: item.unit || '',
+        projectCode: item.projectCode || '',
+        searchKey: item.searchKey || item.code,
+        activityType: item.activityType || 'Work Package',
+      }));
     } catch (error) {
       console.error('Error fetching corporate activity codes:', error);
       return []; // fallback

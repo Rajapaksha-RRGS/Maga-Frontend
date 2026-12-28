@@ -782,6 +782,17 @@ export default function SAProjectsPage() {
                           <span>Open Site</span>
                         </button>
 
+                        {/* Assign Project Activity Codes */}
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/super-admin/activity-codes?tab=projects&projectId=${proj.id}`)}
+                          title={`Manage Activity Codes for ${proj.projectCode}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Layers size={11} />
+                          <span>Activity Codes</span>
+                        </button>
+
                         {/* Edit Project */}
                         <button
                           onClick={() => openEditModal(proj)}

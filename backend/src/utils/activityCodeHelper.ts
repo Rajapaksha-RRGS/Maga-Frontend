@@ -2,20 +2,24 @@
  * activityCodeHelper.ts
  *
  * Categorizes Activity Codes into:
- * 1. STANDARD_MASTER: Standard 00-00-00-00 BOQ codes. Can have derived sub-activities.
- * 2. DERIVED_CHILD: 00-00-00-00 with suffix (-M, -E, /01, etc.). Automatically linked to parent.
- * 3. STANDALONE_SPECIAL: Non-standard codes (ZOTHE, ZIDLE, ZFUEL, ZMATS, etc.). Never divided.
+ * 1. STANDARD_MASTER: Original 00-00-00-00 ERP master codes (stored in MF_G_ACTIVITY_CODE).
+ * 2. DERIVED_CHILD: 00-00-00-00 with suffix (primary Monitoring format: "-01", also supports "/01", "-M").
+ *    Stored ONLY in project-scoped MF_L_ACTIVITY_CODE — never in MF_G_ACTIVITY_CODE.
+ * 3. STANDALONE_SPECIAL: Non-standard ERP codes (ZOTHE, ZIDLE, ZFUEL, ZMATS, etc.). Never subdivided.
  *
- * Also distinguishes ERP Master Sub-Activities (which have their OWN row in MF_G_ActivityCode
- * and MUST export as their own official code in ERP Upload Sheets) vs Site-Created Sub-Activities
- * (created locally on a site under a Master code, used in Time Entries, and rolled up to their
- * parent Master code in ERP Upload Sheets).
+ * ERP Upload Sheet rollup rules (3-tier hierarchy):
+ * - Imported/assigned codes (source: ERP_MASTER | MONITORING_EXCEL | SUPER_ADMIN, exportMode: 'SELF')
+ *   export as their OWN code in ERP Upload Sheets — even when derived (e.g. 01-10-10-00-01).
+ * - Site-created custom sub-activities (source: SITE_CUSTOM, exportMode: 'ROLLUP_PARENT')
+ *   roll up 1 level to their direct imported parent (parentActivity.code).
  */
 
 export const ACTIVITY_CODE_REGEX = /^(\d{2}-\d{2}-\d{2}-\d{2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
 
 export type ActivityClassificationType = 'STANDARD_MASTER' | 'DERIVED_CHILD' | 'STANDALONE_SPECIAL';
-export type SubActivityOrigin = 'ERP_MASTER' | 'SITE_CUSTOM' | null;
+export type ActivitySource = 'ERP_MASTER' | 'MONITORING_EXCEL' | 'SUPER_ADMIN' | 'SITE_CUSTOM';
+export type ActivityExportMode = 'SELF' | 'ROLLUP_PARENT';
+export type SubActivityOrigin = 'ERP_MASTER' | 'MONITORING_EXCEL' | 'SUPER_ADMIN' | 'SITE_CUSTOM' | null;
 
 export interface ActivityClassification {
   type: ActivityClassificationType;
@@ -24,8 +28,20 @@ export interface ActivityClassification {
   isDivisible: boolean;
 }
 
+/**
+ * Normalizes raw user/Excel activity code input: converts Unicode dashes to ASCII '-'
+ * and uppercases/trims whitespace so lookups match consistently.
+ */
+export function normalizeActivityCode(rawCode: string): string {
+  return String(rawCode || '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, '')
+    .trim()
+    .toUpperCase();
+}
+
 export function classifyActivityCode(rawCode: string): ActivityClassification {
-  const code = (rawCode || '').trim().toUpperCase();
+  const code = normalizeActivityCode(rawCode);
   const match = code.match(ACTIVITY_CODE_REGEX);
 
   if (!match) {
@@ -61,23 +77,30 @@ export interface ActivityHierarchyLike {
   code: string;
   description?: string | null;
   isDerived?: boolean | null;
+  source?: string | null;
+  exportMode?: string | null;
   parentActivityId?: string | null;
   parentActivity?: { code?: string | null; description?: string | null } | null;
   corporateActivityCode?: { code?: string | null; description?: string | null } | null;
 }
 
 /**
- * Classifies a derived activity as:
- * - 'ERP_MASTER': exists as its own official code in MF_G_ActivityCode (corporateActivityCode.code === code)
- * - 'SITE_CUSTOM': created by a site admin under a parent master (NOT its own code in MF_G_ActivityCode)
- * - null: root master or standalone code
+ * Returns the origin label for any project activity code.
+ * Explicit `source` takes precedence so imported Monitoring/Super Admin derived codes
+ * never depend on existing inside MF_G_ACTIVITY_CODE.
  */
 export function getSubActivityOrigin(activity: ActivityHierarchyLike): SubActivityOrigin {
+  const explicit = (activity.source || '').trim().toUpperCase();
+  if (explicit === 'SITE_CUSTOM') return 'SITE_CUSTOM';
+  if (explicit === 'MONITORING_EXCEL') return 'MONITORING_EXCEL';
+  if (explicit === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+
   const isChild = Boolean(activity.isDerived || activity.parentActivityId);
   if (!isChild) return null;
 
-  const ownCode = (activity.code || '').trim().toUpperCase();
-  const corpCode = (activity.corporateActivityCode?.code || '').trim().toUpperCase();
+  // Legacy fallback for rows created before `source` / `exportMode` were added
+  const ownCode = normalizeActivityCode(activity.code);
+  const corpCode = normalizeActivityCode(activity.corporateActivityCode?.code || '');
   if (corpCode && corpCode === ownCode) {
     return 'ERP_MASTER';
   }
@@ -85,13 +108,26 @@ export function getSubActivityOrigin(activity: ActivityHierarchyLike): SubActivi
 }
 
 export function isSiteDerivedSubActivity(activity: ActivityHierarchyLike): boolean {
+  if ((activity.exportMode || '').toUpperCase() === 'ROLLUP_PARENT') return true;
+  if ((activity.exportMode || '').toUpperCase() === 'SELF') return false;
   return getSubActivityOrigin(activity) === 'SITE_CUSTOM';
 }
 
 /**
+ * Whether a Site Admin can derive a local SITE_CUSTOM sub-activity under this row.
+ * Any imported/assigned official project code (master OR imported derived like 01-10-10-00-01)
+ * is a valid parent; only SITE_CUSTOM rows and standalone overhead codes (ZIDLE, ZOTHE) are blocked.
+ */
+export function canCreateSiteSubActivityUnder(activity: ActivityHierarchyLike): boolean {
+  if (isSiteDerivedSubActivity(activity)) return false;
+  if (classifyActivityCode(activity.code).type === 'STANDALONE_SPECIAL') return false;
+  return true;
+}
+
+/**
  * Resolves the Activity Code to export in ERP Upload Sheets:
- * - Site-created sub-activity -> rolls up to parentActivity.code
- * - Master code / ERP Master sub-activity / Standalone code -> stays as its own code
+ * - Site-created sub-activity (exportMode === 'ROLLUP_PARENT') -> rolls up 1 level to parentActivity.code
+ * - Master, imported Monitoring/Super Admin derived, or standalone code -> stays as its own code
  */
 export function resolveErpActivityCode(activity: ActivityHierarchyLike | null | undefined): {
   code: string;
@@ -126,24 +162,24 @@ export function resolveErpActivityCode(activity: ActivityHierarchyLike | null | 
 }
 
 /**
- * Validates that a derived sub-activity code strictly keeps its parent Master code prefix
- * followed by '/' or '-' and a non-empty suffix (letters, numbers, '_', or '-').
+ * Validates that a derived sub-activity code strictly keeps its parent code prefix
+ * followed by '-' or '/' and a non-empty suffix (default convention: "-01").
  */
 export function validateSubActivityCodeFormat(
   parentCode: string,
   childCode: string
 ): { valid: boolean; suffix?: string; reason?: string } {
-  const p = (parentCode || '').trim().toUpperCase();
-  const c = (childCode || '').trim().toUpperCase();
+  const p = normalizeActivityCode(parentCode);
+  const c = normalizeActivityCode(childCode);
 
   if (!c) {
     return { valid: false, reason: 'Sub-activity code is required.' };
   }
 
-  if (!c.startsWith(`${p}/`) && !c.startsWith(`${p}-`)) {
+  if (!c.startsWith(`${p}-`) && !c.startsWith(`${p}/`)) {
     return {
       valid: false,
-      reason: `Sub-activity code must keep the locked master prefix "${p}/" or "${p}-" and only add a suffix.`,
+      reason: `Sub-activity code must keep the locked parent prefix "${p}-" or "${p}/" and only add a suffix (e.g. ${p}-01).`,
     };
   }
 

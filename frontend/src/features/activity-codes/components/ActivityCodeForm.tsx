@@ -1,5 +1,5 @@
 /**
- * ActivityCodeForm.tsx — Add/edit form for activity codes with uniqueness validation.
+ * ActivityCodeForm.tsx — Edit/manage form for project activity codes with unit & status toggle.
  */
 import { useState, useEffect, type FormEvent } from 'react';
 import type { ActivityCode, ActivityCodeFormData } from '../services/activityCodeService';
@@ -11,24 +11,40 @@ interface Props {
   activityCode?: ActivityCode | null;
   onSave: (data: ActivityCodeFormData) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
+  onToggleStatus?: (id: string, status: 'active' | 'inactive') => Promise<void>;
   onCancel: () => void;
   checkUnique: (code: string, excludeId?: string) => boolean;
+  allowCodeEdit?: boolean;
 }
 
-export default function ActivityCodeForm({ activityCode, onSave, onDelete, onCancel, checkUnique }: Props) {
+export default function ActivityCodeForm({
+  activityCode,
+  onSave,
+  onDelete,
+  onToggleStatus,
+  onCancel,
+  checkUnique,
+  allowCodeEdit = false,
+}: Props) {
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
+  const [unit, setUnit] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const isSiteCustom = activityCode?.source === 'SITE_CUSTOM' || activityCode?.exportMode === 'ROLLUP_PARENT';
+  const canEditCode = !activityCode || allowCodeEdit || isSiteCustom;
 
   useEffect(() => {
     if (activityCode) {
       setCode(activityCode.code);
       setDescription(activityCode.description);
+      setUnit(activityCode.unit || '');
     } else {
       setCode('');
       setDescription('');
+      setUnit('');
     }
     setError(null);
     setConfirmDelete(false);
@@ -46,7 +62,11 @@ export default function ActivityCodeForm({ activityCode, onSave, onDelete, onCan
     setIsSaving(true);
     setError(null);
     try {
-      await onSave({ code: code.trim().toUpperCase(), description: description.trim() });
+      await onSave({
+        code: code.trim().toUpperCase(),
+        description: description.trim(),
+        unit: unit.trim() || null,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -67,15 +87,57 @@ export default function ActivityCodeForm({ activityCode, onSave, onDelete, onCan
     }
   };
 
+  const handleToggle = async () => {
+    if (!activityCode || !onToggleStatus) return;
+    const next = activityCode.status === 'inactive' ? 'active' : 'inactive';
+    setIsSaving(true);
+    setError(null);
+    try {
+      await onToggleStatus(activityCode.id, next);
+      onCancel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Status update failed');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <FormErrorBanner message={error} />
+
+      {activityCode && (
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#18181B] border border-slate-200 dark:border-[#27272A] text-xs flex items-center justify-between gap-2">
+          <div>
+            <span className="font-semibold text-slate-700 dark:text-zinc-200">Origin: </span>
+            <span className="font-mono text-blue-700 dark:text-blue-400">
+              {isSiteCustom
+                ? `Site Sub (→ ERP ${activityCode.parentActivity?.code || 'Parent'})`
+                : activityCode.source === 'MONITORING_EXCEL'
+                ? 'Monitoring Excel (ERP: SELF)'
+                : activityCode.source === 'SUPER_ADMIN'
+                ? 'Super Admin Assigned (ERP: SELF)'
+                : 'ERP Master (ERP: SELF)'}
+            </span>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              activityCode.status === 'inactive'
+                ? 'bg-slate-200 dark:bg-[#27272A] text-slate-600 dark:text-[#A1A1AA]'
+                : 'bg-emerald-100 dark:bg-[rgba(34,197,94,0.12)] text-emerald-700 dark:text-[#4ADE80]'
+            }`}
+          >
+            {activityCode.status === 'inactive' ? 'Inactive' : 'Active'}
+          </span>
+        </div>
+      )}
 
       <Input
         id="ac-code"
         label="Code"
         required
         type="text"
+        disabled={!canEditCode}
         value={code}
         onChange={(e) => {
           setCode(e.target.value);
@@ -88,30 +150,51 @@ export default function ActivityCodeForm({ activityCode, onSave, onDelete, onCan
       <Input
         id="ac-desc"
         label="Description"
+        required
         type="text"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         placeholder="Describe the activity"
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-obsidian-700">
-        <div>
-          {activityCode && onDelete && (
-            !confirmDelete ? (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={isSaving} className="text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15">
+      <Input
+        id="ac-unit"
+        label="Unit of Measure (Optional)"
+        type="text"
+        value={unit}
+        onChange={(e) => setUnit(e.target.value)}
+        className="font-mono"
+        placeholder="e.g. m3, m2, hrs, Nos"
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200 dark:border-[#27272A]">
+        <div className="flex items-center gap-1.5">
+          {activityCode && onToggleStatus && (
+            <Button variant="outline" size="sm" onClick={handleToggle} disabled={isSaving}>
+              {activityCode.status === 'inactive' ? 'Reactivate' : 'Deactivate'}
+            </Button>
+          )}
+          {activityCode && onDelete &&
+            (!confirmDelete ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+                disabled={isSaving}
+                className="text-red-700 dark:text-[#F87171] hover:bg-red-50 dark:hover:bg-red-500/15"
+              >
                 Delete
               </Button>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Button variant="danger" size="sm" onClick={handleDelete} isLoading={isSaving}>
-                  Confirm Delete
+                  Confirm
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={isSaving}>
                   Keep
                 </Button>
               </div>
-            )
-          )}
+            ))}
         </div>
 
         <div className="flex items-center gap-2 ml-auto">

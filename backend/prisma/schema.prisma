@@ -168,10 +168,14 @@ model MF_G_ActivityCode {
   code        String   @unique
   description String
   unit        String?
+  codeType    String   @default("MASTER") @map("code_type") // "MASTER" | "STANDALONE"
+  isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
 
   activityCodes MF_P_ActivityCode[]
 
+  @@index([codeType])
+  @@index([isActive])
   @@map("MF_G_ACTIVITY_CODE")
 }
 
@@ -267,6 +271,7 @@ model MF_P_Project {
   internalTradeRates MF_P_InternalTradeRate[]
   equipment      MF_P_Equipment[]
   activityCodes  MF_P_ActivityCode[]
+  activityImportBatches MF_P_ActivityImportBatch[]
   calendarDays   MF_P_CalendarDay[]
   dailySheets    MF_OP_DailySheet[]
   timeEntries    MF_OP_TimeEntry[]
@@ -385,23 +390,56 @@ model MF_P_ActivityCode {
   corporateActivityCodeId String?  @map("corporate_activity_code_id")
   parentActivityId        String?  @map("parent_activity_id")
   isDerived               Boolean  @default(false) @map("is_derived")
+  // "ERP_MASTER" | "MONITORING_EXCEL" | "SUPER_ADMIN" | "SITE_CUSTOM"
+  source                  String   @default("ERP_MASTER") @map("source")
+  // "SELF" exports its own code to ERP; "ROLLUP_PARENT" rolls up 1 level to parentActivity.code
+  exportMode              String   @default("SELF") @map("export_mode")
+  status                  String   @default("active") @map("status") // "active" | "inactive"
+  importBatchId           String?  @map("import_batch_id")
   code                    String
   description             String?
   unit                    String?
   createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at")
 
   project                     MF_P_Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   corporateActivityCode       MF_G_ActivityCode?               @relation(fields: [corporateActivityCodeId], references: [id])
   parentActivity              MF_P_ActivityCode?               @relation("DerivedActivities", fields: [parentActivityId], references: [id], onDelete: SetNull)
   derivedActivities           MF_P_ActivityCode[]              @relation("DerivedActivities")
+  importBatch                 MF_P_ActivityImportBatch?        @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   activitySplits              MF_OP_LaborActivitySplit[]
   equipmentDailyLogActivities MF_OP_EquipmentDailyLogActivity[]
 
   @@unique([projectId, code])
   @@index([projectId])
+  @@index([projectId, status])
   @@index([corporateActivityCodeId])
   @@index([parentActivityId])
+  @@index([importBatchId])
   @@map("MF_L_ACTIVITY_CODE")
+}
+
+model MF_P_ActivityImportBatch {
+  id             String   @id @default(uuid()) @map("import_batch_id")
+  projectId      String   @map("project_id")
+  fileName       String   @map("file_name")
+  uploadedById   String?  @map("uploaded_by_id")
+  uploadedByName String?  @map("uploaded_by_name")
+  uploadedByRole String   @default("admin") @map("uploaded_by_role")
+  source         String   @default("MONITORING_EXCEL") @map("source")
+  status         String   @default("COMMITTED") @map("status") // "COMMITTED" | "REJECTED"
+  totalRows      Int      @default(0) @map("total_rows")
+  insertedCount  Int      @default(0) @map("inserted_count")
+  updatedCount   Int      @default(0) @map("updated_count")
+  failedCount    Int      @default(0) @map("failed_count")
+  errorSummary   Json?    @map("error_summary")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  project       MF_P_Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  activityCodes MF_P_ActivityCode[]
+
+  @@index([projectId, createdAt])
+  @@map("MF_L_ACTIVITY_IMPORT_BATCH")
 }
 
 model MF_P_CalendarDay {
