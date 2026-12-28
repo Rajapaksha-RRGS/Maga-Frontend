@@ -8,7 +8,9 @@
  */
 import type { ActivityCode } from '../services/activityCodeService';
 
-const STANDARD_OR_DERIVED_RE = /^(\d{2}-\d{2}-\d{2}-\d{2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
+// Matches 4-segment ERP master codes (00-00-00-00, 04-21-13-1A, 41-00-00-CE, 1-4-1-00) + optional derived suffix
+const STANDARD_OR_DERIVED_RE =
+  /^([A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
 
 export interface OfficialNode {
   item: ActivityCode;
@@ -21,6 +23,8 @@ export interface ActivityMasterGroup {
   groupKey: string;
   baseCode: string;
   baseDescription: string;
+  baseUnit: string | null;
+  distinctUnits: string[];
   isStandalone: boolean;
   isSingleMasterMatch: boolean;
   officialItems: OfficialNode[];
@@ -107,16 +111,30 @@ export function groupProjectActivityCodes(data: ActivityCode[]): {
         node.item.corporateActivityCode?.description ||
         (!info.isDerived ? node.item.description : '') ||
         `Master Activity ${info.baseCode}`;
+      const masterUnit =
+        node.item.corporateActivityCode?.unit?.trim() ||
+        (!info.isDerived ? node.item.unit?.trim() : '') ||
+        null;
 
       groupMap.set(groupKey, {
         groupKey,
         baseCode: info.baseCode,
         baseDescription: masterDesc,
+        baseUnit: masterUnit,
+        distinctUnits: [],
         isStandalone: info.isStandalone,
         isSingleMasterMatch: false,
         officialItems: [],
         totalSiteSubs: 0,
       });
+    } else {
+      const existing = groupMap.get(groupKey)!;
+      if (!existing.baseUnit) {
+        existing.baseUnit =
+          node.item.corporateActivityCode?.unit?.trim() ||
+          (!info.isDerived ? node.item.unit?.trim() : '') ||
+          null;
+      }
     }
 
     const group = groupMap.get(groupKey)!;
@@ -133,6 +151,8 @@ export function groupProjectActivityCodes(data: ActivityCode[]): {
         groupKey: key,
         baseCode: key,
         baseDescription: orphan.corporateActivityCode?.description || orphan.description,
+        baseUnit: orphan.corporateActivityCode?.unit?.trim() || orphan.unit?.trim() || null,
+        distinctUnits: [],
         isStandalone: info.isStandalone,
         isSingleMasterMatch: false,
         officialItems: [],
@@ -153,6 +173,20 @@ export function groupProjectActivityCodes(data: ActivityCode[]): {
       g.isSingleMasterMatch =
         g.officialItems.length === 1 &&
         g.officialItems[0].item.code.toUpperCase().trim() === g.baseCode.toUpperCase().trim();
+
+      // Dedupe child units case-insensitively so groups without an explicit ERP master unit
+      // still display their shared unit while mixed-unit groups avoid showing a misleading one.
+      const unitMap = new Map<string, string>();
+      for (const node of g.officialItems) {
+        const u = node.item.unit?.trim();
+        if (u && !unitMap.has(u.toLowerCase())) {
+          unitMap.set(u.toLowerCase(), u);
+        }
+      }
+      g.distinctUnits = Array.from(unitMap.values());
+      if (!g.baseUnit && g.distinctUnits.length === 1) {
+        g.baseUnit = g.distinctUnits[0];
+      }
       return g;
     })
     .sort((a, b) => {

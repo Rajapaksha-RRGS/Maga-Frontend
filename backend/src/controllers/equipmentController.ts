@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 
 const getParam = (param: string | string[] | undefined): string => {
   if (Array.isArray(param)) return param[0] || '';
@@ -168,12 +168,7 @@ export const getEquipmentById = async (req: Request, res: Response): Promise<voi
 // 3. POST /api/equipment — Create new equipment
 export const createEquipment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const {
       code,
@@ -253,6 +248,10 @@ export const createEquipment = async (req: Request, res: Response): Promise<void
 
     res.status(201).json(formatEquipment(result));
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error creating equipment:', error);
     if (error.code === 'P2002') {
       res.status(409).json({ error: 'Equipment already enrolled in this project' });
@@ -385,12 +384,7 @@ export const deleteEquipment = async (req: Request, res: Response): Promise<void
 // 7. POST /api/equipment/batch-erp-import — High-speed parallel bulk import into project
 export const batchImportErpEquipment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const { items } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) {
@@ -402,7 +396,7 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       .map((i: any) => (i.standardEquipmentNumber || i.code || i.vehicleNo || '').trim().toUpperCase())
       .filter(Boolean);
 
-    // Pre-fetch all matching corporate equipment & units in parallel
+    // Pre-fetch matching corporate equipment (with active site enrollments) & units in parallel
     const [existingCorps, allUnits] = await Promise.all([
       codes.length > 0
         ? prisma.mF_G_Equipment.findMany({
@@ -412,10 +406,29 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
                 { vehicleNo: { in: codes } },
               ],
             },
+            include: {
+              currentProject: { select: { id: true, projectCode: true, projectName: true } },
+              projectEquipment: {
+                where: { status: 'active' },
+                select: {
+                  projectId: true,
+                  status: true,
+                  project: { select: { id: true, projectCode: true, projectName: true } },
+                },
+              },
+            },
           })
         : Promise.resolve([]),
       prisma.mF_G_UnitMaster.findMany({ select: { code: true } }),
     ]);
+
+    const parseOptionalRate = (raw: unknown): number | null => {
+      if (raw === undefined || raw === null) return null;
+      const cleaned = String(raw).replace(/,/g, '').trim();
+      if (cleaned === '') return null;
+      const parsed = Number(cleaned);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    };
 
     const corpMap = new Map<string, (typeof existingCorps)[0]>();
     for (const c of existingCorps) {
@@ -454,9 +467,9 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       if (!corp) {
         const name = item.name || item.equipmentName || code;
         const unit = item.primaryUnit || item.unit || 'Hrs';
-        const numericRate = item.costRate !== undefined && !isNaN(Number(item.costRate)) ? Number(item.costRate) : 0;
+        const numericRate = parseOptionalRate(item.costRate) ?? 0;
 
-        corp = await prisma.mF_G_Equipment.create({
+        const createdCorp = await prisma.mF_G_Equipment.create({
           data: {
             standardEquipmentNumber: code,
             equipmentName: name,
@@ -465,14 +478,28 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
             costRate: numericRate,
             condition: item.condition || 'DRY',
             type: item.type || null,
+            currentProjectId: projectId,
             status: 'active',
           },
+          include: {
+            currentProject: { select: { id: true, projectCode: true, projectName: true } },
+            projectEquipment: {
+              where: { status: 'active' },
+              select: {
+                projectId: true,
+                status: true,
+                project: { select: { id: true, projectCode: true, projectName: true } },
+              },
+            },
+          },
         });
-        corpMap.set(code, corp);
+        corpMap.set(code, createdCorp);
       }
     }
 
-    // High-speed parallel site upserts across the connection pool (no sequential roundtrips, no 5s timeout!)
+    const errors: Array<{ code: string; reason: string }> = [];
+
+    // High-speed parallel site upserts with cross-site conflict guard & corporate rate preservation
     const upsertPromises = items.map(async (item: any) => {
       const code = (item.standardEquipmentNumber || item.code || item.vehicleNo || '').trim().toUpperCase();
       if (!code) return null;
@@ -480,11 +507,25 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       const corp = corpMap.get(code);
       if (!corp) return null;
 
+      // Prevent silently double-enrolling equipment currently active at another project site
+      const activeOtherSite = corp.projectEquipment.find(
+        (pe) => pe.status === 'active' && pe.projectId !== projectId
+      )?.project;
+      const currentOtherSite =
+        corp.currentProjectId && corp.currentProjectId !== projectId ? corp.currentProject : null;
+      const conflictProject = activeOtherSite || currentOtherSite;
+      if (conflictProject) {
+        errors.push({
+          code,
+          reason: `Equipment '${code}' is currently active at project '${conflictProject.projectCode}' (${conflictProject.projectName}). Use Equipment Transfer instead.`,
+        });
+        return null;
+      }
+
       const unit = item.primaryUnit || item.unit || corp.unit || 'Hrs';
-      const numericRate =
-        item.costRate !== undefined && !isNaN(Number(item.costRate))
-          ? Number(item.costRate)
-          : Number(corp.costRate ?? 0);
+      // Avoid Number("") === 0 overwriting an existing corporate cost rate
+      const explicitRate = parseOptionalRate(item.costRate);
+      const numericRate = explicitRate !== null ? explicitRate : Number(corp.costRate ?? 0);
 
       const site = await prisma.mF_P_Equipment.upsert({
         where: {
@@ -497,6 +538,7 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
           condition: item.condition || corp.condition,
           costRate: numericRate,
           meterUnitCode: unit,
+          ownerPartnerId: corp.businessPartnerId ?? undefined,
           status: 'active',
         },
         create: {
@@ -505,10 +547,18 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
           condition: item.condition || corp.condition,
           costRate: numericRate,
           meterUnitCode: unit,
+          ownerPartnerId: corp.businessPartnerId || null,
           status: 'active',
         },
         select: equipmentSelectOptimized,
       });
+
+      if (!corp.currentProjectId) {
+        await prisma.mF_G_Equipment.update({
+          where: { id: corp.id },
+          data: { currentProjectId: projectId },
+        });
+      }
 
       return formatEquipment(site);
     });
@@ -516,8 +566,20 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
     const results = await Promise.all(upsertPromises);
     const imported = results.filter(Boolean);
 
-    res.json({ success: true, count: imported.length, items: imported });
+    res.json({
+      success: true,
+      count: imported.length,
+      importedCount: imported.length,
+      items: imported,
+      equipment: imported,
+      failedCount: errors.length,
+      errors,
+    });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error batch importing ERP equipment:', error);
     res.status(500).json({ error: error.message || 'Failed to batch import equipment' });
   }

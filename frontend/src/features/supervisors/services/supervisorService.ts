@@ -78,7 +78,7 @@ export async function create(data: SupervisorCreateData): Promise<{ supervisor: 
       username: result.supervisor.username,
       status: result.supervisor.status || 'active',
       linkedEmployeeId: data.linkedEmployeeId,
-      linkedEmployeeName: result.linkedEmployeeName || null,
+      linkedEmployeeName: result.supervisor?.linkedEmployeeName || null,
     },
     tempPassword: result.tempPassword,
   };
@@ -130,7 +130,7 @@ export async function getAvailableEmployees(): Promise<Employee[]> {
 
 /** Delete supervisor by ID */
 export async function deleteSupervisor(id: string): Promise<void> {
-  const res = await fetch(`${API_URL}/supervisors/${encodeURIComponent(id)}`, {
+  const res = await apiFetch(`${API_URL}/supervisors/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
   if (!res.ok) {

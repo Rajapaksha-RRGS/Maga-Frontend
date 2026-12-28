@@ -15,13 +15,15 @@ import Button from '../components/Button';
 import type { CorporateEquipment } from '../features/master-import/services/corporateMasterService';
 
 export default function EquipmentPage() {
-  const { filtered, isLoading, search, setSearch, batchImport } = useEquipment();
+  const { items: allEquipment, filtered, isLoading, search, setSearch, batchImport } = useEquipment();
   const [showImport, setShowImport] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
+  // Derive enrolled codes from the FULL project list so an active search filter
+  // never hides already-enrolled equipment as "available" in the ERP Master picker.
   const existingCodes = useMemo(() => {
-    return new Set(filtered.map((e) => e.code.toUpperCase()));
-  }, [filtered]);
+    return new Set(allEquipment.map((e) => e.code.toUpperCase()));
+  }, [allEquipment]);
 
   const handleBatchImport = async (items: CorporateEquipment[]) => {
     try {

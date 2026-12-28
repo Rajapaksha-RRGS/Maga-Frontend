@@ -74,7 +74,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
+// Allow larger JSON payloads for master data CSV batches (e.g. 50+ wide rows with original + canonical keys)
+app.use(express.json({ limit: '5mb' }));
 
 import { resolveTenantMiddleware } from './middleware/tenantMiddleware';
 app.use(resolveTenantMiddleware);

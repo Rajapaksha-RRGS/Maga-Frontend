@@ -11,12 +11,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Printer, 
-  ChevronLeft, 
-  ChevronRight, 
   Download,
   Calendar,
   Search,
-  Layers,
   FileText,
   Users,
   Clock,
@@ -74,11 +71,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   }, [defaultWorkerType]);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // View mode: 'table' (default modern table) vs 'card' (paper document view)
-  const [viewMode, setViewMode] = useState<'table' | 'card'>('table');
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [viewAllCards, setViewAllCards] = useState(false);
-  
   // Modal for viewing individual official card from table view
   const [selectedModalCard, setSelectedModalCard] = useState<TimeCardItem | null>(null);
 
@@ -110,7 +102,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
         employeeType: 'INTERNAL',
       });
       setData(res);
-      setCurrentIndex(0);
       if (!keepSelection) {
         setSelectedEmployeeIds(new Set());
       }
@@ -166,8 +157,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
       deductions,
     };
   }, [filteredCards]);
-
-  const activeCard: TimeCardItem | undefined = filteredCards[currentIndex];
 
   const allFilteredSelected =
     filteredCards.length > 0 && filteredCards.every((c) => selectedEmployeeIds.has(c.employeeId));
@@ -348,10 +337,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                 aria-label="Search employee, name, or trade"
                 placeholder="Search Emp, Name, Trade..."
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentIndex(0);
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-8 pr-3 min-h-[36px] text-xs rounded-lg border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
               />
             </div>
@@ -364,39 +350,8 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </div>
           </div>
 
-          {/* Right Controls: View Mode Toggle & Exports */}
+          {/* Right Controls: History & Exports */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* View Mode Toggle: Table View vs Official Card Carousel */}
-            <div className="flex items-center p-0.5 bg-slate-100 dark:bg-obsidian-800 rounded-lg border border-slate-200 dark:border-obsidian-700 text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={[
-                  'px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1',
-                  viewMode === 'table'
-                    ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
-                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
-                ].join(' ')}
-              >
-                <Layers size={13} />
-                <span>Table View</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode('card')}
-                className={[
-                  'px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1',
-                  viewMode === 'card'
-                    ? 'bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 shadow-2xs border border-slate-300 dark:border-obsidian-700'
-                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-50',
-                ].join(' ')}
-              >
-                <FileText size={13} />
-                <span>Card View</span>
-              </button>
-            </div>
-
             {/* History Button */}
             {canManageAdjustments && (
               <Button
@@ -434,68 +389,10 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </Button>
           </div>
         </div>
-
-        {/* Carousel pagination bar when in Card View */}
-        {viewMode === 'card' && !viewAllCards && filteredCards.length > 1 && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-obsidian-700 text-xs">
-            <span className="text-slate-600 dark:text-zinc-300 font-medium">
-              Viewing Worker <strong>{currentIndex + 1}</strong> of <strong>{filteredCards.length}</strong>: <span className="text-slate-900 dark:text-zinc-50 font-semibold">{activeCard?.fullName}</span>
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setViewAllCards(true)}
-                className="text-xs text-blue-700 dark:text-blue-400 hover:underline font-medium cursor-pointer"
-              >
-                View All Stacked
-              </button>
-
-              <div className="flex items-center gap-1 font-mono">
-                <button
-                  type="button"
-                  aria-label="Previous worker card"
-                  disabled={currentIndex === 0}
-                  onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                  className="p-1.5 rounded-md border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <span className="px-2 font-semibold text-slate-700 dark:text-zinc-200">
-                  {currentIndex + 1} / {filteredCards.length}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next worker card"
-                  disabled={currentIndex === filteredCards.length - 1}
-                  onClick={() => setCurrentIndex((prev) => Math.min(filteredCards.length - 1, prev + 1))}
-                  className="p-1.5 rounded-md border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 text-slate-700 dark:text-zinc-200 disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {viewMode === 'card' && viewAllCards && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-obsidian-700 text-xs">
-            <span className="text-slate-500 dark:text-zinc-400 font-medium">
-              Showing All <strong>{filteredCards.length}</strong> Time Cards (Stacked Print Mode)
-            </span>
-            <button
-              type="button"
-              onClick={() => setViewAllCards(false)}
-              className="text-xs text-blue-700 dark:text-blue-400 hover:underline font-medium"
-            >
-              Back to Single Card Browse
-            </button>
-          </div>
-        )}
       </div>
 
       {/* ── Bulk Selection Action Bar ── */}
-      {canManageAdjustments && viewMode === 'table' && selectedCards.length > 0 && (
+      {canManageAdjustments && selectedCards.length > 0 && (
         <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-blue-500/60 bg-blue-50/95 dark:bg-[#121215]/95 backdrop-blur-md shadow-md print:hidden">
           <div className="flex items-center gap-2 text-xs font-semibold text-blue-900 dark:text-zinc-100">
             <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white font-mono">
@@ -539,7 +436,7 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             No work logs recorded for the selected month or filter.
           </p>
         </div>
-      ) : viewMode === 'table' ? (
+      ) : (
         /* ── INTERACTIVE TABLE VIEW (Matches BpBillTable & RunningChart) ── */
         <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 shadow-2xs overflow-hidden">
           {/* Table Header Bar */}
@@ -773,23 +670,6 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
             </table>
           </div>
         </div>
-      ) : (
-        /* ── OFFICIAL PAPER CARD CAROUSEL VIEW ── */
-        viewAllCards ? (
-          <div className="space-y-8 overflow-x-auto max-w-full pb-2">
-            {filteredCards.map((c) => (
-              <div key={c.employeeId} className="print:break-after-page">
-                <TimeCardDocument card={c} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          activeCard && (
-            <div className="overflow-x-auto max-w-full pb-2">
-              <TimeCardDocument card={activeCard} />
-            </div>
-          )
-        )
       )}
       </div>
 

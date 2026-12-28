@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
+import { EmployeeType } from '@prisma/client';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 import {
   isExternalEmployeeType,
   isTransferableEmployeeType,
@@ -442,12 +443,7 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const isDirectWalkIn = Boolean(isSiteWalkIn);
     // Direct site registrations are immediately active so site admins can assign & record time cards without waiting for Super Admin approval.
@@ -620,6 +616,10 @@ export const createEmployee = async (req: Request, res: Response): Promise<void>
 
     res.status(201).json(formatEmployee(result));
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error creating employee:', error);
     if (error?.statusCode === 409) {
       res.status(409).json({ error: error.message });
@@ -646,12 +646,7 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body?.projectId ||
-      req.body?.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const [projRecord, allTradeGroups, allBusinessPartners, priceModel, internalRates] = await Promise.all([
       prisma.mF_P_Project.findUnique({
@@ -749,6 +744,7 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
       nicNo: string;
       epfNo: string | null;
       tradeGroupId: string;
+      employeeType: EmployeeType;
       businessPartnerId: string | null;
       corpDailyRate: number | null;
       siteDailyRate: number;
@@ -868,6 +864,7 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
           nicNo,
           epfNo,
           tradeGroupId: resolvedTg.id,
+          employeeType: resolvedTg.employeeType,
           businessPartnerId: resolvedBpId,
           corpDailyRate,
           siteDailyRate,
@@ -887,30 +884,58 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
 
     const createdSiteEmployees = await prisma.$transaction(
       async (tx) => {
-        // Re-verify NIC uniqueness inside transaction to guard against concurrent submissions
+        // Re-verify NIC uniqueness inside transaction using the SAME site/type scoping rules
+        // as pre-validation (external workers may share a NIC across different project sites).
         const concurrentExisting = await tx.mF_G_Employee.findMany({
           where: {
             OR: prepared.map((w) => ({ nicNo: { equals: w.nicNo, mode: 'insensitive' as const } })),
           },
-          select: { nicNo: true },
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            nicNo: true,
+            status: true,
+            currentProjectId: true,
+            tradeGroup: { select: { employeeType: true } },
+            currentProject: { select: { id: true, projectCode: true, projectName: true } },
+            projectEmployees: {
+              select: {
+                id: true,
+                projectId: true,
+                status: true,
+                project: { select: { id: true, projectCode: true, projectName: true } },
+              },
+            },
+          },
         });
         if (concurrentExisting.length > 0) {
-          const conflictSet = new Set(concurrentExisting.map((e) => normalizeNic(e.nicNo)));
+          const txOwnersByNic = new Map<string, ExistingNicOwner[]>();
+          for (const emp of concurrentExisting) {
+            const key = normalizeNic(emp.nicNo);
+            const list = txOwnersByNic.get(key) || [];
+            list.push(emp);
+            txOwnersByNic.set(key, list);
+          }
           const conflictErrs: RowError[] = [];
           prepared.forEach((w, idx) => {
-            if (conflictSet.has(w.nicNo)) {
+            const owners = txOwnersByNic.get(w.nicNo) || [];
+            const conflict = pickNicConflictFromOwners(owners, w.employeeType, projectId);
+            if (conflict) {
               conflictErrs.push({
                 rowIndex: idx,
                 nicNo: w.nicNo,
                 field: 'nicNo',
-                reason: `NIC ${w.nicNo} was registered concurrently. Please refresh and verify.`,
+                reason: formatNicConflictMessage(w.nicNo, conflict, projectId),
               });
             }
           });
-          throw Object.assign(new Error('Concurrent NIC conflict detected.'), {
-            statusCode: 409,
-            validationErrors: conflictErrs,
-          });
+          if (conflictErrs.length > 0) {
+            throw Object.assign(new Error('Concurrent NIC conflict detected.'), {
+              statusCode: 409,
+              validationErrors: conflictErrs,
+            });
+          }
         }
 
         // Compute highest existing TMP sequence for this project code to avoid P2002 collisions
@@ -990,6 +1015,10 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
       employees: createdSiteEmployees.map(formatEmployee),
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error in batchDirectRegisterEmployees:', error);
     if (error?.statusCode === 409 && Array.isArray(error?.validationErrors)) {
       res.status(409).json({
@@ -1644,12 +1673,31 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
 // 8. POST /api/employees/transfer — Transfer employee between projects
 export const transferEmployee = async (req: Request, res: Response): Promise<void> => {
   try {
-    const targetProjectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.targetTenantId ||
-      req.body.targetProjectId ||
-      (await getDefaultTenantId());
+    const rawTarget =
+      (req.body?.targetProjectId as string) ||
+      (req.body?.targetTenantId as string) ||
+      '';
+    let targetProjectId: string;
+    if (rawTarget && rawTarget.trim() && rawTarget.trim().toUpperCase() !== 'GLOBAL') {
+      const clean = rawTarget.trim();
+      const proj = await prisma.mF_P_Project.findFirst({
+        where: {
+          OR: [
+            { id: clean },
+            { subdomain: { equals: clean, mode: 'insensitive' } },
+            { projectCode: { equals: clean, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!proj) {
+        res.status(404).json({ error: `Target project "${clean}" was not found.` });
+        return;
+      }
+      targetProjectId = proj.id;
+    } else {
+      targetProjectId = await resolveStrictProjectId(req);
+    }
 
     const {
       employeeCode,
@@ -2215,12 +2263,7 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const codes = rawItems
       .map((item: any) => String(item.employeeCode || item.code || '').trim().toUpperCase())
@@ -2231,11 +2274,25 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
       return;
     }
 
-    // 1. Fetch matching corporate employees, BPs, and TradeGroups in parallel
+    // 1. Fetch matching corporate employees (with active site enrollments), BPs, and TradeGroups in parallel
     const [corpEmployees, allBp, allTg] = await Promise.all([
       prisma.mF_G_Employee.findMany({
         where: { employeeCode: { in: codes } },
-        include: { tradeGroup: true, corporateBusinessPartner: true },
+        include: {
+          tradeGroup: true,
+          corporateBusinessPartner: true,
+          currentProject: { select: { id: true, projectCode: true, projectName: true } },
+          projectEmployees: {
+            select: {
+              projectId: true,
+              status: true,
+              callingName: true,
+              dailyRate: true,
+              hasSpecialRate: true,
+              project: { select: { id: true, projectCode: true, projectName: true } },
+            },
+          },
+        },
       }),
       prisma.mF_G_BusinessPartner.findMany({ select: { id: true, code: true, name: true } }),
       prisma.mF_G_TradeGroup.findMany({ select: { id: true, code: true, name: true, employeeType: true, skillLevel: true } }),
@@ -2282,12 +2339,37 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
 
       const empType = resolvedTg?.employeeType || corpEmp.tradeGroup?.employeeType || 'INTERNAL';
       const isInternal = !isExternalEmployeeType(empType);
+
+      // Guard server-side against silently double-enrolling an employee active at another site
+      const activeOtherSite = corpEmp.projectEmployees.find(
+        (pe) => pe.status === 'active' && pe.projectId !== projectId
+      )?.project;
+      const currentOtherSite =
+        isInternal && corpEmp.currentProjectId && corpEmp.currentProjectId !== projectId
+          ? corpEmp.currentProject
+          : null;
+      const conflictProject = activeOtherSite || currentOtherSite;
+      if (conflictProject) {
+        errors.push({
+          code,
+          reason: `Employee '${code}' is currently active in project '${conflictProject.projectCode}' (${conflictProject.projectName}). Use Employee Transfer instead.`,
+        });
+        return;
+      }
+
+      const existingSiteEmp = corpEmp.projectEmployees.find((pe) => pe.projectId === projectId);
       const bpCodeOrName = isInternal ? '' : (item.businessPartnerCode || item.businessPartnerName || item.businessPartner || '');
       const resolvedBpId = isInternal
         ? null
         : (corpEmp.corporateBusinessPartnerId || (bpCodeOrName ? bpMap.get(bpCodeOrName.toLowerCase().trim()) : null) || null);
 
-      const callingName = (item.callingName || corpEmp.fullName || 'Worker').trim().split(' ')[0] || 'Worker';
+      // Preserve existing site callingName on re-enrollment when caller doesn't supply one explicitly
+      const explicitCallingName = typeof item.callingName === 'string' ? item.callingName.trim() : '';
+      const callingName =
+        explicitCallingName ||
+        existingSiteEmp?.callingName ||
+        (corpEmp.fullName || 'Worker').trim().split(' ')[0] ||
+        'Worker';
       const projectRate = await resolveProjectTradeRate(projectId, resolvedTgId);
       const itemRateNum = Number(item.dailyRate);
       const { dailyRate, hasSpecialRate } = computeInitialSiteRate({
@@ -2295,6 +2377,11 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
         projectTradeRate: projectRate,
         manualRate: Number.isFinite(itemRateNum) && itemRateNum > 0 ? itemRateNum : null,
         corporateRate: corpEmp.dailyRate !== null && corpEmp.dailyRate !== undefined ? Number(corpEmp.dailyRate) : null,
+        existingSiteRate:
+          existingSiteEmp?.dailyRate !== null && existingSiteEmp?.dailyRate !== undefined
+            ? Number(existingSiteEmp.dailyRate)
+            : null,
+        existingHasSpecialRate: Boolean(existingSiteEmp?.hasSpecialRate),
       });
 
       const isOperator =
@@ -2344,6 +2431,10 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
       errors,
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error in batchEnrollEmployees:', error);
     res.status(500).json({ error: error.message || 'Failed to batch enroll employees' });
   }
@@ -2396,15 +2487,7 @@ export const getCurrentProjectTradeRates = async (req: Request, res: Response): 
 // 13. PUT /api/employees/employees/trade-rates — Save active project's 4-rate Price Model
 export const upsertCurrentProjectTradeRates = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.body?.projectId as string) ||
-      (await getDefaultTenantId());
-    if (!projectId) {
-      res.status(400).json({ error: 'Project context is required' });
-      return;
-    }
+    const projectId = await resolveStrictProjectId(req);
 
     const validation = await validateProjectTradeRatesPayload(projectId, req.body);
     if (!validation.valid) {
@@ -2432,6 +2515,10 @@ export const upsertCurrentProjectTradeRates = async (req: Request, res: Response
       message: 'Project price model saved successfully',
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving current project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to save project trade rates' });
   }
@@ -2442,15 +2529,7 @@ export const upsertCurrentProjectTradeRates = async (req: Request, res: Response
 
 export const UpdateInternalTreadeRate = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.body?.projectId as string) ||
-      (await getDefaultTenantId());
-    if (!projectId) {
-      res.status(400).json({ error: 'Project context is required' });
-      return;
-    }
+    const projectId = await resolveStrictProjectId(req);
 
     const validation = await validateInternalTradeRatesPayload(projectId, req.body);
     if (!validation.valid) {
@@ -2479,6 +2558,10 @@ export const UpdateInternalTreadeRate = async (req: Request, res: Response): Pro
       message: 'Internal project trade rates saved successfully',
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving internal project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to save internal project trade rates' });
   }
@@ -2487,15 +2570,7 @@ export const UpdateInternalTreadeRate = async (req: Request, res: Response): Pro
 // 3. External Trade Rates Controller (PUT /employees/supply-trade-rates)
 export const upsertSupplyAndForingTradeRate = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.body?.projectId as string) ||
-      (await getDefaultTenantId());
-    if (!projectId) {
-      res.status(400).json({ error: 'Project context is required' });
-      return;
-    }
+    const projectId = await resolveStrictProjectId(req);
 
     const validation = await validateExternalTradeRatesPayload(projectId, req.body);
     if (!validation.valid) {
@@ -2524,6 +2599,10 @@ export const upsertSupplyAndForingTradeRate = async (req: Request, res: Response
       message: 'Supply & foreign project trade rates saved successfully',
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving supply project trade rates:', error);
     res.status(500).json({ error: error.message || 'Failed to save supply project trade rates' });
   }
@@ -2661,12 +2740,7 @@ export const getPendingHoDispatchEmployees = async (req: Request, res: Response)
 // POST /api/employees/send-to-ho — Email unsent direct-registered workers as Internal & External Excel attachments
 export const sendDirectRegisteredEmployeesToHO = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.body?.projectId as string) ||
-      (req.body?.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const requestedIds = Array.isArray(req.body?.employeeIds)
       ? req.body.employeeIds.map((id: any) => String(id || '').trim()).filter(Boolean)
@@ -2891,6 +2965,10 @@ export const sendDirectRegisteredEmployeesToHO = async (req: Request, res: Respo
         : `Successfully emailed ${sentCount} worker(s) to Head Office.`,
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error sending direct-registered employees to HO:', error);
     res.status(500).json({ error: error?.message || 'Failed to send employee details to Head Office' });
   }

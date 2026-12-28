@@ -35,8 +35,9 @@ import {
   ChevronsRight,
   Loader2,
   X,
+  Download,
 } from 'lucide-react';
-import api from '../../config/api';
+import api, { API_URL, apiFetch } from '../../config/api';
 import { toast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/PageHeader';
@@ -58,7 +59,10 @@ import ActivityCodeExcelImportModal from '../../features/activity-codes/componen
 import ActivityCodeImportHistoryModal from '../../features/activity-codes/components/ActivityCodeImportHistoryModal';
 import DeriveSubActivityModal from '../../features/activity-codes/components/DeriveSubActivityModal';
 import { useActivityCodes } from '../../features/activity-codes/hooks/useActivityCodes';
-import type { ActivityCode } from '../../features/activity-codes/services/activityCodeService';
+import {
+  downloadErrorReportExcel,
+  type ActivityCode,
+} from '../../features/activity-codes/services/activityCodeService';
 import { extractBaseCode } from '../../features/activity-codes/utils/groupActivityCodes';
 
 interface CorporateActivityCodeItem {
@@ -112,14 +116,23 @@ export default function SAActivityCodesPage() {
   const [deletingMaster, setDeletingMaster] = useState<CorporateActivityCodeItem | null>(null);
   const [isDeletingMaster, setIsDeletingMaster] = useState(false);
 
-  // Master Bulk Excel/CSV Upload
+  // Master Bulk Excel/CSV Upload & Export
   const masterFileRef = useRef<HTMLInputElement>(null);
   const [isUploadingMaster, setIsUploadingMaster] = useState(false);
+  const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [masterUploadReport, setMasterUploadReport] = useState<{
+    fileName: string;
     insertedCount: number;
     updatedCount: number;
     failedCount: number;
-    errors: Array<{ row: number; code?: string; reason: string }>;
+    errors: Array<{
+      row: number;
+      code?: string;
+      name?: string;
+      field?: string;
+      reason: string;
+      suggestion?: string;
+    }>;
   } | null>(null);
 
   // ── TAB 2: PROJECT ASSIGNMENT STATE ────────────────────────────────────────
@@ -247,6 +260,38 @@ export default function SAActivityCodesPage() {
     }
   };
 
+  const downloadMasterErrorsExcel = async (
+    fileName: string,
+    errors: Array<{
+      row: number;
+      code?: string;
+      name?: string;
+      field?: string;
+      reason: string;
+      suggestion?: string;
+    }>
+  ) => {
+    if (!errors.length) return;
+    try {
+      await downloadErrorReportExcel({
+        fileName,
+        projectLabel: 'ERP_MASTER_CATALOG',
+        errors: errors.map((err) => ({
+          row: err.row,
+          code: err.code || '',
+          baseCode: err.code ? extractBaseCode(err.code).baseCode : '',
+          description: err.name || '',
+          unit: '',
+          field: err.field || 'Activity Code',
+          reason: err.reason,
+          suggestion: err.suggestion || '',
+        })),
+      });
+    } catch {
+      toast.error('Failed to download error report Excel.');
+    }
+  };
+
   const handleMasterBulkFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -257,24 +302,96 @@ export default function SAActivityCodesPage() {
     try {
       const form = new FormData();
       form.append('file', file);
-      const res = await api.post('/corporate/activity-codes/bulk-import-excel', form);
+      const res = await apiFetch(`${API_URL}/corporate/activity-codes/bulk-import-excel`, {
+        method: 'POST',
+        body: form,
+      });
+      const data = await res.json().catch(() => null);
+
+      // Handle strict ALL-OR-NOTHING 422 rejection directly (api.post throws without err.response)
+      if (res.status === 422 && data) {
+        const errors = Array.isArray(data.errors) ? data.errors : [];
+        setMasterUploadReport({
+          fileName: file.name,
+          insertedCount: 0,
+          updatedCount: 0,
+          failedCount: data.failedCount ?? errors.length,
+          errors,
+        });
+        toast.error(
+          data.error ||
+            `Import rejected: ${errors.length} error(s) found. No master codes were saved.`,
+          { title: 'Validation Failed' }
+        );
+        if (errors.length > 0) {
+          await downloadMasterErrorsExcel(file.name, errors);
+        }
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || `Master bulk import failed (${res.status})`);
+      }
+
+      const errors = data?.errors ?? [];
       setMasterUploadReport({
-        insertedCount: res.data?.insertedCount ?? 0,
-        updatedCount: res.data?.updatedCount ?? 0,
-        failedCount: res.data?.failedCount ?? 0,
-        errors: res.data?.errors ?? [],
+        fileName: file.name,
+        insertedCount: data?.insertedCount ?? 0,
+        updatedCount: data?.updatedCount ?? 0,
+        failedCount: data?.failedCount ?? 0,
+        errors,
       });
       toast.success(
-        `Master sync complete: +${res.data?.insertedCount ?? 0} added, ${res.data?.updatedCount ?? 0} updated${
-          res.data?.failedCount ? `, ${res.data.failedCount} rejected` : ''
+        `Master sync complete: +${data?.insertedCount ?? 0} added, ${data?.updatedCount ?? 0} updated${
+          data?.failedCount ? `, ${data.failedCount} rejected` : ''
         }.`,
         { title: 'Master Import' }
       );
+      if (errors.length > 0) {
+        await downloadMasterErrorsExcel(file.name, errors);
+      }
       fetchMasterCatalog();
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Master bulk import failed');
+      toast.error(err?.message || 'Master bulk import failed');
     } finally {
       setIsUploadingMaster(false);
+    }
+  };
+
+  const handleExportMasterExcel = async () => {
+    if (isExportingMaster) return;
+    setIsExportingMaster(true);
+    try {
+      const qs = new URLSearchParams();
+      if (debouncedSearch) qs.set('search', debouncedSearch);
+      if (unitFilter !== 'all') qs.set('unit', unitFilter);
+      if (codeTypeFilter !== 'all') qs.set('codeType', codeTypeFilter);
+      const url = `${API_URL}/corporate/activity-codes/export${qs.toString() ? `?${qs.toString()}` : ''}`;
+
+      const res = await apiFetch(url);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.error || 'Failed to export master activity codes');
+      }
+
+      const blob = await res.blob();
+      const disp = res.headers.get('content-disposition');
+      const match = disp?.match(/filename="?([^"]+)"?/i);
+      const fileName = match?.[1] || `erp_master_activity_codes_${new Date().toISOString().split('T')[0]}.xlsx`;
+
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(dlUrl);
+      toast.success(`Downloaded ${fileName}`, { title: 'Export Complete' });
+    } catch (err: any) {
+      toast.error(err?.message || 'Export failed');
+    } finally {
+      setIsExportingMaster(false);
     }
   };
 
@@ -296,6 +413,14 @@ export default function SAActivityCodesPage() {
                 className="hidden"
                 onChange={handleMasterBulkFile}
               />
+              <Button
+                variant="outline"
+                icon={isExportingMaster ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                disabled={isExportingMaster}
+                onClick={handleExportMasterExcel}
+              >
+                {isExportingMaster ? 'Exporting…' : `Export Excel (${masterTotal.toLocaleString()})`}
+              </Button>
               <Button
                 variant="royal-outline"
                 icon={isUploadingMaster ? <Loader2 size={15} className="animate-spin" /> : <UploadCloud size={15} />}
@@ -358,7 +483,7 @@ export default function SAActivityCodesPage() {
           {/* Upload Result Banner */}
           {masterUploadReport && (
             <div className="p-4 rounded-2xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-[#27272A] text-xs space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-slate-800 dark:text-[#FAFAFA]">
                   Master Upload Summary: +{masterUploadReport.insertedCount} inserted •{' '}
                   {masterUploadReport.updatedCount} updated •{' '}
@@ -366,13 +491,27 @@ export default function SAActivityCodesPage() {
                     {masterUploadReport.failedCount} rejected
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMasterUploadReport(null)}
-                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
+                <div className="flex items-center gap-2">
+                  {masterUploadReport.errors.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadMasterErrorsExcel(masterUploadReport.fileName, masterUploadReport.errors)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Download size={13} />
+                      Download Error Report (.xlsx)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMasterUploadReport(null)}
+                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               </div>
               {masterUploadReport.errors.length > 0 && (
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50/70 dark:bg-[rgba(239,68,68,0.1)] p-2.5 space-y-1 text-[11px] text-red-700 dark:text-[#F87171]">

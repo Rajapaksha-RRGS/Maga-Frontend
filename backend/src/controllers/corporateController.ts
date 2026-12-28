@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { EmployeeType, SkillLevel } from '@prisma/client';
 import prisma from '../config/prisma';
 import { invalidateTenantResolutionCache } from '../middleware/tenantMiddleware';
+import ExcelJS from 'exceljs';
 import { classifyActivityCode, normalizeActivityCode } from '../utils/activityCodeHelper';
 import { parseActivityCodeFile } from '../services/activityCodeExcelService';
 import {
@@ -105,60 +106,60 @@ export function resolveProjectByCode(
   if (!raw) return null;
 
   const rawLower = raw.toLowerCase();
-  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const rawUpper = raw.toUpperCase();
+  const clean = rawUpper.replace(/[^A-Z0-9]/g, '');
   if (!clean) return null;
+
+  // Deterministic matching only — avoid loose substring/endsWith heuristics that can
+  // silently route master records to the wrong project (e.g. "PRJ1" matching "PRJ10").
 
   // 1. Exact ID (UUID)
   const byId = projects.find((p) => p.id.toLowerCase() === rawLower);
   if (byId) return byId;
 
-  // 2. Exact projectCode (e.g. "M00000549" or "PRJ531")
-  const byCode = projects.find((p) => p.projectCode.toUpperCase() === raw.toUpperCase());
+  // 2. Exact projectCode (case-insensitive, or exact alphanumeric e.g. "PRJ-531" === "PRJ531")
+  const byCode = projects.find(
+    (p) =>
+      p.projectCode.toUpperCase() === rawUpper ||
+      p.projectCode.toUpperCase().replace(/[^A-Z0-9]/g, '') === clean
+  );
   if (byCode) return byCode;
 
   // 3. Exact subdomain (e.g. "531")
-  const bySub = projects.find((p) => p.subdomain.toUpperCase() === raw.toUpperCase());
+  const bySub = projects.find((p) => p.subdomain.toUpperCase() === rawUpper);
   if (bySub) return bySub;
 
-  // 4. Subdomain extracted from domain / host (e.g. "531.localhost:3000", "531.maga.lk", "http://531.localhost:3000")
-  const hostMatch = rawLower.replace(/^https?:\/\//, '').split(/[:/.]/)[0];
-  if (hostMatch) {
-    const byHost = projects.find((p) => p.subdomain.toLowerCase() === hostMatch);
-    if (byHost) return byHost;
+  // 4. Exact subdomain extracted from URL / host (e.g. "531.localhost:3000", "https://531.maga.lk")
+  if (rawLower.includes('.') || rawLower.includes(':') || rawLower.includes('/')) {
+    const hostMatch = rawLower.replace(/^https?:\/\//, '').split(/[:/.]/)[0];
+    if (hostMatch) {
+      const byHost = projects.find((p) => p.subdomain.toLowerCase() === hostMatch);
+      if (byHost) return byHost;
+    }
   }
 
-  // 5. Numeric match for subdomain (e.g. "PRJ531", "M00000531", "531M", "Site 531" -> digits "531")
-  const inputDigits = clean.replace(/[^0-9]/g, '');
-  if (inputDigits) {
-    const bySubDigits = projects.find((p) => {
-      const subDigits = p.subdomain.replace(/[^0-9]/g, '');
-      return subDigits && (subDigits === inputDigits || inputDigits.endsWith(subDigits));
+  // 5. Explicit site-code numeric equality (e.g. "PRJ531", "M00000531", "SITE 531" -> "531").
+  // Reject ambiguous matches if more than one project shares the same normalized number.
+  const sitePatternMatch = rawUpper.match(/^(?:PRJ|SITE|M|P)?[\s_-]*0*(\d+)$/);
+  if (sitePatternMatch) {
+    const normalizedInputDigits = sitePatternMatch[1];
+    const numericMatches = projects.filter((p) => {
+      const subClean = p.subdomain.replace(/[^0-9]/g, '').replace(/^0+/, '');
+      const codeMatch = p.projectCode.toUpperCase().match(/^(?:PRJ|SITE|M|P)?[\s_-]*0*(\d+)$/);
+      const normalizedCodeDigits = codeMatch ? codeMatch[1] : '';
+      return (
+        (subClean && subClean === normalizedInputDigits) ||
+        (normalizedCodeDigits && normalizedCodeDigits === normalizedInputDigits)
+      );
     });
-    if (bySubDigits) return bySubDigits;
+    if (numericMatches.length === 1) return numericMatches[0];
   }
 
-  // 6. Subdomain containment (e.g. clean contains subdomain "531" or vice-versa)
-  const bySubContain = projects.find((p) => {
-    const sClean = p.subdomain.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return sClean && (clean.includes(sClean) || sClean.includes(clean));
-  });
-  if (bySubContain) return bySubContain;
-
-  // 7. Project Code containment
-  const byCodeContain = projects.find((p) => {
-    const pClean = p.projectCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return pClean && (clean.includes(pClean) || pClean.includes(clean));
-  });
-  if (byCodeContain) return byCodeContain;
-
-  // 8. Project Name match / containment (e.g. "Walgama", "Damro", "531M", "Head Office")
+  // 6. Exact projectName match (case-insensitive or normalized alphanumeric equality)
   const byName = projects.find((p) => {
-    const nLower = (p.projectName || '').toLowerCase();
+    const nLower = (p.projectName || '').trim().toLowerCase();
     const nClean = (p.projectName || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return (
-      (nLower && (nLower.includes(rawLower) || rawLower.includes(nLower))) ||
-      (nClean && (nClean.includes(clean) || clean.includes(nClean)))
-    );
+    return (nLower && nLower === rawLower) || (nClean && nClean === clean);
   });
   if (byName) return byName;
 
@@ -1505,8 +1506,17 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
 export const getPendingHrTransferDispatch = async (req: Request, res: Response): Promise<void> => {
   try {
     const isSuperAdmin = req.user?.role === 'super_admin';
+    // Express 5 exposes req.query as a read-only getter, so resolveTenantMiddleware's
+    // req.query.tenantId write does not persist. Read resolved/header project context
+    // for super_admin too so site-switched views stay scoped to the active site.
     const rawProjectId = isSuperAdmin
-      ? ((req.query.projectId as string) || (req.query.tenantId as string) || '')
+      ? ((req.query.projectId as string) ||
+          (req.query.tenantId as string) ||
+          req.resolvedProjectId ||
+          req.resolvedTenantId ||
+          (req.headers['x-tenant-id'] as string) ||
+          (req.headers['x-project-id'] as string) ||
+          '')
       : (req.resolvedProjectId || req.resolvedTenantId || req.user?.tenantId || '');
 
     let targetProjectId: string | undefined;
@@ -1598,8 +1608,17 @@ export const getPendingHrTransferDispatch = async (req: Request, res: Response):
 export const sendTransfersToHR = async (req: Request, res: Response): Promise<void> => {
   try {
     const isSuperAdmin = req.user?.role === 'super_admin';
+    // Same Express 5 scoping fix as getPendingHrTransferDispatch: prevent a site-scoped
+    // super_admin HR email dispatch from bundling transfers belonging to other sites.
     const rawProjectId = isSuperAdmin
-      ? ((req.body?.projectId as string) || (req.query.projectId as string) || '')
+      ? ((req.body?.projectId as string) ||
+          (req.query.projectId as string) ||
+          (req.query.tenantId as string) ||
+          req.resolvedProjectId ||
+          req.resolvedTenantId ||
+          (req.headers['x-tenant-id'] as string) ||
+          (req.headers['x-project-id'] as string) ||
+          '')
       : (req.resolvedProjectId || req.resolvedTenantId || req.user?.tenantId || '');
 
     let targetProjectId: string | undefined;
@@ -3089,6 +3108,85 @@ export const getCorporateActivityCodes = async (req: Request, res: Response): Pr
   }
 };
 
+// ── 15B. GET /api/corporate/activity-codes/export (Export all matching to .xlsx) ─
+export const exportCorporateActivityCodes = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { search, unit, codeType } = req.query;
+    const where: any = {};
+    if (search && typeof search === 'string' && search.trim()) {
+      const q = search.trim();
+      where.OR = [
+        { code: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    if (unit && typeof unit === 'string' && unit !== 'all') {
+      where.unit = unit === 'none' ? null : { equals: unit, mode: 'insensitive' };
+    }
+    if (codeType && typeof codeType === 'string' && codeType !== 'all') {
+      where.codeType = codeType.toUpperCase();
+    }
+
+    const items = await prisma.mF_G_ActivityCode.findMany({
+      where,
+      select: {
+        code: true,
+        description: true,
+        codeType: true,
+        unit: true,
+        isActive: true,
+        createdAt: true,
+      },
+      orderBy: { code: 'asc' },
+    });
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Maga App';
+    wb.created = new Date();
+
+    const sheet = wb.addWorksheet('ERP Master Activity Codes');
+    sheet.columns = [
+      { header: 'Activity Code', key: 'code', width: 20 },
+      { header: 'Description', key: 'description', width: 60 },
+      { header: 'Type', key: 'codeType', width: 14 },
+      { header: 'Unit', key: 'unit', width: 12 },
+      { header: 'Status', key: 'status', width: 12 },
+      { header: 'Created Date', key: 'createdAt', width: 16 },
+    ];
+
+    const header = sheet.getRow(1);
+    header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+    header.alignment = { vertical: 'middle', horizontal: 'left' };
+    header.height = 24;
+
+    for (const item of items) {
+      sheet.addRow({
+        code: item.code,
+        description: item.description,
+        codeType: item.codeType,
+        unit: item.unit || '',
+        status: item.isActive ? 'active' : 'inactive',
+        createdAt: item.createdAt.toISOString().split('T')[0],
+      });
+    }
+
+    // Format Activity Code as Text so Excel keeps leading zeros intact
+    sheet.getColumn(1).numFmt = '@';
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    sheet.autoFilter = { from: 'A1', to: 'F1' };
+
+    const stamp = new Date().toISOString().split('T')[0];
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="erp_master_activity_codes_${stamp}.xlsx"`);
+    res.send(buffer);
+  } catch (error) {
+    console.error('Error exporting corporate activity codes:', error);
+    res.status(500).json({ error: 'Failed to export corporate activity codes' });
+  }
+};
+
 // ── 16. POST /api/corporate/activity-codes (Pure Master / Standalone Only) ─────
 export const createCorporateActivityCode = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -3550,7 +3648,9 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       prisma.mF_P_Project.findMany({ select: { id: true, projectCode: true, projectName: true, subdomain: true } }),
       codes.length > 0
         ? prisma.mF_G_Employee.findMany({
-            where: { employeeCode: { in: codes } },
+            where: {
+              OR: codes.map((c: string) => ({ employeeCode: { equals: c, mode: 'insensitive' as const } })),
+            },
             include: {
               currentProject: { select: { id: true, projectCode: true, projectName: true } },
               projectEmployees: {
@@ -3676,13 +3776,16 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         'workerName',
       ]);
 
-      const nic = getFieldVal(item, [
-        'nicNo',
-        'nic',
-        'nationalId',
-        'idNumber',
-        'nicNumber',
-      ]).toUpperCase().trim();
+      // Normalize NIC identically to the DB pre-fetch so spaces/dashes can't bypass duplicate checks.
+      const nic = normalizeNic(
+        getFieldVal(item, [
+          'nicNo',
+          'nic',
+          'nationalId',
+          'idNumber',
+          'nicNumber',
+        ])
+      );
 
       if (!code || !name) {
         errors.push({
@@ -3779,6 +3882,8 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         'tradeGroupId',
       ]);
 
+      // Reject blank Trade Group explicitly so missing spreadsheet cells are never silently
+      // misclassified as Unskilled Labor (explicit terms like "Helper" still resolve via fallback).
       if (!tradeGroupInput || !tradeGroupInput.trim()) {
         errors.push({
           row: rowNum,
@@ -4116,7 +4221,22 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       prisma.mF_P_Project.findMany({ select: { id: true, projectCode: true, projectName: true, subdomain: true } }),
       standardNumbers.length > 0
         ? prisma.mF_G_Equipment.findMany({
-            where: { standardEquipmentNumber: { in: standardNumbers } },
+            where: {
+              OR: standardNumbers.map((num: string) => ({
+                standardEquipmentNumber: { equals: num, mode: 'insensitive' as const },
+              })),
+            },
+            include: {
+              currentProject: { select: { id: true, projectCode: true, projectName: true } },
+              projectEquipment: {
+                where: { status: 'active' },
+                select: {
+                  projectId: true,
+                  status: true,
+                  project: { select: { id: true, projectCode: true, projectName: true } },
+                },
+              },
+            },
           })
         : Promise.resolve([]),
     ]);
@@ -4128,9 +4248,9 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       bpMap.set(p.name.toLowerCase().trim(), p.id);
     }
 
-    const unitSet = new Set<string>();
+    const unitCodeByLower = new Map<string, string>();
     for (const u of allUnits) {
-      unitSet.add(u.code);
+      unitCodeByLower.set(u.code.toLowerCase().trim(), u.code);
     }
 
     const existingMap = new Map<string, (typeof existingEquipment)[0]>();
@@ -4138,18 +4258,31 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       existingMap.set(eq.standardEquipmentNumber.toUpperCase().trim(), eq);
     }
 
-    const normalizeUnit = (rawUnit: string | null | undefined): string => {
+    // Strict unit matcher: blank defaults to 'Hrs'; non-blank unrecognized units return null
+    // so invalid values are reported instead of silently coerced to 'Hrs'.
+    const resolveValidUnit = (rawUnit: string | null | undefined): string | null => {
       if (!rawUnit || !rawUnit.trim()) return 'Hrs';
       const clean = rawUnit.trim();
-      if (unitSet.has(clean)) return clean;
       const lower = clean.toLowerCase();
-      if (lower.includes('hr') || lower.includes('hour')) return 'Hrs';
-      if (lower.includes('day')) return 'Days';
-      if (lower.includes('km') || lower.includes('kilo')) return 'km';
-      if (lower.includes('mth') || lower.includes('month')) return 'mth';
-      if (lower.includes('ton')) return 'ton';
-      if (lower.includes('ex')) return 'EX.hrs';
-      return 'Hrs';
+      const exact = unitCodeByLower.get(lower);
+      if (exact) return exact;
+      if (lower === 'hr' || lower === 'hrs' || lower === 'hour' || lower === 'hours') return unitCodeByLower.get('hrs') || 'Hrs';
+      if (lower === 'day' || lower === 'days') return unitCodeByLower.get('days') || 'Days';
+      if (lower === 'km' || lower === 'kms' || lower === 'kilometer' || lower === 'kilometers') return unitCodeByLower.get('km') || 'km';
+      if (lower === 'mth' || lower === 'month' || lower === 'months') return unitCodeByLower.get('mth') || 'mth';
+      if (lower === 'ton' || lower === 'tons') return unitCodeByLower.get('ton') || 'ton';
+      if (lower === 'ex.hrs' || lower === 'exhrs' || lower === 'ex hr' || lower === 'ex hrs') return unitCodeByLower.get('ex.hrs') || 'EX.hrs';
+      return null;
+    };
+
+    const parseOptionalNumber = (raw: string): { value: number | null; invalid: boolean } => {
+      if (!raw || !raw.trim()) return { value: null, invalid: false };
+      const cleaned = raw.replace(/,/g, '').trim();
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < 0) {
+        return { value: null, invalid: true };
+      }
+      return { value: num, invalid: false };
     };
 
     const errors: Array<{
@@ -4231,20 +4364,69 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       }
       seenCodesInBatch.add(standardNumber);
 
-      const rawDailyRate = getFieldVal(item, ['dailyRate', 'dailyRateLkr', 'baseRate', 'rate']);
-      const dailyRate = rawDailyRate !== '' && !isNaN(Number(rawDailyRate)) ? Number(rawDailyRate) : null;
+      // Keep dailyRate and costRate aliases distinct so a single "Rate" column does not silently overwrite both.
+      const rawDailyRate = getFieldVal(item, ['dailyRate', 'dailyRateLkr', 'baseRate']);
+      const parsedDailyRate = parseOptionalNumber(rawDailyRate);
+      if (parsedDailyRate.invalid) {
+        errors.push({
+          row: rowNum,
+          code: standardNumber,
+          name,
+          field: 'Daily Rate',
+          reason: `Invalid Daily Rate '${rawDailyRate}'. Must be a non-negative number.`,
+          suggestion: 'Enter a valid numeric Daily Rate (e.g. 12500) or leave blank.',
+        });
+        continue;
+      }
+      const dailyRate = parsedDailyRate.value;
 
       const rawCostRate = getFieldVal(item, ['costRate', 'costRateLkr', 'rate']);
-      const costRate = rawCostRate !== '' && !isNaN(Number(rawCostRate)) ? Number(rawCostRate) : null;
+      const parsedCostRate = parseOptionalNumber(rawCostRate);
+      if (parsedCostRate.invalid) {
+        errors.push({
+          row: rowNum,
+          code: standardNumber,
+          name,
+          field: 'Cost Rate',
+          reason: `Invalid Cost Rate '${rawCostRate}'. Must be a non-negative number.`,
+          suggestion: 'Enter a valid numeric Cost Rate (e.g. 12500) or leave blank.',
+        });
+        continue;
+      }
+      const costRate = parsedCostRate.value;
 
       const rawMinUtil = getFieldVal(item, ['minimumUtilization', 'minUtilization', 'minHours']);
-      const minUtil = rawMinUtil !== '' && !isNaN(Number(rawMinUtil)) ? Number(rawMinUtil) : null;
+      const parsedMinUtil = parseOptionalNumber(rawMinUtil);
+      if (parsedMinUtil.invalid) {
+        errors.push({
+          row: rowNum,
+          code: standardNumber,
+          name,
+          field: 'Minimum Utilization',
+          reason: `Invalid Minimum Utilization '${rawMinUtil}'. Must be a non-negative number.`,
+          suggestion: 'Enter a valid numeric value (e.g. 125) or leave blank.',
+        });
+        continue;
+      }
+      const minUtil = parsedMinUtil.value;
 
       const rawCondition = getFieldVal(item, ['condition', 'machineCondition']);
       const condition = rawCondition ? rawCondition.toUpperCase().trim() : 'DRY';
 
       const rawUnit = getFieldVal(item, ['unit', 'meterUnit', 'unitOfMeasure']);
-      const unit = normalizeUnit(rawUnit);
+      const resolvedUnit = resolveValidUnit(rawUnit);
+      if (!resolvedUnit) {
+        errors.push({
+          row: rowNum,
+          code: standardNumber,
+          name,
+          field: 'Unit',
+          reason: `Unrecognized unit '${rawUnit}'.`,
+          suggestion: `Use a valid registered unit (e.g. ${Array.from(unitCodeByLower.values()).join(', ') || 'Hrs, Days, km, mth, ton, EX.hrs'}).`,
+        });
+        continue;
+      }
+      const unit = resolvedUnit;
 
       const vehicleNo = getFieldVal(item, ['vehicleNo', 'vehicleNumber', 'registrationNo', 'plateNo']) || null;
       
@@ -4286,9 +4468,12 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       const rawProject = getFieldVal(item, PROJECT_FIELD_ALIASES);
 
       let targetProjects: typeof allProjects = [];
+      let isAllProjects = false;
+      let hasInvalidProject = false;
       if (rawProject) {
         const cleanProject = rawProject.trim().toUpperCase();
         if (cleanProject === 'ALL' || cleanProject === '*') {
+          isAllProjects = true;
           targetProjects = allProjects;
         } else {
           const parts = rawProject.split(/[,;|]/).map((p: string) => p.trim()).filter(Boolean);
@@ -4300,30 +4485,50 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
                 targetProjects.push(fullProj);
               }
             } else {
+              hasInvalidProject = true;
               errors.push({
                 row: rowNum,
                 code: standardNumber,
                 name,
                 field: 'Current Working Project',
                 reason: `Project site '${part}' was not found in the system.`,
-                suggestion: 'Provide a valid Project Code (e.g. PRJ531, 531) or leave blank for Head Office pool.',
+                suggestion: 'Provide a valid exact Project Code (e.g. PRJ531, 531) or leave blank for Head Office pool.',
               });
             }
           }
         }
       }
 
-      // If duplicate in batch, merge target projects instead of throwing error
-      const existingOp = ops.find((o) => o.standardNumber === standardNumber);
-      if (existingOp) {
-        if (targetProjects.length > 0) {
-          for (const tp of targetProjects) {
-            if (!existingOp.targetProjects.some((p) => p.id === tp.id)) {
-              existingOp.targetProjects.push(tp);
-            }
-          }
-        }
+      // Skip saving this row if any referenced project code was invalid
+      if (hasInvalidProject) {
         continue;
+      }
+
+      const existingEquip = existingMap.get(standardNumber);
+
+      // Guard against silently moving / double-enrolling equipment active at another site.
+      // Explicit "ALL" / "*" broadcast skips this single-site transfer guard.
+      if (existingEquip && !isAllProjects && targetProjects.length > 0) {
+        const targetIdSet = new Set(targetProjects.map((tp) => tp.id));
+        const activeOtherSite = existingEquip.projectEquipment.find(
+          (pe) => pe.status === 'active' && !targetIdSet.has(pe.projectId)
+        )?.project;
+        const currentOtherSite =
+          existingEquip.currentProjectId && !targetIdSet.has(existingEquip.currentProjectId)
+            ? existingEquip.currentProject
+            : null;
+        const conflictProject = activeOtherSite || currentOtherSite;
+        if (conflictProject) {
+          errors.push({
+            row: rowNum,
+            code: standardNumber,
+            name,
+            field: 'Current Working Project',
+            reason: `Equipment '${standardNumber}' is currently active in project '${conflictProject.projectCode}' (${conflictProject.projectName}).`,
+            suggestion: `Use the Equipment Transfer flow to relocate '${standardNumber}' from '${conflictProject.projectCode}' instead of overwriting its site via CSV import.`,
+          });
+          continue;
+        }
       }
 
       ops.push({
@@ -4338,7 +4543,7 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
         vehicleNo,
         resolvedBpId,
         targetProjects,
-        existing: existingMap.get(standardNumber),
+        existing: existingEquip,
       });
     }
 
@@ -4402,7 +4607,7 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
                   condition: op.condition,
                   costRate: op.costRate,
                   status: 'active',
-                  meterUnitCode: unitSet.has(op.unit) ? op.unit : null,
+                  meterUnitCode: unitCodeByLower.has(op.unit.toLowerCase()) ? op.unit : null,
                   ownerPartnerId: op.resolvedBpId,
                 },
                 create: {
@@ -4411,7 +4616,7 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
                   condition: op.condition,
                   costRate: op.costRate,
                   status: 'active',
-                  meterUnitCode: unitSet.has(op.unit) ? op.unit : null,
+                  meterUnitCode: unitCodeByLower.has(op.unit.toLowerCase()) ? op.unit : null,
                   ownerPartnerId: op.resolvedBpId,
                 },
               });
@@ -4474,8 +4679,8 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
     >();
 
     for (let i = 0; i < rawItems.length; i++) {
-      const rowNum = i + 1;
       const item = rawItems[i] || {};
+      const rowNum = Number.isInteger(item.rowNumber) && item.rowNumber > 0 ? item.rowNumber : i + 1;
       if (isRowEmpty(item)) continue;
 
       const rawCode = getFieldVal(item, ['code', 'activityCode', 'activity', 'codeNo']).trim();
@@ -4509,6 +4714,20 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
         continue;
       }
 
+      // Report duplicates instead of silently letting the last row overwrite an earlier one
+      const existingInFile = seenMap.get(cleanCode);
+      if (existingInFile) {
+        errors.push({
+          row: rowNum,
+          code: cleanCode,
+          name: description,
+          field: 'Activity Code',
+          reason: `Duplicate activity code "${cleanCode}" in file (already appears on row ${existingInFile.rowNum}).`,
+          suggestion: 'Remove duplicate rows so each master activity code appears only once.',
+        });
+        continue;
+      }
+
       seenMap.set(cleanCode, {
         rowNum,
         code: cleanCode,
@@ -4516,6 +4735,22 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
         unit,
         codeType: cls.type === 'STANDARD_MASTER' ? 'MASTER' : 'STANDALONE',
       });
+    }
+
+    // Strict ALL-OR-NOTHING: write zero rows to MF_G_ACTIVITY_CODE if any validation error exists
+    if (errors.length > 0) {
+      res.status(422).json({
+        success: false,
+        committed: false,
+        error: `Import rejected: ${errors.length} error(s) found. No master activity codes were saved.`,
+        total: rawItems.length,
+        importedCount: 0,
+        insertedCount: 0,
+        updatedCount: 0,
+        failedCount: errors.length,
+        errors,
+      });
+      return;
     }
 
     const ops = Array.from(seenMap.values());
@@ -4557,12 +4792,13 @@ export const bulkImportCorporateActivityCodes = async (req: Request, res: Respon
 
     res.json({
       success: true,
+      committed: true,
       total: rawItems.length,
       importedCount: insertedCount + updatedCount,
       insertedCount,
       updatedCount,
-      failedCount: errors.length,
-      errors,
+      failedCount: 0,
+      errors: [],
     });
   } catch (error: any) {
     console.error('Error in bulkImportCorporateActivityCodes:', error);
@@ -4582,6 +4818,7 @@ export const bulkImportCorporateActivityCodesExcel = async (req: Request, res: R
     const { rows } = await parseActivityCodeFile(file.buffer, file.originalname);
     req.body = {
       records: rows.map((r) => ({
+        rowNumber: r.rowNumber,
         code: r.code,
         description: r.description,
         unit: r.unit,

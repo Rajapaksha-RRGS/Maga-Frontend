@@ -3,7 +3,7 @@ import { computeDailyPayrollBreakdown, round2 } from '../utils/timeCalculationHe
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 
 // Standard fixed day types used in construction (rateMultiplier = OT hourly multiplier)
 const DEFAULT_DAY_TYPES = [
@@ -317,12 +317,7 @@ export const getCalendarMonth = async (req: Request, res: Response): Promise<voi
 // 3. POST /api/calendar/set-day — Set day type for a date
 export const setCalendarDay = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const { date: dateStr, dayTypeId } = req.body || {};
 
@@ -378,6 +373,10 @@ export const setCalendarDay = async (req: Request, res: Response): Promise<void>
           : 'Day type updated successfully.',
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error setting calendar day:', error);
     res.status(500).json({ error: 'Failed to set calendar day' });
   }
@@ -386,12 +385,7 @@ export const setCalendarDay = async (req: Request, res: Response): Promise<void>
 // 4. POST /api/calendar/batch-set — Batch set calendar days
 export const batchSetCalendarDays = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const { entries } = req.body || {};
 
@@ -437,6 +431,10 @@ export const batchSetCalendarDays = async (req: Request, res: Response): Promise
 
     res.json({ updatedCount, totalRecalculated });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error batch setting calendar days:', error);
     res.status(500).json({ error: 'Failed to batch set calendar days' });
   }
@@ -489,12 +487,7 @@ export const getCalendarEvents = async (req: Request, res: Response): Promise<vo
 // 6. POST /api/calendar/events
 export const setCalendarEvents = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const { date: dateStr, events } = req.body || {};
 
@@ -540,6 +533,10 @@ export const setCalendarEvents = async (req: Request, res: Response): Promise<vo
       events,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error saving calendar events:', error);
     res.status(500).json({ error: 'Failed to save calendar events' });
   }

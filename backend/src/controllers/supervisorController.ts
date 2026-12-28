@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 
 function generateTempPassword(): string {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -197,6 +197,9 @@ export const getAllSupervisors = async (req: Request, res: Response): Promise<vo
 
 // 3. POST /api/supervisors — Create supervisor
 export const createSupervisor = async (req: Request, res: Response): Promise<void> => {
+  let tenantId = '';
+  let cleanUsername = '';
+
   try {
     const { fullName, username, linkedEmployeeId, employeeId } = req.body || {};
     if (!fullName || !username) {
@@ -204,28 +207,17 @@ export const createSupervisor = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const tenantId = req.resolvedTenantId || req.body.tenantId || (await getDefaultTenantId());
-    const tempPassword = generateTempPassword();
-    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+    // Strict project resolution: never silently create a supervisor in the oldest
+    // active project (getDefaultTenantId) when super_admin lacks a selected site context.
+    tenantId = await resolveStrictProjectId(req);
+    cleanUsername = String(username).trim().toLowerCase();
+    const cleanFullName = String(fullName).trim();
     const resolvedEmployeeId = linkedEmployeeId || employeeId || null;
-
-    const newSupervisor = await prisma.mF_P_User.create({
-      data: {
-        projectId: tenantId,
-        fullName: fullName.trim(),
-        username: username.trim().toLowerCase(),
-        role: 'supervisor',
-        passwordHash: hashedPassword,
-        employeeId: resolvedEmployeeId,
-        status: 'active',
-        mustChangePassword: true,
-      },
-    });
 
     let linkedEmployeeName: string | null = null;
     if (resolvedEmployeeId) {
-      const emp = await prisma.mF_P_Employee.findUnique({
-        where: { id: resolvedEmployeeId },
+      const emp = await prisma.mF_P_Employee.findFirst({
+        where: { id: resolvedEmployeeId, projectId: tenantId },
         select: {
           callingName: true,
           corporateEmployee: {
@@ -233,10 +225,28 @@ export const createSupervisor = async (req: Request, res: Response): Promise<voi
           },
         },
       });
-      if (emp) {
-        linkedEmployeeName = emp.callingName || emp.corporateEmployee?.fullName || null;
+      if (!emp) {
+        res.status(400).json({ message: 'Linked employee does not belong to the selected project' });
+        return;
       }
+      linkedEmployeeName = emp.callingName || emp.corporateEmployee?.fullName || null;
     }
+
+    const tempPassword = generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    const newSupervisor = await prisma.mF_P_User.create({
+      data: {
+        projectId: tenantId,
+        fullName: cleanFullName,
+        username: cleanUsername,
+        role: 'supervisor',
+        passwordHash: hashedPassword,
+        employeeId: resolvedEmployeeId,
+        status: 'active',
+        mustChangePassword: true,
+      },
+    });
 
     res.status(201).json({
       supervisor: {
@@ -251,19 +261,64 @@ export const createSupervisor = async (req: Request, res: Response): Promise<voi
       message: 'Supervisor created successfully',
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ message: error.message });
+      return;
+    }
     console.error('Error creating supervisor:', error);
     if (error.code === 'P2002') {
-      res.status(409).json({ message: 'Supervisor with this username already exists in this project' });
+      // Surface the exact conflicting account (fullName, role, status, project) because
+      // admins/inactive users or differently spelled names share the (projectId, username) key.
+      const existing = tenantId && cleanUsername
+        ? await prisma.mF_P_User.findUnique({
+            where: { projectId_username: { projectId: tenantId, username: cleanUsername } },
+            select: {
+              fullName: true,
+              role: true,
+              status: true,
+              project: { select: { projectCode: true, projectName: true } },
+            },
+          }).catch(() => null)
+        : null;
+
+      const message = existing
+        ? `Username "${cleanUsername}" is already used in ${existing.project.projectCode} (${existing.project.projectName}) by "${existing.fullName}" (${existing.role}, ${existing.status}).`
+        : 'A user with this username already exists in this project';
+
+      res.status(409).json({ message });
       return;
     }
     res.status(500).json({ message: 'Failed to create supervisor' });
   }
 };
 
+// Verifies the target user belongs to the caller's project when the caller is not super_admin.
+async function findScopedSupervisor(req: Request, id: string) {
+  const existing = await prisma.mF_P_User.findUnique({
+    where: { id },
+    select: { id: true, projectId: true, fullName: true },
+  });
+  if (!existing) return { error: { status: 404, message: 'Supervisor not found' } as const };
+
+  if (req.user?.role !== 'super_admin') {
+    const callerProjectId = req.resolvedProjectId || req.resolvedTenantId || req.user?.tenantId;
+    if (!callerProjectId || existing.projectId !== callerProjectId) {
+      return { error: { status: 403, message: 'Access denied: Supervisor belongs to another project' } as const };
+    }
+  }
+  return { existing };
+}
+
 // 4. POST /api/supervisors/:id/reset-password — Reset password
 export const resetSupervisorPassword = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = (req.params.id as string) || '';
+    const scope = await findScopedSupervisor(req, id);
+    if (scope.error) {
+      res.status(scope.error.status).json({ message: scope.error.message });
+      return;
+    }
+
     const tempPassword = generateTempPassword();
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
@@ -294,6 +349,12 @@ export const resetSupervisorPassword = async (req: Request, res: Response): Prom
 export const updateSupervisorStatus = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = (req.params.id as string) || '';
+    const scope = await findScopedSupervisor(req, id);
+    if (scope.error) {
+      res.status(scope.error.status).json({ message: scope.error.message });
+      return;
+    }
+
     const { status } = req.body || {};
 
     const update = await prisma.mF_P_User.update({
@@ -316,13 +377,9 @@ export const updateSupervisorStatus = async (req: Request, res: Response): Promi
 export const deleteSupervisor = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = (req.params.id as string) || '';
-
-    const supervisor = await prisma.mF_P_User.findUnique({
-      where: { id },
-    });
-
-    if (!supervisor) {
-      res.status(404).json({ message: 'Supervisor not found' });
+    const scope = await findScopedSupervisor(req, id);
+    if (scope.error) {
+      res.status(scope.error.status).json({ message: scope.error.message });
       return;
     }
 

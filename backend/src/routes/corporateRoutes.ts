@@ -39,6 +39,7 @@ import {
   deleteCorporateBusinessPartner,
   bulkImportCorporateBusinessPartners,
   getCorporateActivityCodes,
+  exportCorporateActivityCodes,
   createCorporateActivityCode,
   updateCorporateActivityCode,
   deleteCorporateActivityCode,
@@ -118,6 +119,7 @@ router.delete('/business-partners/:id', requireSuperAdmin, deleteCorporateBusine
 
 // Global Activity Codes (Pure Master Catalog ~10,000 codes)
 router.get('/activity-codes', requireAuth, getCorporateActivityCodes);
+router.get('/activity-codes/export', requireSuperAdmin, exportCorporateActivityCodes);
 router.post('/activity-codes', requireSuperAdmin, createCorporateActivityCode);
 router.post('/activity-codes/bulk-import', requireSuperAdmin, bulkImportCorporateActivityCodes);
 router.post(

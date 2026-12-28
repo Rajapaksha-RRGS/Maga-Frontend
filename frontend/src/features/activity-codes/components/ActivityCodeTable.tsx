@@ -80,21 +80,58 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
     [data]
   );
 
-  // Auto-expand groups matching search query so nested derived/site sub rows are immediately visible
+  // Only actual assigned records render as top-level rows; unassigned master codes are never shown
+  // as phantom "Master Group" headers.
+  const collapsibleKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const g of groups) {
+      const baseNode = g.officialItems.find(
+        (n) => n.item.code.toUpperCase().trim() === g.baseCode.toUpperCase().trim()
+      );
+      if (baseNode) {
+        if (g.officialItems.length > 1 || g.totalSiteSubs > 0) {
+          keys.push(g.groupKey);
+        }
+      } else {
+        for (const node of g.officialItems) {
+          if (node.siteSubs.length > 0) {
+            keys.push(node.item.id);
+          }
+        }
+      }
+    }
+    return keys;
+  }, [groups]);
+
+  // Auto-expand rows matching search query so nested derived/site sub rows are immediately visible
   useEffect(() => {
     const q = search.trim().toLowerCase();
     if (!q) return;
     const toExpand = new Set<string>();
     for (const g of groups) {
-      const hit = g.officialItems.some(
-        (n) =>
-          n.item.code.toLowerCase().includes(q) ||
-          n.item.description.toLowerCase().includes(q) ||
-          n.siteSubs.some(
-            (s) => s.code.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
-          )
+      const baseNode = g.officialItems.find(
+        (n) => n.item.code.toUpperCase().trim() === g.baseCode.toUpperCase().trim()
       );
-      if (hit) toExpand.add(g.groupKey);
+      if (baseNode) {
+        const hit = g.officialItems.some(
+          (n) =>
+            n.item.code.toLowerCase().includes(q) ||
+            n.item.description.toLowerCase().includes(q) ||
+            n.siteSubs.some(
+              (s) => s.code.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
+            )
+        );
+        if (hit && (g.officialItems.length > 1 || g.totalSiteSubs > 0)) {
+          toExpand.add(g.groupKey);
+        }
+      } else {
+        for (const node of g.officialItems) {
+          const hit = node.siteSubs.some(
+            (s) => s.code.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
+          );
+          if (hit) toExpand.add(node.item.id);
+        }
+      }
     }
     if (toExpand.size > 0) {
       setExpandedGroups((prev) => new Set([...prev, ...toExpand]));
@@ -110,9 +147,6 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
     });
   };
 
-  const collapsibleKeys = groups
-    .filter((g) => !g.isSingleMasterMatch || g.totalSiteSubs > 0)
-    .map((g) => g.groupKey);
   const allExpanded =
     collapsibleKeys.length > 0 && collapsibleKeys.every((k) => expandedGroups.has(k));
 
@@ -122,10 +156,8 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
       <div className="px-4 py-2.5 bg-slate-50/90 dark:bg-[#18181B] border-b border-slate-200 dark:border-[#27272A] flex items-center justify-between text-xs text-slate-500 dark:text-[#A1A1AA]">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-slate-800 dark:text-[#FAFAFA]">
-            {groups.length} Master Group{groups.length !== 1 ? 's' : ''}
+            {totalOfficialCount} Imported
           </span>
-          <span>•</span>
-          <span>{totalOfficialCount} Imported</span>
           <span>•</span>
           <span>{totalDerivedOfficialCount} Derived (-01)</span>
           <span>•</span>
@@ -228,13 +260,166 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                 );
               }
 
-              // Multi-row Master Group (groups imported derived codes + site sub-tasks visually)
+              const baseNode = group.officialItems.find(
+                (n) => n.item.code.toUpperCase().trim() === group.baseCode.toUpperCase().trim()
+              );
+
+              // When the base master code itself is NOT assigned to this project, omit the
+              // phantom "Master Group" header and render each assigned derived code directly.
+              if (!baseNode) {
+                return (
+                  <Fragment key={group.groupKey}>
+                    {group.officialItems.map(({ item, siteSubs, canAddSiteSub }) => {
+                      const inactive = item.status === 'inactive';
+                      const hasSubs = siteSubs.length > 0;
+                      const isRowExpanded = hasSubs && expandedGroups.has(item.id);
+                      return (
+                        <Fragment key={item.id}>
+                          <tr
+                            onClick={() => (hasSubs ? toggleGroup(item.id) : onRowClick(item))}
+                            className={`cursor-pointer ${hasSubs ? 'select-none' : ''} ${
+                              inactive ? 'opacity-60' : ''
+                            } ${
+                              isRowExpanded
+                                ? 'bg-indigo-50/40 dark:bg-[#18181B]'
+                                : 'bg-white dark:bg-[#121215] hover:bg-slate-50 dark:hover:bg-[#18181B]'
+                            }`}
+                          >
+                            <td className="w-10 px-2 py-3 text-center">
+                              {hasSubs ? (
+                                <ChevronRight
+                                  size={15}
+                                  className={`mx-auto text-slate-400 transition-transform ${
+                                    isRowExpanded ? 'rotate-90 text-blue-600 dark:text-blue-400' : ''
+                                  }`}
+                                />
+                              ) : (
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-[#3F3F46]" />
+                              )}
+                            </td>
+                            <td className="px-3 py-3 font-mono font-bold whitespace-nowrap">
+                              <span
+                                className={`px-2 py-0.5 rounded border ${
+                                  hasSubs
+                                    ? 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-300'
+                                    : 'bg-slate-100 dark:bg-[#1F1F24] border-slate-300 dark:border-[#3F3F46] text-slate-900 dark:text-[#FAFAFA]'
+                                }`}
+                              >
+                                {item.code}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="font-semibold text-slate-800 dark:text-[#FAFAFA] flex items-center gap-2 flex-wrap">
+                                <span>{item.description}</span>
+                                {inactive && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#27272A] text-slate-600 dark:text-[#A1A1AA]">
+                                    Inactive
+                                  </span>
+                                )}
+                                {hasSubs && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
+                                    {siteSubs.length} sub
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <OriginBadge item={item} />
+                            </td>
+                            <td className="px-3 py-3 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                              {item.unit || '—'}
+                            </td>
+                            <td
+                              className="px-3 py-3 text-right pr-4 whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="inline-flex items-center gap-1.5">
+                                {canAddSiteSub && onDerive && !inactive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onDerive(item)}
+                                    title={`Add site sub-activity under ${item.code}`}
+                                    className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] hover:bg-blue-100 border border-blue-200 dark:border-blue-500/30 rounded-lg cursor-pointer"
+                                  >
+                                    <Split size={11} /> Sub task
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => onRowClick(item)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-[#1F1F24] cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {isRowExpanded &&
+                            siteSubs.map((sub) => (
+                              <tr
+                                key={sub.id}
+                                onClick={() => onRowClick(sub)}
+                                className={`bg-blue-50/30 dark:bg-[rgba(59,130,246,0.06)] hover:bg-blue-50/70 dark:hover:bg-[rgba(59,130,246,0.12)] cursor-pointer ${
+                                  sub.status === 'inactive' ? 'opacity-60' : ''
+                                }`}
+                              >
+                                <td className="px-2 py-2 border-l-4 border-blue-500/60" />
+                                <td className="px-3 py-2 font-mono font-bold whitespace-nowrap pl-8">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <CornerDownRight size={12} className="text-blue-500 shrink-0" />
+                                    <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-300">
+                                      {sub.code}
+                                    </span>
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-slate-700 dark:text-zinc-200">{sub.description}</td>
+                                <td className="px-3 py-2">
+                                  <OriginBadge item={sub} />
+                                </td>
+                                <td className="px-3 py-2 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                                  {sub.unit || '—'}
+                                </td>
+                                <td className="px-3 py-2 text-right pr-4">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onRowClick(sub);
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 cursor-pointer"
+                                    title="Edit"
+                                  >
+                                    <Pencil size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                        </Fragment>
+                      );
+                    })}
+                  </Fragment>
+                );
+              }
+
+              const derivedNodes = group.officialItems.filter((n) => n.item.id !== baseNode.item.id);
               const isExpanded = expandedGroups.has(group.groupKey);
+              const nestedCodeCount = derivedNodes.length;
+              const childSummary = [
+                nestedCodeCount > 0 ? `${nestedCodeCount} derived` : '',
+                group.totalSiteSubs > 0 ? `${group.totalSiteSubs} sub` : '',
+              ]
+                .filter(Boolean)
+                .join(' • ');
+
               return (
                 <Fragment key={group.groupKey}>
                   <tr
                     onClick={() => toggleGroup(group.groupKey)}
                     className={`cursor-pointer select-none ${
+                      baseNode.item.status === 'inactive' ? 'opacity-60' : ''
+                    } ${
                       isExpanded
                         ? 'bg-indigo-50/40 dark:bg-[#18181B]'
                         : 'bg-white dark:bg-[#121215] hover:bg-slate-50 dark:hover:bg-[#18181B]'
@@ -247,29 +432,113 @@ export default function ActivityCodeTable({ data, onRowClick, onDerive, search =
                       />
                     </td>
                     <td className="px-3 py-3 font-mono font-bold whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-300">
-                        {group.baseCode}
+                      <span
+                        className={`px-2 py-0.5 rounded border ${
+                          group.isStandalone
+                            ? 'bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-[#FBBF24]'
+                            : 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-300'
+                        }`}
+                      >
+                        {baseNode.item.code}
                       </span>
-                    </td>
-                    <td className="px-3 py-3 font-semibold text-slate-800 dark:text-[#FAFAFA]">
-                      {group.baseDescription}
                     </td>
                     <td className="px-3 py-3">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded-full">
-                        <Layers size={10} /> Master Group
-                      </span>
+                      <div className="font-semibold text-slate-800 dark:text-[#FAFAFA] flex items-center gap-2 flex-wrap">
+                        <span>{baseNode.item.description}</span>
+                        {baseNode.item.status === 'inactive' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#27272A] text-slate-600 dark:text-[#A1A1AA]">
+                            Inactive
+                          </span>
+                        )}
+                        {childSummary && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
+                            {childSummary}
+                          </span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-3 py-3 text-slate-400">—</td>
-                    <td className="px-3 py-3 text-right pr-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
-                        {group.officialItems.length} code{group.officialItems.length !== 1 ? 's' : ''}
-                        {group.totalSiteSubs > 0 ? ` • ${group.totalSiteSubs} sub` : ''}
-                      </span>
+                    <td className="px-3 py-3">
+                      {group.isStandalone ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-[#FBBF24] bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded-full">
+                          <Tag size={10} /> Standalone
+                        </span>
+                      ) : (
+                        <OriginBadge item={baseNode.item} />
+                      )}
+                    </td>
+                    <td className="px-3 py-3 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                      {baseNode.item.unit || group.baseUnit || '—'}
+                    </td>
+                    <td
+                      className="px-3 py-3 text-right pr-4 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        {baseNode.canAddSiteSub && onDerive && baseNode.item.status !== 'inactive' && (
+                          <button
+                            type="button"
+                            onClick={() => onDerive(baseNode.item)}
+                            title={`Add site sub-activity under ${baseNode.item.code}`}
+                            className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] hover:bg-blue-100 border border-blue-200 dark:border-blue-500/30 rounded-lg cursor-pointer"
+                          >
+                            <Split size={11} /> Sub task
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRowClick(baseNode.item)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-[#1F1F24] cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
 
                   {isExpanded &&
-                    group.officialItems.map(({ item, siteSubs, canAddSiteSub }) => {
+                    baseNode.siteSubs.map((sub) => (
+                      <tr
+                        key={sub.id}
+                        onClick={() => onRowClick(sub)}
+                        className={`bg-blue-50/30 dark:bg-[rgba(59,130,246,0.06)] hover:bg-blue-50/70 dark:hover:bg-[rgba(59,130,246,0.12)] cursor-pointer ${
+                          sub.status === 'inactive' ? 'opacity-60' : ''
+                        }`}
+                      >
+                        <td className="px-2 py-2 border-l-4 border-blue-500/60" />
+                        <td className="px-3 py-2 font-mono font-bold whitespace-nowrap pl-8">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CornerDownRight size={12} className="text-blue-500 shrink-0" />
+                            <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-[rgba(59,130,246,0.12)] border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-300">
+                              {sub.code}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-700 dark:text-zinc-200">{sub.description}</td>
+                        <td className="px-3 py-2">
+                          <OriginBadge item={sub} />
+                        </td>
+                        <td className="px-3 py-2 font-mono text-slate-600 dark:text-[#A1A1AA]">
+                          {sub.unit || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right pr-4">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRowClick(sub);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 cursor-pointer"
+                            title="Edit"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+
+                  {isExpanded &&
+                    derivedNodes.map(({ item, siteSubs, canAddSiteSub }) => {
                       const inactive = item.status === 'inactive';
                       return (
                         <Fragment key={item.id}>

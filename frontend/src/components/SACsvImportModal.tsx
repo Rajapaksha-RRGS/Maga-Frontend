@@ -463,11 +463,11 @@ export default function SACsvImportModal({
   const handleDownloadFailedRows = () => {
     if (!importResult || importResult.errors.length === 0) return;
 
-    // Export only failed rows with clear error explanation columns
+    // Export only failed rows with clear error explanation columns (+1 accounts for header row in Excel)
     const failedRowsData = importResult.errors.map((err) => {
       const originalRow = parsedRows[err.row - 1] || {};
       return {
-        Excel_Row: err.row,
+        Excel_Row: err.row + 1,
         Identifier: err.code || err.name || '—',
         Issue_Field: err.field || 'General',
         Failure_Reason: err.reason,
@@ -500,12 +500,40 @@ export default function SACsvImportModal({
     setImportResult(null);
 
     const totalRecords = parsedRows.length;
-    const totalBatches = Math.max(1, Math.ceil(totalRecords / BATCH_SIZE));
-
     let accumulatedImported = 0;
     let accumulatedInserted = 0;
     let accumulatedUpdated = 0;
     const accumulatedErrors: CsvImportErrorItem[] = [];
+
+    // Filter duplicate primary keys across the entire CSV BEFORE chunking into batches.
+    // Otherwise batch 1 inserts row N and batch 2 sees it in the DB as "existing", silently overwriting it.
+    const primaryKey = requiredFields[0] || 'code';
+    const seenPrimaryRow = new Map<string, number>();
+    const rowsToUpload: Array<{ originalRowNum: number; record: Record<string, string> }> = [];
+
+    parsedRows.forEach((row, idx) => {
+      const originalRowNum = idx + 1;
+      const rawKey = (row[primaryKey] || '').trim().toUpperCase();
+      if (rawKey) {
+        const firstRow = seenPrimaryRow.get(rawKey);
+        if (firstRow !== undefined) {
+          accumulatedErrors.push({
+            row: originalRowNum,
+            code: rawKey,
+            name: row.fullName || row.equipmentName || row.name || undefined,
+            field: columnLabels[primaryKey] || primaryKey,
+            reason: `Duplicate ${columnLabels[primaryKey] || primaryKey} '${rawKey}' in spreadsheet (already appears on data row #${firstRow}). Skipped to prevent overwriting the earlier row.`,
+            suggestion: 'Remove duplicate rows or give each record a unique identifier code before re-uploading.',
+          });
+          return;
+        }
+        seenPrimaryRow.set(rawKey, originalRowNum);
+      }
+      rowsToUpload.push({ originalRowNum, record: row });
+    });
+
+    const uploadTotal = rowsToUpload.length;
+    const totalBatches = Math.max(1, Math.ceil(uploadTotal / BATCH_SIZE));
 
     setUploadProgress({
       processed: 0,
@@ -513,19 +541,23 @@ export default function SACsvImportModal({
       percentage: 0,
       currentBatch: 1,
       totalBatches,
-      statusText: `Preparing to import ${totalRecords} records across ${totalBatches} batch${totalBatches > 1 ? 'es' : ''}…`,
+      statusText:
+        uploadTotal === 0
+          ? 'No unique records left to upload. Compiling scorecard…'
+          : `Preparing to import ${uploadTotal} unique records across ${totalBatches} batch${totalBatches > 1 ? 'es' : ''}…`,
     });
 
     try {
-      for (let b = 0; b < totalBatches; b++) {
+      for (let b = 0; b < totalBatches && uploadTotal > 0; b++) {
         const startIdx = b * BATCH_SIZE;
-        const endIdx = Math.min(startIdx + BATCH_SIZE, totalRecords);
-        const batchRecords = parsedRows.slice(startIdx, endIdx);
+        const endIdx = Math.min(startIdx + BATCH_SIZE, uploadTotal);
+        const batchSlice = rowsToUpload.slice(startIdx, endIdx);
+        const batchRecords = batchSlice.map((entry) => entry.record);
 
         setUploadProgress({
           processed: startIdx,
           total: totalRecords,
-          percentage: Math.round((startIdx / totalRecords) * 100),
+          percentage: Math.round((startIdx / uploadTotal) * 100),
           currentBatch: b + 1,
           totalBatches,
           statusText: `Uploading batch ${b + 1} of ${totalBatches} (rows ${startIdx + 1}–${endIdx})…`,
@@ -539,15 +571,19 @@ export default function SACsvImportModal({
         accumulatedUpdated += data.updatedCount ?? 0;
 
         if (Array.isArray(data.errors) && data.errors.length > 0) {
-          const adjustedErrors = data.errors.map((err: CsvImportErrorItem) => ({
-            ...err,
-            row: (err.row || 1) + startIdx,
-          }));
+          const adjustedErrors = data.errors.map((err: CsvImportErrorItem) => {
+            const batchIdx = Math.max(0, (err.row || 1) - 1);
+            const mappedOriginalRow = batchSlice[batchIdx]?.originalRowNum ?? ((err.row || 1) + startIdx);
+            return {
+              ...err,
+              row: mappedOriginalRow,
+            };
+          });
           accumulatedErrors.push(...adjustedErrors);
         }
 
         const currentProcessed = endIdx;
-        const currentPercent = Math.round((currentProcessed / totalRecords) * 100);
+        const currentPercent = Math.round((currentProcessed / uploadTotal) * 100);
 
         setUploadProgress({
           processed: currentProcessed,
@@ -556,8 +592,8 @@ export default function SACsvImportModal({
           currentBatch: b + 1,
           totalBatches,
           statusText:
-            currentProcessed < totalRecords
-              ? `Batch ${b + 1} done (${currentProcessed}/${totalRecords} records). Continuing…`
+            currentProcessed < uploadTotal
+              ? `Batch ${b + 1} done (${currentProcessed}/${uploadTotal} records). Continuing…`
               : `All ${totalRecords} records processed. Compiling scorecard…`,
         });
 
@@ -565,6 +601,9 @@ export default function SACsvImportModal({
           await new Promise((r) => setTimeout(r, 60));
         }
       }
+
+      // Sort combined errors by original row order so diagnosis matches the spreadsheet
+      accumulatedErrors.sort((a, b) => (a.row || 0) - (b.row || 0));
 
       setUploadProgress((prev) =>
         prev
@@ -946,7 +985,7 @@ export default function SACsvImportModal({
                     <table className="w-full text-left text-xs">
                       <thead className="bg-red-50/80 dark:bg-obsidian-850 border-b border-red-100 dark:border-obsidian-700 text-slate-700 dark:text-zinc-200 sticky top-0 z-10">
                         <tr>
-                          <th className="px-3 py-2 w-16 text-center font-bold">Row #</th>
+                          <th className="px-3 py-2 w-20 text-center font-bold" title="Row number including the header row (matches Excel)">Excel Row</th>
                           <th className="px-3 py-2 font-bold w-40">Identifier / Name</th>
                           <th className="px-3 py-2 font-bold w-32">Problem Field</th>
                           <th className="px-3 py-2 font-bold">Failure Reason & Suggested Fix</th>
@@ -956,8 +995,11 @@ export default function SACsvImportModal({
                         {importResult.errors.map((err, idx) => (
                           <tr key={idx} className="hover:bg-red-50/30 dark:hover:bg-red-500/5 transition-colors">
                             <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-slate-600 dark:text-zinc-300">
-                              <span className="bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded">
-                                {err.row}
+                              <span
+                                className="bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded"
+                                title={`Data row #${err.row} (Excel row #${err.row + 1} including header)`}
+                              >
+                                {err.row + 1}
                               </span>
                             </td>
                             <td className="px-3 py-2.5 font-medium text-slate-800 dark:text-zinc-100">

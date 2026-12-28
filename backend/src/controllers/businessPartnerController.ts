@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import prisma from '../config/prisma';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 import {
   buildDirectRegistrationBpExcelBuffer,
   type DirectRegistrationBpExportRow,
@@ -850,12 +850,7 @@ export const getPendingHoDispatchBusinessPartners = async (req: Request, res: Re
 // 11. POST /api/business-partners/send-to-ho — Email unsent direct-registered BPs as Excel attachment
 export const sendDirectRegisteredBusinessPartnersToHO = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.body?.projectId as string) ||
-      (req.body?.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req);
 
     const requestedIds = Array.isArray(req.body?.partnerIds)
       ? req.body.partnerIds.map((id: any) => String(id || '').trim()).filter(Boolean)
@@ -986,6 +981,10 @@ export const sendDirectRegisteredBusinessPartnersToHO = async (req: Request, res
       message: `Successfully emailed ${partners.length} Business Partner(s) to Head Office.`,
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error sending direct-registered BPs to HO:', error);
     res.status(500).json({ error: error?.message || 'Failed to send Business Partners to Head Office' });
   }

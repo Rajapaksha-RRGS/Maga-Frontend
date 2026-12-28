@@ -14,7 +14,12 @@
  *   roll up 1 level to their direct imported parent (parentActivity.code).
  */
 
-export const ACTIVITY_CODE_REGEX = /^(\d{2}-\d{2}-\d{2}-\d{2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
+/**
+ * Matches all official 4-segment ERP master codes (e.g. 00-00-00-00, 04-21-13-1A,
+ * 41-00-00-CE, 1-4-1-00, 11-7-0-00) plus optional derived suffix (-01, -N, /01, or glued like 1BN -> 1B + N).
+ */
+export const ACTIVITY_CODE_REGEX =
+  /^([A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2}-[A-Za-z0-9]{1,2})(?:[-/.]([A-Za-z0-9_-]+)|([A-Za-z0-9]+))?$/i;
 
 export type ActivityClassificationType = 'STANDARD_MASTER' | 'DERIVED_CHILD' | 'STANDALONE_SPECIAL';
 export type ActivitySource = 'ERP_MASTER' | 'MONITORING_EXCEL' | 'SUPER_ADMIN' | 'SITE_CUSTOM';

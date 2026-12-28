@@ -138,13 +138,19 @@ function detectDelimiter(text: string): string {
   return bestCount > 0 ? best : ',';
 }
 
-function parseCsvMatrix(rawText: string): string[][] {
+interface MatrixRow {
+  rowNumber: number; // Original 1-based Excel/CSV physical row number
+  values: string[];
+}
+
+function parseCsvMatrix(rawText: string): MatrixRow[] {
   const text = rawText.replace(/^\uFEFF/, '');
   const delimiter = detectDelimiter(text);
-  const matrix: string[][] = [];
+  const matrix: MatrixRow[] = [];
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
+  let physicalRow = 1;
 
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -162,28 +168,30 @@ function parseCsvMatrix(rawText: string): string[][] {
     } else if ((ch === '\r' || ch === '\n') && !inQuotes) {
       if (ch === '\r' && next === '\n') i++;
       row.push(field.trim());
-      if (row.some((c) => c !== '')) matrix.push(row);
+      if (row.some((c) => c !== '')) matrix.push({ rowNumber: physicalRow, values: row });
       row = [];
       field = '';
+      physicalRow++;
     } else {
       field += ch;
     }
   }
   row.push(field.trim());
-  if (row.some((c) => c !== '')) matrix.push(row);
+  if (row.some((c) => c !== '')) matrix.push({ rowNumber: physicalRow, values: row });
   return matrix;
 }
 
 /**
  * Parses an uploaded .xlsx, .csv, .tsv, or .txt buffer into normalized activity rows.
- * Scans the first 10 rows to locate the header row in case Monitoring Dept adds a title banner.
+ * Preserves each row's true 1-based spreadsheet row number even when blank rows appear above or between entries.
+ * Scans the first 10 non-empty rows to locate the header row in case Monitoring Dept adds a title banner.
  */
 export async function parseActivityCodeFile(
   buffer: Buffer,
   fileName: string
 ): Promise<{ rows: ParsedActivityRow[]; detectedColumns: string[] }> {
   const lower = (fileName || '').toLowerCase();
-  let matrix: string[][] = [];
+  let matrix: MatrixRow[] = [];
 
   if (lower.endsWith('.xlsx')) {
     const workbook = new ExcelJS.Workbook();
@@ -199,7 +207,7 @@ export async function parseActivityCodeFile(
         values.push(cellToString(excelRow.getCell(c)));
       }
       if (values.some((v) => v !== '')) {
-        matrix.push(values);
+        matrix.push({ rowNumber: excelRow.number, values });
       }
     });
   } else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt')) {
@@ -217,7 +225,7 @@ export async function parseActivityCodeFile(
   let colMap: Partial<Record<'code' | 'description' | 'unit' | 'status', number>> = {};
   for (let i = 0; i < Math.min(matrix.length, 10); i++) {
     const candidate: Partial<Record<'code' | 'description' | 'unit' | 'status', number>> = {};
-    matrix[i].forEach((headerCell, idx) => {
+    matrix[i].values.forEach((headerCell, idx) => {
       const canonical = mapCanonicalColumn(headerCell);
       if (canonical && candidate[canonical] === undefined) {
         candidate[canonical] = idx;
@@ -236,11 +244,11 @@ export async function parseActivityCodeFile(
     );
   }
 
-  const detectedColumns = matrix[headerIdx].map((h) => h.trim()).filter(Boolean);
+  const detectedColumns = matrix[headerIdx].values.map((h) => h.trim()).filter(Boolean);
   const rows: ParsedActivityRow[] = [];
 
   for (let r = headerIdx + 1; r < matrix.length; r++) {
-    const cells = matrix[r];
+    const cells = matrix[r].values;
     const code = colMap.code !== undefined ? (cells[colMap.code] || '').trim() : '';
     const description = colMap.description !== undefined ? (cells[colMap.description] || '').trim() : '';
     const unit = colMap.unit !== undefined ? (cells[colMap.unit] || '').trim() : '';
@@ -249,7 +257,7 @@ export async function parseActivityCodeFile(
     if (!code && !description && !unit) continue;
 
     rows.push({
-      rowNumber: r + 1,
+      rowNumber: matrix[r].rowNumber,
       code,
       description,
       unit,

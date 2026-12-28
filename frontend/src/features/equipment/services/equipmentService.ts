@@ -145,7 +145,13 @@ export async function deleteEquipment(id: string): Promise<void> {
   cacheManager.invalidate('equipment');
 }
 
-export async function batchImportErp(items: any[]): Promise<{ success: boolean; importedCount: number; equipment: Equipment[] }> {
+export async function batchImportErp(items: any[]): Promise<{
+  success: boolean;
+  importedCount: number;
+  failedCount: number;
+  errors: Array<{ code: string; reason: string }>;
+  equipment: Equipment[];
+}> {
   const res = await apiFetch(`${API_URL}/equipment/batch-erp-import`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -157,10 +163,18 @@ export async function batchImportErp(items: any[]): Promise<{ success: boolean; 
   }
   const result = await res.json();
   cacheManager.invalidate('equipment');
+  const rawList = Array.isArray(result.equipment)
+    ? result.equipment
+    : Array.isArray(result.items)
+    ? result.items
+    : [];
+  const errors = Array.isArray(result.errors) ? result.errors : [];
   return {
     success: true,
-    importedCount: result.importedCount,
-    equipment: Array.isArray(result.equipment) ? result.equipment.map(mapEquipment) : [],
+    importedCount: result.importedCount ?? result.count ?? rawList.length,
+    failedCount: result.failedCount ?? errors.length,
+    errors,
+    equipment: rawList.map(mapEquipment),
   };
 }
 

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 import { round2 } from '../utils/timeCalculationHelper';
 import { getDayTypeRulesAndId } from './calendarController';
 import { validateEmployeesEffectiveOnSite } from '../utils/transferEffectiveHelper';
@@ -456,12 +456,7 @@ export const assignEmployees = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
 
@@ -543,6 +538,10 @@ export const assignEmployees = async (req: Request, res: Response): Promise<void
       })),
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error assigning employees:', error);
     res.status(500).json({ error: 'Failed to assign employees' });
   }
@@ -555,12 +554,7 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
     const dateStr = (req.query.date as string) || (req.body?.date as string);
     const supervisorId = (req.query.supervisorId as string) || (req.body?.supervisorId as string);
     const targetDate = dateStr ? parseDate(dateStr) : undefined;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const existingAsgn = await prisma.mF_OP_DailyAssignment.findFirst({
       where: {
@@ -681,6 +675,10 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
 
     res.json({ success: true, message: 'Employee unassigned successfully' });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error unassigning employee:', error);
     res.status(500).json({ error: 'Failed to unassign employee' });
   }
@@ -695,12 +693,7 @@ export const copyGangsFromDate = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, Array.isArray(supervisorIds) ? supervisorIds[0] : undefined);
 
     const srcDateParsed = parseDate(sourceDate);
     const tgtDateParsed = parseDate(targetDate);
@@ -765,6 +758,10 @@ export const copyGangsFromDate = async (req: Request, res: Response): Promise<vo
         : `Successfully copied ${copiedCount} gang assignment(s) from ${sourceDate} to ${targetDate}.`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error copying gangs from date:', error);
     res.status(500).json({ error: 'Failed to copy gangs from date' });
   }
@@ -1166,12 +1163,7 @@ export const assignOperators = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
@@ -1237,6 +1229,10 @@ export const assignOperators = async (req: Request, res: Response): Promise<void
       assignments: createdAssignments,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error assigning operators:', error);
     res.status(500).json({ error: 'Failed to assign operators' });
   }
@@ -1249,12 +1245,7 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     const dateStr = (req.query.date as string) || (req.body?.date as string);
     const supervisorId = (req.query.supervisorId as string) || (req.body?.supervisorId as string);
     const targetDate = dateStr ? parseDate(dateStr) : undefined;
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      (req.query.projectId as string) ||
-      (req.query.tenantId as string) ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const existingEqAsgn = await prisma.mF_OP_DailyEquipmentAssignment.findFirst({
       where: {
@@ -1406,6 +1397,10 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
 
     res.json({ success: true, message: 'Operator unassigned successfully' });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error unassigning operator:', error);
     res.status(500).json({ error: 'Failed to unassign operator' });
   }
@@ -1420,12 +1415,7 @@ export const copyOperatorGangsFromDate = async (req: Request, res: Response): Pr
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, Array.isArray(supervisorIds) ? supervisorIds[0] : undefined);
 
     const srcDateParsed = parseDate(sourceDate);
     const tgtDateParsed = parseDate(targetDate);
@@ -1498,6 +1488,10 @@ export const copyOperatorGangsFromDate = async (req: Request, res: Response): Pr
         : `Successfully copied ${copiedCount} operator assignment(s) from ${sourceDate} to ${targetDate}.`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error copying operator gangs:', error);
     res.status(500).json({ error: 'Failed to copy operator gangs' });
   }
@@ -1663,12 +1657,7 @@ export const assignEquipment = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
     const targetDate = parseDate(date);
     const dailySheet = await getOrCreateDailySheet(projectId, supervisorId, targetDate);
@@ -1709,6 +1698,10 @@ export const assignEquipment = async (req: Request, res: Response): Promise<void
       assignments: created,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error assigning equipment:', error);
     res.status(500).json({ error: 'Failed to assign equipment' });
   }
@@ -1814,12 +1807,7 @@ export const copyEquipmentGangsFromDate = async (req: Request, res: Response): P
       return;
     }
 
-    const projectId =
-      req.resolvedProjectId ||
-      req.resolvedTenantId ||
-      req.body.projectId ||
-      req.body.tenantId ||
-      (await getDefaultTenantId());
+    const projectId = await resolveStrictProjectId(req, Array.isArray(supervisorIds) ? supervisorIds[0] : undefined);
 
     const srcDateParsed = parseDate(sourceDate);
     const tgtDateParsed = parseDate(targetDate);
@@ -1892,6 +1880,10 @@ export const copyEquipmentGangsFromDate = async (req: Request, res: Response): P
         : `Successfully copied ${copiedCount} equipment assignment(s) from ${sourceDate} to ${targetDate}.`,
     });
   } catch (error) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error copying equipment gangs:', error);
     res.status(500).json({ error: 'Failed to copy equipment gangs' });
   }

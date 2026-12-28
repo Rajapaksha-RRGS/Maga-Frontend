@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
-import { getDefaultTenantId } from '../utils/tenantHelper';
+import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
 import {
   canCreateSiteSubActivityUnder,
   classifyActivityCode,
@@ -28,7 +28,7 @@ const getParam = (param: string | string[] | undefined): string => {
  * - Non-super_admin users are strictly locked to their JWT tenant (enforced by authMiddleware).
  * - Super Admin may pass projectId, tenantId, or projectCode to manage any project.
  */
-async function resolveTargetProjectId(req: Request): Promise<string> {
+async function resolveTargetProjectId(req: Request, strict = false): Promise<string> {
   const isSuperAdmin = req.user?.role === 'super_admin';
   const candidateId =
     (isSuperAdmin
@@ -48,6 +48,9 @@ async function resolveTargetProjectId(req: Request): Promise<string> {
       select: { id: true },
     });
     if (byId) return byId.id;
+    if (strict) {
+      throw new ProjectContextError(404, `Project "${candidateId}" was not found.`);
+    }
   }
 
   const candidateCode = (req.body?.projectCode as string) || (req.query?.projectCode as string);
@@ -65,6 +68,9 @@ async function resolveTargetProjectId(req: Request): Promise<string> {
     if (byCode) return byCode.id;
   }
 
+  if (strict) {
+    return resolveStrictProjectId(req);
+  }
   return (await getDefaultTenantId()) || '';
 }
 
@@ -183,7 +189,7 @@ export const createActivityCode = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    const projectId = await resolveTargetProjectId(req);
+    const projectId = await resolveTargetProjectId(req, true);
     const cleanCode = normalizeActivityCode(String(code));
     const isSuperAdminOfficial = req.user?.role === 'super_admin' && Boolean(asOfficial);
 
@@ -334,6 +340,10 @@ export const createActivityCode = async (req: Request, res: Response): Promise<v
       canAddSiteSub: canCreateSiteSubActivityUnder(newCode),
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error creating activity code:', error);
     if (error.code === 'P2002') {
       res.status(409).json({ error: `Activity code "${req.body.code}" already exists in this project` });
@@ -607,7 +617,7 @@ export const batchSyncCorporateActivityCodes = async (req: Request, res: Respons
 // Never auto-discovers derived codes from other projects; projects stay strictly isolated.
 export const importActivityCodesFromCorporate = async (req: Request, res: Response): Promise<void> => {
   try {
-    const projectId = await resolveTargetProjectId(req);
+    const projectId = await resolveTargetProjectId(req, true);
     const { items } = req.body || {};
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -715,7 +725,11 @@ export const importActivityCodesFromCorporate = async (req: Request, res: Respon
       insertedCount: toCreate.length,
       updatedCount: toUpdate.length,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error importing activity codes from corporate:', error);
     res.status(500).json({ error: 'Failed to import activity codes' });
   }
@@ -745,7 +759,7 @@ export const previewActivityCodeExcel = async (req: Request, res: Response): Pro
       return;
     }
 
-    const projectId = await resolveTargetProjectId(req);
+    const projectId = await resolveTargetProjectId(req, true);
     const { rows: parsedRows, detectedColumns } = await parseActivityCodeFile(file.buffer, file.originalname);
     const validation = await validateProjectActivityImport(projectId, parsedRows);
 
@@ -755,6 +769,10 @@ export const previewActivityCodeExcel = async (req: Request, res: Response): Pro
       ...validation,
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error previewing activity code Excel:', error);
     res.status(400).json({ error: error.message || 'Failed to parse Excel file' });
   }
@@ -769,7 +787,7 @@ export const commitActivityCodeExcel = async (req: Request, res: Response): Prom
       return;
     }
 
-    const projectId = await resolveTargetProjectId(req);
+    const projectId = await resolveTargetProjectId(req, true);
     const project = await prisma.mF_P_Project.findUnique({
       where: { id: projectId },
       select: { id: true, projectCode: true, projectName: true },
@@ -805,6 +823,10 @@ export const commitActivityCodeExcel = async (req: Request, res: Response): Prom
       ...result.validation,
     });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error committing activity code Excel:', error);
     res.status(500).json({ error: error.message || 'Failed to import Excel file' });
   }

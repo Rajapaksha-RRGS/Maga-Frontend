@@ -56,7 +56,15 @@ export function useEquipment() {
     try {
       const res = await svc.batchImportErp(items);
       await load(true);
-      toast.success(`Imported ${items.length} equipment item(s).`, { title: 'Imported' });
+      if (res.failedCount > 0) {
+        const firstReason = res.errors[0]?.reason || 'Some items could not be imported.';
+        toast.warning(
+          `Imported ${res.importedCount} item(s). ${res.failedCount} skipped: ${firstReason}`,
+          { title: 'Partial Import' }
+        );
+      } else {
+        toast.success(`Imported ${res.importedCount} equipment item(s).`, { title: 'Imported' });
+      }
       return res;
     } catch (e) {
       toast.error(getErrorMessage(e, 'Failed to import equipment'));
