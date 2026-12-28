@@ -473,7 +473,7 @@ export default function AiChatWorkspace({
             </div>
           </div>
         ) : (
-          <div className="max-w-3xl mx-auto space-y-5 pb-2">
+          <div className="max-w-4xl mx-auto space-y-5 pb-2">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
 
