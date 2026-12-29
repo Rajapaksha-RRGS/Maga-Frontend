@@ -417,7 +417,7 @@ export default function EquipmentForm({
           <div className="relative">
             <Input
               id="equip-vehicle-no"
-              label="Vehicle / Reg No (වාහන අංකය)"
+              label="Vehicle"
               required
               type="text"
               value={vehicleNo}
