@@ -51,6 +51,7 @@ import { toast } from '../../../context/ToastContext';
 
 interface AdminOperatorGridProps {
   operators: OperatorEntry[];
+  unsavedIds?: Set<string>;
   equipment: EquipmentLogEntry[];
   sitePoolEquipment: SitePoolEquipmentItem[];
   onChangeOperators: (updated: OperatorEntry[]) => void;
@@ -66,6 +67,7 @@ const TABLE_ID = 'admin-operator-grid';
 
 export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
   operators,
+  unsavedIds,
   equipment,
   sitePoolEquipment,
   onChangeOperators,
@@ -449,8 +451,30 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                       ? computeDailyLivePayroll(combinedShift, dayRule, false)
                       : null;
 
-                  const rowStatus = hasConflict ? 'conflict' : isDone ? 'done' : 'default';
-                  const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
+                  const isUnsaved = Boolean(unsavedIds?.has(op.id));
+                  const rowStatus = hasConflict
+                    ? 'conflict'
+                    : isUnsaved
+                    ? 'unsaved'
+                    : isDone
+                    ? 'done'
+                    : op.inTime
+                    ? 'partial'
+                    : 'default';
+                  const { rowClass, stickyCellClass, indicatorCellClass } = getGridRowClasses(
+                    rowStatus,
+                    rowIdx
+                  );
+                  const rowStatusTitle =
+                    rowStatus === 'conflict'
+                      ? 'Time conflict with another supervisor'
+                      : rowStatus === 'unsaved'
+                      ? 'Not saved yet'
+                      : rowStatus === 'done'
+                      ? 'Saved'
+                      : rowStatus === 'partial'
+                      ? 'Partial time saved'
+                      : undefined;
 
                   return (
                     <tr
@@ -468,7 +492,10 @@ export const AdminOperatorGrid: React.FC<AdminOperatorGridProps> = ({
                         }
                       }}
                     >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                      <td
+                        title={rowStatusTitle}
+                        className={`px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 ${indicatorCellClass}`}
+                      >
                         {rowIdx + 1}
                       </td>
 

@@ -55,6 +55,66 @@ function formatLKR(amount: number): string {
   });
 }
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Separates Stage 1 base earnings/OT from Stage 2 adjustments so the table
+ * displays Base, Adj (+/-), and Final side by side. Uses nullish fallbacks
+ * for legacy payloads missing explicit base fields.
+ */
+function getCardWageBreakdown(c: TimeCardItem) {
+  const t = c.totals;
+  const baseOt = t.baseOtHours ?? t.totalOtHours ?? 0;
+  const adjOt = t.otAdjustmentHours ?? c.adjustmentSummary?.netOtHours ?? 0;
+  const finalOt = t.totalOtHours ?? 0;
+
+  const baseGross = t.baseGrossPay ?? t.grossPay ?? 0;
+  const otAdjPay = t.otAdjustmentPay ?? c.adjustmentSummary?.netOtPay ?? 0;
+  const allowances = t.allowances ?? 0;
+  const otherEarnings = t.otherEarnings ?? 0;
+  const grossAdj = round2(otAdjPay + allowances + otherEarnings);
+  const finalGross = t.grossPay ?? 0;
+
+  const ded = t.deductions;
+  const dedTotal = ded?.total ?? 0;
+  const netPay = t.netPay ?? Math.max(0, round2(finalGross - dedTotal));
+
+  return {
+    baseDays: t.baseDays ?? t.totalDays ?? 0,
+    totalDays: t.totalDays ?? 0,
+    baseOt,
+    adjOt,
+    finalOt,
+    baseBasicPay: t.baseBasicPay ?? t.basicPay ?? 0,
+    baseOtPay: t.baseOtPay ?? t.otPay ?? 0,
+    baseGross,
+    otAdjPay,
+    allowances,
+    otherEarnings,
+    grossAdj,
+    finalGross,
+    ded,
+    dedTotal,
+    netPay,
+    isNetPayCapped: Boolean(t.isNetPayCapped),
+    excessDeduction: t.excessDeduction ?? 0,
+  };
+}
+
+function formatSignedNumber(val: number, decimals = 2): string {
+  if (Math.abs(val) < 0.005) return '—';
+  const sign = val > 0 ? '+' : '-';
+  return `${sign}${Math.abs(val).toFixed(decimals)}`;
+}
+
+function formatSignedLKR(val: number): string {
+  if (Math.abs(val) < 0.005) return '—';
+  const sign = val > 0 ? '+' : '-';
+  return `${sign}${formatLKR(Math.abs(val))}`;
+}
+
 export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
   initialMonth = new Date().toISOString().slice(0, 7),
   defaultWorkerType = 'all',
@@ -135,26 +195,42 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
     ));
   }, [cards, searchQuery]);
 
-  // Aggregate KPI Totals
+  // Aggregate KPI Totals (separating Base vs Adjustments)
   const totals = useMemo(() => {
     let totalDays = 0;
+    let baseOtHours = 0;
+    let adjOtHours = 0;
     let totalOtHours = 0;
+    let baseGrossPay = 0;
+    let grossAdjPay = 0;
     let grossPay = 0;
     let deductions = 0;
+    let netPay = 0;
 
     for (const c of filteredCards) {
-      totalDays += c.totals?.totalDays || 0;
-      totalOtHours += c.totals?.totalOtHours || 0;
-      grossPay += c.totals?.grossPay || 0;
-      deductions += c.totals?.deductions?.total || 0;
+      const b = getCardWageBreakdown(c);
+      totalDays += b.totalDays;
+      baseOtHours += b.baseOt;
+      adjOtHours += b.adjOt;
+      totalOtHours += b.finalOt;
+      baseGrossPay += b.baseGross;
+      grossAdjPay += b.grossAdj;
+      grossPay += b.finalGross;
+      deductions += b.dedTotal;
+      netPay += b.netPay;
     }
 
     return {
       workerCount: filteredCards.length,
-      totalDays,
-      totalOtHours,
-      grossPay,
-      deductions,
+      totalDays: round2(totalDays),
+      baseOtHours: round2(baseOtHours),
+      adjOtHours: round2(adjOtHours),
+      totalOtHours: round2(totalOtHours),
+      baseGrossPay: round2(baseGrossPay),
+      grossAdjPay: round2(grossAdjPay),
+      grossPay: round2(grossPay),
+      deductions: round2(deductions),
+      netPay: round2(netPay),
     };
   }, [filteredCards]);
 
@@ -296,6 +372,20 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           <span className="text-xl font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
             {totals.totalOtHours.toFixed(1)} <span className="text-xs font-normal text-slate-600 dark:text-zinc-300">hrs</span>
           </span>
+          {Math.abs(totals.adjOtHours) >= 0.005 && (
+            <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+              Base {totals.baseOtHours.toFixed(2)} ·{' '}
+              <span
+                className={
+                  totals.adjOtHours > 0
+                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                    : 'text-rose-700 dark:text-rose-400 font-semibold'
+                }
+              >
+                {formatSignedNumber(totals.adjOtHours)}h
+              </span>
+            </span>
+          )}
         </div>
 
         <div className="bg-white dark:bg-obsidian-900 rounded-lg border border-slate-200 dark:border-obsidian-700 p-3.5 flex flex-col gap-1 shadow-2xs">
@@ -305,6 +395,20 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
           <span className="text-lg font-semibold text-slate-900 dark:text-zinc-50 tabular-nums">
             LKR {formatLKR(totals.grossPay)}
           </span>
+          {Math.abs(totals.grossAdjPay) >= 0.005 && (
+            <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+              Base {formatLKR(totals.baseGrossPay)} ·{' '}
+              <span
+                className={
+                  totals.grossAdjPay > 0
+                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                    : 'text-rose-700 dark:text-rose-400 font-semibold'
+                }
+              >
+                {formatSignedLKR(totals.grossAdjPay)}
+              </span>
+            </span>
+          )}
         </div>
       </div>
 
@@ -460,11 +564,11 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
 
           {/* Data Table */}
           <div className="overflow-x-auto max-w-full">
-            <table className="w-full text-xs text-left border-collapse min-w-[950px]">
+            <table className="w-full text-xs text-left border-collapse min-w-[1320px]">
               <thead>
-                <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-semibold text-[11px] uppercase tracking-wider">
+                <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-semibold text-[10.5px] uppercase tracking-wider">
                   {canManageAdjustments && (
-                    <th className="px-3 py-3 w-10 text-center">
+                    <th rowSpan={2} className="px-3 py-2.5 w-10 text-center align-middle">
                       <input
                         type="checkbox"
                         aria-label="Select all visible time cards"
@@ -477,25 +581,84 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                       />
                     </th>
                   )}
-                  <th className="px-3.5 py-3 whitespace-nowrap">Emp Code</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">Worker Name</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">Trade / Designation</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">Contractor / BP</th>
-                  <th className="px-3 py-3 text-right whitespace-nowrap">Daily Rate</th>
-                  <th className="px-3 py-3 text-right whitespace-nowrap">Days</th>
-                  <th className="px-3 py-3 text-right whitespace-nowrap">OT Hours</th>
-                  <th className="px-3.5 py-3 text-right whitespace-nowrap">Gross Pay</th>
-                  <th className="px-3.5 py-3 text-right whitespace-nowrap">Deductions</th>
-                  <th className="px-3.5 py-3 text-center whitespace-nowrap">Action</th>
+                  <th rowSpan={2} className="px-3 py-2.5 whitespace-nowrap align-middle">Emp Code</th>
+                  <th rowSpan={2} className="px-3 py-2.5 whitespace-nowrap align-middle">Worker Name</th>
+                  <th rowSpan={2} className="px-3 py-2.5 whitespace-nowrap align-middle">Trade / Designation</th>
+                  <th rowSpan={2} className="px-3 py-2.5 whitespace-nowrap align-middle">Contractor / BP</th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-right whitespace-nowrap align-middle">Daily Rate</th>
+                  <th rowSpan={2} className="px-2.5 py-2.5 text-right whitespace-nowrap align-middle">Days</th>
+                  <th
+                    colSpan={3}
+                    className="px-2.5 py-1.5 text-center whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-amber-50/70 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                  >
+                    OT Hours
+                  </th>
+                  <th
+                    colSpan={3}
+                    className="px-2.5 py-1.5 text-center whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-blue-50/70 dark:bg-blue-500/10 text-blue-900 dark:text-blue-200"
+                  >
+                    Gross Pay (LKR)
+                  </th>
+                  <th
+                    colSpan={2}
+                    className="px-2.5 py-1.5 text-center whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-slate-100/80 dark:bg-obsidian-800/80 text-slate-700 dark:text-zinc-200"
+                  >
+                    Settlement (LKR)
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 text-center whitespace-nowrap align-middle border-l border-slate-200 dark:border-obsidian-700">
+                    Action
+                  </th>
+                </tr>
+                <tr className="bg-slate-50 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-slate-600 dark:text-zinc-300 font-semibold text-[10px] uppercase tracking-wider">
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-amber-50/40 dark:bg-amber-500/5">
+                    Base
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap bg-amber-50/40 dark:bg-amber-500/5">
+                    Adj
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap bg-amber-50/40 dark:bg-amber-500/5 text-amber-900 dark:text-amber-200">
+                    Final
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-blue-50/40 dark:bg-blue-500/5">
+                    Base
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap bg-blue-50/40 dark:bg-blue-500/5">
+                    Adj
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap bg-blue-50/40 dark:bg-blue-500/5 text-blue-900 dark:text-blue-200">
+                    Final
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap border-l border-slate-200 dark:border-obsidian-700 bg-slate-100/50 dark:bg-obsidian-800/50">
+                    Deductions
+                  </th>
+                  <th className="px-2.5 py-1.5 text-right whitespace-nowrap bg-slate-100/50 dark:bg-obsidian-800/50 text-emerald-900 dark:text-emerald-200">
+                    Net Pay
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 text-slate-700 dark:text-zinc-200">
                 {filteredCards.map((c) => {
                   const isSelected = selectedEmployeeIds.has(c.employeeId);
                   const activeAdjCount = c.adjustmentSummary?.activeCount || 0;
+                  const b = getCardWageBreakdown(c);
                   const rateTooltip = c.rateBreakdown
                     ?.map((s) => `Days ${s.dateRangeLabel}: LKR ${formatLKR(s.dailyRate)} (${s.days.toFixed(1)}d, ${s.otHours.toFixed(1)}h OT)`)
                     .join('\n');
+                  const baseGrossTooltip = `Basic: LKR ${formatLKR(b.baseBasicPay)}\nBase OT: LKR ${formatLKR(b.baseOtPay)}`;
+                  const grossAdjParts: string[] = [];
+                  if (Math.abs(b.otAdjPay) >= 0.005) grossAdjParts.push(`OT Adj: ${formatSignedLKR(b.otAdjPay)}`);
+                  if (Math.abs(b.allowances) >= 0.005) grossAdjParts.push(`Allowances: +${formatLKR(b.allowances)}`);
+                  if (Math.abs(b.otherEarnings) >= 0.005) grossAdjParts.push(`Other Earnings: +${formatLKR(b.otherEarnings)}`);
+                  const grossAdjTooltip = grossAdjParts.length > 0 ? grossAdjParts.join('\n') : undefined;
+                  const dedParts: string[] = [];
+                  if (b.ded?.advances > 0) dedParts.push(`Advances: ${formatLKR(b.ded.advances)}`);
+                  if (b.ded?.epf > 0) dedParts.push(`EPF: ${formatLKR(b.ded.epf)}`);
+                  if (b.ded?.loans > 0) dedParts.push(`Loans: ${formatLKR(b.ded.loans)}`);
+                  if (b.ded?.messAdvances > 0) dedParts.push(`Mess: ${formatLKR(b.ded.messAdvances)}`);
+                  if (b.ded?.advancesOtherSite > 0) dedParts.push(`Other Site Adv: ${formatLKR(b.ded.advancesOtherSite)}`);
+                  if (b.ded?.festivalAdvances > 0) dedParts.push(`Festival Adv: ${formatLKR(b.ded.festivalAdvances)}`);
+                  if (b.ded?.others > 0) dedParts.push(`Others: ${formatLKR(b.ded.others)}`);
+                  const dedTooltip = dedParts.length > 0 ? dedParts.join('\n') : undefined;
 
                   return (
                   <tr
@@ -521,12 +684,12 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                     )}
 
                     {/* Emp Code */}
-                    <td className="px-3.5 py-2.5 font-bold font-mono text-slate-900 dark:text-zinc-50 whitespace-nowrap">
+                    <td className="px-3 py-2.5 font-bold font-mono text-slate-900 dark:text-zinc-50 whitespace-nowrap">
                       {c.employeeCode}
                     </td>
 
                     {/* Name */}
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="font-semibold text-slate-800 dark:text-zinc-100">{c.fullName}</span>
                         {activeAdjCount > 0 && (
@@ -551,14 +714,14 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                     </td>
 
                     {/* Trade */}
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-700 dark:text-zinc-200 text-[11px] font-medium">
                         {c.trade || 'General'}
                       </span>
                     </td>
 
                     {/* Business Partner */}
-                    <td className="px-3.5 py-2.5 text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                       <span className="flex items-center gap-1">
                         <Building2 size={12} className="text-slate-400 dark:text-zinc-400" />
                         <span>{c.businessPartner || 'Direct'}</span>
@@ -585,39 +748,89 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
                     </td>
 
                     {/* Days */}
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-zinc-50 tabular-nums whitespace-nowrap">
-                      {c.totals.totalDays.toFixed(1)}
+                    <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-zinc-50 tabular-nums whitespace-nowrap">
+                      {b.totalDays.toFixed(1)}
                     </td>
 
-                    {/* OT Hours */}
-                    <td className="px-3 py-2.5 text-right font-mono text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
-                      <div>{c.totals.totalOtHours > 0 ? c.totals.totalOtHours.toFixed(2) : '—'}</div>
-                      {(c.totals.otAdjustmentHours || 0) !== 0 && (
-                        <div
-                          className={`text-[9.5px] font-semibold ${
-                            (c.totals.otAdjustmentHours || 0) > 0
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-rose-700 dark:text-rose-400'
-                          }`}
-                        >
-                          {(c.totals.otAdjustmentHours || 0) > 0 ? '+' : ''}
-                          {(c.totals.otAdjustmentHours || 0).toFixed(2)}h adj
+                    {/* OT Base */}
+                    <td className="px-2.5 py-2.5 text-right font-mono text-slate-600 dark:text-zinc-300 tabular-nums whitespace-nowrap border-l border-slate-100 dark:border-obsidian-700/80">
+                      {b.baseOt > 0 ? b.baseOt.toFixed(2) : '—'}
+                    </td>
+
+                    {/* OT Adj */}
+                    <td
+                      className={[
+                        'px-2.5 py-2.5 text-right font-mono tabular-nums whitespace-nowrap',
+                        b.adjOt > 0.005
+                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                          : b.adjOt < -0.005
+                          ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                          : 'text-slate-400 dark:text-zinc-500',
+                      ].join(' ')}
+                    >
+                      {formatSignedNumber(b.adjOt)}
+                    </td>
+
+                    {/* OT Final */}
+                    <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
+                      {b.finalOt > 0 ? b.finalOt.toFixed(2) : '—'}
+                    </td>
+
+                    {/* Gross Base */}
+                    <td
+                      className="px-2.5 py-2.5 text-right font-mono text-slate-600 dark:text-zinc-300 tabular-nums whitespace-nowrap border-l border-slate-100 dark:border-obsidian-700/80"
+                      title={baseGrossTooltip}
+                    >
+                      {b.baseGross > 0 ? formatLKR(b.baseGross) : '—'}
+                    </td>
+
+                    {/* Gross Adj */}
+                    <td
+                      className={[
+                        'px-2.5 py-2.5 text-right font-mono tabular-nums whitespace-nowrap',
+                        b.grossAdj > 0.005
+                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                          : b.grossAdj < -0.005
+                          ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                          : 'text-slate-400 dark:text-zinc-500',
+                      ].join(' ')}
+                      title={grossAdjTooltip}
+                    >
+                      {formatSignedLKR(b.grossAdj)}
+                    </td>
+
+                    {/* Gross Final */}
+                    <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-zinc-50 tabular-nums whitespace-nowrap">
+                      {b.finalGross > 0 ? formatLKR(b.finalGross) : '—'}
+                    </td>
+
+                    {/* Deductions */}
+                    <td
+                      className="px-2.5 py-2.5 text-right font-mono text-rose-700 dark:text-rose-400 tabular-nums whitespace-nowrap border-l border-slate-100 dark:border-obsidian-700/80"
+                      title={dedTooltip}
+                    >
+                      {b.dedTotal > 0 ? `-${formatLKR(b.dedTotal)}` : '—'}
+                    </td>
+
+                    {/* Net Pay */}
+                    <td
+                      className="px-2.5 py-2.5 text-right font-mono font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums whitespace-nowrap"
+                      title={
+                        b.isNetPayCapped && b.excessDeduction > 0
+                          ? `Net Pay capped at 0.00 (Excess deduction: LKR ${formatLKR(b.excessDeduction)})`
+                          : undefined
+                      }
+                    >
+                      <div>{formatLKR(b.netPay)}</div>
+                      {b.isNetPayCapped && b.excessDeduction > 0 && (
+                        <div className="text-[9px] font-sans font-semibold text-rose-700 dark:text-rose-400">
+                          Excess {formatLKR(b.excessDeduction)}
                         </div>
                       )}
                     </td>
 
-                    {/* Gross Pay */}
-                    <td className="px-3.5 py-2.5 text-right font-mono text-slate-800 dark:text-zinc-100 tabular-nums whitespace-nowrap">
-                      {c.totals.grossPay > 0 ? formatLKR(c.totals.grossPay) : '—'}
-                    </td>
-
-                    {/* Deductions */}
-                    <td className="px-3.5 py-2.5 text-right font-mono text-rose-700 dark:text-rose-400 tabular-nums whitespace-nowrap">
-                      {c.totals.deductions?.total > 0 ? `-${formatLKR(c.totals.deductions.total)}` : '—'}
-                    </td>
-
                     {/* Action: Adjust & View Card */}
-                    <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-center whitespace-nowrap border-l border-slate-100 dark:border-obsidian-700/80">
                       <div className="inline-flex items-center gap-1.5">
                         {canManageAdjustments && (
                           <button
@@ -647,22 +860,55 @@ export const TimeCardReportView: React.FC<TimeCardReportViewProps> = ({
               {/* Grand Totals Footer Row */}
               <tfoot>
                 <tr className="bg-slate-50 dark:bg-obsidian-850 border-t-2 border-slate-300 dark:border-obsidian-700 font-bold text-xs text-slate-800 dark:text-zinc-100">
-                  <td colSpan={canManageAdjustments ? 6 : 5} className="px-4 py-3 text-right uppercase tracking-wide text-slate-900 dark:text-zinc-50">
+                  <td colSpan={canManageAdjustments ? 6 : 5} className="px-3.5 py-3 text-right uppercase tracking-wide text-slate-900 dark:text-zinc-50">
                     Grand Total ({filteredCards.length} Workers):
                   </td>
-                  <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {totals.totalDays.toFixed(1)}
                   </td>
-                  <td className="px-3 py-3 text-right font-mono font-bold text-amber-900 dark:text-amber-200 tabular-nums">
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-slate-700 dark:text-zinc-200 tabular-nums border-l border-slate-200 dark:border-obsidian-700">
+                    {totals.baseOtHours.toFixed(2)}
+                  </td>
+                  <td
+                    className={[
+                      'px-2.5 py-3 text-right font-mono font-bold tabular-nums',
+                      totals.adjOtHours > 0.005
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : totals.adjOtHours < -0.005
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : 'text-slate-400 dark:text-zinc-500',
+                    ].join(' ')}
+                  >
+                    {formatSignedNumber(totals.adjOtHours)}
+                  </td>
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-amber-900 dark:text-amber-200 tabular-nums">
                     {totals.totalOtHours.toFixed(2)}
                   </td>
-                  <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-slate-700 dark:text-zinc-200 tabular-nums border-l border-slate-200 dark:border-obsidian-700">
+                    {formatLKR(totals.baseGrossPay)}
+                  </td>
+                  <td
+                    className={[
+                      'px-2.5 py-3 text-right font-mono font-bold tabular-nums',
+                      totals.grossAdjPay > 0.005
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : totals.grossAdjPay < -0.005
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : 'text-slate-400 dark:text-zinc-500',
+                    ].join(' ')}
+                  >
+                    {formatSignedLKR(totals.grossAdjPay)}
+                  </td>
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-slate-900 dark:text-zinc-50 tabular-nums">
                     {formatLKR(totals.grossPay)}
                   </td>
-                  <td className="px-3.5 py-3 text-right font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums border-l border-slate-200 dark:border-obsidian-700">
                     {totals.deductions > 0 ? `-${formatLKR(totals.deductions)}` : '0.00'}
                   </td>
-                  <td className="px-3.5 py-3 text-center text-slate-400 dark:text-zinc-400">
+                  <td className="px-2.5 py-3 text-right font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                    {formatLKR(totals.netPay)}
+                  </td>
+                  <td className="px-3 py-3 text-center text-slate-400 dark:text-zinc-400 border-l border-slate-200 dark:border-obsidian-700">
                     —
                   </td>
                 </tr>

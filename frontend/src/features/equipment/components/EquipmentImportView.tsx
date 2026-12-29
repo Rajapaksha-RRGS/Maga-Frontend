@@ -26,6 +26,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Plus,
 } from 'lucide-react';
 import { fetchCorporateEquipment, type CorporateEquipment } from '../../master-import/services/corporateMasterService';
 import { cacheManager } from '../../../utils/cacheManager';
@@ -35,12 +36,14 @@ interface EquipmentImportViewProps {
   // catalog prop removed
   existingCodes: Set<string>;
   onImport: (items: CorporateEquipment[]) => Promise<void> | void;
+  onOpenDirectRegister?: () => void;
 }
 
 export default function EquipmentImportView({
   onBack,
   existingCodes,
   onImport,
+  onOpenDirectRegister,
 }: EquipmentImportViewProps) {
   const cachedCatalog = cacheManager.get<CorporateEquipment[]>('corporate:equipment:catalog');
   const [catalog, setCatalog] = useState<CorporateEquipment[]>(() => cachedCatalog || []);
@@ -412,6 +415,16 @@ export default function EquipmentImportView({
 
         {/* Right Action: Button ("Add record" / "Import Selected") */}
         <div className="flex items-center gap-2">
+          {onOpenDirectRegister && (
+            <button
+              type="button"
+              onClick={onOpenDirectRegister}
+              className="px-3 py-1.5 rounded font-medium text-xs flex items-center gap-1.5 border border-blue-600 dark:border-blue-500 text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus size={13} />
+              <span>Register New</span>
+            </button>
+          )}
           {selectedCodes.size > 0 && (
             <span className="text-xs text-blue-700 dark:text-blue-400 font-semibold">
               {selectedCodes.size} selected
@@ -554,7 +567,19 @@ export default function EquipmentImportView({
             ) : paginatedCatalog.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-slate-400 dark:text-zinc-400 text-xs bg-white dark:bg-obsidian-900">
-                  No equipment found matching &quot;{globalSearch}&quot;.
+                  <div className="flex flex-col items-center gap-3">
+                    <span>No equipment found matching &quot;{globalSearch}&quot;.</span>
+                    {onOpenDirectRegister && (
+                      <button
+                        type="button"
+                        onClick={onOpenDirectRegister}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Plus size={13} />
+                        <span>Register New Equipment / External Vehicle</span>
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (

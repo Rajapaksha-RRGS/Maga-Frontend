@@ -35,14 +35,23 @@ import Select from '../../../components/Select';
 import FormErrorBanner from '../../../components/FormErrorBanner';
 import {
   batchDirectRegister,
+  lookupNicsBatch,
   type BatchDirectRegisterRowError,
   type BatchDirectRegisterRowInput,
+  type NicLookupMatch,
+  type NicLookupResult,
 } from '../services/employeeService';
+import {
+  NicHistoryCards,
+  getNicMatchTransferEligibility,
+  type TransferRequestedState,
+} from './NicValidationField';
 import {
   normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
   formatEmployeeTypeLabel,
   normalizeNicClient,
+  getCanonicalNicClient,
   isValidNicOrPassportClient,
 } from '../../../utils/employeeTypes';
 
@@ -83,6 +92,12 @@ interface BulkDirectRegisterPanelProps {
   onDirtyChange?: (dirty: boolean) => void;
   onClose: () => void;
   onSuccess: () => void;
+  /** Expand grid height and spacing when rendered inside the dedicated full-page view. */
+  fullPage?: boolean;
+  /** Enable inline Request Transfer form on eligible active INTERNAL NIC matches. */
+  allowTransferRequest?: boolean;
+  /** Notifies parent page when a transfer request is sent from a row so queries can refresh. */
+  onTransferRequested?: (match: NicLookupMatch, transfer?: any, state?: TransferRequestedState) => void;
 }
 
 let rowCounter = 1;
@@ -132,6 +147,9 @@ export default function BulkDirectRegisterPanel({
   onDirtyChange,
   onClose,
   onSuccess,
+  fullPage = false,
+  allowTransferRequest = true,
+  onTransferRequested,
 }: BulkDirectRegisterPanelProps) {
   const isOperatorTrade = (tg?: TradeGroupOption): boolean => {
     if (!tg) return false;
@@ -171,6 +189,11 @@ export default function BulkDirectRegisterPanel({
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [serverRowErrors, setServerRowErrors] = useState<Record<string, string[]>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nicLookupByRow, setNicLookupByRow] = useState<Record<string, NicLookupResult>>({});
+  const [isCheckingNics, setIsCheckingNics] = useState(false);
+  const [expandedHistoryRowId, setExpandedHistoryRowId] = useState<string | null>(null);
+  const [requestedTransfers, setRequestedTransfers] = useState<Record<string, TransferRequestedState>>({});
+  const lookupSeqRef = React.useRef(0);
 
   const defaultTg = useMemo(
     () => tradeGroups.find((t) => t.id === defaultTradeGroupId),
@@ -447,6 +470,7 @@ export default function BulkDirectRegisterPanel({
       const tg = tradeGroups.find((t) => t.id === row.tradeGroupId);
       const allowPassport = tg?.employeeType === 'FOREIGN';
       const nic = normalizeNicClient(row.nicNo);
+      const canonicalNic = getCanonicalNicClient(nic);
       if (!nic) {
         errs.push('NIC No is required.');
       } else if (!isValidNicOrPassportClient(nic, allowPassport)) {
@@ -455,10 +479,10 @@ export default function BulkDirectRegisterPanel({
             ? 'Invalid Passport / ID format (5-20 alphanumeric chars).'
             : 'Invalid Sri Lankan NIC (expected 9 digits + V/X or 12 digits).'
         );
-      } else if (seenNics.has(nic)) {
-        errs.push(`Duplicate NIC in batch (matches row #${seenNics.get(nic)! + 1}).`);
+      } else if (seenNics.has(canonicalNic)) {
+        errs.push(`Duplicate NIC in batch (matches row #${seenNics.get(canonicalNic)! + 1} — same old/new NIC).`);
       } else {
-        seenNics.set(nic, idx);
+        seenNics.set(canonicalNic, idx);
       }
 
       if (!tg) {
@@ -481,6 +505,84 @@ export default function BulkDirectRegisterPanel({
 
   const anyUploading = rows.some((r) => r.isUploadingDoc);
 
+  // Batch Global Master lookup key derived from row IDs, normalized NICs, and derived employee type
+  const batchLookupSignature = useMemo(
+    () =>
+      rows
+        .map((r) => {
+          const tg = tradeGroups.find((t) => t.id === r.tradeGroupId);
+          const empType = tg?.employeeType || 'INTERNAL';
+          const nic = normalizeNicClient(r.nicNo);
+          const valid = Boolean(nic) && isValidNicOrPassportClient(nic, empType === 'FOREIGN');
+          return valid ? `${r.rowId}|${nic}|${empType}` : '';
+        })
+        .filter(Boolean)
+        .join(';'),
+    [rows, tradeGroups]
+  );
+
+  React.useEffect(() => {
+    if (!batchLookupSignature) {
+      lookupSeqRef.current += 1;
+      setNicLookupByRow({});
+      setIsCheckingNics(false);
+      return;
+    }
+
+    const entries = batchLookupSignature.split(';').map((part) => {
+      const [rowId, nic, employeeType] = part.split('|');
+      return { rowId, nic, employeeType };
+    });
+
+    const seq = ++lookupSeqRef.current;
+    const controller = new AbortController();
+    setIsCheckingNics(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await lookupNicsBatch(
+          {
+            items: entries.map((e) => ({ nic: e.nic, employeeType: e.employeeType })),
+          },
+          controller.signal
+        );
+        if (seq !== lookupSeqRef.current) return;
+        const mapped: Record<string, NicLookupResult> = {};
+        entries.forEach((entry, idx) => {
+          if (res.items[idx]) {
+            mapped[entry.rowId] = res.items[idx];
+          }
+        });
+        setNicLookupByRow(mapped);
+      } catch {
+        if (controller.signal.aborted || seq !== lookupSeqRef.current) return;
+        setNicLookupByRow({});
+      } finally {
+        if (seq === lookupSeqRef.current) {
+          setIsCheckingNics(false);
+        }
+      }
+    }, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [batchLookupSignature]);
+
+  const blockedLookupCount = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (!isRowTouched(r)) return false;
+        const res = nicLookupByRow[r.rowId];
+        return (
+          res?.registrationStatus === 'BLOCKED_INTERNAL' ||
+          res?.registrationStatus === 'BLOCKED_SAME_SITE'
+        );
+      }).length,
+    [rows, nicLookupByRow]
+  );
+
   React.useEffect(() => {
     onDirtyChange?.(clientValidation.touchedCount > 0 && !isSubmitting);
   }, [clientValidation.touchedCount, isSubmitting, onDirtyChange]);
@@ -500,6 +602,13 @@ export default function BulkDirectRegisterPanel({
     if (clientValidation.invalidRowCount > 0) {
       setBannerError(
         `Please fix ${clientValidation.invalidRowCount} row${clientValidation.invalidRowCount === 1 ? '' : 's'} with validation errors before submitting (All-or-Nothing).`
+      );
+      return;
+    }
+
+    if (blockedLookupCount > 0) {
+      setBannerError(
+        `${blockedLookupCount} row${blockedLookupCount === 1 ? '' : 's'} conflict with existing active records in Global Master. Expand the row history to review.`
       );
       return;
     }
@@ -743,6 +852,11 @@ export default function BulkDirectRegisterPanel({
               <strong>{clientValidation.touchedCount}</strong> worker{clientValidation.touchedCount === 1 ? '' : 's'} entered
             </span>
           </span>
+          {isCheckingNics && (
+            <span className="text-[11px] font-medium text-blue-600 dark:text-[#60A5FA]">
+              Checking NICs in Global Master…
+            </span>
+          )}
           <span className="text-[11px] text-slate-500 dark:text-zinc-400">
             Dossier PDF is optional — can be attached before sending to Head Office
           </span>
@@ -750,8 +864,8 @@ export default function BulkDirectRegisterPanel({
       </div>
 
       {/* Multi-Row Editable Grid */}
-      <div className="border border-slate-200 dark:border-obsidian-700 rounded-xl overflow-hidden bg-white dark:bg-obsidian-900">
-        <div className="overflow-x-auto max-h-[46vh]">
+      <div className="border border-slate-200 dark:border-[#27272A] rounded-2xl overflow-hidden bg-white dark:bg-[#121215] shadow-xs">
+        <div className={fullPage ? 'overflow-x-auto max-h-[62vh]' : 'overflow-x-auto max-h-[46vh]'}>
           <table className="w-full text-left border-collapse min-w-[980px]">
             <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-obsidian-850 border-b border-slate-200 dark:border-obsidian-700 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">
               <tr>
@@ -787,6 +901,24 @@ export default function BulkDirectRegisterPanel({
                 const hasErr = rowErrs.length > 0;
                 const nicTrimmed = normalizeNicClient(row.nicNo);
                 const liveNicInvalid = Boolean(nicTrimmed) && !isValidNicOrPassportClient(nicTrimmed, allowPassport);
+                const nicLookup = nicLookupByRow[row.rowId];
+                const isLookupBlocked =
+                  nicLookup?.registrationStatus === 'BLOCKED_INTERNAL' ||
+                  nicLookup?.registrationStatus === 'BLOCKED_SAME_SITE';
+                const isLookupWarning =
+                  nicLookup?.registrationStatus === 'WARNING_REHIRE' ||
+                  nicLookup?.registrationStatus === 'WARNING_OTHER_SITE';
+                const isHistoryExpanded = expandedHistoryRowId === row.rowId;
+                const totalSiteMatches = nicLookup
+                  ? nicLookup.matches.reduce((sum, m) => sum + m.siteHistory.length, 0)
+                  : 0;
+                const hasTransferableMatch = Boolean(
+                  allowTransferRequest &&
+                    nicLookup?.matches.some((m) => getNicMatchTransferEligibility(m).transferable)
+                );
+                const hasTransferSent = Boolean(
+                  nicLookup?.matches.some((m) => requestedTransfers[m.id])
+                );
 
                 return (
                   <React.Fragment key={row.rowId}>
@@ -851,11 +983,54 @@ export default function BulkDirectRegisterPanel({
                           placeholder="199120405123 / 882103412V"
                           className={[
                             'w-full h-9 px-2.5 rounded-lg border bg-white dark:bg-obsidian-950 text-xs font-mono uppercase font-semibold focus:outline-none focus:ring-2',
-                            liveNicInvalid || hasErr
+                            liveNicInvalid || hasErr || isLookupBlocked
                               ? 'border-red-400 dark:border-red-500/60 text-red-700 dark:text-red-300 focus:ring-red-500'
-                              : 'border-slate-300 dark:border-obsidian-700 text-slate-900 dark:text-zinc-100 focus:ring-blue-600',
+                              : isLookupWarning
+                                ? 'border-amber-400 dark:border-amber-500/60 text-amber-800 dark:text-amber-200 focus:ring-amber-500'
+                                : nicLookup?.registrationStatus === 'NEW'
+                                  ? 'border-emerald-400 dark:border-emerald-500/60 text-slate-900 dark:text-zinc-100 focus:ring-emerald-500'
+                                  : 'border-slate-300 dark:border-obsidian-700 text-slate-900 dark:text-zinc-100 focus:ring-blue-600',
                           ].join(' ')}
                         />
+                        {!liveNicInvalid && nicLookup && nicLookup.registrationStatus === 'NEW' && (
+                          <div className="mt-1 text-[10px] font-medium text-emerald-700 dark:text-[#4ADE80]">
+                            New in Global Master
+                          </div>
+                        )}
+                        {!liveNicInvalid && nicLookup && (isLookupWarning || isLookupBlocked) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedHistoryRowId((prev) => (prev === row.rowId ? null : row.rowId))
+                            }
+                            className={[
+                              'mt-1 inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border cursor-pointer',
+                              hasTransferSent
+                                ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-[rgba(59,130,246,0.12)] dark:text-[#60A5FA] dark:border-blue-500/30'
+                                : isLookupBlocked
+                                  ? 'bg-red-50 text-red-700 border-red-200 dark:bg-[rgba(239,68,68,0.12)] dark:text-[#F87171] dark:border-red-500/30'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-[rgba(245,158,11,0.12)] dark:text-[#FBBF24] dark:border-amber-500/30',
+                            ].join(' ')}
+                          >
+                            <span>
+                              {hasTransferSent
+                                ? 'Transfer Sent'
+                                : isLookupBlocked
+                                  ? hasTransferableMatch
+                                    ? 'Blocked · Transfer'
+                                    : 'Blocked'
+                                  : nicLookup.registrationStatus === 'WARNING_REHIRE'
+                                    ? 'Resigned'
+                                    : hasTransferableMatch
+                                      ? 'History · Transfer'
+                                      : 'History'}
+                              {!hasTransferSent && !hasTransferableMatch
+                                ? ` · ${totalSiteMatches} site${totalSiteMatches === 1 ? '' : 's'}`
+                                : ''}
+                            </span>
+                            <span>{isHistoryExpanded ? '▴' : '▾'}</span>
+                          </button>
+                        )}
                       </td>
 
                       {/* Trade Group */}
@@ -1008,6 +1183,64 @@ export default function BulkDirectRegisterPanel({
                         </td>
                       </tr>
                     )}
+
+                    {isHistoryExpanded && nicLookup && nicLookup.matches.length > 0 && (
+                      <tr className="bg-slate-50/90 dark:bg-[#18181B]">
+                        <td colSpan={9} className="px-3.5 py-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                            <span
+                              className={
+                                hasTransferSent
+                                  ? 'font-semibold text-blue-700 dark:text-[#60A5FA]'
+                                  : isLookupBlocked
+                                    ? 'font-semibold text-red-700 dark:text-[#F87171]'
+                                    : 'font-semibold text-amber-800 dark:text-[#FBBF24]'
+                              }
+                            >
+                              Row #{idx + 1} — {nicLookup.message || 'Global Master NIC history'}
+                              {nicLookup.equivalentNic ? ` (Also checks: ${nicLookup.equivalentNic})` : ''}
+                            </span>
+                            <div className="flex items-center gap-3">
+                              {(hasTransferSent || isLookupBlocked) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    removeRow(row.rowId);
+                                    setExpandedHistoryRowId(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-[#F87171] hover:underline cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                  <span>Remove row from batch</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setExpandedHistoryRowId(null)}
+                                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA] cursor-pointer"
+                              >
+                                Close
+                              </button>
+                            </div>
+                          </div>
+                          <NicHistoryCards
+                            matches={nicLookup.matches}
+                            compact
+                            allowTransferRequest={allowTransferRequest}
+                            requestedTransfers={requestedTransfers}
+                            onTransferRequested={(match, transfer, state) => {
+                              if (state) {
+                                setRequestedTransfers((prev) => ({
+                                  ...prev,
+                                  [match.id]: state,
+                                }));
+                              }
+                              onTransferRequested?.(match, transfer, state);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    )}
                   </React.Fragment>
                 );
               })}
@@ -1030,7 +1263,7 @@ export default function BulkDirectRegisterPanel({
             type="submit"
             variant="primary"
             icon={<Users size={15} />}
-            disabled={anyUploading || clientValidation.touchedCount === 0}
+            disabled={anyUploading || isCheckingNics || blockedLookupCount > 0 || clientValidation.touchedCount === 0}
             isLoading={isSubmitting}
             loadingText="Registering Batch..."
           >

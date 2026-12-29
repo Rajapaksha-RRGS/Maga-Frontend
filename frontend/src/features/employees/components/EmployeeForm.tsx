@@ -6,7 +6,8 @@
  *   calling_name, full_name, business_partner, trade_group, nic_no
  */
 import { useState, useEffect, type FormEvent } from 'react';
-import type { Employee, EmployeeFormData } from '../services/employeeService';
+import type { Employee, EmployeeFormData, NicLookupResult } from '../services/employeeService';
+import NicValidationField from './NicValidationField';
 import type { BusinessPartner } from '../../business-partners/services/businessPartnerService';
 import * as businessPartnerService from '../../business-partners/services/businessPartnerService';
 import StatusBadge from '../../../components/StatusBadge';
@@ -24,7 +25,6 @@ import {
   normalizeEmployeeTypeClient,
   normalizeSkillLevelClient,
   isExternalEmployeeTypeClient,
-  isExternalWorkerTypeClient,
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
   pickProjectTradeRateClient,
@@ -66,6 +66,15 @@ export default function EmployeeForm({
   const [isSaving, setIsSaving] = useState(false);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nicLookupResult, setNicLookupResult] = useState<NicLookupResult | null>(null);
+  const [isNicChecking, setIsNicChecking] = useState(false);
+  const isNicBlocked =
+    !employee &&
+    Boolean(
+      nicLookupResult &&
+        (nicLookupResult.registrationStatus === 'BLOCKED_INTERNAL' ||
+          nicLookupResult.registrationStatus === 'BLOCKED_SAME_SITE')
+    );
 
   const [partners, setPartners] = useState<BusinessPartner[]>(businessPartners || []);
   const [loadingPartners, setLoadingPartners] = useState(!businessPartners || businessPartners.length === 0);
@@ -337,7 +346,12 @@ export default function EmployeeForm({
         return;
       }
 
-      setIsSaving(true);
+      if (!employee && isNicBlocked) {
+      setError(nicLookupResult?.message || 'This NIC cannot be registered due to an existing active record.');
+      return;
+    }
+
+    setIsSaving(true);
       setError(null);
       try {
         await onSave(patch);
@@ -346,6 +360,11 @@ export default function EmployeeForm({
       } finally {
         setIsSaving(false);
       }
+      return;
+    }
+
+    if (!employee && isNicBlocked) {
+      setError(nicLookupResult?.message || 'This NIC cannot be registered due to an existing active record.');
       return;
     }
 
@@ -474,15 +493,22 @@ export default function EmployeeForm({
         </div>
       )}
 
-      <Input
+      <NicValidationField
         id="emp-nic"
         label="NIC No."
-        type="text"
+        required={!employee}
         value={nicNo}
-        onChange={(e) => setNicNo(e.target.value)}
+        onChange={(val) => setNicNo(val)}
         disabled={Boolean(employee)}
-        hint={employee ? 'Corporate master field — managed by Head Office' : undefined}
+        employeeType={matchedTradeGroup ? derivedEmployeeType : undefined}
+        hint={
+          employee
+            ? 'Corporate master field — managed by Head Office'
+            : 'Checks old (10-char V/X) and new (12-digit) formats across Global Master.'
+        }
         placeholder="e.g. 961173612V / 200531503866"
+        onLookupResult={setNicLookupResult}
+        onCheckingChange={setIsNicChecking}
       />
 
       {/* Daily Rate */}
@@ -696,7 +722,7 @@ export default function EmployeeForm({
               Activate
             </Button>
           )}
-          {employee && employee.status !== 'resigned' && onResign && isExternalWorkerTypeClient(derivedEmployeeType) && (
+          {employee && employee.status !== 'resigned' && onResign && (
             <Button
               variant="danger"
               size="sm"
@@ -716,7 +742,7 @@ export default function EmployeeForm({
           <Button
             type="submit"
             variant="primary"
-            disabled={isStatusChanging || isUploadingDoc || !tradeGroup.trim() || (isExternalTrade && !businessPartnerId)}
+            disabled={isStatusChanging || isUploadingDoc || isNicChecking || isNicBlocked || !tradeGroup.trim() || (isExternalTrade && !businessPartnerId)}
             isLoading={isSaving}
             loadingText="Saving…"
           >

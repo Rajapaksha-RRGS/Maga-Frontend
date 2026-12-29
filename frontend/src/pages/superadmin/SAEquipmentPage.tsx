@@ -88,13 +88,54 @@ interface ProjectOption {
   projectName: string;
 }
 
+interface MasterUnitOption {
+  id: string;
+  code: string;
+  name: string;
+  category?: string;
+}
+
+/**
+ * Matches an existing equipment unit string (including legacy casing like "hrs"
+ * or "day", or alias "Month") to the canonical MF_G_UNIT_MASTER option code so
+ * the Edit modal never silently falls back to the first dropdown option.
+ */
+function resolveMasterUnitCode(rawUnit: string | undefined | null, units: MasterUnitOption[]): string {
+  const trimmed = (rawUnit || '').trim();
+  if (!trimmed) return units.find((u) => u.code.toLowerCase() === 'hrs')?.code ?? units[0]?.code ?? 'Hrs';
+  const lower = trimmed.toLowerCase();
+  const aliasMap: Record<string, string> = {
+    hr: 'hrs',
+    hrs: 'hrs',
+    hour: 'hrs',
+    hours: 'hrs',
+    day: 'days',
+    days: 'days',
+    km: 'km',
+    kms: 'km',
+    kilometer: 'km',
+    kilometers: 'km',
+    mth: 'mth',
+    month: 'mth',
+    months: 'mth',
+    ton: 'ton',
+    tons: 'ton',
+    tonne: 'ton',
+    tonnes: 'ton',
+    'ex.hrs': 'ex.hrs',
+    exhrs: 'ex.hrs',
+  };
+  const target = aliasMap[lower] ?? lower;
+  return units.find((u) => u.code.toLowerCase() === target)?.code ?? trimmed;
+}
+
 export default function SAEquipmentPage() {
   const [equipmentList, setEquipmentList] = useState<CorporateEquipmentItem[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [masterUnits, setMasterUnits] = useState<MasterUnitOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [codeFilter, setCodeFilter] = useState('');
   const [descriptionFilter, setDescriptionFilter] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
   const [conditionFilter, setConditionFilter] = useState('all');
   const [unitFilter, setUnitFilter] = useState('all');
   const [rateFilter, setRateFilter] = useState('all');
@@ -115,7 +156,6 @@ export default function SAEquipmentPage() {
   const [formCostRate, setFormCostRate] = useState('');
   const [formDailyRate, setFormDailyRate] = useState('');
   const [formVehicleNo, setFormVehicleNo] = useState('');
-  const [formType, setFormType] = useState('Heavy Machinery');
   const [formProject, setFormProject] = useState('');
 
   // Transfer Modal State
@@ -139,7 +179,6 @@ export default function SAEquipmentPage() {
   const [editCostRate, setEditCostRate] = useState('');
   const [editDailyRate, setEditDailyRate] = useState('');
   const [editVehicleNo, setEditVehicleNo] = useState('');
-  const [editType, setEditType] = useState('Heavy Machinery');
   const [editStatus, setEditStatus] = useState('active');
 
   const openEditModal = (eq: CorporateEquipmentItem) => {
@@ -147,11 +186,10 @@ export default function SAEquipmentPage() {
     setEditNumber(eq.standardEquipmentNumber || '');
     setEditName(eq.equipmentName || '');
     setEditCondition(eq.condition || 'DRY');
-    setEditUnit(eq.unit || 'Hrs');
+    setEditUnit(resolveMasterUnitCode(eq.unit, masterUnits));
     setEditCostRate(eq.costRate != null ? String(eq.costRate) : '');
     setEditDailyRate(eq.dailyRate != null ? String(eq.dailyRate) : '');
     setEditVehicleNo(eq.vehicleNo || '');
-    setEditType(eq.type || 'Heavy Machinery');
     setEditStatus(eq.status || 'active');
     setEditError('');
     setIsEditModalOpen(true);
@@ -175,7 +213,6 @@ export default function SAEquipmentPage() {
         costRate: editCostRate.trim() !== '' && !isNaN(parseFloat(editCostRate)) ? parseFloat(editCostRate) : null,
         dailyRate: editDailyRate.trim() !== '' && !isNaN(parseFloat(editDailyRate)) ? parseFloat(editDailyRate) : null,
         vehicleNo: editVehicleNo.trim() ? editVehicleNo.trim().toUpperCase() : null,
-        type: editType || null,
         status: editStatus,
       });
 
@@ -199,12 +236,16 @@ export default function SAEquipmentPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [eqRes, projRes] = await Promise.all([
+      const [eqRes, projRes, unitRes] = await Promise.all([
         api.get('/corporate/equipment'),
         api.get('/tenants'),
+        api.get('/corporate/units'),
       ]);
+      const loadedUnits: MasterUnitOption[] = unitRes.data?.items ?? [];
       setEquipmentList(eqRes.data?.items ?? []);
       setProjects(projRes.data ?? []);
+      setMasterUnits(loadedUnits);
+      setFormUnit((prev) => resolveMasterUnitCode(prev, loadedUnits));
     } catch {
       const msg = 'Failed to load global equipment.';
       setError(msg);
@@ -236,7 +277,6 @@ export default function SAEquipmentPage() {
         costRate: formCostRate.trim() !== '' && !isNaN(parseFloat(formCostRate)) ? parseFloat(formCostRate) : undefined,
         dailyRate: formDailyRate.trim() !== '' && !isNaN(parseFloat(formDailyRate)) ? parseFloat(formDailyRate) : undefined,
         vehicleNo: formVehicleNo.trim() || undefined,
-        type: formType || undefined,
         currentProjectId: selectedProj ? selectedProj.id : (formProject || undefined),
       });
       toast.success(`Equipment ${formNumber.trim().toUpperCase()} created.`, { title: 'Saved' });
@@ -244,6 +284,7 @@ export default function SAEquipmentPage() {
       setFormNumber('');
       setFormName('');
       setFormVehicleNo('');
+      setFormUnit(resolveMasterUnitCode('Hrs', masterUnits));
       setFormCostRate('');
       setFormDailyRate('');
       setFormProject('');
@@ -283,11 +324,8 @@ export default function SAEquipmentPage() {
   };
 
   // Derive filter option lists from loaded fleet data so legacy/imported casing
-  // differences (e.g. "km" vs "Km") collapse into a single option, and rows with
-  // missing type values remain reachable via the "General Plant" bucket.
-  const { typeOptions, hasUntyped, conditionOptions, unitOptions, locationOptions, statusOptions } = useMemo(() => {
-    const typeSet = new Set<string>();
-    let untyped = false;
+  // differences (e.g. "km" vs "Km") collapse into a single option.
+  const { conditionOptions, unitOptions, locationOptions, statusOptions } = useMemo(() => {
     const condMap = new Map<string, string>();
     const unitMap = new Map<string, string>();
     const locMap = new Map<string, string>();
@@ -301,10 +339,6 @@ export default function SAEquipmentPage() {
     });
 
     equipmentList.forEach((eq) => {
-      const trimmedType = eq.type?.trim();
-      if (trimmedType) typeSet.add(trimmedType);
-      else untyped = true;
-
       const cond = eq.condition?.trim();
       if (cond) {
         const key = cond.toUpperCase();
@@ -331,8 +365,6 @@ export default function SAEquipmentPage() {
     });
 
     return {
-      typeOptions: Array.from(typeSet).sort((a, b) => a.localeCompare(b)),
-      hasUntyped: untyped,
       conditionOptions: Array.from(condMap.entries())
         .map(([value, label]) => ({ value, label }))
         .sort((a, b) => a.label.localeCompare(b.label)),
@@ -349,7 +381,6 @@ export default function SAEquipmentPage() {
   const activeFilterCount = [
     codeFilter.trim() !== '',
     descriptionFilter.trim() !== '',
-    typeFilter !== 'all',
     conditionFilter !== 'all',
     unitFilter !== 'all',
     rateFilter !== 'all',
@@ -360,7 +391,6 @@ export default function SAEquipmentPage() {
   const clearAllFilters = () => {
     setCodeFilter('');
     setDescriptionFilter('');
-    setTypeFilter('all');
     setConditionFilter('all');
     setUnitFilter('all');
     setRateFilter('all');
@@ -380,10 +410,6 @@ export default function SAEquipmentPage() {
       const matchDesc =
         !descQ ||
         (eq.equipmentName || '').toLowerCase().includes(descQ);
-      const trimmedType = eq.type?.trim() || '';
-      const matchType =
-        typeFilter === 'all' ||
-        (typeFilter === '__none__' ? trimmedType === '' : trimmedType === typeFilter);
       const matchCondition =
         conditionFilter === 'all' ||
         (eq.condition || '').trim().toUpperCase() === conditionFilter;
@@ -405,7 +431,6 @@ export default function SAEquipmentPage() {
       return (
         matchCode &&
         matchDesc &&
-        matchType &&
         matchCondition &&
         matchUnit &&
         matchRate &&
@@ -417,7 +442,6 @@ export default function SAEquipmentPage() {
     equipmentList,
     codeFilter,
     descriptionFilter,
-    typeFilter,
     conditionFilter,
     unitFilter,
     rateFilter,
@@ -479,7 +503,7 @@ export default function SAEquipmentPage() {
               <tr className="border-b border-violet-100 dark:border-obsidian-700 bg-violet-50/90 dark:bg-violet-500/10">
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Equip Code / Reg</th>
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Description</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Type / Condition</th>
+                <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Condition</th>
                 <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Unit</th>
                 <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Cost Rate (LKR)</th>
                 <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Current Location</th>
@@ -510,36 +534,20 @@ export default function SAEquipmentPage() {
                     className={`${filterInputClass(descriptionFilter.trim() !== '')} min-w-[140px] px-2.5`}
                   />
                 </th>
-                <th className="px-3 py-2 text-left font-normal">
-                  <div className="flex items-center gap-1.5 min-w-[195px]">
-                    <select
-                      aria-label="Filter by equipment type"
-                      value={typeFilter}
-                      onChange={(e) => setTypeFilter(e.target.value)}
-                      className={`${filterSelectClass(typeFilter !== 'all')} min-w-[115px]`}
-                    >
-                      <option value="all">All Types</option>
-                      {typeOptions.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                      {hasUntyped && <option value="__none__">General Plant</option>}
-                    </select>
-                    <select
-                      aria-label="Filter by equipment condition"
-                      value={conditionFilter}
-                      onChange={(e) => setConditionFilter(e.target.value)}
-                      className={`${filterSelectClass(conditionFilter !== 'all')} w-[88px] shrink-0`}
-                    >
-                      <option value="all">All Cond.</option>
-                      {conditionOptions.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <th className="px-3 py-2 text-center font-normal">
+                  <select
+                    aria-label="Filter by equipment condition"
+                    value={conditionFilter}
+                    onChange={(e) => setConditionFilter(e.target.value)}
+                    className={`${filterSelectClass(conditionFilter !== 'all')} min-w-[90px]`}
+                  >
+                    <option value="all">All Cond.</option>
+                    {conditionOptions.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
                 </th>
                 <th className="px-3 py-2 text-center font-normal">
                   <select
@@ -664,9 +672,8 @@ export default function SAEquipmentPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-100">{eq.equipmentName}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-zinc-400">
-                      <span>{eq.type || 'General Plant'}</span>
-                      <span className="ml-2 font-mono text-[10px] bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-1 py-0.2 rounded text-slate-600 dark:text-zinc-300">
+                    <td className="px-4 py-3 text-center text-xs text-slate-500 dark:text-zinc-400">
+                      <span className="font-mono text-[10px] bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-zinc-300">
                         {eq.condition}
                       </span>
                     </td>
@@ -781,21 +788,7 @@ export default function SAEquipmentPage() {
             onChange={(e) => setFormName(e.target.value)}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select
-              label="Category Type"
-              value={formType}
-              onChange={(e) => setFormType(e.target.value)}
-            >
-              <option value="Heavy Machinery">Heavy Machinery</option>
-              <option value="Earthmoving">Earthmoving</option>
-              <option value="Compaction">Compaction</option>
-              <option value="Transport">Transport</option>
-              <option value="Concrete">Concrete</option>
-              <option value="Crane">Crane</option>
-              <option value="Power">Power/Generator</option>
-            </Select>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               label="Condition"
               value={formCondition}
@@ -809,11 +802,19 @@ export default function SAEquipmentPage() {
               label="Meter Unit"
               value={formUnit}
               onChange={(e) => setFormUnit(e.target.value)}
+              disabled={masterUnits.length === 0}
             >
-              <option value="Hrs">Hrs</option>
-              <option value="km">km</option>
-              <option value="Days">Days</option>
-              <option value="mth">mth</option>
+              {masterUnits.length === 0 ? (
+                <option value={formUnit}>Loading units…</option>
+              ) : (
+                masterUnits.map((u) => (
+                  <option key={u.id} value={u.code}>
+                    {u.name && u.name.toLowerCase() !== u.code.toLowerCase()
+                      ? `${u.code} (${u.name})`
+                      : u.code}
+                  </option>
+                ))
+              )}
             </Select>
           </div>
 
@@ -904,21 +905,7 @@ export default function SAEquipmentPage() {
             onChange={(e) => setEditName(e.target.value)}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select
-              label="Category Type"
-              value={editType}
-              onChange={(e) => setEditType(e.target.value)}
-            >
-              <option value="Heavy Machinery">Heavy Machinery</option>
-              <option value="Earthmoving">Earthmoving</option>
-              <option value="Compaction">Compaction</option>
-              <option value="Transport">Transport</option>
-              <option value="Concrete">Concrete</option>
-              <option value="Crane">Crane</option>
-              <option value="Power">Power/Generator</option>
-            </Select>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               label="Condition"
               value={editCondition}
@@ -932,11 +919,24 @@ export default function SAEquipmentPage() {
               label="Meter Unit"
               value={editUnit}
               onChange={(e) => setEditUnit(e.target.value)}
+              disabled={masterUnits.length === 0}
             >
-              <option value="Hrs">Hrs (Operating Hours)</option>
-              <option value="Km">Km (Kilometers)</option>
-              <option value="Days">Days (Calendar Days)</option>
-              <option value="Month">Month (Monthly Rate)</option>
+              {masterUnits.length === 0 ? (
+                <option value={editUnit}>{editUnit || 'Loading units…'}</option>
+              ) : (
+                <>
+                  {editUnit && !masterUnits.some((u) => u.code === editUnit) && (
+                    <option value={editUnit}>{editUnit}</option>
+                  )}
+                  {masterUnits.map((u) => (
+                    <option key={u.id} value={u.code}>
+                      {u.name && u.name.toLowerCase() !== u.code.toLowerCase()
+                        ? `${u.code} (${u.name})`
+                        : u.code}
+                    </option>
+                  ))}
+                </>
+              )}
             </Select>
           </div>
 
@@ -1000,7 +1000,7 @@ export default function SAEquipmentPage() {
           standardEquipmentNumber: 'Standard Equipment Number',
           equipmentName: 'Equipment Name / Model',
           condition: 'Condition (DRY / WET)',
-          unit: 'Meter Unit (Hrs, km, Days)',
+          unit: `Meter Unit (${masterUnits.length > 0 ? masterUnits.map((u) => u.code).join(', ') : 'Hrs, Days, km, mth, ton, EX.hrs'})`,
           minimumUtilization: 'Min Utilization',
           dailyRate: 'Daily Rate (LKR)',
           costRate: 'Cost Rate (LKR)',

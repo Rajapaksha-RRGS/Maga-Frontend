@@ -24,6 +24,7 @@ export interface EquipmentUnitRate {
 
 export interface Equipment {
   id: string;
+  corporateEquipmentId?: string;
   code: string;
   vehicleNo?: string;
   magaNo?: string;
@@ -34,7 +35,32 @@ export interface Equipment {
   primaryUnit?: string;      // 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km'
   availableUnits?: string[]; // subset; empty = all units available
   unitRates?: EquipmentUnitRate[];
+  ownerPartnerId?: string | null;
+  businessPartnerId?: string | null;
+  businessPartner?: string | null;
+  businessPartnerCode?: string;
   status: 'active' | 'inactive';
+}
+
+export interface DuplicateEquipmentMatch {
+  id: string;
+  code: string;
+  name: string;
+  vehicleNo: string;
+  type: string;
+  condition: 'DRY' | 'WET' | string;
+  primaryUnit: string;
+  costRate: number;
+  status: string;
+  businessPartnerId: string | null;
+  businessPartnerCode: string;
+  businessPartnerName: string;
+  matchState: 'SAME_SITE' | 'OTHER_SITE' | 'AVAILABLE';
+  activeProject: {
+    id: string;
+    projectCode: string;
+    projectName: string;
+  } | null;
 }
 
 export type EquipmentFormData = Omit<Equipment, 'id' | 'status'>;
@@ -44,8 +70,10 @@ import { cacheManager } from '../../../utils/cacheManager';
 
 function mapEquipment(item: any): Equipment {
   const rawRate = item.costRate ?? item.cost_rate;
+  const ownerPartnerId = item.ownerPartnerId || item.businessPartnerId || null;
   return {
     id: item.id,
+    corporateEquipmentId: item.corporateEquipmentId || undefined,
     code: item.code || '',
     vehicleNo: item.vehicleNo || item.vehicle_no || item.code || '',
     magaNo: item.magaNo || item.maga_no || '',
@@ -53,13 +81,31 @@ function mapEquipment(item: any): Equipment {
     type: item.type || '',
     condition: (item.condition || 'DRY').toUpperCase() as 'DRY' | 'WET',
     costRate: rawRate !== null && rawRate !== undefined && !isNaN(Number(rawRate)) ? Number(rawRate) : 0,
-    primaryUnit: item.primaryUnit || item.primary_unit || 'mth',
+    primaryUnit: item.primaryUnit || item.primary_unit || 'Hrs',
     availableUnits: Array.isArray(item.availableUnits || item.available_units)
       ? (item.availableUnits || item.available_units)
       : [],
     unitRates: Array.isArray(item.unitRates) ? item.unitRates : [],
+    ownerPartnerId,
+    businessPartnerId: ownerPartnerId,
+    businessPartner: item.businessPartner || null,
+    businessPartnerCode: item.businessPartnerCode || '',
     status: item.status === 'inactive' ? 'inactive' : 'active',
   };
+}
+
+export async function checkDuplicate(params: {
+  code?: string;
+  vehicleNo?: string;
+}): Promise<DuplicateEquipmentMatch[]> {
+  const qs = new URLSearchParams();
+  if (params.code?.trim()) qs.append('code', params.code.trim());
+  if (params.vehicleNo?.trim()) qs.append('vehicleNo', params.vehicleNo.trim());
+  if (!qs.toString()) return [];
+  const res = await apiFetch(`${API_URL}/equipment/check-duplicate?${qs.toString()}`);
+  if (!res.ok) return [];
+  const data = await res.json().catch(() => null);
+  return Array.isArray(data?.matches) ? data.matches : [];
 }
 
 export async function getAll(forceRefresh = false): Promise<Equipment[]> {
@@ -101,6 +147,8 @@ export async function create(data: EquipmentFormData): Promise<Equipment> {
   }
   const created = await res.json();
   cacheManager.invalidate('equipment');
+  cacheManager.invalidate('business-partners');
+  cacheManager.invalidate('corporate:equipment');
   return mapEquipment(created);
 }
 
@@ -116,6 +164,8 @@ export async function update(id: string, data: Partial<EquipmentFormData>): Prom
   }
   const updated = await res.json();
   cacheManager.invalidate('equipment');
+  cacheManager.invalidate('business-partners');
+  cacheManager.invalidate('corporate:equipment');
   return mapEquipment(updated);
 }
 
@@ -163,6 +213,8 @@ export async function batchImportErp(items: any[]): Promise<{
   }
   const result = await res.json();
   cacheManager.invalidate('equipment');
+  cacheManager.invalidate('business-partners');
+  cacheManager.invalidate('corporate:equipment');
   const rawList = Array.isArray(result.equipment)
     ? result.equipment
     : Array.isArray(result.items)

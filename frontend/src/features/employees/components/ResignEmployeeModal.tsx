@@ -135,7 +135,7 @@ export default function ResignEmployeeModal({
           <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/12 px-3.5 py-2.5 text-[11px] text-amber-900 dark:text-[#FBBF24] flex items-start gap-2 leading-relaxed">
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
             <span>
-              NIC remains unchanged (no trailing <code>0</code> added). Historical time cards stay intact, and attendance or assignments after the Last Working Date will be blocked. This external worker can be re-registered later if returning.
+              Historical time cards stay intact, and attendance or assignments after the Last Working Date will be blocked. This employee can be re-registered later if returning.
             </span>
           </div>
 

@@ -509,6 +509,129 @@ export interface EmployeeTransferParams {
   previousTenantId?: string;
 }
 
+export interface NicLookupSiteHistoryItem {
+  source: 'enrollment' | 'current_project';
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  callingName: string | null;
+  status: string;
+  tradeGroupCode: string | null;
+  tradeGroupName: string | null;
+  businessPartnerCode: string | null;
+  businessPartnerName: string | null;
+  enrolledAt: string | null;
+  resignedAt: string | null;
+  lastWorkingDate: string | null;
+  resignationReason: string | null;
+  resignationRemarks: string | null;
+  isCurrentSite: boolean;
+}
+
+export interface NicLookupTransferItem {
+  id: string;
+  fromProjectCode: string | null;
+  fromProjectName: string | null;
+  toProjectCode: string;
+  toProjectName: string;
+  startDate: string | null;
+  endDate: string | null;
+  status: string;
+  remarks: string | null;
+}
+
+export interface NicLookupMatch {
+  id: string;
+  employeeCode: string;
+  fullName: string;
+  nicNo: string;
+  matchedViaVariant: boolean;
+  epfNo: string | null;
+  status: string;
+  isOperator: boolean;
+  employeeType: string;
+  skillLevel: string;
+  tradeGroupCode: string | null;
+  tradeGroupName: string | null;
+  businessPartnerCode: string | null;
+  businessPartnerName: string | null;
+  registeredAt: string | null;
+  resignedAt: string | null;
+  lastWorkingDate: string | null;
+  resignationReason: string | null;
+  resignationRemarks: string | null;
+  currentProject: { id: string; projectCode: string; projectName: string } | null;
+  siteHistory: NicLookupSiteHistoryItem[];
+  transfers: NicLookupTransferItem[];
+}
+
+export type NicRegistrationStatus =
+  | 'INVALID'
+  | 'NEW'
+  | 'WARNING_REHIRE'
+  | 'WARNING_OTHER_SITE'
+  | 'BLOCKED_INTERNAL'
+  | 'BLOCKED_SAME_SITE';
+
+export interface NicLookupResult {
+  inputNic: string;
+  normalizedNic: string;
+  canonicalNic: string;
+  isValid: boolean;
+  isSriLankanNic: boolean;
+  variants: string[];
+  equivalentNic: string | null;
+  registrationStatus: NicRegistrationStatus;
+  canRegister: boolean;
+  message: string | null;
+  matches: NicLookupMatch[];
+}
+
+/** Look up a single NIC across Global Master (MF_G_Employee), matching old 10-char V/X <-> new 12-digit. */
+export async function lookupNic(
+  params: {
+    nic: string;
+    employeeType?: string;
+    projectId?: string;
+    excludeEmployeeId?: string;
+    allowPassport?: boolean;
+  },
+  signal?: AbortSignal
+): Promise<NicLookupResult> {
+  const res = await apiFetch(`${API_URL}/employees/nic-lookup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to validate NIC against Global Master');
+  }
+  return data as NicLookupResult;
+}
+
+/** Batch NIC lookup across Global Master for Bulk Direct Registration grids. */
+export async function lookupNicsBatch(
+  params: {
+    items: Array<{ nic: string; employeeType?: string; excludeEmployeeId?: string }>;
+    projectId?: string;
+  },
+  signal?: AbortSignal
+): Promise<{ items: NicLookupResult[]; results: Record<string, NicLookupResult> }> {
+  const res = await apiFetch(`${API_URL}/employees/nic-lookup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to validate NICs against Global Master');
+  }
+  return data as { items: NicLookupResult[]; results: Record<string, NicLookupResult> };
+}
+
 /** Check cross-tenant status across entire database for a batch of employees */
 export async function getCrossTenantEmployeeStatus(
   items: Array<{ code: string; nicNo?: string }>
@@ -547,4 +670,44 @@ export async function transferEmployee(params: EmployeeTransferParams): Promise<
   cacheManager.invalidate('assignments:context');
   return mapEmployee(data.employee);
 }
+
+export interface RequestCorporateTransferParams {
+  corporateEmployeeId?: string;
+  employeeCode?: string;
+  toProjectId?: string;
+  startDate?: string;
+  remarks?: string;
+}
+
+export interface RequestCorporateTransferResult {
+  success: boolean;
+  message: string;
+  transfer: any;
+}
+
+/**
+ * Submit a 2-way handshake inter-site transfer request for an active INTERNAL employee.
+ * Used inline inside NIC validation/history cards (Direct Site Register & NIC Lookup)
+ * so Site Admins never have to close their current workflow to request a transfer.
+ */
+export async function requestCorporateTransfer(
+  params: RequestCorporateTransferParams
+): Promise<RequestCorporateTransferResult> {
+  const res = await apiFetch(`${API_URL}/corporate/transfers/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Failed to submit transfer request') as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
+  }
+  cacheManager.invalidate('employees');
+  return data as RequestCorporateTransferResult;
+}
+
 

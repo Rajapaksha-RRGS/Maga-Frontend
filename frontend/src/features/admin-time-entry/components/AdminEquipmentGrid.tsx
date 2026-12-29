@@ -39,6 +39,7 @@ import {
 
 interface AdminEquipmentGridProps {
   equipment: EquipmentLogEntry[];
+  unsavedIds?: Set<string>;
   operators: OperatorEntry[];
   sitePoolEquipment: SitePoolEquipmentItem[];
   activityOptions: ActivityCodeItem[];
@@ -140,6 +141,7 @@ function getPresetsForUnit(unit: EquipmentRatingUnit): Array<{ val: number; labe
 
 export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
   equipment,
+  unsavedIds,
   operators,
   sitePoolEquipment,
   activityOptions,
@@ -466,10 +468,18 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                   const isMileageInvalid =
                     (eq.endMileage ?? 0) > 0 && (eq.endMileage ?? 0) < (eq.startMileage ?? 0);
 
-                  const { rowClass, stickyCellClass } = getGridRowClasses(
-                    isDone ? 'done' : 'default',
+                  const isUnsaved = Boolean(unsavedIds?.has(eq.id));
+                  const rowStatus = isUnsaved ? 'unsaved' : isDone ? 'done' : 'default';
+                  const { rowClass, stickyCellClass, indicatorCellClass } = getGridRowClasses(
+                    rowStatus,
                     rowIdx
                   );
+                  const rowStatusTitle =
+                    rowStatus === 'unsaved'
+                      ? 'Not saved yet'
+                      : rowStatus === 'done'
+                      ? 'Saved'
+                      : undefined;
 
                   return (
                     <tr
@@ -482,7 +492,10 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                         }
                       }}
                     >
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                      <td
+                        title={rowStatusTitle}
+                        className={`px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 ${indicatorCellClass}`}
+                      >
                         {rowIdx + 1}
                       </td>
 

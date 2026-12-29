@@ -301,6 +301,7 @@ export function AdminTimeEntryPage() {
             {activeTab === 'labor' && (
               <AdminLaborGrid
                 laborers={ws.laborers}
+                unsavedIds={ws.unsavedLaborIds}
                 onChangeLaborers={ws.updateLaborers}
                 onRemoveLaborer={ws.removeLaborer}
                 onOpenPoolModal={() => setLaborPoolOpen(true)}
@@ -315,6 +316,7 @@ export function AdminTimeEntryPage() {
             {activeTab === 'operators' && (
               <AdminOperatorGrid
                 operators={ws.operators}
+                unsavedIds={ws.unsavedOperatorIds}
                 equipment={ws.equipment}
                 sitePoolEquipment={ws.sitePoolEquipment}
                 onChangeOperators={ws.updateOperators}
@@ -330,6 +332,7 @@ export function AdminTimeEntryPage() {
             {activeTab === 'equipment' && (
               <AdminEquipmentGrid
                 equipment={ws.equipment}
+                unsavedIds={ws.unsavedEquipmentIds}
                 operators={ws.operators}
                 sitePoolEquipment={ws.sitePoolEquipment}
                 activityOptions={ws.activityOptions}

@@ -9,7 +9,7 @@ import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroup
 import StatusBadge from '../../../components/StatusBadge';
 import { getFileUrl } from '../../../config/api';
 import type { Employee } from '../services/employeeService';
-import { isExternalEmployeeTypeClient, isExternalWorkerTypeClient } from '../../../utils/employeeTypes';
+import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeTableProps {
   data: Employee[];
@@ -288,14 +288,14 @@ export default function EmployeeTable({
                 >
                   {e.status === 'active' ? 'Deactivate' : 'Activate'}
                 </button>
-                {onResign && isExternalWorkerTypeClient(e.employeeType) && (
+                {onResign && (
                   <button
                     type="button"
                     onClick={(evt) => {
                       evt.stopPropagation();
                       onResign(e);
                     }}
-                    title="Mark employee as resigned (keeps NIC clean)"
+                    title="Mark employee as resigned"
                     aria-label={`Resign employee ${e.employeeCode || e.fullName}`}
                     className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded font-medium text-red-700 dark:text-[#F87171] hover:text-red-800 bg-red-50/70 dark:bg-[rgba(239,68,68,0.12)] hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 transition-colors cursor-pointer"
                   >

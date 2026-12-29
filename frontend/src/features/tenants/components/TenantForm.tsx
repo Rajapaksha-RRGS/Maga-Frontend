@@ -326,7 +326,7 @@ export default function TenantForm({
         {/* Project Code (M-Code) */}
         <div className="flex flex-col gap-1">
           <label htmlFor="tenant-subdomain" className="text-xs font-medium text-slate-700 dark:text-zinc-200">
-            Project code (M-Code / 9-digit code) *
+            Project code 
           </label>
           <div className="relative flex items-center">
             <input
@@ -336,7 +336,7 @@ export default function TenantForm({
               disabled={isEditing}
               value={subdomain}
               onChange={(e) => setSubdomain(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
-              placeholder="e.g. 531M, 521M, 403M, M00000403, M0000376B"
+              placeholder="e.g.M00000403"
               className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-obsidian-700 text-sm font-mono min-h-[44px] focus:ring-2 focus:ring-blue-600 focus:border-transparent focus:outline-none ${
                 isEditing ? 'bg-slate-100 dark:bg-obsidian-800 text-slate-500 dark:text-zinc-400 cursor-not-allowed' : 'bg-white dark:bg-obsidian-900 text-slate-800 dark:text-zinc-100'
               }`}

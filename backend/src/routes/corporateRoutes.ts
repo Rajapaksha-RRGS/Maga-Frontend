@@ -18,6 +18,7 @@ import {
   createCorporateEmployee,
   updateCorporateEmployee,
   bulkImportCorporateEmployees,
+  getCorporateUnits,
   getCorporateEquipment,
   createCorporateEquipment,
   updateCorporateEquipment,
@@ -88,6 +89,9 @@ router.get('/employees', requireAuth, getCorporateEmployees);
 router.post('/employees', requireSuperAdmin, createCorporateEmployee);
 router.put('/employees/:id', requireSuperAdmin, updateCorporateEmployee);
 router.post('/employees/bulk-import', requireSuperAdmin, bulkImportCorporateEmployees);
+
+// Global Unit Master (MF_G_UNIT_MASTER)
+router.get('/units', requireAuth, getCorporateUnits);
 
 // Global Equipment
 router.get('/equipment', requireAuth, getCorporateEquipment);

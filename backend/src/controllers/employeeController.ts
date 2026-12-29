@@ -33,10 +33,15 @@ import {
 } from '../utils/transferEffectiveHelper';
 import {
   normalizeNic,
+  getNicVariants,
+  getCanonicalNic,
+  getEquivalentNicLabel,
+  isValidSriLankanNic,
   isValidNicOrPassport,
   formatNicConflictMessage,
   findNicConflict,
   pickNicConflictFromOwners,
+  nicLookupSelect,
   type ExistingNicOwner,
 } from '../utils/nicHelper';
 import {
@@ -229,6 +234,7 @@ export const getAllEmployees = async (req: Request, res: Response): Promise<void
     }
     if (search && typeof search === 'string' && search.trim()) {
       const q = search.trim();
+      const nicVariants = isValidSriLankanNic(q) ? getNicVariants(q) : [];
       where.OR = [
         { callingName: { contains: q, mode: 'insensitive' } },
         {
@@ -237,6 +243,7 @@ export const getAllEmployees = async (req: Request, res: Response): Promise<void
               { fullName: { contains: q, mode: 'insensitive' } },
               { employeeCode: { contains: q, mode: 'insensitive' } },
               { nicNo: { contains: q, mode: 'insensitive' } },
+              ...nicVariants.map((v) => ({ nicNo: { equals: v, mode: 'insensitive' as const } })),
             ],
           },
         },
@@ -693,16 +700,18 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
       }
     }
 
-    const normalizedNics = Array.from(
-      new Set(rawItems.map((item: any) => normalizeNic(item?.nicNo)).filter(Boolean))
+    // Expand every entered NIC into old (10-char V/X) <-> new (12-digit) variants
+    // so duplicates stored under the opposite format are always caught.
+    const lookupVariants = Array.from(
+      new Set(rawItems.flatMap((item: any) => getNicVariants(item?.nicNo)).filter(Boolean))
     );
 
-    const existingOwnersByNic = new Map<string, ExistingNicOwner[]>();
+    const existingOwnersByCanonicalNic = new Map<string, ExistingNicOwner[]>();
 
-    if (normalizedNics.length > 0) {
+    if (lookupVariants.length > 0) {
       const existingCorpEmps = await prisma.mF_G_Employee.findMany({
         where: {
-          OR: normalizedNics.map((nic) => ({ nicNo: { equals: nic, mode: 'insensitive' as const } })),
+          OR: lookupVariants.map((nic) => ({ nicNo: { equals: nic, mode: 'insensitive' as const } })),
         },
         select: {
           id: true,
@@ -724,10 +733,10 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
         },
       });
       for (const emp of existingCorpEmps) {
-        const key = normalizeNic(emp.nicNo);
-        const list = existingOwnersByNic.get(key) || [];
+        const key = getCanonicalNic(emp.nicNo);
+        const list = existingOwnersByCanonicalNic.get(key) || [];
         list.push(emp);
-        existingOwnersByNic.set(key, list);
+        existingOwnersByCanonicalNic.set(key, list);
       }
     }
 
@@ -787,6 +796,7 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
       }
 
       const allowPassport = resolvedTg?.employeeType === 'FOREIGN';
+      const canonicalNic = getCanonicalNic(nicNo);
       if (!nicNo) {
         pushErr('nicNo', 'NIC number is required.');
       } else if (!isValidNicOrPassport(nicNo, allowPassport)) {
@@ -796,12 +806,12 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
             ? `Invalid Passport / ID format ("${nicNo}").`
             : `Invalid Sri Lankan NIC format ("${nicNo}"). Expected 9 digits + V/X or 12 digits.`
         );
-      } else if (seenNicRows.has(nicNo)) {
-        const firstIdx = seenNicRows.get(nicNo)!;
-        pushErr('nicNo', `Duplicate NIC in batch (matches row #${firstIdx + 1}). Duplicate NICs are not allowed on the same site.`);
+      } else if (seenNicRows.has(canonicalNic)) {
+        const firstIdx = seenNicRows.get(canonicalNic)!;
+        pushErr('nicNo', `Duplicate NIC in batch (matches row #${firstIdx + 1} — same person under old/new NIC format). Duplicate NICs are not allowed on the same site.`);
       } else {
-        seenNicRows.set(nicNo, rowIndex);
-        const nicOwners = existingOwnersByNic.get(nicNo) || [];
+        seenNicRows.set(canonicalNic, rowIndex);
+        const nicOwners = existingOwnersByCanonicalNic.get(canonicalNic) || [];
         const nicConflict = pickNicConflictFromOwners(nicOwners, resolvedTg?.employeeType, projectId);
         if (nicConflict) {
           pushErr('nicNo', formatNicConflictMessage(nicNo, nicConflict, projectId));
@@ -884,11 +894,12 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
 
     const createdSiteEmployees = await prisma.$transaction(
       async (tx) => {
-        // Re-verify NIC uniqueness inside transaction using the SAME site/type scoping rules
-        // as pre-validation (external workers may share a NIC across different project sites).
+        // Re-verify NIC uniqueness inside transaction across all old/new NIC variants
+        // using the SAME site/type scoping rules as pre-validation.
+        const txVariants = Array.from(new Set(prepared.flatMap((w) => getNicVariants(w.nicNo))));
         const concurrentExisting = await tx.mF_G_Employee.findMany({
           where: {
-            OR: prepared.map((w) => ({ nicNo: { equals: w.nicNo, mode: 'insensitive' as const } })),
+            OR: txVariants.map((nic) => ({ nicNo: { equals: nic, mode: 'insensitive' as const } })),
           },
           select: {
             id: true,
@@ -910,16 +921,16 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
           },
         });
         if (concurrentExisting.length > 0) {
-          const txOwnersByNic = new Map<string, ExistingNicOwner[]>();
+          const txOwnersByCanonical = new Map<string, ExistingNicOwner[]>();
           for (const emp of concurrentExisting) {
-            const key = normalizeNic(emp.nicNo);
-            const list = txOwnersByNic.get(key) || [];
+            const key = getCanonicalNic(emp.nicNo);
+            const list = txOwnersByCanonical.get(key) || [];
             list.push(emp);
-            txOwnersByNic.set(key, list);
+            txOwnersByCanonical.set(key, list);
           }
           const conflictErrs: RowError[] = [];
           prepared.forEach((w, idx) => {
-            const owners = txOwnersByNic.get(w.nicNo) || [];
+            const owners = txOwnersByCanonical.get(getCanonicalNic(w.nicNo)) || [];
             const conflict = pickNicConflictFromOwners(owners, w.employeeType, projectId);
             if (conflict) {
               conflictErrs.push({
@@ -1363,18 +1374,8 @@ export const resignEmployee = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    // Only external workers (SUPPLY / FOREIGN) can be resigned; internal staff transfer or are deactivated.
-    const effectiveEmployeeType =
-      existing.tradeGroup?.employeeType ||
-      existing.corporateEmployee?.tradeGroup?.employeeType ||
-      'INTERNAL';
-    if (isTransferableEmployeeType(effectiveEmployeeType)) {
-      res.status(400).json({
-        error: `Only external (SUPPLY / FOREIGN) employees can be resigned. ${existing.corporateEmployee.employeeCode} (${existing.corporateEmployee.fullName}) is an INTERNAL employee — use Transfer or Deactivate instead.`,
-      });
-      return;
-    }
-
+    // Both internal and external employees may formally resign; NIC remains unchanged
+    // so historical records stay intact and returning workers can be re-registered cleanly.
     if (existing.status === 'resigned') {
       res.status(409).json({ error: 'This employee is already marked as resigned.' });
       return;
@@ -1670,6 +1671,312 @@ export const getCrossTenantEmployeeStatus = async (req: Request, res: Response):
   }
 };
 
+// 7B. POST /api/employees/nic-lookup — Global Master NIC lookup (supports old 10-char V/X <-> new 12-digit)
+// Queries MF_G_Employee across ALL projects and ALL statuses (including resigned) so
+// direct site registration and master forms can show previous/resigned records and site history.
+export const lookupEmployeesByNic = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const body = req.body || {};
+    const isSuperAdmin = req.user?.role === 'super_admin';
+    const rawTargetProject = typeof body.projectId === 'string' ? body.projectId.trim() : '';
+    const targetProjectId = isSuperAdmin
+      ? rawTargetProject || req.resolvedProjectId || req.resolvedTenantId || null
+      : req.resolvedProjectId || req.resolvedTenantId || rawTargetProject || null;
+
+    interface LookupRequestItem {
+      nic: string;
+      employeeType?: string | null;
+      excludeEmployeeId?: string;
+    }
+
+    const isBatchMode = Array.isArray(body.items) || Array.isArray(body.nics);
+    let requestItems: LookupRequestItem[] = [];
+
+    if (Array.isArray(body.items)) {
+      requestItems = body.items
+        .slice(0, 200)
+        .map((it: any) => ({
+          nic: String(it?.nic ?? it?.nicNo ?? ''),
+          employeeType: it?.employeeType ?? null,
+          excludeEmployeeId: it?.excludeEmployeeId ? String(it.excludeEmployeeId) : undefined,
+        }))
+        .filter((it: LookupRequestItem) => it.nic.trim().length > 0);
+    } else if (Array.isArray(body.nics)) {
+      requestItems = body.nics
+        .slice(0, 200)
+        .map((nic: any) => ({
+          nic: String(nic ?? ''),
+          employeeType: body.employeeType ?? null,
+          excludeEmployeeId: body.excludeEmployeeId ? String(body.excludeEmployeeId) : undefined,
+        }))
+        .filter((it: LookupRequestItem) => it.nic.trim().length > 0);
+    } else if (body.nic || body.nicNo) {
+      requestItems = [
+        {
+          nic: String(body.nic ?? body.nicNo ?? ''),
+          employeeType: body.employeeType ?? null,
+          excludeEmployeeId: body.excludeEmployeeId ? String(body.excludeEmployeeId) : undefined,
+        },
+      ];
+    } else {
+      res.status(400).json({ error: 'Provide a "nic" string or an "items" / "nics" array.' });
+      return;
+    }
+
+    const toIsoDate = (val: Date | string | null | undefined): string | null => {
+      if (!val) return null;
+      const d = val instanceof Date ? val : new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString().split('T')[0];
+    };
+
+    // Build all search variants for valid NICs/passports in one single DB query.
+    const allVariants = new Set<string>();
+    const preparedItems = requestItems.map((item) => {
+      const normalizedNic = normalizeNic(item.nic);
+      const canonicalNic = getCanonicalNic(normalizedNic);
+      const allowPassport = String(item.employeeType ?? '').trim().toUpperCase() === 'FOREIGN' || Boolean(body.allowPassport);
+      const isSriLankan = isValidSriLankanNic(normalizedNic);
+      const isValid = isValidNicOrPassport(normalizedNic, allowPassport);
+      const variants = isValid ? getNicVariants(normalizedNic) : [];
+      if (isValid) {
+        for (const v of variants) allVariants.add(v);
+      }
+      return {
+        ...item,
+        normalizedNic,
+        canonicalNic,
+        isSriLankan,
+        isValid,
+        variants,
+        equivalentNic: isSriLankan ? getEquivalentNicLabel(normalizedNic) : null,
+      };
+    });
+
+    const variantList = Array.from(allVariants);
+    const matchingEmployees =
+      variantList.length > 0
+        ? await prisma.mF_G_Employee.findMany({
+            where: {
+              OR: variantList.map((v) => ({ nicNo: { equals: v, mode: 'insensitive' as const } })),
+            },
+            select: nicLookupSelect,
+          })
+        : [];
+
+    const ownersByCanonical = new Map<string, typeof matchingEmployees>();
+    for (const emp of matchingEmployees) {
+      const key = getCanonicalNic(emp.nicNo);
+      const list = ownersByCanonical.get(key) || [];
+      list.push(emp);
+      ownersByCanonical.set(key, list);
+    }
+
+    const statusRank: Record<string, number> = {
+      active: 0,
+      pending_approval: 1,
+      inactive: 2,
+      rejected: 3,
+      resigned: 4,
+    };
+
+    const formatResult = (item: (typeof preparedItems)[number]) => {
+      if (!item.isValid) {
+        return {
+          inputNic: item.nic,
+          normalizedNic: item.normalizedNic,
+          canonicalNic: item.canonicalNic,
+          isValid: false,
+          isSriLankanNic: false,
+          variants: [],
+          equivalentNic: null,
+          registrationStatus: 'INVALID' as const,
+          canRegister: false,
+          message: 'Invalid NIC / ID format.',
+          matches: [],
+        };
+      }
+
+      const rawOwners = (ownersByCanonical.get(item.canonicalNic) || []).filter(
+        (o) => !item.excludeEmployeeId || o.id !== item.excludeEmployeeId
+      );
+
+      // Sort active/pending records first, resigned records last (newest first within each group)
+      const owners = [...rawOwners].sort((a, b) => {
+        const rankDiff = (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9);
+        if (rankDiff !== 0) return rankDiff;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+      const matches = owners.map((emp) => {
+        const siteEntries = emp.projectEmployees.map((pe) => ({
+          source: 'enrollment' as const,
+          projectId: pe.projectId,
+          projectCode: pe.project?.projectCode || '',
+          projectName: pe.project?.projectName || 'Unknown Site',
+          callingName: pe.callingName || null,
+          status: pe.status,
+          tradeGroupCode: pe.tradeGroup?.code || emp.tradeGroup?.code || null,
+          tradeGroupName: pe.tradeGroup?.name || emp.tradeGroup?.name || null,
+          businessPartnerCode: pe.businessPartner?.code || emp.corporateBusinessPartner?.code || null,
+          businessPartnerName: pe.businessPartner?.name || emp.corporateBusinessPartner?.name || null,
+          enrolledAt: toIsoDate(pe.createdAt),
+          resignedAt: toIsoDate(pe.resignedAt),
+          lastWorkingDate: toIsoDate(pe.lastWorkingDate),
+          resignationReason: pe.resignationReason || null,
+          resignationRemarks: pe.resignationRemarks || null,
+          isCurrentSite: Boolean(targetProjectId && pe.projectId === targetProjectId),
+        }));
+
+        // Fallback to currentProject when an employee exists in Corporate Master without an MF_P_Employee link yet
+        if (
+          emp.currentProject &&
+          !siteEntries.some((s) => s.projectId === emp.currentProject?.id)
+        ) {
+          siteEntries.unshift({
+            source: 'current_project' as any,
+            projectId: emp.currentProject.id,
+            projectCode: emp.currentProject.projectCode,
+            projectName: emp.currentProject.projectName,
+            callingName: null,
+            status: emp.status,
+            tradeGroupCode: emp.tradeGroup?.code || null,
+            tradeGroupName: emp.tradeGroup?.name || null,
+            businessPartnerCode: emp.corporateBusinessPartner?.code || null,
+            businessPartnerName: emp.corporateBusinessPartner?.name || null,
+            enrolledAt: toIsoDate(emp.createdAt),
+            resignedAt: toIsoDate(emp.resignedAt),
+            lastWorkingDate: toIsoDate(emp.lastWorkingDate),
+            resignationReason: emp.resignationReason || null,
+            resignationRemarks: emp.resignationRemarks || null,
+            isCurrentSite: Boolean(targetProjectId && emp.currentProject.id === targetProjectId),
+          });
+        }
+
+        const transfers = emp.transfers.map((tr) => ({
+          id: tr.id,
+          fromProjectCode: tr.fromProject?.projectCode || null,
+          fromProjectName: tr.fromProject?.projectName || null,
+          toProjectCode: tr.toProject?.projectCode || '',
+          toProjectName: tr.toProject?.projectName || 'Unknown Site',
+          startDate: toIsoDate(tr.startDate),
+          endDate: toIsoDate(tr.endDate),
+          status: tr.status,
+          remarks: tr.remarks || null,
+        }));
+
+        return {
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          fullName: emp.fullName,
+          nicNo: emp.nicNo,
+          matchedViaVariant: normalizeNic(emp.nicNo) !== item.normalizedNic,
+          epfNo: emp.epfNo || null,
+          status: emp.status,
+          isOperator: Boolean(emp.isOperator),
+          employeeType: emp.tradeGroup?.employeeType || 'INTERNAL',
+          skillLevel: emp.tradeGroup?.skillLevel || 'SKILLED',
+          tradeGroupCode: emp.tradeGroup?.code || null,
+          tradeGroupName: emp.tradeGroup?.name || null,
+          businessPartnerCode: emp.corporateBusinessPartner?.code || null,
+          businessPartnerName: emp.corporateBusinessPartner?.name || null,
+          registeredAt: toIsoDate(emp.createdAt),
+          resignedAt: toIsoDate(emp.resignedAt),
+          lastWorkingDate: toIsoDate(emp.lastWorkingDate),
+          resignationReason: emp.resignationReason || null,
+          resignationRemarks: emp.resignationRemarks || null,
+          currentProject: emp.currentProject,
+          siteHistory: siteEntries,
+          transfers,
+        };
+      });
+
+      const conflict = pickNicConflictFromOwners(
+        owners,
+        item.employeeType || 'INTERNAL',
+        targetProjectId,
+        item.excludeEmployeeId
+      );
+
+      let registrationStatus:
+        | 'NEW'
+        | 'WARNING_REHIRE'
+        | 'WARNING_OTHER_SITE'
+        | 'BLOCKED_INTERNAL'
+        | 'BLOCKED_SAME_SITE' = 'NEW';
+      let canRegister = true;
+      let message: string | null = null;
+
+      if (conflict) {
+        canRegister = false;
+        const isSameSiteConflict = Boolean(
+          targetProjectId &&
+            (conflict.projectEmployees.some(
+              (pe) =>
+                pe.projectId === targetProjectId &&
+                (pe.status === 'active' || pe.status === 'pending_approval')
+            ) ||
+              (conflict.currentProjectId === targetProjectId &&
+                (conflict.status === 'active' || conflict.status === 'pending_approval')))
+        );
+        registrationStatus = isSameSiteConflict ? 'BLOCKED_SAME_SITE' : 'BLOCKED_INTERNAL';
+        message = formatNicConflictMessage(item.normalizedNic, conflict, targetProjectId || undefined);
+      } else if (owners.length > 0) {
+        const hasResignedHistory = owners.some(
+          (o) => o.status === 'resigned' || o.projectEmployees.some((pe) => pe.status === 'resigned')
+        );
+        const hasNonResignedOther = owners.some((o) => o.status !== 'resigned');
+        const activeInternalElsewhere = owners.find(
+          (o) =>
+            o.status !== 'resigned' &&
+            (o.tradeGroup?.employeeType || 'INTERNAL') === 'INTERNAL'
+        );
+
+        if (activeInternalElsewhere) {
+          registrationStatus = 'WARNING_OTHER_SITE';
+          message = `This NIC belongs to an existing Internal employee (${activeInternalElsewhere.employeeCode} — ${activeInternalElsewhere.fullName}). Review site history before registering under another category.`;
+        } else if (hasResignedHistory && !hasNonResignedOther) {
+          registrationStatus = 'WARNING_REHIRE';
+          message = `Previously resigned employee found under this NIC (${owners.length} record${owners.length === 1 ? '' : 's'}). Review previous sites and resignation details before re-registering.`;
+        } else {
+          registrationStatus = 'WARNING_OTHER_SITE';
+          message = `Existing record${owners.length === 1 ? '' : 's'} found in Global Master under this NIC. Review previous site history below.`;
+        }
+      }
+
+      return {
+        inputNic: item.nic,
+        normalizedNic: item.normalizedNic,
+        canonicalNic: item.canonicalNic,
+        isValid: true,
+        isSriLankanNic: item.isSriLankan,
+        variants: item.variants,
+        equivalentNic: item.equivalentNic,
+        registrationStatus,
+        canRegister,
+        message,
+        matches,
+      };
+    };
+
+    const items = preparedItems.map(formatResult);
+
+    if (!isBatchMode) {
+      res.json(items[0]);
+      return;
+    }
+
+    const results: Record<string, (typeof items)[number]> = {};
+    for (const r of items) {
+      if (r.normalizedNic) results[r.normalizedNic] = r;
+      if (r.canonicalNic) results[r.canonicalNic] = r;
+    }
+    res.json({ items, results });
+  } catch (error) {
+    console.error('Error in lookupEmployeesByNic:', error);
+    res.status(500).json({ error: 'Failed to look up NIC in Global Master' });
+  }
+};
+
 // 8. POST /api/employees/transfer — Transfer employee between projects
 export const transferEmployee = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -1728,8 +2035,9 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
       : null;
 
     if (!corpEmp && !cleanCode) {
+      const variants = getNicVariants(cleanNic);
       const matches = await prisma.mF_G_Employee.findMany({
-        where: { nicNo: { equals: cleanNic, mode: 'insensitive' } },
+        where: { OR: variants.map((v) => ({ nicNo: { equals: v, mode: 'insensitive' as const } })) },
         include: { tradeGroup: true },
       });
       if (matches.length > 1) {

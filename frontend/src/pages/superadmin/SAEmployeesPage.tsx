@@ -10,6 +10,7 @@ import {
   UploadCloud,
   Pencil,
   X,
+  ScanSearch,
 } from 'lucide-react';
 import api from '../../config/api';
 import { toast } from '../../context/ToastContext';
@@ -23,6 +24,9 @@ import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Select from '../../components/Select';
 import ConstructionLottieLoader from '../../components/ConstructionLottieLoader';
+import NicValidationField from '../../features/employees/components/NicValidationField';
+import NicLookupModal from '../../features/employees/components/NicLookupModal';
+import type { NicLookupResult } from '../../features/employees/services/employeeService';
 import {
   TRADE_GROUP_TYPE_OPTIONS,
   type EmployeeTypeValue,
@@ -34,6 +38,7 @@ import {
   isPriceModelEmployeeTypeClient,
   formatEmployeeTypeLabel,
   normalizeNicClient,
+  getCanonicalNicClient,
   isValidNicOrPassportClient,
 } from '../../utils/employeeTypes';
 
@@ -234,6 +239,7 @@ export default function SAEmployeesPage() {
 
   // Add Employee Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isNicLookupModalOpen, setIsNicLookupModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
@@ -247,6 +253,8 @@ export default function SAEmployeesPage() {
   const [formIsOperator, setFormIsOperator] = useState(false);
   const [formPartnerId, setFormPartnerId] = useState('');
   const [formInitialProject, setFormInitialProject] = useState('');
+  const [addNicLookupResult, setAddNicLookupResult] = useState<NicLookupResult | null>(null);
+  const [isAddNicChecking, setIsAddNicChecking] = useState(false);
 
   // Transfer Quick Modal
   const [transferTarget, setTransferTarget] = useState<CorporateEmployeeItem | null>(null);
@@ -270,6 +278,19 @@ export default function SAEmployeesPage() {
   const [editIsOperator, setEditIsOperator] = useState(false);
   const [editPartnerId, setEditPartnerId] = useState('');
   const [editStatus, setEditStatus] = useState('active');
+  const [editNicLookupResult, setEditNicLookupResult] = useState<NicLookupResult | null>(null);
+  const [isEditNicChecking, setIsEditNicChecking] = useState(false);
+
+  const isAddNicBlocked = Boolean(
+    addNicLookupResult &&
+      (addNicLookupResult.registrationStatus === 'BLOCKED_INTERNAL' ||
+        addNicLookupResult.registrationStatus === 'BLOCKED_SAME_SITE')
+  );
+  const isEditNicBlocked = Boolean(
+    editNicLookupResult &&
+      (editNicLookupResult.registrationStatus === 'BLOCKED_INTERNAL' ||
+        editNicLookupResult.registrationStatus === 'BLOCKED_SAME_SITE')
+  );
 
   const selectedAddTradeGroup = tradeGroups.find((tg) => tg.id === formTradeGroupId);
   const addDerivedType = normalizeEmployeeTypeClient(selectedAddTradeGroup?.employeeType);
@@ -310,18 +331,20 @@ export default function SAEmployeesPage() {
       return;
     }
     const isEditInternal = isTransferableEmployeeTypeClient(editDerivedType);
+    const editCanonicalNic = getCanonicalNicClient(cleanEditNic);
     const duplicateOwner = employees.find((emp) => {
       if (emp.id === editingEmployee.id) return false;
       if (emp.status === 'resigned') return false;
-      if (normalizeNicClient(emp.nicNo) !== cleanEditNic) return false;
+      if (getCanonicalNicClient(emp.nicNo) !== editCanonicalNic) return false;
       if (isEditInternal) return true;
       const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
       const targetSiteId = editingEmployee.activeProject?.id || editingEmployee.currentProject?.id || null;
       return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
     });
-    if (duplicateOwner) {
+    if (duplicateOwner || isEditNicBlocked) {
       setEditError(
-        `NIC ${cleanEditNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+        editNicLookupResult?.message ||
+          `NIC ${cleanEditNic} is already registered to ${duplicateOwner?.employeeCode} (${duplicateOwner?.fullName}).`
       );
       return;
     }
@@ -375,20 +398,22 @@ export default function SAEmployeesPage() {
       return;
     }
     const isAddInternal = isTransferableEmployeeTypeClient(addDerivedType);
+    const addCanonicalNic = getCanonicalNicClient(cleanFormNic);
     const selectedTargetProj = projects.find(
       (p) => p.id === formInitialProject || p.projectCode === formInitialProject
     );
     const duplicateOwner = employees.find((emp) => {
       if (emp.status === 'resigned') return false;
-      if (normalizeNicClient(emp.nicNo) !== cleanFormNic) return false;
+      if (getCanonicalNicClient(emp.nicNo) !== addCanonicalNic) return false;
       if (isAddInternal) return true;
       const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
       const targetSiteId = selectedTargetProj?.id || null;
       return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
     });
-    if (duplicateOwner) {
+    if (duplicateOwner || isAddNicBlocked) {
       setAddError(
-        `NIC ${cleanFormNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+        addNicLookupResult?.message ||
+          `NIC ${cleanFormNic} is already registered to ${duplicateOwner?.employeeCode} (${duplicateOwner?.fullName}).`
       );
       return;
     }
@@ -554,6 +579,14 @@ export default function SAEmployeesPage() {
         breadcrumbs={[{ label: 'Super Admin' }, { label: 'Employees' }]}
         actions={
           <>
+            <Button
+              id="sa-emp-nic-lookup-btn"
+              variant="royal-outline"
+              icon={<ScanSearch size={15} className="text-[#C9A84C]" />}
+              onClick={() => setIsNicLookupModalOpen(true)}
+            >
+              Check NIC
+            </Button>
             <Button
               id="sa-emp-import-csv-btn"
               variant="royal-outline"
@@ -868,39 +901,31 @@ export default function SAEmployeesPage() {
             )}
 
             <form onSubmit={handleAddEmployee} className="space-y-3.5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. EMP1029"
-                    value={formCode}
-                    onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">NIC No *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 199014502891"
-                    value={formNic}
-                    onChange={(e) => setFormNic(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                    required
-                  />
-                  {(() => {
-                    const clean = normalizeNicClient(formNic);
-                    const dup = clean ? employees.find((emp) => normalizeNicClient(emp.nicNo) === clean) : null;
-                    return dup ? (
-                      <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
-                        Duplicate NIC: already assigned to {dup.employeeCode} ({dup.fullName})
-                      </p>
-                    ) : null;
-                  })()}
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. EMP1029"
+                  value={formCode}
+                  onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+                  className="w-full px-3 min-h-[44px] text-sm border border-slate-300 dark:border-obsidian-700 rounded-xl bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600 focus:outline-none font-mono font-semibold"
+                  required
+                />
               </div>
+
+              <NicValidationField
+                id="sa-add-nic"
+                label="NIC No"
+                required
+                value={formNic}
+                onChange={(val) => setFormNic(val)}
+                employeeType={selectedAddTradeGroup ? addDerivedType : undefined}
+                projectId={formInitialProject || undefined}
+                placeholder="e.g. 199014502891 or 901452891V"
+                hint="Checks old (10-char V/X) and new (12-digit) formats across all projects."
+                onLookupResult={setAddNicLookupResult}
+                onCheckingChange={setIsAddNicChecking}
+              />
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Full Name *</label>
@@ -1033,7 +1058,7 @@ export default function SAEmployeesPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isAddNicChecking || isAddNicBlocked}
                   className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? 'Registering…' : 'Register Global Employee'}
@@ -1069,40 +1094,29 @@ export default function SAEmployeesPage() {
             )}
 
             <form onSubmit={handleUpdateEmployee} className="space-y-3.5 bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code</label>
-                  <input
-                    type="text"
-                    value={editingEmployee.employeeCode}
-                    disabled
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-obsidian-700 rounded-lg bg-slate-100 dark:bg-obsidian-800 text-slate-500 dark:text-zinc-400 cursor-not-allowed font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">NIC No *</label>
-                  <input
-                    type="text"
-                    value={editNic}
-                    onChange={(e) => setEditNic(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
-                    required
-                  />
-                  {(() => {
-                    const clean = normalizeNicClient(editNic);
-                    const dup = clean
-                      ? employees.find(
-                          (emp) => emp.id !== editingEmployee.id && normalizeNicClient(emp.nicNo) === clean
-                        )
-                      : null;
-                    return dup ? (
-                      <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
-                        Duplicate NIC: already assigned to {dup.employeeCode} ({dup.fullName})
-                      </p>
-                    ) : null;
-                  })()}
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Employee Code</label>
+                <input
+                  type="text"
+                  value={editingEmployee.employeeCode}
+                  disabled
+                  className="w-full px-3 min-h-[44px] text-sm border border-slate-200 dark:border-obsidian-700 rounded-xl bg-slate-100 dark:bg-obsidian-800 text-slate-500 dark:text-zinc-400 cursor-not-allowed font-mono font-bold"
+                />
               </div>
+
+              <NicValidationField
+                id="sa-edit-nic"
+                label="NIC No"
+                required
+                value={editNic}
+                onChange={(val) => setEditNic(val)}
+                employeeType={selectedEditTradeGroup ? editDerivedType : undefined}
+                projectId={editingEmployee.activeProject?.id || editingEmployee.currentProject?.id || undefined}
+                excludeEmployeeId={editingEmployee.id}
+                placeholder="e.g. 199014502891 or 901452891V"
+                onLookupResult={setEditNicLookupResult}
+                onCheckingChange={setIsEditNicChecking}
+              />
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">Full Name *</label>
@@ -1195,9 +1209,7 @@ export default function SAEmployeesPage() {
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
-                  {!isTransferableEmployeeTypeClient(editDerivedType) && (
-                    <option value="resigned">Resigned</option>
-                  )}
+                  <option value="resigned">Resigned</option>
                 </Select>
               </div>
 
@@ -1224,7 +1236,7 @@ export default function SAEmployeesPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isUpdating}
+                  disabled={isUpdating || isEditNicChecking || isEditNicBlocked}
                   className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1A0A2E] to-[#2D1055] hover:opacity-90 rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   {isUpdating ? 'Saving…' : 'Save Changes'}
@@ -1340,6 +1352,13 @@ export default function SAEmployeesPage() {
           void queryClient.invalidateQueries({ queryKey: saEmployeeKeys.partners });
           void queryClient.invalidateQueries({ queryKey: saEmployeeKeys.projects });
         }}
+      />
+
+      {/* ── Standalone NIC Check & Site History Modal ─────────────── */}
+      <NicLookupModal
+        open={isNicLookupModalOpen}
+        onClose={() => setIsNicLookupModalOpen(false)}
+        scopeLabel="All Projects"
       />
 
     </div>

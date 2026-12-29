@@ -15,6 +15,12 @@ import { getErrorMessage } from '../../../utils/apiError';
 import { getTodayLocalDateString, parseLocalDate } from '../../../utils/dateUtils';
 import type { SiteMealPolicyConfig } from '../../supervisor/utils/timeUtils';
 import {
+  buildEquipmentRowSignature,
+  buildLaborRowSignature,
+  buildOperatorRowSignature,
+  hasEquipmentRowInput,
+  hasLaborRowInput,
+  hasOperatorRowInput,
   resolveDayTypeRule,
   type ResolvedDayTypeRule,
 } from '../utils/shiftCalculator';
@@ -200,6 +206,25 @@ export function useAdminTimeEntryWorkspace() {
     equipment: null,
   });
   const loadSeqRef = useRef<number>(0);
+  const activeContextRef = useRef<{ supId: string; date: string }>({
+    supId: selectedSupervisorId,
+    date: selectedDate,
+  });
+  useEffect(() => {
+    activeContextRef.current = { supId: selectedSupervisorId, date: selectedDate };
+  }, [selectedSupervisorId, selectedDate]);
+
+  // Per-row snapshots of the last backend-confirmed state so grids can color
+  // each row's left edge green (saved) vs red (unsaved / failed to sync).
+  const [savedLaborSigs, setSavedLaborSigs] = useState<Record<string, string>>({});
+  const [savedOperatorSigs, setSavedOperatorSigs] = useState<Record<string, string>>({});
+  const [savedEquipmentSigs, setSavedEquipmentSigs] = useState<Record<string, string>>({});
+
+  const buildMap = useCallback(<T extends { id: string }>(rows: T[], fn: (r: T) => string) => {
+    const map: Record<string, string> = {};
+    for (const r of rows) map[r.id] = fn(r);
+    return map;
+  }, []);
 
   const isDayLocked = dayStatus.isLocked || dayStatus.status === 'submitted' || dayStatus.status === 'approved';
   const laborStatus = dayStatus.laborStatus || (isDayLocked ? (dayStatus.status === 'approved' ? 'approved' : 'submitted') : 'draft');
@@ -279,7 +304,15 @@ export function useAdminTimeEntryWorkspace() {
         const p = supervisorStorage
           .syncLaborersToBackend(snap.supId, snap.date, snap.data)
           .then((ok) => {
-            if (ok && !pendingLaborRef.current) dirtyTabsRef.current.labor = false;
+            if (ok) {
+              if (!pendingLaborRef.current) dirtyTabsRef.current.labor = false;
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedLaborSigs(buildMap(snap.data, buildLaborRowSignature));
+              }
+            }
             return ok;
           })
           .finally(() => {
@@ -294,7 +327,15 @@ export function useAdminTimeEntryWorkspace() {
         const p = supervisorStorage
           .syncOperatorsToBackend(snap.supId, snap.date, snap.data)
           .then((ok) => {
-            if (ok && !pendingOperatorRef.current) dirtyTabsRef.current.operators = false;
+            if (ok) {
+              if (!pendingOperatorRef.current) dirtyTabsRef.current.operators = false;
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedOperatorSigs(buildMap(snap.data, buildOperatorRowSignature));
+              }
+            }
             return ok;
           })
           .finally(() => {
@@ -309,7 +350,15 @@ export function useAdminTimeEntryWorkspace() {
         const p = supervisorStorage
           .syncEquipmentToBackend(snap.supId, snap.date, snap.data)
           .then((ok) => {
-            if (ok && !pendingEquipmentRef.current) dirtyTabsRef.current.equipment = false;
+            if (ok) {
+              if (!pendingEquipmentRef.current) dirtyTabsRef.current.equipment = false;
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedEquipmentSigs(buildMap(snap.data, buildEquipmentRowSignature));
+              }
+            }
             return ok;
           })
           .finally(() => {
@@ -519,6 +568,9 @@ export function useAdminTimeEntryWorkspace() {
         setLaborers([]);
         setOperators([]);
         setEquipment([]);
+        setSavedLaborSigs({});
+        setSavedOperatorSigs({});
+        setSavedEquipmentSigs({});
         setDayStatus(DEFAULT_DAY_STATUS);
         setPastRosterInfo(null);
         setApprovalBlockError(null);
@@ -568,15 +620,20 @@ export function useAdminTimeEntryWorkspace() {
 
         setDayStatus(nextStatus);
         if (freshLabor !== null) {
-          setLaborers(laborLocked ? freshLabor : withDefaultLaborActivity(freshLabor));
+          const nextLabor = laborLocked ? freshLabor : withDefaultLaborActivity(freshLabor);
+          setLaborers(nextLabor);
+          setSavedLaborSigs(buildMap(nextLabor, buildLaborRowSignature));
           dirtyTabsRef.current.labor = false;
         }
         if (freshOps !== null) {
           setOperators(freshOps);
+          setSavedOperatorSigs(buildMap(freshOps, buildOperatorRowSignature));
           dirtyTabsRef.current.operators = false;
         }
         if (freshEquip !== null) {
-          setEquipment(equipLocked ? freshEquip : withDefaultEquipmentActivity(freshEquip));
+          const nextEquip = equipLocked ? freshEquip : withDefaultEquipmentActivity(freshEquip);
+          setEquipment(nextEquip);
+          setSavedEquipmentSigs(buildMap(nextEquip, buildEquipmentRowSignature));
           dirtyTabsRef.current.equipment = false;
         }
         setSaveError(null);
@@ -700,8 +757,16 @@ export function useAdminTimeEntryWorkspace() {
           inFlightSyncRef.current.labor = syncPromise;
           try {
             const ok = await syncPromise;
-            if (ok && !pendingLaborRef.current) {
-              dirtyTabsRef.current.labor = false;
+            if (ok) {
+              if (!pendingLaborRef.current) {
+                dirtyTabsRef.current.labor = false;
+              }
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedLaborSigs(buildMap(snap.data, buildLaborRowSignature));
+              }
             }
             if (!pendingLaborRef.current && !pendingOperatorRef.current && !pendingEquipmentRef.current) {
               setSaveState(ok ? 'saved' : 'error');
@@ -771,8 +836,16 @@ export function useAdminTimeEntryWorkspace() {
           inFlightSyncRef.current.operators = syncPromise;
           try {
             const ok = await syncPromise;
-            if (ok && !pendingOperatorRef.current) {
-              dirtyTabsRef.current.operators = false;
+            if (ok) {
+              if (!pendingOperatorRef.current) {
+                dirtyTabsRef.current.operators = false;
+              }
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedOperatorSigs(buildMap(snap.data, buildOperatorRowSignature));
+              }
             }
             if (!pendingLaborRef.current && !pendingOperatorRef.current && !pendingEquipmentRef.current) {
               setSaveState(ok ? 'saved' : 'error');
@@ -842,8 +915,16 @@ export function useAdminTimeEntryWorkspace() {
           inFlightSyncRef.current.equipment = syncPromise;
           try {
             const ok = await syncPromise;
-            if (ok && !pendingEquipmentRef.current) {
-              dirtyTabsRef.current.equipment = false;
+            if (ok) {
+              if (!pendingEquipmentRef.current) {
+                dirtyTabsRef.current.equipment = false;
+              }
+              if (
+                activeContextRef.current.supId === snap.supId &&
+                activeContextRef.current.date === snap.date
+              ) {
+                setSavedEquipmentSigs(buildMap(snap.data, buildEquipmentRowSignature));
+              }
             }
             if (!pendingLaborRef.current && !pendingOperatorRef.current && !pendingEquipmentRef.current) {
               setSaveState(ok ? 'saved' : 'error');
@@ -1070,25 +1151,58 @@ export function useAdminTimeEntryWorkspace() {
       const flushedOk = await flushPendingSaves();
       const tasks: Promise<boolean>[] = [];
       if (!isLaborLocked && dirtyTabsRef.current.labor) {
+        const laborSnap = laborers;
+        const supSnap = selectedSupervisorId;
+        const dateSnap = selectedDate;
         tasks.push(
-          supervisorStorage.syncLaborersToBackend(selectedSupervisorId, selectedDate, laborers).then((ok) => {
-            if (ok) dirtyTabsRef.current.labor = false;
+          supervisorStorage.syncLaborersToBackend(supSnap, dateSnap, laborSnap).then((ok) => {
+            if (ok) {
+              dirtyTabsRef.current.labor = false;
+              if (
+                activeContextRef.current.supId === supSnap &&
+                activeContextRef.current.date === dateSnap
+              ) {
+                setSavedLaborSigs(buildMap(laborSnap, buildLaborRowSignature));
+              }
+            }
             return ok;
           })
         );
       }
       if (!isOperatorLocked && dirtyTabsRef.current.operators) {
+        const opSnap = operators;
+        const supSnap = selectedSupervisorId;
+        const dateSnap = selectedDate;
         tasks.push(
-          supervisorStorage.syncOperatorsToBackend(selectedSupervisorId, selectedDate, operators).then((ok) => {
-            if (ok) dirtyTabsRef.current.operators = false;
+          supervisorStorage.syncOperatorsToBackend(supSnap, dateSnap, opSnap).then((ok) => {
+            if (ok) {
+              dirtyTabsRef.current.operators = false;
+              if (
+                activeContextRef.current.supId === supSnap &&
+                activeContextRef.current.date === dateSnap
+              ) {
+                setSavedOperatorSigs(buildMap(opSnap, buildOperatorRowSignature));
+              }
+            }
             return ok;
           })
         );
       }
       if (!isEquipmentLocked && dirtyTabsRef.current.equipment) {
+        const eqSnap = equipment;
+        const supSnap = selectedSupervisorId;
+        const dateSnap = selectedDate;
         tasks.push(
-          supervisorStorage.syncEquipmentToBackend(selectedSupervisorId, selectedDate, equipment).then((ok) => {
-            if (ok) dirtyTabsRef.current.equipment = false;
+          supervisorStorage.syncEquipmentToBackend(supSnap, dateSnap, eqSnap).then((ok) => {
+            if (ok) {
+              dirtyTabsRef.current.equipment = false;
+              if (
+                activeContextRef.current.supId === supSnap &&
+                activeContextRef.current.date === dateSnap
+              ) {
+                setSavedEquipmentSigs(buildMap(eqSnap, buildEquipmentRowSignature));
+              }
+            }
             return ok;
           })
         );
@@ -1361,6 +1475,47 @@ export function useAdminTimeEntryWorkspace() {
     [supervisors, selectedSupervisorId]
   );
 
+  // Per-row unsaved ID sets compared against the last backend-confirmed snapshot.
+  const emptyLaborSig = useMemo(() => buildLaborRowSignature({} as LaborerEntry), []);
+  const emptyOperatorSig = useMemo(() => buildOperatorRowSignature({} as OperatorEntry), []);
+  const emptyEquipmentSig = useMemo(() => buildEquipmentRowSignature({} as EquipmentLogEntry), []);
+
+  const unsavedLaborIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const l of laborers) {
+      const liveSig = buildLaborRowSignature(l);
+      const savedSig = savedLaborSigs[l.id];
+      if (savedSig !== liveSig && (hasLaborRowInput(l) || (savedSig !== undefined && savedSig !== emptyLaborSig))) {
+        ids.add(l.id);
+      }
+    }
+    return ids;
+  }, [laborers, savedLaborSigs, emptyLaborSig]);
+
+  const unsavedOperatorIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const o of operators) {
+      const liveSig = buildOperatorRowSignature(o);
+      const savedSig = savedOperatorSigs[o.id];
+      if (savedSig !== liveSig && (hasOperatorRowInput(o) || (savedSig !== undefined && savedSig !== emptyOperatorSig))) {
+        ids.add(o.id);
+      }
+    }
+    return ids;
+  }, [operators, savedOperatorSigs, emptyOperatorSig]);
+
+  const unsavedEquipmentIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const e of equipment) {
+      const liveSig = buildEquipmentRowSignature(e);
+      const savedSig = savedEquipmentSigs[e.id];
+      if (savedSig !== liveSig && (hasEquipmentRowInput(e) || (savedSig !== undefined && savedSig !== emptyEquipmentSig))) {
+        ids.add(e.id);
+      }
+    }
+    return ids;
+  }, [equipment, savedEquipmentSigs, emptyEquipmentSig]);
+
   return {
     selectedDate,
     setSelectedDate,
@@ -1379,6 +1534,9 @@ export function useAdminTimeEntryWorkspace() {
     laborers,
     operators,
     equipment,
+    unsavedLaborIds,
+    unsavedOperatorIds,
+    unsavedEquipmentIds,
     dayStatus,
     laborStatus,
     operatorStatus,

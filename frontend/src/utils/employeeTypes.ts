@@ -81,21 +81,11 @@ export function pickProjectTradeRateClient(
   }
 }
 
-export function normalizeNicClient(raw: unknown): string {
-  return String(raw ?? '').replace(/\s+/g, '').toUpperCase();
-}
-
-export function isValidSriLankanNicClient(raw: unknown): boolean {
-  const nic = normalizeNicClient(raw);
-  return /^(?:\d{9}[VX]|\d{12})$/.test(nic);
-}
-
-export function isValidNicOrPassportClient(raw: unknown, allowPassport: boolean = false): boolean {
-  const nic = normalizeNicClient(raw);
-  if (!nic) return false;
-  if (/^(?:\d{9}[VX]|\d{12})$/.test(nic)) return true;
-  if (allowPassport) {
-    return /^[A-Z0-9-]{5,20}$/.test(nic);
-  }
-  return false;
-}
+export {
+  normalizeNicClient,
+  isValidSriLankanNicClient,
+  isValidNicOrPassportClient,
+  getNicVariantsClient,
+  getCanonicalNicClient,
+  getEquivalentNicLabelClient,
+} from './nicUtils';

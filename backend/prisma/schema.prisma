@@ -124,6 +124,7 @@ model MF_G_Employee {
   projectEmployees         MF_P_Employee[]
   transfers                MF_G_EmployeeTransfer[]
 
+  @@index([nicNo])
   @@index([tradeGroupId])
   @@index([corporateBusinessPartnerId])
   @@index([currentProjectId])

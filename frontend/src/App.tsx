@@ -59,6 +59,7 @@ const UseTable = lazy(() => import('./components/user'));
 // Admin pages (lazy-loaded)
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
+const DirectSiteRegisterPage = lazy(() => import('./pages/DirectSiteRegisterPage'));
 const BusinessPartnersPage = lazy(() => import('./pages/BusinessPartnersPage'));
 const EquipmentPage = lazy(() => import('./pages/EquipmentPage'));
 const ActivityCodesPage = lazy(() => import('./pages/ActivityCodesPage'));
@@ -137,6 +138,7 @@ export default function App() {
               <Route path="tenants" element={<Navigate to="/super-admin/projects" replace />} />
 
               <Route path="employees"         element={<EmployeesPage />} />
+              <Route path="employees/direct-register" element={<DirectSiteRegisterPage />} />
               <Route path="business-partners" element={<BusinessPartnersPage />} />
               <Route path="equipment"         element={<EquipmentPage />} />
               <Route path="activity-codes" element={<ActivityCodesPage />} />

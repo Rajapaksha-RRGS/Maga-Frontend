@@ -463,11 +463,17 @@ html.dark textarea:disabled {
   html:not(.dark) .border-slate-200\/70 {
     border-color: #cfd6e0;
   }
-  html:not(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #dae0e8;
+  html:not(.dark) .divide-y.divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-top-color: #dae0e8;
   }
-  html:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #cfd6e0;
+  html:not(.dark) .divide-x.divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-left-color: #dae0e8;
+  }
+  html:not(.dark) .divide-y.divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-top-color: #cfd6e0;
+  }
+  html:not(.dark) .divide-x.divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-left-color: #cfd6e0;
   }
 }
 

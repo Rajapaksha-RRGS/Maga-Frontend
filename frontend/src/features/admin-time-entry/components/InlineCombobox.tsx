@@ -92,6 +92,11 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Tracks whether the latest highlight change came from keyboard arrows so
+  // programmatic scrolling under a stationary cursor cannot hijack focus.
+  const isKeyboardNavRef = useRef(false);
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === value || o.code === value),
@@ -151,8 +156,26 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
     };
   }, [isOpen]);
 
+  // Scroll only inside the options container so ArrowUp/ArrowDown keeps the
+  // active item visible without shifting the outer page or table scroll.
+  useEffect(() => {
+    if (!isOpen || !isKeyboardNavRef.current) return;
+    const list = listRef.current;
+    const activeEl = optionRefs.current[highlightIdx];
+    if (!list || !activeEl) return;
+
+    const elTop = activeEl.offsetTop;
+    const elBottom = elTop + activeEl.offsetHeight;
+    if (elTop < list.scrollTop) {
+      list.scrollTop = Math.max(0, elTop - 4);
+    } else if (elBottom > list.scrollTop + list.clientHeight) {
+      list.scrollTop = elBottom - list.clientHeight + 4;
+    }
+  }, [isOpen, highlightIdx, flatOptions.length]);
+
   const openDropdown = () => {
     if (disabled) return;
+    isKeyboardNavRef.current = false;
     setRecentValues(readRecent(recentStorageKey));
     setQuery('');
     setHighlightIdx(0);
@@ -199,9 +222,11 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
       triggerRef.current?.focus();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
+      isKeyboardNavRef.current = true;
       setHighlightIdx((prev) => (flatOptions.length > 0 ? (prev + 1) % flatOptions.length : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      isKeyboardNavRef.current = true;
       setHighlightIdx((prev) =>
         flatOptions.length > 0 ? (prev - 1 + flatOptions.length) % flatOptions.length : 0
       );
@@ -349,7 +374,11 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
             </div>
 
             {/* Options list */}
-            <div className="overflow-y-auto flex-1 p-1 space-y-0.5">
+            <div
+              ref={listRef}
+              role="listbox"
+              className="relative overflow-y-auto flex-1 p-1 space-y-0.5"
+            >
               {recentOptions.length > 0 && (
                 <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400 flex items-center gap-1">
                   <Clock size={10} />
@@ -376,38 +405,81 @@ export const InlineCombobox: React.FC<InlineComboboxProps> = ({
                         </div>
                       )}
                       <button
+                        ref={(el) => {
+                          optionRefs.current[idx] = el;
+                        }}
                         type="button"
-                        onMouseEnter={() => setHighlightIdx(idx)}
+                        role="option"
+                        aria-selected={isSelected}
+                        data-highlighted={isHighlighted}
+                        onMouseMove={() => {
+                          isKeyboardNavRef.current = false;
+                          if (highlightIdx !== idx) setHighlightIdx(idx);
+                        }}
                         onClick={() => commitSelect(opt)}
+                        // High-contrast highlight uses a visible border + stronger tint so active
+                        // rows stand out clearly against Cool Soft Slate (#f4f6f9) and Obsidian (#121215).
                         className={[
-                          'w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer',
+                          'w-full text-left px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer',
                           isHighlighted
-                            ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-900 dark:text-blue-200'
+                            ? 'bg-blue-100 border-blue-500 text-blue-950 dark:bg-blue-500/25 dark:border-blue-400 dark:text-white'
                             : isSelected
-                            ? 'bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'
-                            : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-obsidian-800/70',
+                            ? 'bg-emerald-50 border-emerald-300/70 text-emerald-900 dark:bg-emerald-500/15 dark:border-emerald-500/40 dark:text-emerald-200'
+                            : 'border-transparent text-slate-700 dark:text-zinc-200',
                         ].join(' ')}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 truncate">
-                            <span className="font-mono font-bold text-slate-900 dark:text-zinc-50 shrink-0">
+                            <span
+                              className={[
+                                'font-mono font-bold shrink-0',
+                                isHighlighted
+                                  ? 'text-blue-900 dark:text-blue-100'
+                                  : isSelected
+                                  ? 'text-emerald-900 dark:text-emerald-200'
+                                  : 'text-slate-900 dark:text-zinc-50',
+                              ].join(' ')}
+                            >
                               {opt.code}
                             </span>
                             {opt.label && opt.label !== opt.code && (
-                              <span className="text-slate-600 dark:text-zinc-300 truncate text-[11px]">
+                              <span
+                                className={[
+                                  'truncate text-[11px]',
+                                  isHighlighted
+                                    ? 'text-blue-900 dark:text-blue-100'
+                                    : isSelected
+                                    ? 'text-emerald-800 dark:text-emerald-200'
+                                    : 'text-slate-600 dark:text-zinc-300',
+                                ].join(' ')}
+                              >
                                 {opt.label}
                               </span>
                             )}
                           </div>
                           {opt.sublabel && (
-                            <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">
+                            <div
+                              className={[
+                                'text-[10px] truncate',
+                                isHighlighted
+                                  ? 'text-blue-700 dark:text-blue-200'
+                                  : 'text-slate-400 dark:text-zinc-400',
+                              ].join(' ')}
+                            >
                               {opt.sublabel}
                             </div>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {opt.badge && (
-                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300">
+                            <span
+                              className={[
+                                'text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded',
+                                isHighlighted
+                                  ? 'bg-blue-200/80 text-blue-900 dark:bg-blue-500/35 dark:text-blue-100'
+                                  : 'bg-slate-100 dark:bg-obsidian-800 text-slate-600 dark:text-zinc-300',
+                              ].join(' ')}
+                            >
                               {opt.badge}
                             </span>
                           )}

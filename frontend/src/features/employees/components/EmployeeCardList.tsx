@@ -3,7 +3,6 @@ import { Lock, FileText, Mail, Trash2, UserMinus } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
-import { isExternalWorkerTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeCardListProps {
   data: Employee[];
@@ -94,7 +93,7 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
                 {emp.status === 'active' ? 'Deactivate' : 'Activate'}
               </button>
             )}
-            {onResign && emp.status !== 'resigned' && isExternalWorkerTypeClient(emp.employeeType) && (
+            {onResign && emp.status !== 'resigned' && (
               <button
                 type="button"
                 onClick={() => onResign(emp)}

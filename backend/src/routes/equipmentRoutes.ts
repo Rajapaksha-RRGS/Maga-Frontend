@@ -3,6 +3,7 @@ import { requireAuth, requireAdmin } from '../middleware/authMiddleware';
 import {
   getAllEquipment,
   getEquipmentById,
+  checkDuplicateEquipment,
   createEquipment,
   updateEquipment,
   toggleEquipmentStatus,
@@ -18,6 +19,7 @@ const router = Router();
 router.get('/corporate-master', requireAuth, getCorporateEquipmentCatalog);
 router.post('/corporate-master/batch', requireAdmin, batchSyncCorporateEquipment);
 router.get('/site-pool', requireAuth, getSiteEquipmentPool);
+router.get('/check-duplicate', requireAuth, checkDuplicateEquipment);
 router.get('/', requireAuth, getAllEquipment);
 router.get('/:id', requireAuth, getEquipmentById);
 router.post('/', requireAdmin, createEquipment);

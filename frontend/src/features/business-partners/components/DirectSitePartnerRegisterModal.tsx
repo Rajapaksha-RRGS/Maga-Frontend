@@ -48,6 +48,7 @@ interface DirectSitePartnerRegisterModalProps {
   onClose: () => void;
   onSuccess: (newPartner: BusinessPartner) => void;
   onSelectExisting?: (partner: BusinessPartner) => void;
+  defaultType?: string;
   zIndexClass?: string;
 }
 
@@ -63,10 +64,11 @@ export default function DirectSitePartnerRegisterModal({
   onClose,
   onSuccess,
   onSelectExisting,
+  defaultType = 'subcontractor',
 }: DirectSitePartnerRegisterModalProps) {
   // Core Form State
   const [name, setName] = useState('');
-  const [type, setType] = useState('subcontractor');
+  const [type, setType] = useState(defaultType);
   const [brNumber, setBrNumber] = useState('');
   const [nicNo, setNicNo] = useState('');
   const [contactPerson, setContactPerson] = useState('');
@@ -122,7 +124,7 @@ export default function DirectSitePartnerRegisterModal({
 
   const resetForm = () => {
     setName('');
-    setType('subcontractor');
+    setType(defaultType);
     setBrNumber('');
     setNicNo('');
     setContactPerson('');

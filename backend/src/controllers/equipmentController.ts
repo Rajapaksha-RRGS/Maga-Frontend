@@ -1,7 +1,53 @@
+import crypto from 'crypto';
 import { Request, Response } from 'express';
 import prisma from '../config/prisma';
 import '../middleware/tenantMiddleware';
 import { getDefaultTenantId, ProjectContextError, resolveStrictProjectId } from '../utils/tenantHelper';
+
+/**
+ * Reuses an existing Unit Master code case-insensitively before creating a new row;
+ * when legacy duplicates exist (e.g. "Hrs" and "hrs"), prefers the descriptive row.
+ */
+async function resolveOrCreateUnitCode(tx: any, rawUnit: string): Promise<string> {
+  const cleaned = rawUnit.trim() || 'Hrs';
+  const matchingUnits: Array<{ code: string; name: string }> = await tx.mF_G_UnitMaster.findMany({
+    where: { code: { equals: cleaned, mode: 'insensitive' } },
+    select: { code: true, name: true },
+  });
+  const existingUnit =
+    matchingUnits.find((u) => u.name.trim().toLowerCase() !== u.code.trim().toLowerCase()) ||
+    matchingUnits[0];
+  if (existingUnit) return existingUnit.code;
+
+  const created = await tx.mF_G_UnitMaster.create({
+    data: {
+      code: cleaned,
+      name: cleaned,
+      category: 'meter',
+    },
+  });
+  return created.code;
+}
+
+/**
+ * Keeps MF_L_BUSINESS_PARTNER in sync when a BP is assigned to a site equipment,
+ * so the partner immediately appears in that site's Business Partners list.
+ */
+async function ensurePartnerLinkedToProject(
+  tx: any,
+  projectId: string,
+  businessPartnerId: string
+): Promise<void> {
+  const linkId = crypto.randomUUID();
+  await tx.$executeRawUnsafe(
+    `INSERT INTO "MF_L_BUSINESS_PARTNER" ("id", "project_id", "business_partner_id", "status")
+     VALUES ($1, $2, $3, 'active')
+     ON CONFLICT ("project_id", "business_partner_id") DO UPDATE SET "status" = 'active'`,
+    linkId,
+    projectId,
+    businessPartnerId
+  );
+}
 
 const getParam = (param: string | string[] | undefined): string => {
   if (Array.isArray(param)) return param[0] || '';
@@ -165,12 +211,125 @@ export const getEquipmentById = async (req: Request, res: Response): Promise<voi
   }
 };
 
-// 3. POST /api/equipment — Create new equipment
+// 2A. GET /api/equipment/check-duplicate?code=...&vehicleNo=... — Live global master guard
+export const checkDuplicateEquipment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const projectId =
+      req.resolvedProjectId ||
+      req.resolvedTenantId ||
+      (req.query.projectId as string) ||
+      (req.query.tenantId as string) ||
+      null;
+
+    const code = String(req.query.code || '').trim();
+    const vehicleNo = String(req.query.vehicleNo || '').trim();
+
+    if (code.length < 2 && vehicleNo.length < 2) {
+      res.json({ matches: [] });
+      return;
+    }
+
+    const orClauses: any[] = [];
+    if (code.length >= 2) {
+      orClauses.push({ standardEquipmentNumber: { equals: code, mode: 'insensitive' } });
+      orClauses.push({ vehicleNo: { equals: code, mode: 'insensitive' } });
+    }
+    if (vehicleNo.length >= 2) {
+      orClauses.push({ vehicleNo: { equals: vehicleNo, mode: 'insensitive' } });
+      orClauses.push({ standardEquipmentNumber: { equals: vehicleNo, mode: 'insensitive' } });
+    }
+
+    const matches = await prisma.mF_G_Equipment.findMany({
+      where: { OR: orClauses },
+      select: {
+        id: true,
+        standardEquipmentNumber: true,
+        equipmentName: true,
+        vehicleNo: true,
+        type: true,
+        condition: true,
+        unit: true,
+        costRate: true,
+        status: true,
+        currentProjectId: true,
+        businessPartnerId: true,
+        businesspartner: {
+          select: { id: true, code: true, name: true },
+        },
+        currentProject: {
+          select: { id: true, projectCode: true, projectName: true },
+        },
+        projectEquipment: {
+          where: { status: 'active' },
+          select: {
+            projectId: true,
+            project: { select: { id: true, projectCode: true, projectName: true } },
+          },
+        },
+      },
+      take: 5,
+      orderBy: { standardEquipmentNumber: 'asc' },
+    });
+
+    const formatted = matches.map((m) => {
+      const sameSiteActive = Boolean(
+        projectId &&
+          m.projectEquipment.some((pe) => pe.projectId === projectId)
+      );
+      const otherSiteActive =
+        (projectId &&
+          m.projectEquipment.find((pe) => pe.projectId !== projectId)?.project) ||
+        (projectId && m.currentProjectId && m.currentProjectId !== projectId
+          ? m.currentProject
+          : null);
+
+      const matchState = sameSiteActive
+        ? 'SAME_SITE'
+        : otherSiteActive
+          ? 'OTHER_SITE'
+          : 'AVAILABLE';
+
+      return {
+        id: m.id,
+        code: m.standardEquipmentNumber,
+        name: m.equipmentName,
+        vehicleNo: m.vehicleNo || m.standardEquipmentNumber,
+        type: m.type || '',
+        condition: m.condition || 'DRY',
+        primaryUnit: m.unit || 'Hrs',
+        costRate: m.costRate !== null && m.costRate !== undefined ? Number(m.costRate) : 0,
+        status: m.status,
+        businessPartnerId: m.businessPartnerId || m.businesspartner?.id || null,
+        businessPartnerCode: m.businesspartner?.code || '',
+        businessPartnerName: m.businesspartner?.name || '',
+        matchState,
+        activeProject: otherSiteActive
+          ? {
+              id: otherSiteActive.id,
+              projectCode: otherSiteActive.projectCode,
+              projectName: otherSiteActive.projectName,
+            }
+          : null,
+      };
+    });
+
+    res.json({ matches: formatted });
+  } catch (error) {
+    console.error('Error checking duplicate equipment:', error);
+    res.status(500).json({ error: 'Failed to check duplicate equipment' });
+  }
+};
+
+// 3. POST /api/equipment — Create or enroll equipment for the current project
+// Handles both internal fleet units and external hired vehicles (linked to a BP).
+// Prevents silently double-enrolling units active at another project site and
+// reactivates inactive enrollments on the same site instead of failing with P2002.
 export const createEquipment = async (req: Request, res: Response): Promise<void> => {
   try {
     const projectId = await resolveStrictProjectId(req);
 
     const {
+      corporateEquipmentId,
       code,
       vehicleNo,
       magaNo,
@@ -182,71 +341,195 @@ export const createEquipment = async (req: Request, res: Response): Promise<void
       businessPartnerId,
     } = req.body || {};
 
-    if (!name || !name.trim()) {
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    if (!cleanName) {
       res.status(400).json({ error: 'Equipment name is required' });
       return;
     }
 
-    const assignedCode = (code?.trim() || magaNo?.trim() || vehicleNo?.trim() || `EQ-${Date.now().toString().slice(-4)}`).toUpperCase();
-    const assignedVehicle = vehicleNo?.trim() || assignedCode;
-    const numericCost = costRate !== undefined && costRate !== null && !isNaN(Number(costRate)) ? Number(costRate) : 0;
-    const assignedUnit = primaryUnit || 'Hrs';
+    const rawCode = typeof code === 'string' ? code.trim() : '';
+    const rawMaga = typeof magaNo === 'string' ? magaNo.trim() : '';
+    const rawVehicle = typeof vehicleNo === 'string' ? vehicleNo.trim() : '';
+    const assignedCode = (rawCode || rawMaga || rawVehicle).toUpperCase();
+    if (!assignedCode) {
+      res.status(400).json({ error: 'Equipment Code or Vehicle Registration Number is required' });
+      return;
+    }
+    const assignedVehicle = (rawVehicle || assignedCode).toUpperCase();
 
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Ensure Unit exists if needed
-      await tx.mF_G_UnitMaster.upsert({
-        where: { code: assignedUnit },
-        update: {},
-        create: {
-          code: assignedUnit,
-          name: assignedUnit,
-          category: 'meter',
-        },
+    let numericCost = 0;
+    if (costRate !== undefined && costRate !== null && String(costRate).trim() !== '') {
+      const parsed = Number(String(costRate).replace(/,/g, '').trim());
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        res.status(400).json({ error: 'Cost rate must be a valid non-negative number' });
+        return;
+      }
+      numericCost = parsed;
+    }
+
+    const cleanBpId = typeof businessPartnerId === 'string' && businessPartnerId.trim()
+      ? businessPartnerId.trim()
+      : null;
+
+    if (cleanBpId) {
+      const bp = await prisma.mF_G_BusinessPartner.findUnique({
+        where: { id: cleanBpId },
+        select: { id: true },
       });
+      if (!bp) {
+        res.status(400).json({ error: 'Selected Business Partner was not found.' });
+        return;
+      }
+    }
 
-      // 2. Find or create Corporate Equipment
-      let corpEquip = await tx.mF_G_Equipment.findFirst({
-        where: {
-          OR: [
-            { standardEquipmentNumber: assignedCode },
-            { vehicleNo: assignedVehicle },
-          ],
+    const rawAssignedUnit = (typeof primaryUnit === 'string' ? primaryUnit : 'Hrs').trim() || 'Hrs';
+    const cleanCondition = typeof condition === 'string' && condition.trim().toUpperCase() === 'WET' ? 'WET' : 'DRY';
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const assignedUnit = await resolveOrCreateUnitCode(tx, rawAssignedUnit);
+
+      // Find existing corporate equipment either by explicit ID (from duplicate guard)
+      // or by case-insensitive code / vehicle number match.
+      const cleanCorpId = typeof corporateEquipmentId === 'string' && corporateEquipmentId.trim()
+        ? corporateEquipmentId.trim()
+        : null;
+
+      const corpEquipInclude = {
+        currentProject: { select: { id: true, projectCode: true, projectName: true } },
+        projectEquipment: {
+          select: {
+            id: true,
+            projectId: true,
+            status: true,
+            project: { select: { id: true, projectCode: true, projectName: true } },
+          },
         },
-      });
+      };
 
-      if (!corpEquip) {
-        corpEquip = await tx.mF_G_Equipment.create({
+      let corpEquip = cleanCorpId
+        ? await tx.mF_G_Equipment.findUnique({
+            where: { id: cleanCorpId },
+            include: corpEquipInclude,
+          })
+        : await tx.mF_G_Equipment.findFirst({
+            where: {
+              OR: [
+                { standardEquipmentNumber: { equals: assignedCode, mode: 'insensitive' } },
+                { vehicleNo: { equals: assignedVehicle, mode: 'insensitive' } },
+              ],
+            },
+            include: corpEquipInclude,
+          });
+
+      if (corpEquip) {
+        const sameSiteEnrollment = corpEquip.projectEquipment.find((pe) => pe.projectId === projectId);
+        if (sameSiteEnrollment && sameSiteEnrollment.status === 'active') {
+          return {
+            status: 409 as const,
+            error: `Equipment '${corpEquip.standardEquipmentNumber}' is already enrolled on this site.`,
+          };
+        }
+
+        const activeOtherSite = corpEquip.projectEquipment.find(
+          (pe) => pe.status === 'active' && pe.projectId !== projectId
+        )?.project;
+        const currentOtherSite =
+          corpEquip.currentProjectId && corpEquip.currentProjectId !== projectId
+            ? corpEquip.currentProject
+            : null;
+        const conflictProject = activeOtherSite || currentOtherSite;
+        if (conflictProject) {
+          return {
+            status: 409 as const,
+            error: `Equipment '${corpEquip.standardEquipmentNumber}' is currently active at project '${conflictProject.projectCode}' (${conflictProject.projectName}). Request an Equipment Transfer from Head Office instead.`,
+          };
+        }
+
+        // Available in Corporate Master — update site location and backfill BP if missing
+        await tx.mF_G_Equipment.update({
+          where: { id: corpEquip.id },
           data: {
-            standardEquipmentNumber: assignedCode,
-            equipmentName: name.trim(),
-            vehicleNo: assignedVehicle,
-            type: type?.trim() || null,
-            condition: condition?.trim() || 'DRY',
-            costRate: numericCost,
-            unit: assignedUnit,
+            currentProjectId: projectId,
+            ...(cleanBpId && !corpEquip.businessPartnerId ? { businessPartnerId: cleanBpId } : {}),
             status: 'active',
           },
         });
+
+        const resolvedOwnerBpId = cleanBpId ?? corpEquip.businessPartnerId ?? null;
+        if (resolvedOwnerBpId) {
+          await ensurePartnerLinkedToProject(tx, projectId, resolvedOwnerBpId);
+        }
+
+        const siteEquip = sameSiteEnrollment
+          ? await tx.mF_P_Equipment.update({
+              where: { id: sameSiteEnrollment.id },
+              data: {
+                condition: cleanCondition || corpEquip.condition,
+                costRate: numericCost > 0 ? numericCost : Number(corpEquip.costRate ?? 0),
+                meterUnitCode: assignedUnit,
+                ownerPartnerId: resolvedOwnerBpId,
+                status: 'active',
+              },
+              select: equipmentSelectOptimized,
+            })
+          : await tx.mF_P_Equipment.create({
+              data: {
+                projectId,
+                corporateEquipmentId: corpEquip.id,
+                condition: cleanCondition || corpEquip.condition,
+                costRate: numericCost > 0 ? numericCost : Number(corpEquip.costRate ?? 0),
+                meterUnitCode: assignedUnit,
+                ownerPartnerId: resolvedOwnerBpId,
+                status: 'active',
+              },
+              select: equipmentSelectOptimized,
+            });
+
+        return { status: (sameSiteEnrollment ? 200 : 201) as 200 | 201, data: siteEquip };
       }
 
-      // 3. Enroll into Site Equipment
+      // Brand-new equipment (e.g. walk-in external vehicle): persist BP and current site on both layers
+      const createdCorp = await tx.mF_G_Equipment.create({
+        data: {
+          standardEquipmentNumber: assignedCode,
+          equipmentName: cleanName,
+          vehicleNo: assignedVehicle,
+          type: typeof type === 'string' && type.trim() ? type.trim() : null,
+          condition: cleanCondition,
+          costRate: numericCost,
+          unit: assignedUnit,
+          businessPartnerId: cleanBpId,
+          currentProjectId: projectId,
+          status: 'active',
+        },
+      });
+
+      if (cleanBpId) {
+        await ensurePartnerLinkedToProject(tx, projectId, cleanBpId);
+      }
+
       const siteEquip = await tx.mF_P_Equipment.create({
         data: {
           projectId,
-          corporateEquipmentId: corpEquip.id,
-          condition: condition?.trim() || corpEquip.condition,
+          corporateEquipmentId: createdCorp.id,
+          condition: cleanCondition,
           costRate: numericCost,
           meterUnitCode: assignedUnit,
-          ownerPartnerId: businessPartnerId || null,
+          ownerPartnerId: cleanBpId,
           status: 'active',
         },
         select: equipmentSelectOptimized,
       });
 
-      return siteEquip;
+      return { status: 201 as const, data: siteEquip };
     });
 
-    res.status(201).json(formatEquipment(result));
+    if ('error' in outcome) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+
+    res.status(outcome.status).json(formatEquipment(outcome.data));
   } catch (error: any) {
     if (error instanceof ProjectContextError) {
       res.status(error.statusCode).json({ error: error.message });
@@ -262,10 +545,13 @@ export const createEquipment = async (req: Request, res: Response): Promise<void
 };
 
 // 4. PUT /api/equipment/:id — Update equipment
+// Enforces site ownership for non-super-admins and only syncs shared MF_G_EQUIPMENT
+// metadata when no other project has this equipment enrolled.
 export const updateEquipment = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParam(req.params.id);
     const {
+      vehicleNo,
       name,
       type,
       condition,
@@ -277,7 +563,7 @@ export const updateEquipment = async (req: Request, res: Response): Promise<void
 
     const existing = await prisma.mF_P_Equipment.findUnique({
       where: { id },
-      select: { id: true, corporateEquipmentId: true },
+      select: { id: true, projectId: true, corporateEquipmentId: true },
     });
 
     if (!existing) {
@@ -285,26 +571,92 @@ export const updateEquipment = async (req: Request, res: Response): Promise<void
       return;
     }
 
+    if (
+      req.user?.role !== 'super_admin' &&
+      req.resolvedProjectId &&
+      existing.projectId !== req.resolvedProjectId
+    ) {
+      res.status(403).json({ error: 'Access denied: Equipment belongs to another project' });
+      return;
+    }
+
+    let cleanBpId: string | null | undefined;
+    if (businessPartnerId !== undefined) {
+      cleanBpId =
+        typeof businessPartnerId === 'string' && businessPartnerId.trim()
+          ? businessPartnerId.trim()
+          : null;
+      if (cleanBpId) {
+        const bp = await prisma.mF_G_BusinessPartner.findUnique({
+          where: { id: cleanBpId },
+          select: { id: true },
+        });
+        if (!bp) {
+          res.status(400).json({ error: 'Selected Business Partner was not found.' });
+          return;
+        }
+      }
+    }
+
     const data: Record<string, any> = {};
-    if (condition !== undefined) data.condition = condition?.trim() || 'DRY';
-    if (costRate !== undefined) data.costRate = costRate !== null && !isNaN(Number(costRate)) ? Number(costRate) : null;
+    if (condition !== undefined) {
+      data.condition = typeof condition === 'string' && condition.trim().toUpperCase() === 'WET' ? 'WET' : 'DRY';
+    }
+    if (costRate !== undefined) {
+      if (costRate === null || String(costRate).trim() === '') {
+        data.costRate = null;
+      } else {
+        const parsed = Number(String(costRate).replace(/,/g, '').trim());
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          res.status(400).json({ error: 'Cost rate must be a valid non-negative number' });
+          return;
+        }
+        data.costRate = parsed;
+      }
+    }
     if (status !== undefined) data.status = status;
-    if (primaryUnit !== undefined) data.meterUnitCode = primaryUnit;
-    if (businessPartnerId !== undefined) data.ownerPartnerId = businessPartnerId || null;
+    if (cleanBpId !== undefined) data.ownerPartnerId = cleanBpId;
 
     await prisma.$transaction(async (tx) => {
+      if (primaryUnit !== undefined && typeof primaryUnit === 'string' && primaryUnit.trim()) {
+        data.meterUnitCode = await resolveOrCreateUnitCode(tx, primaryUnit);
+      }
+
       await tx.mF_P_Equipment.update({
         where: { id },
         data,
       });
 
-      if (name || type) {
+      if (cleanBpId) {
+        await ensurePartnerLinkedToProject(tx, existing.projectId, cleanBpId);
+      }
+
+      const otherSitesCount = await tx.mF_P_Equipment.count({
+        where: {
+          corporateEquipmentId: existing.corporateEquipmentId,
+          projectId: { not: existing.projectId },
+        },
+      });
+
+      const corpUpdate: Record<string, any> = {};
+      if (typeof name === 'string' && name.trim()) corpUpdate.equipmentName = name.trim();
+      if (type !== undefined) corpUpdate.type = typeof type === 'string' && type.trim() ? type.trim() : null;
+      if (otherSitesCount === 0) {
+        if (typeof vehicleNo === 'string' && vehicleNo.trim()) {
+          corpUpdate.vehicleNo = vehicleNo.trim().toUpperCase();
+        }
+        if (cleanBpId !== undefined) {
+          corpUpdate.businessPartnerId = cleanBpId;
+        }
+        if (data.meterUnitCode) corpUpdate.unit = data.meterUnitCode;
+        if (data.condition) corpUpdate.condition = data.condition;
+        if (data.costRate !== undefined) corpUpdate.costRate = data.costRate;
+      }
+
+      if (Object.keys(corpUpdate).length > 0) {
         await tx.mF_G_Equipment.update({
           where: { id: existing.corporateEquipmentId },
-          data: {
-            equipmentName: name?.trim() || undefined,
-            type: type?.trim() || undefined,
-          },
+          data: corpUpdate,
         });
       }
     });
@@ -419,7 +771,7 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
             },
           })
         : Promise.resolve([]),
-      prisma.mF_G_UnitMaster.findMany({ select: { code: true } }),
+      prisma.mF_G_UnitMaster.findMany({ select: { code: true, name: true } }),
     ]);
 
     const parseOptionalRate = (raw: unknown): number | null => {
@@ -438,25 +790,45 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       }
     }
 
-    const unitSet = new Set(allUnits.map((u) => u.code));
+    const unitByLower = new Map<string, string>();
+    const unitMetaByLower = new Map<string, { code: string; name: string }>();
+    for (const u of allUnits) {
+      const key = u.code.trim().toLowerCase();
+      const prev = unitMetaByLower.get(key);
+      const prevDescriptive = prev ? prev.name.trim().toLowerCase() !== prev.code.trim().toLowerCase() : false;
+      const curDescriptive = u.name.trim().toLowerCase() !== u.code.trim().toLowerCase();
+      if (!prev || (!prevDescriptive && curDescriptive)) {
+        unitMetaByLower.set(key, u);
+        unitByLower.set(key, u.code);
+      }
+    }
 
-    // Ensure missing units are created in bulk
-    const missingUnits = new Set<string>();
+    // Ensure missing units are created only when no case-insensitive match exists
+    const missingUnits = new Map<string, string>();
     for (const item of items) {
-      const u = item.primaryUnit || item.unit || 'Hrs';
-      if (!unitSet.has(u)) missingUnits.add(u);
+      const u = (item.primaryUnit || item.unit || 'Hrs').trim();
+      const key = u.toLowerCase();
+      if (!unitByLower.has(key) && !missingUnits.has(key)) {
+        missingUnits.set(key, u);
+      }
     }
     if (missingUnits.size > 0) {
       await Promise.all(
-        Array.from(missingUnits).map((u) =>
-          prisma.mF_G_UnitMaster.upsert({
+        Array.from(missingUnits.entries()).map(async ([key, u]) => {
+          const created = await prisma.mF_G_UnitMaster.upsert({
             where: { code: u },
             update: {},
             create: { code: u, name: u, category: 'meter' },
-          })
-        )
+          });
+          unitByLower.set(key, created.code);
+        })
       );
     }
+
+    const resolveBatchUnit = (raw: string | undefined | null): string => {
+      const trimmed = (raw || 'Hrs').trim();
+      return unitByLower.get(trimmed.toLowerCase()) || trimmed;
+    };
 
     // Ensure any corporate equipment that doesn't exist yet is created first
     for (const item of items) {
@@ -466,7 +838,7 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       let corp = corpMap.get(code);
       if (!corp) {
         const name = item.name || item.equipmentName || code;
-        const unit = item.primaryUnit || item.unit || 'Hrs';
+        const unit = resolveBatchUnit(item.primaryUnit || item.unit);
         const numericRate = parseOptionalRate(item.costRate) ?? 0;
 
         const createdCorp = await prisma.mF_G_Equipment.create({
@@ -522,7 +894,7 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
         return null;
       }
 
-      const unit = item.primaryUnit || item.unit || corp.unit || 'Hrs';
+      const unit = resolveBatchUnit(item.primaryUnit || item.unit || corp.unit);
       // Avoid Number("") === 0 overwriting an existing corporate cost rate
       const explicitRate = parseOptionalRate(item.costRate);
       const numericRate = explicitRate !== null ? explicitRate : Number(corp.costRate ?? 0);

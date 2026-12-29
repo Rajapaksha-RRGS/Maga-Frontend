@@ -58,6 +58,7 @@ import {
 
 interface AdminLaborGridProps {
   laborers: LaborerEntry[];
+  unsavedIds?: Set<string>;
   onChangeLaborers: (updated: LaborerEntry[]) => void;
   onRemoveLaborer: (laborerId: string) => void;
   onOpenPoolModal: () => void;
@@ -72,6 +73,7 @@ const TABLE_ID = 'admin-labor-grid';
 
 export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
   laborers,
+  unsavedIds,
   onChangeLaborers,
   onRemoveLaborer,
   onOpenPoolModal,
@@ -581,16 +583,34 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                       ? computeDailyLivePayroll(combinedShift, dayRule, isExternal)
                       : null;
 
-                  const rowStatus = worker.isAbsent
-                    ? 'absent'
-                    : hasConflict
+                  const isUnsaved = Boolean(unsavedIds?.has(worker.id));
+                  const rowStatus = hasConflict
                     ? 'conflict'
+                    : isUnsaved
+                    ? 'unsaved'
+                    : worker.isAbsent
+                    ? 'absent'
                     : isDone
                     ? 'done'
                     : isPartial
                     ? 'partial'
                     : 'default';
-                  const { rowClass, stickyCellClass } = getGridRowClasses(rowStatus, rowIdx);
+                  const { rowClass, stickyCellClass, indicatorCellClass } = getGridRowClasses(
+                    rowStatus,
+                    rowIdx
+                  );
+                  const rowStatusTitle =
+                    rowStatus === 'conflict'
+                      ? 'Time conflict with another supervisor'
+                      : rowStatus === 'unsaved'
+                      ? 'Not saved yet'
+                      : rowStatus === 'done'
+                      ? 'Saved'
+                      : rowStatus === 'absent'
+                      ? 'Saved as absent'
+                      : rowStatus === 'partial'
+                      ? 'Partial time saved'
+                      : undefined;
 
                   return (
                     <tr
@@ -609,7 +629,10 @@ export const AdminLaborGrid: React.FC<AdminLaborGridProps> = ({
                       }}
                     >
                       {/* # */}
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                      <td
+                        title={rowStatusTitle}
+                        className={`px-2.5 py-2 text-center font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums ${indicatorCellClass}`}
+                      >
                         {rowIdx + 1}
                       </td>
 

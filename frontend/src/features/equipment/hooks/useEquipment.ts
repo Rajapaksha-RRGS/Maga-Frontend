@@ -32,12 +32,16 @@ export function useEquipment() {
   }, [load]);
 
   const filtered = items.filter((e) => {
-    const q = search.toLowerCase();
+    const q = search.trim().toLowerCase();
     return (
       !q ||
       (e.code && e.code.toLowerCase().includes(q)) ||
+      (e.vehicleNo && e.vehicleNo.toLowerCase().includes(q)) ||
+      (e.magaNo && e.magaNo.toLowerCase().includes(q)) ||
       (e.name && e.name.toLowerCase().includes(q)) ||
       (e.type && e.type.toLowerCase().includes(q)) ||
+      (e.businessPartner && e.businessPartner.toLowerCase().includes(q)) ||
+      (e.businessPartnerCode && e.businessPartnerCode.toLowerCase().includes(q)) ||
       (e.costRate !== undefined && String(e.costRate).toLowerCase().includes(q))
     );
   });

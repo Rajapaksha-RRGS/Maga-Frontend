@@ -118,20 +118,11 @@ export default function SAProjectsPage() {
   const [resettingAdminProject, setResettingAdminProject] = useState<CorporateProjectItem | null>(null);
   const [isResettingAdmin, setIsResettingAdmin] = useState(false);
 
-  // Form Fields
+  // Form Fields (optional legacy metadata like enterprise unit and site location are intentionally omitted here)
   const [formCode, setFormCode] = useState('');
   const [formSubdomain, setFormSubdomain] = useState('');
   const [formName, setFormName] = useState('');
-  const [formSearchKey, setFormSearchKey] = useState('');
-  const [formEnterpriseUnit, setFormEnterpriseUnit] = useState('');
-  const [formProjectManager, setFormProjectManager] = useState('');
-  const [formAddressCode, setFormAddressCode] = useState('');
-  const [formAddressLine1, setFormAddressLine1] = useState('');
-  const [formAddressLine2, setFormAddressLine2] = useState('');
-  const [formPhone, setFormPhone] = useState('');
-  const [formEmail, setFormEmail] = useState('');
   const [formStatus, setFormStatus] = useState<'active' | 'on_hold' | 'completed' | 'suspended'>('active');
-  const [formDescription, setFormDescription] = useState('');
 
   // Optional Site Admin fields for new project registration
   const [createAdminAccount, setCreateAdminAccount] = useState(true);
@@ -155,6 +146,15 @@ export default function SAProjectsPage() {
   useEffect(() => { // first time page load wanakot data load karagannawa 
     fetchProjects();
   }, []);// [] eka dala thiyenne first time page load wanakot data load karagannawa kiyala dewani wathawata function eka call wen naha 
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) setIsModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen, isSubmitting]);
 
   // Filtered projects
   const filtered = useMemo(() => {
@@ -187,16 +187,7 @@ export default function SAProjectsPage() {
     setFormCode('');
     setFormSubdomain('');
     setFormName('');
-    setFormSearchKey('');
-    setFormEnterpriseUnit('');
-    setFormProjectManager('');
-    setFormAddressCode('');
-    setFormAddressLine1('');
-    setFormAddressLine2('');
-    setFormPhone('');
-    setFormEmail('');
     setFormStatus('active');
-    setFormDescription('');
     setCreateAdminAccount(false); // Default to false (optional)
     setFormAdminFullName('');
     setFormAdminUsername('');
@@ -210,16 +201,7 @@ export default function SAProjectsPage() {
     setFormCode(p.projectCode);
     setFormSubdomain(p.subdomain);
     setFormName(p.projectName);
-    setFormSearchKey(p.searchKey || '');
-    setFormEnterpriseUnit(p.enterpriseUnit || '');
-    setFormProjectManager(p.projectManager || '');
-    setFormAddressCode(p.addressCode || '');
-    setFormAddressLine1(p.addressLine1 || '');
-    setFormAddressLine2(p.addressLine2 || '');
-    setFormPhone(p.phone || '');
-    setFormEmail(p.email || '');
     setFormStatus(p.status || 'active');
-    setFormDescription(p.description || '');
 
     if (p.primaryAdmin) {
       setCreateAdminAccount(true);
@@ -256,7 +238,7 @@ export default function SAProjectsPage() {
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formCode.trim() || !formName.trim()) {
-      setFormError('Project Code (M-Code) and Project Name are required.');
+      setFormError('Project Code and Project Name are required.');
       return;
     }
 
@@ -271,19 +253,12 @@ export default function SAProjectsPage() {
     setFormError('');
 
     try {
+      // Removed fields (enterpriseUnit, projectManager, site location, description) are intentionally
+      // omitted from payloads so existing database values remain untouched on updates.
       if (editingProject) {
         // Update Project
         const payload = {
           projectName: formName.trim(),
-          description: formDescription.trim() || undefined,
-          searchKey: formSearchKey.trim() || undefined,
-          projectManager: formProjectManager.trim() || undefined,
-          addressCode: formAddressCode.trim() || undefined,
-          enterpriseUnit: formEnterpriseUnit.trim() || undefined,
-          addressLine1: formAddressLine1.trim() || undefined,
-          addressLine2: formAddressLine2.trim() || undefined,
-          phone: formPhone.trim() || undefined,
-          email: formEmail.trim() || undefined,
           status: formStatus,
           ...(createAdminAccount && formAdminFullName.trim() && formAdminUsername.trim()
             ? {
@@ -316,15 +291,6 @@ export default function SAProjectsPage() {
           projectCode: formCode.trim().toUpperCase(),
           projectName: formName.trim(),
           subdomain: (formSubdomain.trim() || formCode.trim()).toLowerCase(),
-          description: formDescription.trim() || undefined,
-          searchKey: formSearchKey.trim() || undefined,
-          projectManager: formProjectManager.trim() || undefined,
-          addressCode: formAddressCode.trim() || undefined,
-          enterpriseUnit: formEnterpriseUnit.trim() || undefined,
-          addressLine1: formAddressLine1.trim() || undefined,
-          addressLine2: formAddressLine2.trim() || undefined,
-          phone: formPhone.trim() || undefined,
-          email: formEmail.trim() || undefined,
           status: formStatus,
           ...(createAdminAccount
             ? {
@@ -854,228 +820,118 @@ export default function SAProjectsPage() {
 
       {/* ── Project Registration / Edit Modal ──────────────────────── */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="project-modal-title"
+          className="fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
           <div className="bg-white dark:bg-obsidian-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-obsidian-700 max-w-2xl w-full overflow-hidden max-h-[92vh] flex flex-col animate-scale-in">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-violet-900 to-indigo-900 text-white px-6 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Building2 size={20} className="text-violet-200" />
-                <div>
-                  <h3 className="text-sm font-bold">
+            <div className="bg-gradient-to-r from-violet-900 to-indigo-900 text-white px-6 py-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-xl bg-white/10 text-violet-100 shrink-0">
+                  <Building2 size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 id="project-modal-title" className="text-base font-bold truncate">
                     {editingProject ? `Edit Project: ${editingProject.projectCode}` : 'Register New Construction Project'}
                   </h3>
-                  <p className="text-[11px] text-violet-200">
+                  <p className="text-xs text-violet-200/90 mt-0.5">
                     {editingProject
-                      ? 'Update operational parameters and manager allocation'
-                      : 'Onboard a new construction site and optionally set up initial site admin credentials'}
+                      ? 'Update project identity, status, and site administrator access'
+                      : 'Register a construction site and optionally assign a site administrator'}
                   </p>
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close modal"
+                disabled={isSubmitting}
                 onClick={() => setIsModalOpen(false)}
-                className="text-white/70 hover:text-white transition-colors cursor-pointer p-1"
+                className="text-white/75 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer p-2 shrink-0 disabled:opacity-50"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveProject} className="p-6 overflow-y-auto flex flex-col gap-4 text-slate-900 dark:text-zinc-50">
+            <form onSubmit={handleSaveProject} className="p-5 sm:p-6 overflow-y-auto flex flex-col gap-5 text-slate-900 dark:text-zinc-50">
               {formError && (
-                <div className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg p-2.5 flex items-center gap-1.5">
-                  <AlertCircle size={14} className="shrink-0" />
+                <div
+                  role="alert"
+                  className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3.5 py-2.5 flex items-center gap-2"
+                >
+                  <AlertCircle size={15} className="shrink-0" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              {/* Section 1: Identification */}
-              <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-4 space-y-3">
+              {/* Section 1: Project Identification */}
+              <div className="bg-slate-50 dark:bg-obsidian-950/50 border border-slate-200 dark:border-obsidian-700 rounded-xl p-4 sm:p-5 space-y-4">
                 <div className="text-[11px] font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Layers size={13} className="text-violet-700 dark:text-violet-400" />
                   <span>1. Project Identification</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Code */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Project Code (M-Code) <span className="text-red-500">*</span>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="project-code-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+                      Project Code <span className="text-red-500">*</span>
                     </label>
                     <input
+                      id="project-code-input"
                       type="text"
                       required
                       disabled={!!editingProject}
-                      placeholder="e.g. 530, 550, or PRJ-530"
+                      placeholder="e.g. M00000427"
                       value={formCode}
                       onChange={handleCodeChange}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent font-mono disabled:bg-slate-100 dark:disabled:bg-obsidian-900 disabled:text-slate-500 dark:disabled:text-zinc-400 disabled:cursor-not-allowed"
                     />
                   </div>
 
                   {/* Subdomain (Site Route) */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="project-subdomain-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                       Routing Subdomain <span className="text-red-500">*</span>
                     </label>
                     <input
+                      id="project-subdomain-input"
                       type="text"
                       required
                       disabled={!!editingProject}
-                      placeholder="e.g. 530 (used for site URL/routing)"
+                      placeholder="e.g. 530"
                       value={formSubdomain}
                       onChange={(e) => setFormSubdomain(e.target.value.toLowerCase())}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono disabled:bg-slate-100 dark:disabled:bg-obsidian-850 disabled:text-slate-500"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent font-mono disabled:bg-slate-100 dark:disabled:bg-obsidian-900 disabled:text-slate-500 dark:disabled:text-zinc-400 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
 
-                {/* Name */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                    Full Project Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Kandy Expressway Phase 2 - Kadugannawa Section"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-medium"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Short Search Key */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Short Alias / Search Key
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Name */}
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <label htmlFor="project-name-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+                      Full Project Title <span className="text-red-500">*</span>
                     </label>
                     <input
+                      id="project-name-input"
                       type="text"
-                      placeholder="e.g. KND-HWY or CEP-02"
-                      value={formSearchKey}
-                      onChange={(e) => setFormSearchKey(e.target.value.toUpperCase())}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                      required
+                      placeholder="e.g. Kandy Expressway Phase 2 - Kadugannawa Section"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent font-medium"
                     />
                   </div>
 
-                  {/* Enterprise Unit */}
-                  <Select
-                    label="Enterprise Unit / Division"
-                    value={formEnterpriseUnit}
-                    onChange={(e) => setFormEnterpriseUnit(e.target.value)}
-                  >
-                    <option value="">— Select Enterprise Unit —</option>
-                    {ENTERPRISE_UNITS.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-
-              {/* Section 2: Management & Location */}
-              <div className="bg-slate-50 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 rounded-xl p-4 space-y-3">
-                <div className="text-[11px] font-bold text-slate-700 dark:text-zinc-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <HardHat size={13} className="text-amber-600 dark:text-amber-400" />
-                  <span>2. Management & Site Location</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Project Manager */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Project Manager / Lead Engineer
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Eng. Rohan Wickramaratne"
-                      value={formProjectManager}
-                      onChange={(e) => setFormProjectManager(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-
-                  {/* Address Code / Depot */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Depot / Site Code
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. DEPOT-KND-01"
-                      value={formAddressCode}
-                      onChange={(e) => setFormAddressCode(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Address Line 1 */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Site Address Line 1
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. No. 45, Site Office, Kadugannawa"
-                      value={formAddressLine1}
-                      onChange={(e) => setFormAddressLine1(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-
-                  {/* Address Line 2 */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      City / District
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Kandy, Central Province"
-                      value={formAddressLine2}
-                      onChange={(e) => setFormAddressLine2(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {/* Phone */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Site Phone
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 081-2384910"
-                      value={formPhone}
-                      onChange={(e) => setFormPhone(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-
-                  {/* Email */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                      Site Email
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="e.g. site530@maga.lk"
-                      value={formEmail}
-                      onChange={(e) => setFormEmail(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                    />
-                  </div>
-
-                  {/* Status */}
+                  {/* Status retained here after removing Section 2 so sites remain editable across all statuses */}
                   <Select
                     label="Project Status"
                     value={formStatus}
-                    onChange={(e) => setFormStatus(e.target.value as any)}
+                    onChange={(e) => setFormStatus(e.target.value as 'active' | 'on_hold' | 'completed' | 'suspended')}
                     className="capitalize"
                   >
                     <option value="active">Active</option>
@@ -1084,44 +940,30 @@ export default function SAProjectsPage() {
                     <option value="suspended">Suspended</option>
                   </Select>
                 </div>
-
-                {/* Description */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
-                    Scope of Work / Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Brief description of the project scope, civil works, contract details..."
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
-                </div>
               </div>
 
-              {/* Section 3: Site Administrator Account (Visible in Both Add & Edit Modes) */}
-              <div className="bg-emerald-50/60 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
+              {/* Section 2: Site Administrator Account (Visible in Both Add & Edit Modes) */}
+              <div className="bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
                     <Shield size={13} className="text-emerald-700 dark:text-emerald-400" />
                     <span>
                       {editingProject?.primaryAdmin
-                        ? '3. Site Administrator Account'
+                        ? '2. Site Administrator Account'
                         : editingProject
-                        ? '3. Assign Site Administrator'
-                        : '3. Initial Site Administrator (Optional)'}
+                        ? '2. Assign Site Administrator'
+                        : '2. Site Administrator (Optional)'}
                     </span>
                   </div>
 
                   {/* Toggle checkbox if no admin currently exists */}
                   {(!editingProject || !editingProject.primaryAdmin) && (
-                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-emerald-800 dark:text-emerald-300 select-none">
                       <input
                         type="checkbox"
                         checked={createAdminAccount}
                         onChange={(e) => setCreateAdminAccount(e.target.checked)}
-                        className="rounded text-violet-600 dark:text-violet-400 focus:ring-violet-500"
+                        className="h-4 w-4 rounded border-emerald-400 accent-violet-600 focus:ring-2 focus:ring-blue-600 cursor-pointer"
                       />
                       <span>
                         {editingProject ? 'Assign Site Admin' : 'Create Site Admin Account'}
@@ -1131,7 +973,7 @@ export default function SAProjectsPage() {
 
                   {/* Badge showing active status if admin exists */}
                   {editingProject?.primaryAdmin && (
-                    <span className="text-[10px] font-mono text-emerald-800 dark:text-emerald-300 bg-white dark:bg-obsidian-900 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-500/40 font-semibold">
+                    <span className="text-[11px] font-mono text-emerald-800 dark:text-emerald-300 bg-white dark:bg-obsidian-900 px-2.5 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-500/40 font-semibold">
                       Current: @{editingProject.primaryAdmin.username}
                     </span>
                   )}
@@ -1139,66 +981,69 @@ export default function SAProjectsPage() {
 
                 {/* Show admin inputs when admin exists or checkbox is checked */}
                 {(createAdminAccount || editingProject?.primaryAdmin) ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="admin-fullname-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                         Admin Full Name <span className="text-red-500">*</span>
                       </label>
                       <input
+                        id="admin-fullname-input"
                         type="text"
                         required={createAdminAccount || !!editingProject?.primaryAdmin}
                         placeholder="e.g. Site Admin 530"
                         value={formAdminFullName}
                         onChange={(e) => setFormAdminFullName(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide mb-1">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="admin-username-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                         Admin Username <span className="text-red-500">*</span>
                       </label>
                       <input
+                        id="admin-username-input"
                         type="text"
                         required={createAdminAccount || !!editingProject?.primaryAdmin}
                         placeholder="e.g. admin530"
                         value={formAdminUsername}
                         onChange={(e) => setFormAdminUsername(e.target.value.toLowerCase())}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent font-mono"
                       />
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
-                          {editingProject?.primaryAdmin ? 'New Password' : 'Temporary Password'}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="admin-password-input" className="text-xs font-medium text-slate-700 dark:text-zinc-300 whitespace-nowrap">
+                          {editingProject?.primaryAdmin ? 'New Password' : 'Temp Password'}
                         </label>
-                        <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">
-                          {editingProject?.primaryAdmin ? 'Leave blank to keep' : 'Auto-generated'}
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                          {editingProject?.primaryAdmin ? 'Optional' : 'Auto if blank'}
                         </span>
                       </div>
                       <input
+                        id="admin-password-input"
                         type="text"
                         placeholder={
                           editingProject?.primaryAdmin
-                            ? 'Leave blank to keep current'
-                            : 'Leave blank to auto-generate'
+                            ? 'Keep current'
+                            : 'Auto-generate'
                         }
                         value={formAdminPassword}
                         onChange={(e) => setFormAdminPassword(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-850 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent font-mono"
                       />
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300 italic pt-1">
-                    No site administrator assigned yet. Check the box above if you want to create an admin user for this project.
+                  <p className="text-xs text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                    No site administrator assigned yet. Tick the box above if you want to create an admin account for this project now.
                   </p>
                 )}
               </div>
 
               {/* Modal Actions */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-obsidian-700">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-obsidian-700">
                 <Button variant="outline" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>
                   Cancel
                 </Button>

@@ -9,6 +9,7 @@ import {
   resignEmployee,
   deleteEmployee,
   getCrossTenantEmployeeStatus,
+  lookupEmployeesByNic,
   transferEmployee,
   getCorporateEmployeesCatalog,
   getSiteEmployeePool,
@@ -31,6 +32,7 @@ router.post('/send-to-ho', requireAdmin, sendDirectRegisteredEmployeesToHO);
 
 // Cross-tenant & Transfer routes (catalog is open for read; mutations require admin)
 router.get('/corporate-master', requireAuth, getCorporateEmployeesCatalog);
+router.post('/nic-lookup', requireAdmin, lookupEmployeesByNic);
 router.post('/cross-tenant-status', requireAuth, getCrossTenantEmployeeStatus);
 router.post('/transfer', requireSuperAdmin, transferEmployee);
 

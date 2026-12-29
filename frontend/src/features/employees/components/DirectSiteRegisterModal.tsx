@@ -40,6 +40,8 @@ import BulkDirectRegisterPanel, {
   type TradeGroupOption,
   type InternalTradeRateOption,
 } from './BulkDirectRegisterPanel';
+import NicValidationField from './NicValidationField';
+import type { NicLookupResult } from '../services/employeeService';
 import {
   type ProjectPriceModel,
   normalizeEmployeeTypeClient,
@@ -103,12 +105,19 @@ export default function DirectSiteRegisterModal({
   const [isLoadingTradeGroups, setIsLoadingTradeGroups] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [nicLookupResult, setNicLookupResult] = useState<NicLookupResult | null>(null);
+  const [isNicChecking, setIsNicChecking] = useState(false);
 
   const selectedTg = tradeGroups.find((tg) => tg.id === tradeGroupId);
   const derivedType = normalizeEmployeeTypeClient(selectedTg?.employeeType);
   const derivedSkill = normalizeSkillLevelClient(selectedTg?.skillLevel);
   const isExtTrade = isExternalEmployeeTypeClient(derivedType);
   const usesPriceModel = isPriceModelEmployeeTypeClient(derivedType);
+  const isNicBlocked = Boolean(
+    nicLookupResult &&
+      (nicLookupResult.registrationStatus === 'BLOCKED_INTERNAL' ||
+        nicLookupResult.registrationStatus === 'BLOCKED_SAME_SITE')
+  );
 
   // Load Table-Driven Trade Groups from Central Master + Project Price Model
   useEffect(() => {
@@ -206,6 +215,8 @@ export default function DirectSiteRegisterModal({
     setEmpDocumentUrl(null);
     setSelectedPartnerId('');
     setErrorMessage(null);
+    setNicLookupResult(null);
+    setIsNicChecking(false);
   };
 
   const performClose = () => {
@@ -245,6 +256,10 @@ export default function DirectSiteRegisterModal({
           ? 'Invalid Passport / ID format. Enter 5-20 alphanumeric characters.'
           : 'Invalid Sri Lankan NIC format. Enter 9 digits + V/X (e.g. 882103412V) or 12 digits (e.g. 199120405123).'
       );
+      return;
+    }
+    if (isNicBlocked) {
+      setErrorMessage(nicLookupResult?.message || 'This NIC cannot be registered due to an existing active record.');
       return;
     }
     if (!tradeGroupId) {
@@ -475,16 +490,22 @@ export default function DirectSiteRegisterModal({
             />
           </div>
 
+          <NicValidationField
+            id="direct-register-nic"
+            label="National ID Card (NIC)"
+            required
+            value={nicNo}
+            onChange={(val) => {
+              setNicNo(val);
+              setErrorMessage(null);
+            }}
+            employeeType={selectedTg ? derivedType : undefined}
+            hint="Enter old (10-char with V/X) or new (12-digit) NIC to check Global Master history across all sites."
+            onLookupResult={setNicLookupResult}
+            onCheckingChange={setIsNicChecking}
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <Input
-              label="National ID Card (NIC)"
-              required
-              type="text"
-              value={nicNo}
-              onChange={(e) => setNicNo(e.target.value)}
-              placeholder="e.g. 199120405123 or 882103412V"
-              className="font-mono uppercase font-semibold"
-            />
             <Input
               label="EPF No (Optional)"
               type="text"
@@ -493,9 +514,6 @@ export default function DirectSiteRegisterModal({
               placeholder="e.g. 89201"
               className="font-mono"
             />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">
                 Trade Group <span className="text-red-500">*</span>
@@ -513,7 +531,9 @@ export default function DirectSiteRegisterModal({
                 searchPlaceholder="Search trade group..."
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Input
               label={usesPriceModel ? 'Daily Rate (LKR — From Price Model)' : 'Daily Rate (LKR — Internal Direct)'}
               type="number"
@@ -610,7 +630,7 @@ export default function DirectSiteRegisterModal({
             type="submit"
             variant="primary"
             icon={<UserPlus size={15} />}
-            disabled={isUploadingEmpDoc}
+            disabled={isUploadingEmpDoc || isNicChecking || isNicBlocked}
             isLoading={isSubmitting}
             loadingText="Registering Personnel..."
           >

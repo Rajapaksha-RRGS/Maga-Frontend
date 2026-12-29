@@ -13,6 +13,11 @@ import {
   type SiteMealPolicyConfig,
 } from '../../supervisor/utils/timeUtils';
 import type { DayType } from '../../calendar/services/calendarService';
+import type {
+  EquipmentLogEntry,
+  LaborerEntry,
+  OperatorEntry,
+} from '../../supervisor/services/supervisorStorageService';
 
 export interface ResolvedDayTypeRule {
   name: string;
@@ -308,35 +313,50 @@ export function focusGridCell(tableId: string, rowIndex: number, colKey: string)
   });
 }
 
-export type GridRowStatus = 'absent' | 'conflict' | 'done' | 'partial' | 'default';
+export type GridRowStatus = 'absent' | 'conflict' | 'unsaved' | 'done' | 'partial' | 'default';
 
 /**
- * Returns high-contrast row and sticky identity-cell Tailwind classes for
- * dense Admin Time Entry tables (crisp zebra striping, status border, and
- * synchronized row + sticky-column hover highlighting).
+ * Returns row, sticky identity-cell, and first-cell left indicator bar classes
+ * for Admin Time Entry tables. The left bar lives on the first `<td>` instead
+ * of `<tr>` so `border-collapse` tables render it reliably on every row.
  */
 export function getGridRowClasses(
   status: GridRowStatus,
   rowIndex: number
-): { rowClass: string; stickyCellClass: string } {
+): { rowClass: string; stickyCellClass: string; indicatorCellClass: string } {
   const isOddStripe = rowIndex % 2 === 1;
 
+  const indicatorByStatus: Record<GridRowStatus, string> = {
+    absent: 'border-l-4 border-l-rose-500',
+    conflict: 'border-l-4 border-l-red-500',
+    unsaved: 'border-l-4 border-l-red-500',
+    partial: 'border-l-4 border-l-amber-400',
+    done: 'border-l-4 border-l-emerald-500',
+    default: 'border-l-4 border-l-transparent',
+  };
+
   const rowBgByStatus: Record<GridRowStatus, string> = {
-    absent: 'border-l-4 border-l-rose-500 bg-rose-50/45 dark:bg-rose-500/10',
-    conflict: 'border-l-4 border-l-red-500 bg-red-50/40 dark:bg-red-500/10',
-    partial: 'border-l-4 border-l-amber-400 bg-amber-50/35 dark:bg-amber-500/10',
+    absent: 'bg-rose-50/45 dark:bg-rose-500/10',
+    conflict: 'bg-red-50/40 dark:bg-red-500/10',
+    unsaved: isOddStripe
+      ? 'bg-slate-50/85 dark:bg-obsidian-850/60'
+      : 'bg-white dark:bg-obsidian-900',
+    partial: 'bg-amber-50/35 dark:bg-amber-500/10',
     done: isOddStripe
-      ? 'border-l-4 border-l-emerald-500 bg-slate-50/85 dark:bg-obsidian-850/60'
-      : 'border-l-4 border-l-emerald-500 bg-white dark:bg-obsidian-900',
+      ? 'bg-slate-50/85 dark:bg-obsidian-850/60'
+      : 'bg-white dark:bg-obsidian-900',
     default: isOddStripe
-      ? 'border-l-4 border-l-transparent bg-slate-50/85 dark:bg-obsidian-850/60'
-      : 'border-l-4 border-l-transparent bg-white dark:bg-obsidian-900',
+      ? 'bg-slate-50/85 dark:bg-obsidian-850/60'
+      : 'bg-white dark:bg-obsidian-900',
   };
 
   // Sticky identity cells must stay opaque so horizontally scrolled columns do not bleed through.
   const stickyBgByStatus: Record<GridRowStatus, string> = {
     absent: 'bg-rose-50 dark:bg-obsidian-900',
     conflict: 'bg-red-50 dark:bg-obsidian-900',
+    unsaved: isOddStripe
+      ? 'bg-slate-50 dark:bg-obsidian-850'
+      : 'bg-white dark:bg-obsidian-900',
     partial: 'bg-amber-50 dark:bg-obsidian-900',
     done: isOddStripe
       ? 'bg-slate-50 dark:bg-obsidian-850'
@@ -349,7 +369,102 @@ export function getGridRowClasses(
   return {
     rowClass: `group ${rowBgByStatus[status]} hover:bg-blue-50/75 dark:hover:bg-blue-500/15 transition-colors align-top`,
     stickyCellClass: `px-3 py-2 sticky left-0 z-10 ${stickyBgByStatus[status]} group-hover:bg-blue-50 dark:group-hover:bg-obsidian-800 border-r border-slate-200 dark:border-obsidian-700 transition-colors`,
+    indicatorCellClass: indicatorByStatus[status],
   };
+}
+
+// ── Per-row save snapshot signatures ────────────────────────────────────────
+// Ignore empty placeholder splits (added automatically for UX) so untouched
+// rows match their loaded backend snapshot and never show false unsaved bars.
+
+export function buildLaborRowSignature(l: LaborerEntry): string {
+  const activities = (l.activities || [])
+    .filter((a) => Boolean(a.activityCode?.trim() || Number(a.hours) > 0 || a.chargedBusinessPartnerId))
+    .map((a) => [
+      (a.activityCode || '').trim().toUpperCase(),
+      Math.round((Number(a.hours) || 0) * 100) / 100,
+      a.chargedBusinessPartnerId || '',
+    ]);
+  return JSON.stringify([
+    Boolean(l.isAbsent),
+    (l.inTime || '').trim(),
+    (l.outTime || '').trim(),
+    Math.round((Number(l.additionalHours) || 0) * 100) / 100,
+    activities,
+  ]);
+}
+
+export function hasLaborRowInput(l: LaborerEntry): boolean {
+  return Boolean(
+    l.isAbsent ||
+      l.inTime ||
+      l.outTime ||
+      (Number(l.additionalHours) || 0) > 0 ||
+      (l.activities || []).some((a) =>
+        Boolean(a.activityCode?.trim() || Number(a.hours) > 0 || a.chargedBusinessPartnerId)
+      )
+  );
+}
+
+export function buildOperatorRowSignature(o: OperatorEntry): string {
+  const splits = (o.equipmentSplits || [])
+    .filter((s) => Boolean(s.equipmentId && s.equipmentId !== 'ZXQOPRIDLE') || Number(s.hours) > 0)
+    .map((s) => [s.equipmentId || '', Math.round((Number(s.hours) || 0) * 100) / 100]);
+  return JSON.stringify([
+    (o.inTime || '').trim(),
+    (o.outTime || '').trim(),
+    Math.round((Number(o.additionalHours) || 0) * 100) / 100,
+    (o.notes || '').trim(),
+    splits,
+  ]);
+}
+
+export function hasOperatorRowInput(o: OperatorEntry): boolean {
+  return Boolean(
+    o.inTime ||
+      o.outTime ||
+      (Number(o.additionalHours) || 0) > 0 ||
+      (o.notes || '').trim() ||
+      (o.equipmentSplits || []).some((s) => Boolean(s.equipmentId || Number(s.hours) > 0))
+  );
+}
+
+export function buildEquipmentRowSignature(e: EquipmentLogEntry): string {
+  const round5 = (n: unknown) => {
+    const v = Number(n);
+    return Number.isFinite(v) ? Math.round(v * 100000) / 100000 : 0;
+  };
+  const splits = (e.activitySplits || [])
+    .filter((s) => Boolean(s.activityCode?.trim() || Number(s.utilization) > 0))
+    .map((s) => [(s.activityCode || '').trim().toUpperCase(), round5(s.utilization)]);
+  return JSON.stringify([
+    round5(e.daysValue),
+    round5(e.hoursValue),
+    round5(e.extraHoursValue),
+    round5(e.areaValue),
+    round5(e.totalMileage),
+    round5(e.startMeter),
+    round5(e.endMeter),
+    round5(e.startMileage),
+    round5(e.endMileage),
+    round5(e.fuelIssuedLiters),
+    (e.remarks || '').trim(),
+    e.operatorId || '',
+    splits,
+  ]);
+}
+
+export function hasEquipmentRowInput(e: EquipmentLogEntry): boolean {
+  return Boolean(
+    (Number(e.daysValue) || 0) > 0 ||
+      (Number(e.hoursValue) || 0) > 0 ||
+      (Number(e.extraHoursValue) || 0) > 0 ||
+      (Number(e.areaValue) || 0) > 0 ||
+      (Number(e.totalMileage) || 0) > 0 ||
+      (Number(e.fuelIssuedLiters) || 0) > 0 ||
+      (e.remarks || '').trim() ||
+      (e.activitySplits || []).some((s) => Boolean(s.activityCode?.trim() || Number(s.utilization) > 0))
+  );
 }
 
 export interface QuickTimePreset {

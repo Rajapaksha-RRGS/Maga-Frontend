@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
@@ -11,6 +12,7 @@ import {
   Users,
   RotateCcw,
   Mail,
+  ScanSearch,
 } from 'lucide-react';
 import api, { getCurrentTenantId } from '../config/api';
 import { toast } from '../context/ToastContext';
@@ -24,12 +26,12 @@ import SearchInput from '../components/SearchInput';
 import SlidePanel from '../components/SlidePanel';
 import EmptyState from '../components/EmptyState';
 import EmployeeImportView from '../features/employees/components/EmployeeImportView';
-import DirectSiteRegisterModal from '../features/employees/components/DirectSiteRegisterModal';
 import SendToHeadOfficeModal from '../features/employees/components/SendToHeadOfficeModal';
 import SendTransfersToHrModal, {
   type PendingHrTransferItem,
 } from '../features/employees/components/SendTransfersToHrModal';
 import ResignEmployeeModal from '../features/employees/components/ResignEmployeeModal';
+import NicLookupModal from '../features/employees/components/NicLookupModal';
 import PageHeader from '../components/PageHeader';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -83,6 +85,7 @@ export default function EmployeesPage() {
     refresh,
   } = useEmployees();
 
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const tenantId = getCurrentTenantId() || 'default';
   const partnersQueryKey = useMemo(() => ['business-partners', 'corporate', tenantId] as const, [tenantId]);
@@ -93,7 +96,7 @@ export default function EmployeesPage() {
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [isProcessingTransfer, setIsProcessingTransfer] = useState(false);
-  const [isDirectRegisterModalOpen, setIsDirectRegisterModalOpen] = useState(false);
+  const [isNicLookupModalOpen, setIsNicLookupModalOpen] = useState(false);
   const [isSendHoModalOpen, setIsSendHoModalOpen] = useState(false);
   const [isSendTransfersHrModalOpen, setIsSendTransfersHrModalOpen] = useState(false);
   const [releasingTransfer, setReleasingTransfer] = useState<PendingTransferItem | null>(null);
@@ -420,6 +423,29 @@ export default function EmployeesPage() {
     [employees]
   );
 
+  // Summarize transfer counts for the Transfer Requests tab badge and tooltip so
+  // operational banners stay scoped to that tab instead of crowding the workforce table.
+  const transferTabCount =
+    pendingTransfers.length + outboundTransfers.length + hrPendingTransfers.length;
+
+  const transferTabTitle = useMemo(() => {
+    const parts: string[] = [];
+    if (pendingTransfers.length > 0) {
+      parts.push(`${pendingTransfers.length} release request${pendingTransfers.length !== 1 ? 's' : ''} awaiting approval`);
+    }
+    if (hrPendingTransfers.length > 0) {
+      parts.push(`${hrPendingTransfers.length} approved transfer${hrPendingTransfers.length !== 1 ? 's' : ''} pending HR email`);
+    }
+    if (outboundTransfers.length > 0) {
+      parts.push(`${outboundTransfers.length} outbound request${outboundTransfers.length !== 1 ? 's' : ''} awaiting release`);
+    }
+    return parts.length > 0 ? `Transfer Requests: ${parts.join(', ')}` : 'Transfer Requests';
+  }, [pendingTransfers.length, hrPendingTransfers.length, outboundTransfers.length]);
+
+  const sendHoLabel = `Send to Head Office (${unsentHoCount} direct-registered worker${
+    unsentHoCount !== 1 ? 's' : ''
+  } waiting to be emailed)`;
+
   // Partner names for filter: prefer registered partners, fallback to employee derived
   const filterPartnerNames =
     registeredPartners.length > 0
@@ -454,20 +480,40 @@ export default function EmployeesPage() {
             actions={
               <>
                 <Button
-                  id="site-send-ho-btn"
-                  variant={unsentHoCount > 0 ? 'secondary' : 'outline'}
-                  icon={<Mail size={16} />}
-                  title="Email unsent direct-registered employee Excel sheets to Head Office"
-                  onClick={() => setIsSendHoModalOpen(true)}
+                  id="site-nic-lookup-btn"
+                  variant="outline"
+                  icon={<ScanSearch size={16} />}
+                  title="Check an employee NIC and view previous sites across Global Master"
+                  onClick={() => setIsNicLookupModalOpen(true)}
                 >
-                  Send to Head Office{unsentHoCount > 0 ? ` (${unsentHoCount})` : ''}
+                  Check NIC
                 </Button>
+                {/* Only surface the Head Office dispatch trigger when unsent direct registrations exist,
+                    rendered as a compact icon button with a count badge to avoid header clutter and banners. */}
+                {unsentHoCount > 0 && (
+                  <button
+                    id="site-send-ho-btn"
+                    type="button"
+                    onClick={() => setIsSendHoModalOpen(true)}
+                    title={sendHoLabel}
+                    aria-label={sendHoLabel}
+                    className="relative inline-flex items-center justify-center w-11 h-11 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-300 dark:border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 active:bg-blue-200 dark:active:bg-blue-500/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-obsidian-950"
+                  >
+                    <Mail size={18} aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-blue-700 dark:bg-blue-600 text-white text-[11px] font-bold leading-none flex items-center justify-center tabular-nums shadow-xs ring-2 ring-[#F7F8FA] dark:ring-obsidian-950"
+                    >
+                      {unsentHoCount > 99 ? '99+' : unsentHoCount}
+                    </span>
+                  </button>
+                )}
                 <Button
                   id="site-direct-register-btn"
                   variant="emerald-outline"
                   icon={<UserPlus size={16} />}
                   title="Enroll walk-in personnel and subcontractors directly at site gate"
-                  onClick={() => setIsDirectRegisterModalOpen(true)}
+                  onClick={() => navigate('/admin/employees/direct-register')}
                 >
                   Direct Site Register
                 </Button>
@@ -535,6 +581,7 @@ export default function EmployeesPage() {
               type="button"
               role="tab"
               aria-selected={activeTab === 'transfers'}
+              title={transferTabTitle}
               onClick={() => setActiveTab('transfers')}
               className={[
                 'inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px',
@@ -545,10 +592,10 @@ export default function EmployeesPage() {
             >
               <ArrowRightLeft size={16} />
               <span>Transfer Requests</span>
-              {(pendingTransfers.length > 0 || outboundTransfers.length > 0 || hrPendingTransfers.length > 0) && (
+              {transferTabCount > 0 && (
                 <span
                   className={[
-                    'text-[11px] font-semibold px-2 py-0.5 rounded-full',
+                    'text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums',
                     pendingTransfers.length > 0
                       ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40'
                       : hrPendingTransfers.length > 0
@@ -556,7 +603,7 @@ export default function EmployeesPage() {
                       : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300',
                   ].join(' ')}
                 >
-                  {pendingTransfers.length + outboundTransfers.length + hrPendingTransfers.length}
+                  {transferTabCount}
                 </span>
               )}
             </button>
@@ -564,66 +611,6 @@ export default function EmployeesPage() {
 
           {activeTab === 'workforce' ? (
             <>
-              {/* Compact Action-Required Strip when direct-registered employees haven't been emailed to Head Office */}
-              {unsentHoCount > 0 && (
-                <div className="mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200 font-medium">
-                    <Mail size={15} className="text-blue-700 dark:text-blue-400 flex-shrink-0" />
-                    <span>
-                      <strong>{unsentHoCount}</strong> direct-registered worker
-                      {unsentHoCount !== 1 ? 's are' : ' is'} active on site and waiting to be emailed to Head Office (Internal / External Excel).
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsSendHoModalOpen(true)}
-                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    Send to Head Office
-                  </button>
-                </div>
-              )}
-
-              {/* Compact Action-Required Strip when approved inbound transfers haven't been emailed to HR */}
-              {hrPendingTransfers.length > 0 && (
-                <div className="mb-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-medium">
-                    <Mail size={15} className="text-emerald-700 dark:text-emerald-400 flex-shrink-0" />
-                    <span>
-                      <strong>{hrPendingTransfers.length}</strong> approved internal employee transfer
-                      {hrPendingTransfers.length !== 1 ? 's are' : ' is'} waiting to be emailed to HR (Excel sheet).
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsSendTransfersHrModalOpen(true)}
-                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    Send Transfers to HR ({hrPendingTransfers.length})
-                  </button>
-                </div>
-              )}
-
-              {/* Compact Action-Required Strip when inbound releases are pending */}
-              {pendingTransfers.length > 0 && (
-                <div className="mb-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-medium">
-                    <ArrowRightLeft size={15} className="text-amber-700 dark:text-amber-400 flex-shrink-0" />
-                    <span>
-                      <strong>{pendingTransfers.length}</strong> inter-site release request
-                      {pendingTransfers.length !== 1 ? 's' : ''} awaiting your approval.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('transfers')}
-                    className="self-start sm:self-auto px-3 min-h-[36px] rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    Review Transfers
-                  </button>
-                </div>
-              )}
-
               {/* Error notification */}
               {error && !isLoading && (
                 <div
@@ -722,7 +709,7 @@ export default function EmployeesPage() {
                   <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
                     <button
                       type="button"
-                      onClick={() => setIsDirectRegisterModalOpen(true)}
+                      onClick={() => navigate('/admin/employees/direct-register')}
                       className="inline-flex items-center gap-2 bg-white dark:bg-obsidian-900 border border-emerald-600 text-emerald-800 dark:text-emerald-300 font-medium text-xs rounded-lg px-3.5 min-h-[44px] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 cursor-pointer"
                     >
                       <UserPlus size={14} />
@@ -1022,18 +1009,6 @@ export default function EmployeesPage() {
         />
       </SlidePanel>
 
-      {/* Direct Site Registration Modal */}
-      <DirectSiteRegisterModal
-        isOpen={isDirectRegisterModalOpen}
-        onClose={() => setIsDirectRegisterModalOpen(false)}
-        onSuccess={() => {
-          void refresh();
-          void queryClient.invalidateQueries({ queryKey: partnersQueryKey });
-          void invalidateSiteLaborPool(queryClient);
-        }}
-        existingPartners={registeredPartners}
-      />
-
       {/* Send Direct Registrations to Head Office Modal */}
       <SendToHeadOfficeModal
         isOpen={isSendHoModalOpen}
@@ -1222,6 +1197,18 @@ export default function EmployeesPage() {
         isProcessing={isProcessingTransfer}
         onConfirm={handleConfirmReject}
         onClose={() => setRejectingTransfer(null)}
+      />
+
+      {/* ── Standalone NIC Check & Site History Modal ───── */}
+      <NicLookupModal
+        open={isNicLookupModalOpen}
+        onClose={() => setIsNicLookupModalOpen(false)}
+        scopeLabel="Global Master"
+        allowTransferRequest
+        onTransferRequested={() => {
+          void refetchTransfers();
+          void invalidateSiteLaborPool(queryClient);
+        }}
       />
 
       {/* ── Resign Employee Modal (keeps NIC clean, no trailing '0') ───── */}

@@ -8,6 +8,8 @@ import { classifyActivityCode, normalizeActivityCode } from '../utils/activityCo
 import { parseActivityCodeFile } from '../services/activityCodeExcelService';
 import {
   normalizeNic,
+  getNicVariants,
+  getCanonicalNic,
   isValidNicOrPassport,
   findNicConflict,
   pickNicConflictFromOwners,
@@ -1976,7 +1978,7 @@ export const createCorporateEmployee = async (req: Request, res: Response): Prom
       data: {
         employeeCode: employeeCode.trim().toUpperCase(),
         fullName: fullName.trim(),
-        nicNo: nicNo.trim().toUpperCase(),
+        nicNo: cleanNic,
         epfNo: epfNo ? epfNo.trim() : null,
         tradeGroupId: targetTradeGroupId,
         dailyRate: !isPriceModelEmployeeType(resolvedType) ? positiveManualRate : null,
@@ -2111,13 +2113,7 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
       }
     }
 
-    if (status === 'resigned' && isTransferableEmployeeType(targetTg.employeeType)) {
-      res.status(400).json({
-        error: `Only external (SUPPLY / FOREIGN) employees can be marked as resigned. ${existing.employeeCode} (${existing.fullName}) is an INTERNAL employee.`,
-      });
-      return;
-    }
-
+    // Allow both internal and external employees to be marked as resigned; transfers remain INTERNAL-only.
     const isExt = isExternalEmployeeType(targetTg.employeeType);
     const finalBpId = isExt
       ? (corporateBusinessPartnerId !== undefined ? corporateBusinessPartnerId : existing.corporateBusinessPartnerId)
@@ -2135,7 +2131,7 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
       where: { id },
       data: {
         ...(fullName ? { fullName: fullName.trim() } : {}),
-        ...(nicNo ? { nicNo: nicNo.trim().toUpperCase() } : {}),
+        ...(nicNo ? { nicNo: normalizeNic(nicNo) } : {}),
         ...(epfNo !== undefined ? { epfNo: epfNo ? epfNo.trim() : null } : {}),
         ...(tradeGroupId ? { tradeGroupId: targetTgId } : {}),
         ...(hasManualRate && !usesPriceModel ? { dailyRate: Number(dailyRate) } : {}),
@@ -2189,6 +2185,85 @@ export const updateCorporateEmployee = async (req: Request, res: Response): Prom
   } catch (error: any) {
     console.error('Error updating corporate employee:', error);
     res.status(500).json({ error: error.message || 'Failed to update corporate employee' });
+  }
+};
+
+/**
+ * Deduplicates legacy case/alias variants in MF_G_UNIT_MASTER (e.g. seeded
+ * "Hrs" / "Running Hours" vs auto-created "hrs" / "hrs", or "Days" vs "day").
+ * Prefers the descriptive row whose name differs from its raw code so dropdowns
+ * show canonical master records without breaking foreign keys on legacy rows.
+ */
+function pickCanonicalUnitRow<T extends { code: string; name: string }>(existing: T | undefined, candidate: T): T {
+  if (!existing) return candidate;
+  const existingDescriptive = existing.name.trim().toLowerCase() !== existing.code.trim().toLowerCase();
+  const candidateDescriptive = candidate.name.trim().toLowerCase() !== candidate.code.trim().toLowerCase();
+  if (!existingDescriptive && candidateDescriptive) return candidate;
+  return existing;
+}
+
+function getCanonicalUnitAlias(raw: string): string | null {
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'hr' || lower === 'hrs' || lower === 'hour' || lower === 'hours') return 'hrs';
+  if (lower === 'day' || lower === 'days') return 'days';
+  if (lower === 'km' || lower === 'kms' || lower === 'kilometer' || lower === 'kilometers') return 'km';
+  if (lower === 'mth' || lower === 'month' || lower === 'months') return 'mth';
+  if (lower === 'ton' || lower === 'tons' || lower === 'tonne' || lower === 'tonnes') return 'ton';
+  if (lower === 'ex.hrs' || lower === 'exhrs' || lower === 'ex hr' || lower === 'ex hrs') return 'ex.hrs';
+  return null;
+}
+
+async function resolveCanonicalMasterUnits(db: Pick<typeof prisma, 'mF_G_UnitMaster'>) {
+  const allUnits = await db.mF_G_UnitMaster.findMany({
+    select: { id: true, code: true, name: true, category: true },
+    orderBy: { code: 'asc' },
+  });
+
+  const byKey = new Map<string, (typeof allUnits)[0]>();
+  for (const u of allUnits) {
+    const key = getCanonicalUnitAlias(u.code) ?? u.code.trim().toLowerCase();
+    byKey.set(key, pickCanonicalUnitRow(byKey.get(key), u));
+  }
+
+  return {
+    items: Array.from(byKey.values()).sort((a, b) => a.code.localeCompare(b.code)),
+    byKey,
+  };
+}
+
+/**
+ * Resolves a requested unit string to an exact MF_G_UNIT_MASTER.code value
+ * before writing MF_G_EQUIPMENT or MF_L_EQUIPMENT, preventing case-mismatch
+ * foreign-key failures (e.g. "Km" vs "km" or "Month" vs "mth").
+ */
+async function resolveUnitMasterCode(
+  db: Pick<typeof prisma, 'mF_G_UnitMaster'>,
+  rawUnit: string | null | undefined,
+  defaultToHrs = true
+): Promise<{ code: string | null; validCodes: string[] }> {
+  const { items, byKey } = await resolveCanonicalMasterUnits(db);
+  const validCodes = items.map((u) => u.code);
+
+  const trimmed = (rawUnit ?? '').trim();
+  if (!trimmed) {
+    if (!defaultToHrs) return { code: null, validCodes };
+    return { code: byKey.get('hrs')?.code ?? validCodes[0] ?? 'Hrs', validCodes };
+  }
+
+  const lower = trimmed.toLowerCase();
+  const aliasKey = getCanonicalUnitAlias(lower);
+  const match = (aliasKey ? byKey.get(aliasKey) : undefined) ?? byKey.get(lower);
+  return { code: match?.code ?? null, validCodes };
+}
+
+// ── 6B. GET /api/corporate/units ──────────────────────────────────────────────
+export const getCorporateUnits = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const { items } = await resolveCanonicalMasterUnits(prisma);
+    res.json({ items, total: items.length });
+  } catch (error) {
+    console.error('Error fetching unit master list:', error);
+    res.status(500).json({ error: 'Failed to fetch unit master list' });
   }
 };
 
@@ -2303,12 +2378,22 @@ export const createCorporateEquipment = async (req: Request, res: Response): Pro
       }
     }
 
+    // Validate & resolve unit against MF_G_UNIT_MASTER before inserting so invalid
+    // values or casing mismatches (e.g. "Km" vs "km") return 400 instead of a FK error.
+    const { code: resolvedUnit, validCodes: validUnitCodes } = await resolveUnitMasterCode(prisma, unit, true);
+    if (!resolvedUnit) {
+      res.status(400).json({
+        error: `Unit '${String(unit).trim()}' is not registered in Unit Master. Valid units: ${validUnitCodes.join(', ')}.`,
+      });
+      return;
+    }
+
     const created = await prisma.mF_G_Equipment.create({
       data: {
         standardEquipmentNumber: code,
         equipmentName: (equipmentName || code).trim(),
         condition: condition || 'DRY',
-        unit: unit || 'Hrs',
+        unit: resolvedUnit,
         costRate: costRate !== undefined && costRate !== '' && !isNaN(Number(costRate)) ? Number(costRate) : null,
         dailyRate: dailyRate !== undefined && dailyRate !== '' && !isNaN(Number(dailyRate)) ? Number(dailyRate) : null,
         vehicleNo: vehicleNo ? vehicleNo.trim() : null,
@@ -2325,7 +2410,6 @@ export const createCorporateEquipment = async (req: Request, res: Response): Pro
 
     // Auto-provision to site project (MF_L_EQUIPMENT) if project assigned
     if (resolvedProjectId) {
-      const unitMaster = unit ? await prisma.mF_G_UnitMaster.findUnique({ where: { code: unit } }) : null;
       await prisma.mF_P_Equipment.upsert({
         where: {
           projectId_corporateEquipmentId: {
@@ -2337,7 +2421,7 @@ export const createCorporateEquipment = async (req: Request, res: Response): Pro
           condition: created.condition,
           costRate: created.costRate,
           status: 'active',
-          meterUnitCode: unitMaster ? unitMaster.code : null,
+          meterUnitCode: resolvedUnit,
           ownerPartnerId: resolvedBpId,
         },
         create: {
@@ -2346,7 +2430,7 @@ export const createCorporateEquipment = async (req: Request, res: Response): Pro
           condition: created.condition,
           costRate: created.costRate,
           status: 'active',
-          meterUnitCode: unitMaster ? unitMaster.code : null,
+          meterUnitCode: resolvedUnit,
           ownerPartnerId: resolvedBpId,
         },
       });
@@ -2436,13 +2520,25 @@ export const updateCorporateEquipment = async (req: Request, res: Response): Pro
       }
     }
 
+    let resolvedUnit: string | undefined = undefined;
+    if (unit !== undefined) {
+      const { code: matchedUnit, validCodes: validUnitCodes } = await resolveUnitMasterCode(prisma, unit, true);
+      if (!matchedUnit) {
+        res.status(400).json({
+          error: `Unit '${String(unit).trim()}' is not registered in Unit Master. Valid units: ${validUnitCodes.join(', ')}.`,
+        });
+        return;
+      }
+      resolvedUnit = matchedUnit;
+    }
+
     const updated = await prisma.mF_G_Equipment.update({
       where: { id },
       data: {
         ...(standardEquipmentNumber ? { standardEquipmentNumber: standardEquipmentNumber.trim().toUpperCase() } : {}),
         ...(equipmentName ? { equipmentName: equipmentName.trim() } : {}),
         ...(condition ? { condition } : {}),
-        ...(unit !== undefined ? { unit: unit || 'Hrs' } : {}),
+        ...(resolvedUnit !== undefined ? { unit: resolvedUnit } : {}),
         ...(costRate !== undefined && costRate !== '' && !isNaN(Number(costRate)) ? { costRate: Number(costRate) } : {}),
         ...(dailyRate !== undefined && dailyRate !== '' && !isNaN(Number(dailyRate)) ? { dailyRate: Number(dailyRate) } : {}),
         ...(vehicleNo !== undefined ? { vehicleNo: vehicleNo ? vehicleNo.trim() : null } : {}),
@@ -2456,11 +2552,12 @@ export const updateCorporateEquipment = async (req: Request, res: Response): Pro
       },
     });
 
-    // Also update any site equipment referencing this corporate equipment so condition and rates sync
+    // Also update any site equipment referencing this corporate equipment so condition, unit, and rates sync
     await prisma.mF_P_Equipment.updateMany({
       where: { corporateEquipmentId: id },
       data: {
         ...(condition ? { condition } : {}),
+        ...(resolvedUnit !== undefined ? { meterUnitCode: resolvedUnit } : {}),
         ...(costRate !== undefined && costRate !== '' && !isNaN(Number(costRate)) ? { costRate: Number(costRate) } : {}),
         ...(status ? { status } : {}),
         ...(resolvedBpId !== undefined ? { ownerPartnerId: resolvedBpId } : {}),
@@ -3629,11 +3726,11 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
       )
       .filter(Boolean);
 
-    const nics = Array.from(
+    const nicVariants = Array.from(
       new Set(
         rawItems
-          .map((item: any) =>
-            normalizeNic(
+          .flatMap((item: any) =>
+            getNicVariants(
               getFieldVal(item, ['nicNo', 'nic', 'nationalId', 'idNumber', 'nicNumber'])
             )
           )
@@ -3665,10 +3762,10 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
             },
           })
         : Promise.resolve([]),
-      nics.length > 0
+      nicVariants.length > 0
         ? prisma.mF_G_Employee.findMany({
             where: {
-              OR: nics.map((n) => ({ nicNo: { equals: n, mode: 'insensitive' as const } })),
+              OR: nicVariants.map((n) => ({ nicNo: { equals: n, mode: 'insensitive' as const } })),
             },
             select: {
               id: true,
@@ -3711,7 +3808,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
 
     const existingByNicMap = new Map<string, ExistingNicOwner[]>();
     for (const emp of existingByNicList) {
-      const key = normalizeNic(emp.nicNo);
+      const key = getCanonicalNic(emp.nicNo);
       const list = existingByNicMap.get(key) || [];
       list.push(emp);
       existingByNicMap.set(key, list);
@@ -3964,26 +4061,28 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
         continue;
       }
 
-      // Enforce NIC uniqueness AFTER resolving trade group & target project:
+      // Enforce NIC uniqueness AFTER resolving trade group & target project,
+      // keyed by canonical NIC so old (10-char V/X) and new (12-digit) match each other.
       // - INTERNAL: globally unique NIC (in-batch + DB)
       // - EXTERNAL: allowed across different sites with new codes, blocked on the SAME site
       if (nic) {
+        const canonicalNic = getCanonicalNic(nic);
         if (!isExternal) {
-          const internalConflict = seenInternalNicsInBatch.get(nic);
+          const internalConflict = seenInternalNicsInBatch.get(canonicalNic);
           if (internalConflict && internalConflict.code !== code) {
             errors.push({
               row: rowNum,
               code,
               name,
               field: 'NIC No',
-              reason: `Duplicate NIC '${nic}' found in spreadsheet (already used on row #${internalConflict.rowNum} for '${internalConflict.code}').`,
+              reason: `Duplicate NIC '${nic}' found in spreadsheet (already used on row #${internalConflict.rowNum} for '${internalConflict.code}' — matches old/new NIC format).`,
               suggestion: 'Internal employees must have a unique NIC number across all sites.',
             });
             continue;
           }
-          seenInternalNicsInBatch.set(nic, { rowNum, code });
+          seenInternalNicsInBatch.set(canonicalNic, { rowNum, code });
         } else if (resolvedProj) {
-          const siteKey = `${resolvedProj.id}::${nic}`;
+          const siteKey = `${resolvedProj.id}::${canonicalNic}`;
           const sameSiteConflict = seenSiteNicsInBatch.get(siteKey);
           if (sameSiteConflict && sameSiteConflict.code !== code) {
             errors.push({
@@ -3991,7 +4090,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
               code,
               name,
               field: 'NIC No',
-              reason: `Duplicate NIC '${nic}' for project '${resolvedProj.projectCode}' in spreadsheet (already used on row #${sameSiteConflict.rowNum} for '${sameSiteConflict.code}').`,
+              reason: `Duplicate NIC '${nic}' for project '${resolvedProj.projectCode}' in spreadsheet (already used on row #${sameSiteConflict.rowNum} for '${sameSiteConflict.code}' — matches old/new NIC format).`,
               suggestion: 'Duplicate NICs are not allowed on the same project site.',
             });
             continue;
@@ -3999,7 +4098,7 @@ export const bulkImportCorporateEmployees = async (req: Request, res: Response):
           seenSiteNicsInBatch.set(siteKey, { rowNum, code });
         }
 
-        const dbOwners = existingByNicMap.get(nic) || [];
+        const dbOwners = existingByNicMap.get(canonicalNic) || [];
         const dbNicOwner = pickNicConflictFromOwners(
           dbOwners,
           resolvedEmpType,
