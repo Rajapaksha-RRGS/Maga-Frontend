@@ -22,7 +22,6 @@ import { useAuth } from '../context/AuthContext';
 import { useEquipmentPoolMode } from '../features/assignments/hooks/useEquipmentPoolMode';
 import magaLogo from '../assets/maga-logo-47321F1221-seeklogo.com.png';
 import AdminHeader from './AdminHeader';
-import FloatingAiAssistant from '../features/ai/components/FloatingAiAssistant';
 import {
   LayoutDashboard,
   Users,
@@ -46,7 +45,6 @@ import {
   Settings,
   DollarSign,
   Clock,
-  LineChart,
 } from 'lucide-react';
 
 // ── Nav item definition ────────────────────────────────────────────────────────
@@ -85,7 +83,6 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Approvals',         to: '/admin/approvals',         icon: <CheckCircle2 size={18} /> },
   { label: 'Reports',           to: '/admin/reports',           icon: <BarChart3 size={18} /> },
   { label: 'Price Model',       to: '/admin/price-model',       icon: <DollarSign size={18} /> },
-  { label: 'AI Reports',        to: '/admin/ai-reports',        icon: <LineChart size={18} /> },
   { label: 'Settings',          to: '/admin/settings',          icon: <Settings size={18} /> },
 ];
 
@@ -444,9 +441,6 @@ export default function AdminLayout() {
           </div>
         </main>
       </div>
-
-      {/* ── Draggable Floating AI Assistant Orb ─────────────────────────────── */}
-      <FloatingAiAssistant theme="admin" />
     </div>
   );
 }

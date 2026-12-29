@@ -19,7 +19,6 @@ import tenantRoutes from './routes/tenantRoutes';
 import corporateRoutes from './routes/corporateRoutes';
 import uploadRoutes from './routes/uploadRoutes';
 import practiceRouter from './routes/practiceRouter';
-import aiRoutes from './routes/aiRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -96,7 +95,6 @@ app.use('/api/calendar', calendarRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/practice',practiceRouter);
-app.use('/api/ai', aiRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 // Static uploads serving for uploaded document scans and dossiers

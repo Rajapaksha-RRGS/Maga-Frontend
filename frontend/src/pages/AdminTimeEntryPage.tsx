@@ -15,8 +15,6 @@ import {
   UserCheck,
   Loader2,
   ChevronRight,
-  
-  Images,
 } from 'lucide-react';
 import { useAdminTimeEntryWorkspace } from '../features/admin-time-entry/hooks/useAdminTimeEntryWorkspace';
 import { SupervisorCommandBar } from '../features/admin-time-entry/components/SupervisorCommandBar';
@@ -27,7 +25,6 @@ import { AdminFinalizeDock } from '../features/admin-time-entry/components/Admin
 import { SiteLaborPoolModal } from '../features/supervisor/components/SiteLaborPoolModal';
 import { SiteOperatorPoolModal } from '../features/supervisor/components/SiteOperatorPoolModal';
 import { SiteEquipmentPoolModal } from '../features/supervisor/components/SiteEquipmentPoolModal';
-import { TimesheetPhotoImportModal } from '../features/admin-time-entry/components/TimesheetPhotoImportModal';
 import { resolveSheetDisplayStatus } from '../features/assignments/services/assignmentService';
 type ResourceTab = 'labor' | 'operators' | 'equipment';
 
@@ -40,7 +37,6 @@ export function AdminTimeEntryPage() {
   const [laborPoolOpen, setLaborPoolOpen] = useState(false);
   const [operatorPoolOpen, setOperatorPoolOpen] = useState(false);
   const [equipmentPoolOpen, setEquipmentPoolOpen] = useState(false);
-  const [isPhotoImportOpen, setIsPhotoImportOpen] = useState(false);
 
   const handleSyncOperatorHoursToEquipment = (
     equipmentId: string,
@@ -85,12 +81,6 @@ export function AdminTimeEntryPage() {
   ).length;
 
   const supervisorName = ws.selectedSupervisor?.fullName || 'Supervisor';
-  const isActiveTabLocked =
-    activeTab === 'labor'
-      ? ws.isLaborLocked
-      : activeTab === 'operators'
-      ? ws.isOperatorLocked
-      : ws.isEquipmentLocked;
 
   const renderTabStatusBadge = (tabStatus: 'draft' | 'submitted' | 'approved') => {
     if (tabStatus === 'approved') {
@@ -283,16 +273,6 @@ export function AdminTimeEntryPage() {
                 </span>
               )}
             </button>
-            <button
-               type = "button"
-              disabled={isActiveTabLocked}
-              onClick={()=>{setIsPhotoImportOpen(true)}}
-              className='inline-flex items-center gap-1.5 px-3 py-1.5 mb-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-xs font-bold disabled:opacity-40 cursor-pointer ml-auto'
-              >
-                <Images size={24}/>
-                <span>Import Photo</span>
-              </button>
-               
           </div>
 
 
@@ -404,25 +384,6 @@ export function AdminTimeEntryPage() {
         onAddEquipment={ws.addEquipmentFromPool}
         projectId={ws.currentSite.id}
         supervisorId={ws.selectedSupervisorId}
-      />
-      <TimesheetPhotoImportModal
-        isOpen={isPhotoImportOpen}
-        onClose={() => setIsPhotoImportOpen(false)}
-        activeTab={activeTab}
-        projectId={ws.currentSite.id}
-        laborers={ws.laborers}
-        operators={ws.operators}
-        equipment={ws.equipment}
-        sitePoolEquipment={ws.sitePoolEquipment}
-        activityOptions={ws.activityOptions}
-        dayRule={ws.dayRule}
-        mealPolicy={ws.mealPolicy}
-        onApplyLabor={ws.updateLaborers}
-        onApplyOperator={ws.updateOperators}
-        onApplyEquipment={ws.updateEquipment}
-        onAddLaborersFromPool={ws.addLaborersFromPool}
-        onAddOperatorsFromPool={ws.addOperatorsFromPool}
-        onAddEquipmentFromPool={ws.addEquipmentFromPool}
       />
     </div>
   );
