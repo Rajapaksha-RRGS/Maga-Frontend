@@ -122,6 +122,9 @@ function resolveMasterUnitCode(rawUnit: string | undefined | null, units: Master
     tons: 'ton',
     tonne: 'ton',
     tonnes: 'ton',
+    tri: 'tri',
+    trip: 'tri',
+    trips: 'tri',
     'ex.hrs': 'ex.hrs',
     exhrs: 'ex.hrs',
   };

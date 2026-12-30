@@ -143,6 +143,7 @@ async function main() {
       { code: 'km', name: 'Kilometers Mileage', category: 'mileage' },
       { code: 'EX.hrs', name: 'Excavation Extra Hours', category: 'meter' },
       { code: 'ton', name: 'Metric Tonne Capacity', category: 'weight' },
+      { code: 'tri', name: 'Trip', category: 'trip' },
     ];
     for (const u of units) {
       await prisma.mF_G_UnitMaster.create({ data: u });

@@ -302,6 +302,9 @@ function buildEquipmentUnitLookup(units: Array<{ code: string }>): (raw?: string
     month: ['mth'],
     km: ['km'],
     m2: ['m2'],
+    tri: ['tri'],
+    trip: ['tri'],
+    trips: ['tri'],
   };
   return (raw?: string | null): string | null => {
     const clean = String(raw || '').trim();
