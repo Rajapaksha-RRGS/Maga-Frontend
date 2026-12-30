@@ -254,6 +254,8 @@ export default function DirectSiteRegisterPage() {
 
   const handleTransferRequested = () => {
     setTransferJustSent(true);
+    cacheManager.invalidate('employees');
+    cacheManager.invalidate('assignments:context');
     void queryClient.invalidateQueries({ queryKey: transfersQueryKey });
     void invalidateSiteLaborPool(queryClient);
   };
@@ -466,7 +468,7 @@ export default function DirectSiteRegisterPage() {
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-blue-600 dark:text-[#60A5FA] shrink-0" />
                 <span>
-                  Transfer request submitted. You can clear this form to register another worker or view pending requests on the Employees page.
+                  Transfer request submitted. This worker is now listed under <strong>Pending Transfer</strong> so daily attendance can be recorded while awaiting release approval. Reports will flag them until approved.
                 </span>
               </div>
               <div className="flex items-center gap-2">

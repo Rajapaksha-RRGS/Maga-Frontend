@@ -1903,7 +1903,7 @@ export const getStandbyPoolForDate = async (req: Request, res: Response): Promis
     const allEmployees = await prisma.mF_P_Employee.findMany({
       where: {
         projectId,
-        status: 'active',
+        status: { in: ['active', 'pending_transfer'] },
       },
       select: {
         id: true,

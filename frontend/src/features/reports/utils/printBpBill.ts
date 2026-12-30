@@ -258,7 +258,13 @@ export function printBpBill({
         <td class="mono">${escapeHtml(item.employeeCode || '-')}</td>
         <td>
           <div class="emp-name">${escapeHtml(item.employeeName)}</div>
-          ${item.payrollStatus === 'HOLD_PENDING_HO_APPROVAL' ? '<div class="hold-tag">HOLD: Pending HO Approval</div>' : ''}
+          ${
+            item.payrollStatus === 'HOLD_PENDING_TRANSFER'
+              ? '<div class="hold-tag">HOLD: Pending Transfer</div>'
+              : item.payrollStatus === 'HOLD_PENDING_HO_APPROVAL'
+              ? '<div class="hold-tag">HOLD: Pending HO Approval</div>'
+              : ''
+          }
         </td>
         <td>${escapeHtml(item.tradeGroup || '-')}</td>
         <td class="num mono">${Number(item.totalHours || 0).toFixed(2)}</td>

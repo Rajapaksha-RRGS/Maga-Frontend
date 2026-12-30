@@ -218,7 +218,17 @@ function BpBillGroupCard({
                 <tr key={tableRow.id} className="hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 transition-colors">
                   {/* Sticky Employee */}
                   <td className="sticky left-0 z-10 bg-white dark:bg-obsidian-900 hover:bg-slate-50 dark:hover:bg-obsidian-800/70 px-4 py-2.5 border-r border-slate-200 dark:border-obsidian-700 shadow-[1px_0_0_0_#e2e8f0]">
-                    <div className="font-medium text-slate-800 dark:text-zinc-100">{item.employeeName}</div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-medium text-slate-800 dark:text-zinc-100">{item.employeeName}</span>
+                      {item.isPendingTransfer && (
+                        <span
+                          className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] text-amber-800 dark:text-[#FBBF24] border border-amber-300 dark:border-amber-500/40 whitespace-nowrap"
+                          title={item.lockReason || 'Pending inter-site transfer approval'}
+                        >
+                          Pending Transfer
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[10px] font-mono text-slate-400 dark:text-zinc-400">
                       {item.employeeCode || item.employeeId}
                     </div>

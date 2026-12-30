@@ -109,6 +109,10 @@ export interface SummaryReportItem {
   totalOtHours: number;
   totalEffectiveHours?: number;
   totalHours: number;
+  isPendingTransfer?: boolean;
+  isPayable?: boolean;
+  payrollStatus?: string;
+  lockReason?: string | null;
 }
 
 export interface SummaryReportResponse {
@@ -143,6 +147,10 @@ export interface DayOtSummaryItem {
   totalDays: number;
   totalOtHours: number;
   totalWorkHours: number; // total effective hours worked across all days
+  isPendingTransfer?: boolean;
+  isPayable?: boolean;
+  payrollStatus?: string;
+  lockReason?: string | null;
 }
 
 export interface DayOtSummaryResponse {
@@ -172,6 +180,7 @@ export interface BpBillEmployeeItem {
   overhead: number; // 10% of totalHourlyPayment
   totalCost: number; // totalHourlyPayment + overhead
   isPayable?: boolean;
+  isPendingTransfer?: boolean;
   payrollStatus?: string;
   lockReason?: string;
   isEmployeeApproved?: boolean;
@@ -211,6 +220,9 @@ export interface ErpUploadRow {
   hours: number;
   overtimeHours: number;
   remarks: string;
+  isPendingTransfer?: boolean;
+  payrollStatus?: string;
+  lockReason?: string | null;
 }
 
 export interface ErpUploadResponse {
@@ -248,6 +260,9 @@ export interface RunningChartItem {
   totalHours: number;
   activities: RunningChartActivity[];
   activitiesDisplay: string;
+  isPendingTransfer?: boolean;
+  payrollStatus?: string;
+  lockReason?: string | null;
 }
 
 export interface RunningChartResponse {
@@ -588,6 +603,7 @@ export interface TimeCardItem {
   hasMultipleRates?: boolean;
   rateBreakdown?: TimeCardRateSlab[];
   isOperator: boolean;
+  isPendingTransfer?: boolean;
   businessPartner: string;
   siteName: string;
   companyName: string;
@@ -1113,6 +1129,9 @@ export interface OperatorErpUploadRow {
   overtimeHours: string;
   remarks: string;
   isOtRow?: boolean;
+  isPendingTransfer?: boolean;
+  payrollStatus?: string;
+  lockReason?: string | null;
 }
 
 export interface OperatorErpUploadResponse {

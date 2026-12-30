@@ -111,7 +111,17 @@ export default function RunningChartTable({ data }: Props) {
         },
         cell: ({ row }) => (
           <div>
-            <div>{row.original.callingName}</div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span>{row.original.callingName}</span>
+              {row.original.isPendingTransfer && (
+                <span
+                  className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] text-amber-800 dark:text-[#FBBF24] border border-amber-300 dark:border-amber-500/40 whitespace-nowrap"
+                  title={row.original.lockReason || 'Pending inter-site transfer approval'}
+                >
+                  Pending Transfer
+                </span>
+              )}
+            </div>
             {row.original.tradeGroup && (
               <div className="text-[11px] text-slate-400 dark:text-zinc-400 font-normal">{row.original.tradeGroup}</div>
             )}

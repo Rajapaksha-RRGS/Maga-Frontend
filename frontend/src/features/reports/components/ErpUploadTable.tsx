@@ -72,7 +72,17 @@ export default function ErpUploadTable({ data }: Props) {
           const r = row.original;
           return (
             <div>
-              <span className="font-medium text-slate-800 dark:text-zinc-100">{r.employeeName}</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-medium text-slate-800 dark:text-zinc-100">{r.employeeName}</span>
+                {r.isPendingTransfer && (
+                  <span
+                    className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] text-amber-800 dark:text-[#FBBF24] border border-amber-300 dark:border-amber-500/40 whitespace-nowrap"
+                    title={r.lockReason || 'Pending inter-site transfer approval'}
+                  >
+                    Pending Transfer
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-400">{r.employeeId}</span>
                 {r.employeeType && (

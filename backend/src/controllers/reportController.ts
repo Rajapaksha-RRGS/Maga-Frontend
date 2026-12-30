@@ -76,6 +76,42 @@ function resolveStatusFilter(statusParam?: string) {
   return statusParam;
 }
 
+/**
+ * Computes consistent payroll hold flags across reports for both HO-pending
+ * registrations and provisional inter-site transfers (`status = 'pending_transfer'`).
+ * `pending_transfer` takes priority because the worker already belongs to Corporate
+ * Master and is waiting specifically for the releasing site's approval.
+ */
+function resolveEmployeePayrollFlags(emp: any, corp: any, effectiveBp: any) {
+  const isPendingTransfer = emp?.status === 'pending_transfer';
+  const isEmployeeActive = emp?.status === 'active' && corp?.status === 'active';
+  const isPartnerActive = !effectiveBp || effectiveBp.status === 'active';
+  const isPayable = !isPendingTransfer && isEmployeeActive && isPartnerActive;
+
+  let payrollStatus = 'PAYABLE';
+  let lockReason: string | null = null;
+  if (isPendingTransfer) {
+    payrollStatus = 'HOLD_PENDING_TRANSFER';
+    lockReason = 'Pending inter-site transfer approval from releasing station';
+  } else if (!isPayable) {
+    payrollStatus = 'HOLD_PENDING_HO_APPROVAL';
+    lockReason = !isEmployeeActive && !isPartnerActive
+      ? 'Both Employee and Business Partner pending Super Admin approval'
+      : !isEmployeeActive
+      ? 'Employee dossier pending Super Admin approval'
+      : 'Business Partner pending Super Admin approval';
+  }
+
+  return {
+    isPendingTransfer,
+    isEmployeeApproved: !isPendingTransfer && isEmployeeActive,
+    isPartnerApproved: isPartnerActive,
+    isPayable,
+    payrollStatus,
+    lockReason,
+  };
+}
+
 // ─── Helper: build date filter for Prisma ─────────────────────────────────────
 function buildDateFilter(dateFrom?: string, dateTo?: string) {
   const filter: Record<string, Date> = {};
@@ -624,17 +660,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
       const corp = emp.corporateEmployee;
       const effectiveBp = entry.appliedBusinessPartner || emp.businessPartner || corp.corporateBusinessPartner;
 
-      const isEmployeeActive = emp.status === 'active' && corp.status === 'active';
-      const isPartnerActive = !effectiveBp || effectiveBp.status === 'active';
-      const isPayable = isEmployeeActive && isPartnerActive;
-      const payrollStatus = isPayable ? 'PAYABLE' : 'HOLD_PENDING_HO_APPROVAL';
-      const lockReason = !isPayable
-        ? (!isEmployeeActive && !isPartnerActive
-            ? 'Both Employee and Business Partner pending Super Admin approval'
-            : !isEmployeeActive
-            ? 'Employee dossier pending Super Admin approval'
-            : 'Business Partner pending Super Admin approval')
-        : null;
+      const flags = resolveEmployeePayrollFlags(emp, corp, effectiveBp);
 
       if (!empInfoMap.has(empId)) {
         const isExt = isExternalBusinessPartner(entry.appliedBusinessPartner) || isEmployeeExternal(emp);
@@ -647,11 +673,12 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
           businessPartner: effectiveBp?.name || corp.corporateBusinessPartner?.name || 'Direct / Maga',
           employeeType: emp.tradeGroup?.employeeType || corp.tradeGroup?.employeeType || '',
           isExternal: isExt,
-          isEmployeeApproved: isEmployeeActive,
-          isPartnerApproved: isPartnerActive,
-          isPayable,
-          payrollStatus,
-          lockReason,
+          isEmployeeApproved: flags.isEmployeeApproved,
+          isPartnerApproved: flags.isPartnerApproved,
+          isPendingTransfer: flags.isPendingTransfer,
+          isPayable: flags.isPayable,
+          payrollStatus: flags.payrollStatus,
+          lockReason: flags.lockReason,
         });
       }
 
@@ -714,17 +741,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         const empId = emp.id;
         const dateKey = op.dailySheet.date.toISOString().split('T')[0];
 
-        const isEmployeeActive = emp.status === 'active' && corp.status === 'active';
-        const isPartnerActive = !emp.businessPartner || emp.businessPartner.status === 'active';
-        const isPayable = isEmployeeActive && isPartnerActive;
-        const payrollStatus = isPayable ? 'PAYABLE' : 'HOLD_PENDING_HO_APPROVAL';
-        const lockReason = !isPayable
-          ? (!isEmployeeActive && !isPartnerActive
-              ? 'Both Operator and Business Partner pending Super Admin approval'
-              : !isEmployeeActive
-              ? 'Operator dossier pending Super Admin approval'
-              : 'Business Partner pending Super Admin approval')
-          : null;
+        const flags = resolveEmployeePayrollFlags(emp, corp, emp.businessPartner);
 
         if (!empInfoMap.has(empId)) {
           empInfoMap.set(empId, {
@@ -734,11 +751,12 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
             employeeName: corp.fullName || emp.callingName || '',
             tradeGroup: emp.tradeGroup?.name || 'Operator',
             businessPartner: emp.businessPartner?.name || 'Direct / Maga',
-            isEmployeeApproved: isEmployeeActive,
-            isPartnerApproved: isPartnerActive,
-            isPayable,
-            payrollStatus,
-            lockReason,
+            isEmployeeApproved: flags.isEmployeeApproved,
+            isPartnerApproved: flags.isPartnerApproved,
+            isPendingTransfer: flags.isPendingTransfer,
+            isPayable: flags.isPayable,
+            payrollStatus: flags.payrollStatus,
+            lockReason: flags.lockReason,
           });
         }
 
@@ -796,6 +814,7 @@ export const getSummaryReport = async (req: Request, res: Response): Promise<voi
         businessPartner: empInfo?.businessPartner || '',
         isEmployeeApproved: empInfo?.isEmployeeApproved ?? true,
         isPartnerApproved: empInfo?.isPartnerApproved ?? true,
+        isPendingTransfer: Boolean(empInfo?.isPendingTransfer),
         isPayable: empInfo?.isPayable ?? true,
         payrollStatus: empInfo?.payrollStatus || 'PAYABLE',
         lockReason: empInfo?.lockReason || null,
@@ -904,6 +923,7 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
       const effectiveBp = entry.appliedBusinessPartner || emp.businessPartner || corp?.corporateBusinessPartner;
 
       if (!empInfoMap.has(empId)) {
+        const flags = resolveEmployeePayrollFlags(emp, corp, effectiveBp);
         empInfoMap.set(empId, {
           employeeId: empId,
           employeeCode: corp?.employeeCode || '',
@@ -912,6 +932,10 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
           tradeGroup: emp.tradeGroup?.name || corp?.tradeGroup?.name || '',
           businessPartner: effectiveBp?.name || corp?.corporateBusinessPartner?.name || '',
           employeeType: emp.tradeGroup?.employeeType || corp?.tradeGroup?.employeeType || '',
+          isPendingTransfer: flags.isPendingTransfer,
+          isPayable: flags.isPayable,
+          payrollStatus: flags.payrollStatus,
+          lockReason: flags.lockReason,
         });
       }
 
@@ -982,6 +1006,10 @@ export const getDayOtSummaryReport = async (req: Request, res: Response): Promis
         tradeGroup: empInfo?.tradeGroup || '',
         businessPartner: empInfo?.businessPartner || '',
         employeeType: empInfo?.employeeType || '',
+        isPendingTransfer: Boolean(empInfo?.isPendingTransfer),
+        isPayable: empInfo?.isPayable ?? true,
+        payrollStatus: empInfo?.payrollStatus || 'PAYABLE',
+        lockReason: empInfo?.lockReason || null,
         dailyEntries,
         totalDays: totalEmpDays,
         totalWorkHours: Math.round(totalEmpWork * 100) / 100,
@@ -1084,6 +1112,7 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
       dailyRate: number;
       isEmployeeApproved: boolean;
       isPartnerApproved: boolean;
+      isPendingTransfer: boolean;
       isPayable: boolean;
       payrollStatus: string;
       lockReason: string | null;
@@ -1101,17 +1130,11 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
       // entry.shiftHours represents the actual effective worked hours (Gross - breaks + additional).
       const hours = Number(entry.shiftHours ?? 0);
 
-      const isEmployeeActive = entry.employee.status === 'active' && entry.employee.corporateEmployee.status === 'active';
-      const isPartnerActive = !effectiveBp || effectiveBp.status === 'active';
-      const isPayable = isEmployeeActive && isPartnerActive;
-      const payrollStatus = isPayable ? 'PAYABLE' : 'HOLD_PENDING_HO_APPROVAL';
-      const lockReason = !isPayable
-        ? (!isEmployeeActive && !isPartnerActive
-            ? 'Both Employee and Business Partner pending Super Admin approval'
-            : !isEmployeeActive
-            ? 'Employee dossier pending Super Admin approval'
-            : 'Business Partner pending Super Admin approval')
-        : null;
+      const flags = resolveEmployeePayrollFlags(
+        entry.employee,
+        entry.employee.corporateEmployee,
+        effectiveBp
+      );
 
       if (!bpMap.has(bpName)) bpMap.set(bpName, new Map());
       const empMap = bpMap.get(bpName)!;
@@ -1129,11 +1152,12 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
           tradeGroup: entry.employee.tradeGroup?.name || '',
           dailyHours: {},
           dailyRate: effectiveDailyRate,
-          isEmployeeApproved: isEmployeeActive,
-          isPartnerApproved: isPartnerActive,
-          isPayable,
-          payrollStatus,
-          lockReason,
+          isEmployeeApproved: flags.isEmployeeApproved,
+          isPartnerApproved: flags.isPartnerApproved,
+          isPendingTransfer: flags.isPendingTransfer,
+          isPayable: flags.isPayable,
+          payrollStatus: flags.payrollStatus,
+          lockReason: flags.lockReason,
         });
       }
       const empData = empMap.get(empRateKey)!;
@@ -1199,6 +1223,7 @@ export const getBpBillReport = async (req: Request, res: Response): Promise<void
           totalHourlyPayment,
           overhead,
           totalCost,
+          isPendingTransfer: emp.isPendingTransfer,
           isPayable: emp.isPayable,
           payrollStatus: emp.payrollStatus,
           lockReason: emp.lockReason,
@@ -1353,6 +1378,7 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         employee: {
           select: {
             callingName: true,
+            status: true,
             businessPartnerId: true,
             tradeGroup: { select: { employeeType: true } },
             corporateEmployee: {
@@ -1412,6 +1438,10 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
         first.employee.tradeGroup?.employeeType ||
         first.employee.corporateEmployee?.tradeGroup?.employeeType ||
         'INTERNAL';
+      const isPendingTransfer = first.employee.status === 'pending_transfer';
+      const transferLockReason = isPendingTransfer
+        ? 'Pending inter-site transfer approval from releasing station'
+        : null;
       const { dateKey, dayRule, idleHours, otHours } = computeErpDayMetrics(groupEntries, calendarMap);
       const { standardCap, isAllOvertime, label } = dayRule;
 
@@ -1429,6 +1459,9 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
           hours: number;
           overtimeHours: number;
           remarks: string;
+          isPendingTransfer?: boolean;
+          payrollStatus?: string;
+          lockReason?: string | null;
         }
       >();
 
@@ -1463,6 +1496,13 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
                 hours: Math.round(splitHours * 100) / 100,
                 overtimeHours: 0,
                 remarks: [baseRemark, rollupNote].filter(Boolean).join('; '),
+                ...(isPendingTransfer
+                  ? {
+                      isPendingTransfer: true,
+                      payrollStatus: 'HOLD_PENDING_TRANSFER',
+                      lockReason: transferLockReason,
+                    }
+                  : {}),
               });
             }
             totalHours += splitHours;
@@ -1487,6 +1527,13 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
           hours: idleHours,
           overtimeHours: 0,
           remarks: 'Unallocated idle shift hours',
+          ...(isPendingTransfer
+            ? {
+                isPendingTransfer: true,
+                payrollStatus: 'HOLD_PENDING_TRANSFER',
+                lockReason: transferLockReason,
+              }
+            : {}),
         });
         totalHours += idleHours;
       }
@@ -1505,6 +1552,13 @@ export const getErpUploadReport = async (req: Request, res: Response): Promise<v
           hours: 0,
           overtimeHours: otHours,
           remarks: '',
+          ...(isPendingTransfer
+            ? {
+                isPendingTransfer: true,
+                payrollStatus: 'HOLD_PENDING_TRANSFER',
+                lockReason: transferLockReason,
+              }
+            : {}),
         });
         totalOtHours += otHours;
       }
@@ -1706,6 +1760,7 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         employee: {
           select: {
             callingName: true,
+            status: true,
             businessPartnerId: true,
             tradeGroup: { select: { employeeType: true } },
             corporateEmployee: {
@@ -1859,6 +1914,13 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
         totalHours,
         activities,
         activitiesDisplay,
+        isPendingTransfer: first.employee.status === 'pending_transfer',
+        payrollStatus:
+          first.employee.status === 'pending_transfer' ? 'HOLD_PENDING_TRANSFER' : 'PAYABLE',
+        lockReason:
+          first.employee.status === 'pending_transfer'
+            ? 'Pending inter-site transfer approval from releasing station'
+            : null,
       });
     }
 
@@ -1884,6 +1946,7 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
           operator: {
             select: {
               callingName: true,
+              status: true,
               corporateEmployee: { select: { employeeCode: true, fullName: true } },
               businessPartner: { select: { name: true } },
             },
@@ -1931,6 +1994,13 @@ export const getRunningChartReport = async (req: Request, res: Response): Promis
             activitiesDisplay: eqCorp
               ? `Machine: ${eqCorp.standardEquipmentNumber || eqCorp.equipmentName} (${eqCorp.vehicleNo || 'Active'})`
               : 'Plant Machinery Operation',
+            isPendingTransfer: op.operator.status === 'pending_transfer',
+            payrollStatus:
+              op.operator.status === 'pending_transfer' ? 'HOLD_PENDING_TRANSFER' : 'PAYABLE',
+            lockReason:
+              op.operator.status === 'pending_transfer'
+                ? 'Pending inter-site transfer approval from releasing station'
+                : null,
           });
         }
       }
@@ -2709,6 +2779,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
           select: {
             id: true,
             callingName: true,
+            status: true,
             corporateEmployee: { select: { employeeCode: true, fullName: true } },
           },
         },
@@ -2757,6 +2828,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
           select: {
             id: true,
             callingName: true,
+            status: true,
             corporateEmployee: { select: { employeeCode: true, fullName: true } },
           },
         },
@@ -2781,6 +2853,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
       employeeCode: string;
       callingName: string;
       fullName: string;
+      isPendingTransfer: boolean;
       dateFormatted: string; // DD-MM-YYYY
       overtimeHours: number;
       machines: Map<string, {
@@ -2806,6 +2879,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
           employeeCode: op.corporateEmployee?.employeeCode || op.callingName || 'OPERATOR',
           callingName: op.callingName || op.corporateEmployee?.fullName || '',
           fullName: op.corporateEmployee?.fullName || op.callingName || '',
+          isPendingTransfer: op.status === 'pending_transfer',
           dateFormatted,
           overtimeHours: 0,
           machines: new Map(),
@@ -2988,6 +3062,9 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
       overtimeHours: string;
       remarks: string;
       isOtRow?: boolean;
+      isPendingTransfer?: boolean;
+      payrollStatus?: string;
+      lockReason?: string | null;
     }> = [];
 
     let totalRegularHours = 0;
@@ -2995,6 +3072,13 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
     let rowIdx = 0;
 
     for (const dayData of opDayMap.values()) {
+      const pendingMeta = dayData.isPendingTransfer
+        ? {
+            isPendingTransfer: true,
+            payrollStatus: 'HOLD_PENDING_TRANSFER',
+            lockReason: 'Pending inter-site transfer approval from releasing station',
+          }
+        : {};
       // 1. Regular Equipment Rows
       for (const m of dayData.machines.values()) {
         if (m.hours <= 0) continue;
@@ -3011,6 +3095,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
           overtimeHours: '',
           remarks: m.remarks,
           isOtRow: false,
+          ...pendingMeta,
         });
       }
 
@@ -3031,6 +3116,7 @@ export const getOperatorErpUploadReport = async (req: Request, res: Response): P
             : dayData.overtimeHours.toFixed(2),
           remarks: '',
           isOtRow: true,
+          ...pendingMeta,
         });
       }
     }

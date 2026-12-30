@@ -1042,7 +1042,12 @@ export const checkInEmployee = async (req: Request, res: Response): Promise<void
     }
 
     const allDayEntries = await prisma.mF_OP_TimeEntry.findMany({
-      where: { projectId, employeeId, date: entryDate },
+      where: {
+        projectId,
+        employeeId,
+        date: entryDate,
+        status: { notIn: ['voided', 'conflict'] },
+      },
       include: {
         dailySheet: {
           select: {
@@ -1173,7 +1178,12 @@ export const checkOutEmployee = async (req: Request, res: Response): Promise<voi
     }
 
     const allDayEntries = await prisma.mF_OP_TimeEntry.findMany({
-      where: { projectId, employeeId, date: entryDate },
+      where: {
+        projectId,
+        employeeId,
+        date: entryDate,
+        status: { notIn: ['voided', 'conflict'] },
+      },
       include: {
         dailySheet: {
           select: {
@@ -1653,7 +1663,10 @@ export const submitDay = async (req: Request, res: Response): Promise<void> => {
     const includeLabor = scope === 'all' || scope === 'labor';
     const includeOperators = scope === 'all' || scope === 'operators';
     
-        const timeEntryScopeWhere: Record<string, any> = { dailySheetId: dailySheet.id };
+        const timeEntryScopeWhere: Record<string, any> = {
+          dailySheetId: dailySheet.id,
+          status: { notIn: ['voided', 'conflict'] },
+        };
         if (scope === 'labor') {
           timeEntryScopeWhere.employee = buildScopeEmployeeFilter('labor');
         } else if (scope === 'operators') {
@@ -2392,6 +2405,8 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
             ? emp.corporateEmployee.corporateBusinessPartner.name
             : 'Direct / Maga',
           isExternal,
+          employeeStatus: emp.status || 'active',
+          isPendingTransfer: emp.status === 'pending_transfer',
           inTime,
           outTime,
           totalHours: grossHours,
@@ -2584,6 +2599,8 @@ export const getApprovalOverview = async (req: Request, res: Response): Promise<
           fullName: op.corporateEmployee?.fullName || op.callingName || '',
           tradeGroup: op.tradeGroup?.name || 'Machine Operator',
           isExternal,
+          employeeStatus: op.status || 'active',
+          isPendingTransfer: op.status === 'pending_transfer',
           inTime,
           outTime,
           totalHours: grossHours,
@@ -2859,8 +2876,11 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
     const includeOperators = scope === 'all' || scope === 'operators';
     const includeEquipment = scope === 'all' || scope === 'equipment';
 
+    // Exclude terminal provisional statuses (`voided`, `conflict`) from all approval checks
+    // and keep `pending_transfer` workers as `submitted` until the releasing site approves the transfer.
     const scopedEntryWhere: Record<string, any> = {
       dailySheetId: { in: sheetIds },
+      status: { notIn: ['voided', 'conflict'] },
     };
     if (scope === 'labor') {
       scopedEntryWhere.employee = buildScopeEmployeeFilter('labor');
@@ -2868,11 +2888,56 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       scopedEntryWhere.employee = buildScopeEmployeeFilter('operators');
     }
 
+    const approvableEntryWhere: Record<string, any> = {
+      ...scopedEntryWhere,
+      AND: [
+        ...(scopedEntryWhere.employee ? [{ employee: scopedEntryWhere.employee }] : []),
+        { employee: { status: { not: 'pending_transfer' } } },
+      ],
+    };
+    delete approvableEntryWhere.employee;
+
+    const pendingTransferEntryWhere: Record<string, any> = {
+      ...scopedEntryWhere,
+      AND: [
+        ...(scopedEntryWhere.employee ? [{ employee: scopedEntryWhere.employee }] : []),
+        { employee: { status: 'pending_transfer' } },
+      ],
+    };
+    delete pendingTransferEntryWhere.employee;
+
+    const heldPendingTransferEntries =
+      includeLabor || includeOperators
+        ? await prisma.mF_OP_TimeEntry.findMany({
+            where: pendingTransferEntryWhere,
+            select: {
+              id: true,
+              dailySheetId: true,
+              employee: {
+                select: {
+                  isOperator: true,
+                  corporateEmployee: { select: { isOperator: true } },
+                },
+              },
+            },
+          })
+        : [];
+
+    const heldPendingTransferCount = heldPendingTransferEntries.length;
+    const sheetsWithHeldLabor = new Set<string>();
+    const sheetsWithHeldOperators = new Set<string>();
+    for (const entry of heldPendingTransferEntries) {
+      if (!entry.dailySheetId) continue;
+      const isOp = Boolean(entry.employee?.isOperator || entry.employee?.corporateEmployee?.isOperator);
+      if (isOp) sheetsWithHeldOperators.add(entry.dailySheetId);
+      else sheetsWithHeldLabor.add(entry.dailySheetId);
+    }
+
     if (includeLabor || includeOperators) {
       const [incompleteApproveEntries, unratedEntries] = await Promise.all([
         prisma.mF_OP_TimeEntry.findMany({
           where: {
-            ...scopedEntryWhere,
+            ...approvableEntryWhere,
             OR: [
               { AND: [{ inTime: { not: null } }, { outTime: null }] },
               { AND: [{ inTime: null }, { outTime: { not: null } }] },
@@ -2890,12 +2955,13 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
         }),
         prisma.mF_OP_TimeEntry.findMany({
           where: {
-            ...scopedEntryWhere,
+            ...approvableEntryWhere,
             OR: [
               { shiftHours: { gt: 0 } },
               { inTime: { not: null } },
             ],
             AND: [
+              ...approvableEntryWhere.AND,
               {
                 OR: [
                   { appliedDailyRate: null },
@@ -2982,8 +3048,16 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
     if (sheets.length > 0) {
       await Promise.all(
         sheets.map((sheet) => {
-          const nextLabor = includeLabor ? 'approved' : sheet.laborStatus;
-          const nextOperator = includeOperators ? 'approved' : sheet.operatorStatus;
+          const nextLabor = includeLabor
+            ? sheetsWithHeldLabor.has(sheet.id)
+              ? 'submitted'
+              : 'approved'
+            : sheet.laborStatus;
+          const nextOperator = includeOperators
+            ? sheetsWithHeldOperators.has(sheet.id)
+              ? 'submitted'
+              : 'approved'
+            : sheet.operatorStatus;
           const nextEquipment = includeEquipment ? 'approved' : sheet.equipmentStatus;
           const overall = computeOverallSheetState(nextLabor, nextOperator, nextEquipment);
           return prisma.mF_OP_DailySheet.update({
@@ -3006,7 +3080,7 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       // Ensure any remaining labor shift shortage is balanced as ZIDLE before approving (never for operators)
       if (includeLabor) {
         const unapprovedLaborEntries = await prisma.mF_OP_TimeEntry.findMany({
-          where: scopedEntryWhere,
+          where: approvableEntryWhere,
           include: {
             employee: {
               select: {
@@ -3090,7 +3164,7 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       }
 
       const timeResult = await prisma.mF_OP_TimeEntry.updateMany({
-        where: scopedEntryWhere,
+        where: approvableEntryWhere,
         data: { status: 'approved' },
       });
       approvedTimeCount = timeResult.count;
@@ -3114,8 +3188,11 @@ export const approveTimeEntries = async (req: Request, res: Response): Promise<v
       success: true,
       scope,
       approvedCount: approvedTimeCount,
+      heldPendingTransferCount,
       message:
-        scope === 'all'
+        heldPendingTransferCount > 0
+          ? `Approved ${approvedTimeCount} entries. ${heldPendingTransferCount} pending-transfer entry/entries kept as submitted until transfer release is approved.`
+          : scope === 'all'
           ? `Successfully approved daily records for ${sheets.length} supervisor sheet(s).`
           : `Successfully approved ${scope} records for ${sheets.length} supervisor sheet(s).`,
     });
@@ -3183,7 +3260,10 @@ export const rejectTimeEntries = async (req: Request, res: Response): Promise<vo
       });
 
       if (includeLabor || includeOperators) {
-        const entryWhere: Record<string, any> = { dailySheetId: sheet.id };
+        const entryWhere: Record<string, any> = {
+          dailySheetId: sheet.id,
+          status: { notIn: ['voided', 'conflict'] },
+        };
         if (scope === 'labor') {
           entryWhere.employee = buildScopeEmployeeFilter('labor');
         } else if (scope === 'operators') {

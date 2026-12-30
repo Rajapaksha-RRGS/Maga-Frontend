@@ -278,6 +278,7 @@ export interface CompiledTimeCard {
   hasMultipleRates: boolean;
   rateBreakdown: TimeCardRateSlab[];
   isOperator: boolean;
+  isPendingTransfer?: boolean;
   businessPartner: string;
   siteName: string;
   companyName: string;
@@ -361,7 +362,7 @@ export async function buildTimeCardsForProject(
   } else if (employeeId) {
     empWhere.id = employeeId;
   } else {
-    empWhere.status = 'active';
+    empWhere.status = { in: ['active', 'pending_transfer'] };
   }
   if (bpId) empWhere.businessPartnerId = bpId;
   if (workerType === 'labor') empWhere.isOperator = false;
@@ -376,6 +377,7 @@ export async function buildTimeCardsForProject(
     select: {
       id: true,
       callingName: true,
+      status: true,
       isOperator: true,
       dailyRate: true,
       businessPartnerId: true,
@@ -661,6 +663,7 @@ export async function buildTimeCardsForProject(
       hasMultipleRates,
       rateBreakdown,
       isOperator: emp.isOperator,
+      isPendingTransfer: emp.status === 'pending_transfer',
       businessPartner: effectiveBpName,
       siteName: project?.projectName ? `${project.projectName}` : 'Main Project Site',
       companyName: 'Maga Engineering (Pvt) Ltd.',

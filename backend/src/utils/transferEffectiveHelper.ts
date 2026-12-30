@@ -61,13 +61,20 @@ function coversDate(t: TransferRecordSlice, targetTime: number): boolean {
  * Determines whether a corporate employee is effective at `projectId` on `targetDate`
  * based on their resignation cutoff (`lastWorkingDate`), transfer ledger (`MF_G_EmployeeTransfer`),
  * and fallback site status when no transfer history exists.
+ *
+ * Provisional transfer rule: when the destination site holds `status = 'pending_transfer'`
+ * AND has an active `pending_approval` inbound transfer request (`hasPendingInboundTransfer`),
+ * we allow provisional attendance/submission on that site before release. Existing `active`
+ * transfer records at the releasing site are NOT altered, and reconciliation happens when
+ * the transfer is approved or rejected.
  */
 export function isEmployeeEffectiveOnSiteForDate(
   projectId: string,
   targetDate: Date,
   siteStatus: string,
   corpTransfers: TransferRecordSlice[],
-  lastWorkingDate?: Date | null
+  lastWorkingDate?: Date | null,
+  hasPendingInboundTransfer: boolean = false
 ): { effective: boolean; reason?: string } {
   const targetTime = normalizeToUtcDate(targetDate).getTime();
 
@@ -88,6 +95,19 @@ export function isEmployeeEffectiveOnSiteForDate(
         reason: 'Employee has resigned from this site.',
       };
     }
+  }
+
+  // Destination site can record provisional attendance/submissions while the inbound
+  // transfer request is still awaiting release approval; once approved with a future
+  // date ('scheduled'), normal date-bound transfer checks take over below.
+  if (siteStatus === 'pending_transfer') {
+    if (hasPendingInboundTransfer) {
+      return { effective: true };
+    }
+    return {
+      effective: false,
+      reason: 'Pending transfer request is no longer awaiting approval for this site.',
+    };
   }
 
   if (corpTransfers.length === 0) {
@@ -176,6 +196,29 @@ export async function getTransfersByCorporateIds(
 }
 
 /**
+ * Returns `corporateEmployeeId`s that currently have an open `pending_approval`
+ * transfer request targeting `projectId`.
+ */
+export async function getPendingInboundTransferCorpIds(
+  projectId: string,
+  corpIds: string[]
+): Promise<Set<string>> {
+  const uniqueCorpIds = Array.from(new Set(corpIds.filter(Boolean)));
+  if (uniqueCorpIds.length === 0) return new Set();
+
+  const pending = await prisma.mF_G_EmployeeTransfer.findMany({
+    where: {
+      toProjectId: projectId,
+      corporateEmployeeId: { in: uniqueCorpIds },
+      status: 'pending_approval',
+    },
+    select: { corporateEmployeeId: true },
+  });
+
+  return new Set(pending.map((p) => p.corporateEmployeeId));
+}
+
+/**
  * Returns the set of `corporateEmployeeId`s (among the site's `MF_P_Employee` records)
  * that are effective on `projectId` on `targetDate`.
  */
@@ -190,9 +233,15 @@ export async function getEffectiveCorporateEmployeeIdsForSite(
 
   if (siteEmployees.length === 0) return new Set();
 
-  const transfersByCorp = await getTransfersByCorporateIds(
-    siteEmployees.map((e) => e.corporateEmployeeId)
-  );
+  const corpIds = siteEmployees.map((e) => e.corporateEmployeeId);
+  const pendingTransferCorpIds = siteEmployees
+    .filter((e) => e.status === 'pending_transfer')
+    .map((e) => e.corporateEmployeeId);
+
+  const [transfersByCorp, pendingInboundSet] = await Promise.all([
+    getTransfersByCorporateIds(corpIds),
+    getPendingInboundTransferCorpIds(projectId, pendingTransferCorpIds),
+  ]);
 
   const effectiveSet = new Set<string>();
   for (const emp of siteEmployees) {
@@ -202,7 +251,8 @@ export async function getEffectiveCorporateEmployeeIdsForSite(
       targetDate,
       emp.status,
       corpTransfers,
-      emp.lastWorkingDate
+      emp.lastWorkingDate,
+      pendingInboundSet.has(emp.corporateEmployeeId)
     );
     if (effective) {
       effectiveSet.add(emp.corporateEmployeeId);
@@ -247,10 +297,15 @@ export async function validateEmployeesEffectiveOnSite(
   });
 
   const foundMap = new Map(siteEmployees.map((e) => [e.id, e]));
-  const transfersByCorp = await getTransfersByCorporateIds(
-    siteEmployees.map((e) => e.corporateEmployeeId),
-    true
-  );
+  const corpIds = siteEmployees.map((e) => e.corporateEmployeeId);
+  const pendingTransferCorpIds = siteEmployees
+    .filter((e) => e.status === 'pending_transfer')
+    .map((e) => e.corporateEmployeeId);
+
+  const [transfersByCorp, pendingInboundSet] = await Promise.all([
+    getTransfersByCorporateIds(corpIds, true),
+    getPendingInboundTransferCorpIds(projectId, pendingTransferCorpIds),
+  ]);
 
   const invalidEmployees: InvalidEffectiveEmployee[] = [];
   for (const empId of uniqueIds) {
@@ -271,7 +326,8 @@ export async function validateEmployeesEffectiveOnSite(
       targetDate,
       emp.status,
       corpTransfers,
-      emp.lastWorkingDate
+      emp.lastWorkingDate,
+      pendingInboundSet.has(emp.corporateEmployeeId)
     );
     if (!check.effective) {
       invalidEmployees.push({
@@ -284,6 +340,144 @@ export async function validateEmployeesEffectiveOnSite(
   }
 
   return { valid: invalidEmployees.length === 0, invalidEmployees };
+}
+
+/**
+ * Reconciles provisional attendance entries recorded at the destination site (`toProjectId`)
+ * once a transfer is approved (including future-scheduled approvals):
+ * - Entries dated strictly BEFORE `effectiveReleaseDate` are marked `conflict` so they stay
+ *   excluded from payroll/reports while preserved for audit review.
+ * - Entries on or AFTER `effectiveReleaseDate` remain untouched and automatically lose the
+ *   `pending_transfer` flag once `MF_P_Employee.status` becomes `active`.
+ */
+export async function reconcileProvisionalEntriesOnTransferApproved(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  toProjectId: string,
+  corporateEmployeeId: string,
+  effectiveReleaseDate: Date
+): Promise<{ conflictCount: number }> {
+  const siteEmp = await tx.mF_P_Employee.findUnique({
+    where: {
+      projectId_corporateEmployeeId: {
+        projectId: toProjectId,
+        corporateEmployeeId,
+      },
+    },
+    select: { id: true },
+  });
+  if (!siteEmp) return { conflictCount: 0 };
+
+  const releaseIso = formatIsoDate(effectiveReleaseDate);
+  const conflictingEntries = await tx.mF_OP_TimeEntry.findMany({
+    where: {
+      projectId: toProjectId,
+      employeeId: siteEmp.id,
+      date: { lt: effectiveReleaseDate },
+      status: { in: ['draft', 'submitted'] },
+    },
+    select: { id: true, remarks: true },
+  });
+
+  if (conflictingEntries.length === 0) return { conflictCount: 0 };
+
+  const note = `[CONFLICT: Recorded before approved transfer release date ${releaseIso}]`;
+  await Promise.all(
+    conflictingEntries.map((entry) =>
+      tx.mF_OP_TimeEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'conflict',
+          remarks: entry.remarks ? `${entry.remarks} | ${note}` : note,
+        },
+      })
+    )
+  );
+
+  return { conflictCount: conflictingEntries.length };
+}
+
+/**
+ * Reconciles provisional site records and attendance entries at `toProjectId` when a
+ * pending transfer request is rejected or cancelled:
+ * - Transitions `MF_P_Employee.status` from `pending_transfer` to `inactive` (only if no
+ *   other open `pending_approval`/`scheduled` inbound transfer exists for this employee).
+ * - Marks post-cutoff `draft`/`submitted` time entries as `voided` so they are excluded
+ *   from payroll/reports while preserved for audit history.
+ */
+export async function reconcileProvisionalEntriesOnTransferRejected(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  toProjectId: string,
+  corporateEmployeeId: string,
+  decisionLabel: 'rejected' | 'cancelled'
+): Promise<{ voidedCount: number }> {
+  const siteEmp = await tx.mF_P_Employee.findUnique({
+    where: {
+      projectId_corporateEmployeeId: {
+        projectId: toProjectId,
+        corporateEmployeeId,
+      },
+    },
+    select: { id: true, status: true },
+  });
+  if (!siteEmp || siteEmp.status !== 'pending_transfer') {
+    return { voidedCount: 0 };
+  }
+
+  const remainingOpenTransfer = await tx.mF_G_EmployeeTransfer.findFirst({
+    where: {
+      toProjectId,
+      corporateEmployeeId,
+      status: { in: ['pending_approval', 'scheduled'] },
+    },
+    select: { id: true },
+  });
+  if (remainingOpenTransfer) {
+    return { voidedCount: 0 };
+  }
+
+  await tx.mF_P_Employee.update({
+    where: { id: siteEmp.id },
+    data: { status: 'inactive' },
+  });
+
+  // Guard against voiding ancient draft entries from a previous completed stint at this same site.
+  const latestPriorInbound = await tx.mF_G_EmployeeTransfer.findFirst({
+    where: {
+      toProjectId,
+      corporateEmployeeId,
+      status: { in: ['transferred', 'released'] },
+      endDate: { not: null },
+    },
+    orderBy: { endDate: 'desc' },
+    select: { endDate: true },
+  });
+
+  const entriesToVoid = await tx.mF_OP_TimeEntry.findMany({
+    where: {
+      projectId: toProjectId,
+      employeeId: siteEmp.id,
+      status: { in: ['draft', 'submitted'] },
+      ...(latestPriorInbound?.endDate ? { date: { gte: latestPriorInbound.endDate } } : {}),
+    },
+    select: { id: true, remarks: true },
+  });
+
+  if (entriesToVoid.length === 0) return { voidedCount: 0 };
+
+  const note = `[VOIDED: Transfer request ${decisionLabel}]`;
+  await Promise.all(
+    entriesToVoid.map((entry) =>
+      tx.mF_OP_TimeEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'voided',
+          remarks: entry.remarks ? `${entry.remarks} | ${note}` : note,
+        },
+      })
+    )
+  );
+
+  return { voidedCount: entriesToVoid.length };
 }
 
 /**
@@ -430,6 +624,13 @@ export async function syncDueScheduledTransfers(): Promise<number> {
                 where: { id: t.corporateEmployeeId },
                 data: { currentProjectId: t.toProjectId },
               });
+
+              await reconcileProvisionalEntriesOnTransferApproved(
+                tx,
+                t.toProjectId,
+                t.corporateEmployeeId,
+                t.startDate
+              );
             },
             { maxWait: 10000, timeout: 20000 }
           );

@@ -3,7 +3,7 @@
  * Visible md+ only (hidden below md via DataTable).
  */
 import { useMemo } from 'react';
-import { Lock, FileText, Search, X, Mail, Trash2, UserMinus } from 'lucide-react';
+import { Lock, Clock, FileText, Search, X, Mail, Trash2, UserMinus } from 'lucide-react';
 import DataTable, { type Column } from '../../../components/DataTable';
 import SearchableTradeGroupFilter from '../../../components/SearchableTradeGroupFilter';
 import StatusBadge from '../../../components/StatusBadge';
@@ -202,6 +202,7 @@ export default function EmployeeTable({
               >
                 <option value="">All Status</option>
                 <option value="active">Active</option>
+                <option value="pending_transfer">Pending Transfer</option>
                 <option value="inactive">Inactive</option>
                 <option value="resigned">Resigned</option>
               </select>
@@ -209,7 +210,15 @@ export default function EmployeeTable({
           : undefined,
         render: (e) => (
           <div className="flex items-center gap-1.5 flex-wrap" onClick={(evt) => evt.stopPropagation()}>
-            {e.status === 'pending_approval' ? (
+            {e.status === 'pending_transfer' ? (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-[#FBBF24] bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full whitespace-nowrap"
+                title={e.lockReason || 'Pending inter-site transfer approval from releasing station'}
+              >
+                <Clock size={11} className="text-amber-600 dark:text-[#FBBF24]" />
+                <span>Pending Transfer</span>
+              </span>
+            ) : e.status === 'pending_approval' ? (
               <span
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full whitespace-nowrap"
                 title={e.lockReason || 'Legacy pending record'}
@@ -273,7 +282,14 @@ export default function EmployeeTable({
                 <span>Dossier</span>
               </a>
             )}
-            {e.status !== 'resigned' ? (
+            {e.status === 'pending_transfer' ? (
+              <span
+                className="text-[11px] font-medium text-amber-800 dark:text-[#FBBF24]"
+                title="Managed by inter-site transfer approval"
+              >
+                Awaiting Release
+              </span>
+            ) : e.status !== 'resigned' ? (
               <>
                 <button
                   type="button"

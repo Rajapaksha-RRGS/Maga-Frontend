@@ -129,13 +129,17 @@ function formatEmployee(emp: any) {
   const isInternalEmp = !isExternalEmployeeType(resolvedEmpType);
   const effectiveBusinessPartner = isInternalEmp ? null : (emp.businessPartner || corp.corporateBusinessPartner || null);
 
+  const isPendingTransfer = emp.status === 'pending_transfer';
   const isEmployeeActive = emp.status === 'active' && corp.status === 'active';
   const isPartnerActive = !effectiveBusinessPartner || effectiveBusinessPartner.status === 'active';
-  const isPayable = isEmployeeActive && isPartnerActive;
+  const isPayable = !isPendingTransfer && isEmployeeActive && isPartnerActive;
 
   let payrollStatus = 'PAYABLE';
   let lockReason: string | null = null;
-  if (!isPayable) {
+  if (isPendingTransfer) {
+    payrollStatus = 'HOLD_PENDING_TRANSFER';
+    lockReason = 'Pending inter-site transfer approval from releasing station';
+  } else if (!isPayable) {
     payrollStatus = 'HOLD_PENDING_HO_APPROVAL';
     if (!isEmployeeActive && !isPartnerActive) {
       lockReason = 'Both Employee and Business Partner are inactive or pending approval';
@@ -183,7 +187,8 @@ function formatEmployee(emp: any) {
           status: effectiveBusinessPartner.status,
         }
       : null,
-    isApproved: isEmployeeActive && isPartnerActive,
+    isApproved: !isPendingTransfer && isEmployeeActive && isPartnerActive,
+    isPendingTransfer,
     isPayable,
     payrollStatus,
     lockReason,
@@ -215,9 +220,9 @@ export const getAllEmployees = async (req: Request, res: Response): Promise<void
       const effectiveCorpIds = await getEffectiveCorporateEmployeeIdsForSite(projectId, targetDate);
       where.corporateEmployeeId = { in: Array.from(effectiveCorpIds) };
 
-      // If status filter is passed with date, allow active or transferred employees who were valid on that date
+      // If status filter is passed with date, allow active, pending-transfer, transferred, or inactive employees valid on that date
       if (status && status !== 'all') {
-        where.status = { in: ['active', 'transferred', 'inactive'] };
+        where.status = { in: ['active', 'pending_transfer', 'transferred', 'inactive'] };
       }
     } else if (status && typeof status === 'string' && status !== 'all') {
       where.status = status;
@@ -1186,6 +1191,12 @@ export const updateEmployee = async (req: Request, res: Response): Promise<void>
       updateData.isOperator = Boolean(isOperator);
     }
     if (status !== undefined && status !== existing.status) {
+      if (existing.status === 'pending_transfer' || status === 'pending_transfer') {
+        res.status(409).json({
+          error: 'Pending Transfer status is managed automatically by the transfer approval handshake and cannot be changed manually.',
+        });
+        return;
+      }
       updateData.status = status;
     }
     if (!isExt) {
@@ -1380,6 +1391,12 @@ export const resignEmployee = async (req: Request, res: Response): Promise<void>
     // so historical records stay intact and returning workers can be re-registered cleanly.
     if (existing.status === 'resigned') {
       res.status(409).json({ error: 'This employee is already marked as resigned.' });
+      return;
+    }
+    if (existing.status === 'pending_transfer') {
+      res.status(409).json({
+        error: 'Cannot resign an employee whose inter-site transfer is still pending release approval. Cancel the transfer request instead.',
+      });
       return;
     }
 
@@ -1775,6 +1792,7 @@ export const lookupEmployeesByNic = async (req: Request, res: Response): Promise
 
     const statusRank: Record<string, number> = {
       active: 0,
+      pending_transfer: 1,
       pending_approval: 1,
       inactive: 2,
       rejected: 3,

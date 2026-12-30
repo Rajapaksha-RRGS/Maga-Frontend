@@ -41,6 +41,8 @@ import {
   normalizeToUtcDate,
   parseIsoDateParam,
   syncDueScheduledTransfers,
+  reconcileProvisionalEntriesOnTransferApproved,
+  reconcileProvisionalEntriesOnTransferRejected,
 } from '../utils/transferEffectiveHelper';
 import {
   validateInternalTradeRatesPayload,
@@ -563,6 +565,14 @@ export const createCorporateTransfer = async (req: Request, res: Response): Prom
           });
         }
 
+        // Reconcile any provisional attendance recorded before this transfer's effective startDate
+        await reconcileProvisionalEntriesOnTransferApproved(
+          tx,
+          toProjectId,
+          corporateEmployeeId,
+          effectiveStartDate
+        );
+
         return transfer;
       },
       { maxWait: 10000, timeout: 20000 }
@@ -695,24 +705,65 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
 
     const effectiveStartDate = startDate ? normalizeToUtcDate(String(startDate)) : normalizeToUtcDate(new Date());
 
-    const transfer = await prisma.mF_G_EmployeeTransfer.create({
-      data: {
-        corporateEmployeeId: resolvedCorpId,
-        fromProjectId,
-        toProjectId: targetProj.id,
-        startDate: effectiveStartDate,
-        status: 'pending_approval',
-        requestedById: req.user?.userId || null,
-        remarks: remarks || `Transfer requested by site ${targetProj.projectCode}`,
+    // Pre-resolve destination site daily rate outside the transaction so the worker can
+    // receive provisional attendance immediately under `status = 'pending_transfer'`.
+    const provisionalDailyRate = await resolveSiteEmployeeDailyRate(targetProj.id, corpEmp);
+
+    const transfer = await prisma.$transaction(
+      async (tx) => {
+        const createdTransfer = await tx.mF_G_EmployeeTransfer.create({
+          data: {
+            corporateEmployeeId: resolvedCorpId,
+            fromProjectId,
+            toProjectId: targetProj.id,
+            startDate: effectiveStartDate,
+            status: 'pending_approval',
+            requestedById: req.user?.userId || null,
+            remarks: remarks || `Transfer requested by site ${targetProj.projectCode}`,
+          },
+          include: {
+            corporateEmployee: {
+              select: { id: true, employeeCode: true, fullName: true, nicNo: true, tradeGroup: { select: { name: true } } },
+            },
+            fromProject: { select: { id: true, projectCode: true, projectName: true, email: true, projectManager: true } },
+            toProject: { select: { id: true, projectCode: true, projectName: true, email: true, projectManager: true } },
+          },
+        });
+
+        // Create/refresh destination site record as `pending_transfer` without modifying the
+        // releasing site or `currentProjectId` until the 2-way handshake is approved.
+        await tx.mF_P_Employee.upsert({
+          where: {
+            projectId_corporateEmployeeId: {
+              projectId: targetProj.id,
+              corporateEmployeeId: resolvedCorpId,
+            },
+          },
+          update: {
+            status: 'pending_transfer',
+            dailyRate: provisionalDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corpEmp.tradeGroupId,
+            businessPartnerId: corpEmp.corporateBusinessPartnerId,
+            isOperator: corpEmp.isOperator,
+          },
+          create: {
+            projectId: targetProj.id,
+            corporateEmployeeId: resolvedCorpId,
+            callingName: corpEmp.fullName.split(' ')[0] || corpEmp.fullName,
+            status: 'pending_transfer',
+            dailyRate: provisionalDailyRate,
+            hasSpecialRate: false,
+            tradeGroupId: corpEmp.tradeGroupId,
+            businessPartnerId: corpEmp.corporateBusinessPartnerId,
+            isOperator: corpEmp.isOperator,
+          },
+        });
+
+        return createdTransfer;
       },
-      include: {
-        corporateEmployee: {
-          select: { id: true, employeeCode: true, fullName: true, nicNo: true, tradeGroup: { select: { name: true } } },
-        },
-        fromProject: { select: { id: true, projectCode: true, projectName: true, email: true, projectManager: true } },
-        toProject: { select: { id: true, projectCode: true, projectName: true, email: true, projectManager: true } },
-      },
-    });
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     // Dispatch Official MAGA Notification Email to Releasing Site PM (with Site B CC)
     if (transfer.fromProject) {
@@ -743,7 +794,7 @@ export const requestCorporateTransfer = async (req: Request, res: Response): Pro
 
     res.status(201).json({
       success: true,
-      message: 'Transfer request submitted. Awaiting approval from current station.',
+      message: 'Transfer request submitted. Employee added under Pending Transfer so attendance can be recorded while awaiting release approval.',
       transfer,
     });
   } catch (error: any) {
@@ -1032,10 +1083,20 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
           });
         }
 
-        return updatedTransfer;
+        // Reconcile provisional attendance recorded prior to finalReleaseDate into `conflict`.
+        const { conflictCount } = await reconcileProvisionalEntriesOnTransferApproved(
+          tx,
+          toProjectId,
+          corporateEmployeeId,
+          finalReleaseDate
+        );
+
+        return { updatedTransfer, conflictCount };
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    const { updatedTransfer: approvedTransferRecord, conflictCount } = result;
 
     // Dispatch Official MAGA Notification Email to both PMs
     sendTransferApprovedEmail({
@@ -1065,8 +1126,12 @@ export const approveCorporateTransfer = async (req: Request, res: Response): Pro
 
     res.json({
       success: true,
-      message: 'Transfer approved and employee successfully mobilized to new project site.',
-      transfer: result,
+      message:
+        conflictCount > 0
+          ? `Transfer approved. ${conflictCount} provisional attendance entry/entries dated before ${finalReleaseDate.toISOString().split('T')[0]} were flagged as conflict for audit.`
+          : 'Transfer approved and employee successfully mobilized to new project site.',
+      conflictCount,
+      transfer: approvedTransferRecord,
     });
   } catch (error: any) {
     console.error('Error approving transfer:', error);
@@ -1130,20 +1195,35 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
     }
 
     const nextStatus = isCancelledByRequester ? 'cancelled' : 'rejected';
-    const updated = await prisma.mF_G_EmployeeTransfer.update({
-      where: { id },
-      data: {
-        status: nextStatus,
-        ...(isCancelledByRequester
-          ? { cancelledById: req.user?.userId || null, cancelledAt: new Date() }
-          : { rejectedById: req.user?.userId || null }),
-        remarks: reason
-          ? `${isCancelledByRequester ? 'Cancelled' : 'Rejected'}: ${reason}`
-          : isCancelledByRequester
-          ? 'Transfer request cancelled by requesting project.'
-          : 'Transfer request rejected by releasing project.',
+    const { updated, voidedCount } = await prisma.$transaction(
+      async (tx) => {
+        const updatedRecord = await tx.mF_G_EmployeeTransfer.update({
+          where: { id },
+          data: {
+            status: nextStatus,
+            ...(isCancelledByRequester
+              ? { cancelledById: req.user?.userId || null, cancelledAt: new Date() }
+              : { rejectedById: req.user?.userId || null }),
+            remarks: reason
+              ? `${isCancelledByRequester ? 'Cancelled' : 'Rejected'}: ${reason}`
+              : isCancelledByRequester
+              ? 'Transfer request cancelled by requesting project.'
+              : 'Transfer request rejected by releasing project.',
+          },
+        });
+
+        // Deactivate destination pending_transfer record and void provisional entries for audit.
+        const { voidedCount: vCount } = await reconcileProvisionalEntriesOnTransferRejected(
+          tx,
+          transfer.toProjectId,
+          transfer.corporateEmployeeId,
+          nextStatus
+        );
+
+        return { updated: updatedRecord, voidedCount: vCount };
       },
-    });
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     if (transfer.fromProject && transfer.toProject) {
       const emailPayload = {
@@ -1182,7 +1262,14 @@ export const rejectCorporateTransfer = async (req: Request, res: Response): Prom
 
     res.json({
       success: true,
-      message: isCancelledByRequester ? 'Transfer request cancelled.' : 'Transfer request rejected.',
+      message: isCancelledByRequester
+        ? voidedCount > 0
+          ? `Transfer request cancelled. ${voidedCount} provisional attendance entry/entries marked as voided.`
+          : 'Transfer request cancelled.'
+        : voidedCount > 0
+        ? `Transfer request rejected. ${voidedCount} provisional attendance entry/entries marked as voided.`
+        : 'Transfer request rejected.',
+      voidedCount,
       transfer: updated,
     });
   } catch (error: any) {
@@ -1404,10 +1491,20 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
           });
         }
 
-        return updatedTransfer;
+        // Reconcile provisional attendance recorded prior to finalReleaseDate into `conflict`.
+        const { conflictCount } = await reconcileProvisionalEntriesOnTransferApproved(
+          tx,
+          toProjectId,
+          corporateEmployeeId,
+          finalReleaseDate
+        );
+
+        return { updatedTransfer, conflictCount };
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    const { updatedTransfer: tokenApprovedRecord, conflictCount: tokenConflictCount } = result;
 
     // Dispatch Official Confirmation Email to both PMs
     sendTransferApprovedEmail({
@@ -1437,8 +1534,12 @@ export const approveTransferByToken = async (req: Request, res: Response): Promi
 
     res.json({
       success: true,
-      message: 'Personnel transfer successfully authorized and mobilized.',
-      transfer: result,
+      message:
+        tokenConflictCount > 0
+          ? `Personnel transfer authorized. ${tokenConflictCount} provisional entry/entries dated before ${finalReleaseDate.toISOString().split('T')[0]} flagged as conflict.`
+          : 'Personnel transfer successfully authorized and mobilized.',
+      conflictCount: tokenConflictCount,
+      transfer: tokenApprovedRecord,
     });
   } catch (error: any) {
     console.error('Error approving transfer by token:', error);
@@ -1490,13 +1591,25 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
       return;
     }
 
-    const updated = await prisma.mF_G_EmployeeTransfer.update({
-      where: { id },
-      data: {
-        status: 'rejected',
-        remarks: reason ? `Rejected: ${reason}` : 'Transfer request declined by releasing project.',
+    const { updated, voidedCount } = await prisma.$transaction(
+      async (tx) => {
+        const updatedRecord = await tx.mF_G_EmployeeTransfer.update({
+          where: { id },
+          data: {
+            status: 'rejected',
+            remarks: reason ? `Rejected: ${reason}` : 'Transfer request declined by releasing project.',
+          },
+        });
+        const { voidedCount: vCount } = await reconcileProvisionalEntriesOnTransferRejected(
+          tx,
+          transfer.toProjectId,
+          transfer.corporateEmployeeId,
+          'rejected'
+        );
+        return { updated: updatedRecord, voidedCount: vCount };
       },
-    });
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     if (transfer.fromProject && transfer.toProject) {
       sendTransferRejectedEmail({
@@ -1524,7 +1637,15 @@ export const rejectTransferByToken = async (req: Request, res: Response): Promis
       }).catch((e) => console.error('[EMAIL ERROR] Failed to send rejection email:', e));
     }
 
-    res.json({ success: true, message: 'Transfer request declined.', transfer: updated });
+    res.json({
+      success: true,
+      message:
+        voidedCount > 0
+          ? `Transfer request declined. ${voidedCount} provisional attendance entry/entries marked as voided.`
+          : 'Transfer request declined.',
+      voidedCount,
+      transfer: updated,
+    });
   } catch (error: any) {
     console.error('Error rejecting transfer by token:', error);
     res.status(500).json({ error: error.message || 'Failed to decline transfer.' });

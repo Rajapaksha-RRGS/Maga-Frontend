@@ -1220,6 +1220,7 @@ export default function EmployeesPage() {
         scopeLabel="Global Master"
         allowTransferRequest
         onTransferRequested={() => {
+          void refresh();
           void refetchTransfers();
           void invalidateSiteLaborPool(queryClient);
         }}

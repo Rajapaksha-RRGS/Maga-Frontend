@@ -41,15 +41,16 @@ export interface Employee {
   isDirectRegistered?: boolean;
   hoEmailSentAt?: string | null;
   registeredAt?: string | null;
-  status: 'active' | 'inactive' | 'resigned' | 'pending_approval' | 'rejected' | string;
+  status: 'active' | 'inactive' | 'resigned' | 'pending_approval' | 'pending_transfer' | 'rejected' | string;
   resignedAt?: string | null;
   lastWorkingDate?: string | null;
   resignationReason?: string | null;
   resignationRemarks?: string | null;
   corporateStatus?: string;
   isApproved?: boolean;
+  isPendingTransfer?: boolean;
   isPayable?: boolean;
-  payrollStatus?: 'PAYABLE' | 'HOLD_PENDING_HO_APPROVAL' | string;
+  payrollStatus?: 'PAYABLE' | 'HOLD_PENDING_HO_APPROVAL' | 'HOLD_PENDING_TRANSFER' | string;
   lockReason?: string | null;
 }
 
@@ -119,8 +120,15 @@ function mapEmployee(raw: any): Employee {
     resignationRemarks: raw.resignationRemarks || null,
     corporateStatus: raw.corporateStatus || raw.status || 'active',
     isApproved: raw.isApproved ?? (raw.status === 'active'),
+    isPendingTransfer: Boolean(raw.isPendingTransfer ?? raw.status === 'pending_transfer'),
     isPayable: raw.isPayable ?? (raw.status === 'active'),
-    payrollStatus: raw.payrollStatus || (raw.status === 'active' ? 'PAYABLE' : 'HOLD_PENDING_HO_APPROVAL'),
+    payrollStatus:
+      raw.payrollStatus ||
+      (raw.status === 'pending_transfer'
+        ? 'HOLD_PENDING_TRANSFER'
+        : raw.status === 'active'
+        ? 'PAYABLE'
+        : 'HOLD_PENDING_HO_APPROVAL'),
     lockReason: raw.lockReason || null,
   };
 }

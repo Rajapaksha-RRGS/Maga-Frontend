@@ -85,7 +85,17 @@ export default function SummaryTable({ data }: Props) {
                 return (
                   <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-obsidian-800/70 transition-colors">
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900 dark:text-zinc-50 font-mono text-xs">{displayCode}</div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-medium text-slate-900 dark:text-zinc-50 font-mono text-xs">{displayCode}</span>
+                        {row.isPendingTransfer && (
+                          <span
+                            className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] text-amber-800 dark:text-[#FBBF24] border border-amber-300 dark:border-amber-500/40 whitespace-nowrap"
+                            title={row.lockReason || 'Pending inter-site transfer approval'}
+                          >
+                            Pending Transfer
+                          </span>
+                        )}
+                      </div>
                       {secondaryName && (
                         <div className="text-[11px] text-slate-400 dark:text-zinc-400 font-sans">{secondaryName}</div>
                       )}

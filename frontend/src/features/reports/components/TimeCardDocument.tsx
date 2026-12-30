@@ -53,7 +53,14 @@ export const TimeCardDocument: React.FC<TimeCardDocumentProps> = ({ card }) => {
       <div className="border border-slate-900 mb-2 print:mb-2">
         <div className="grid grid-cols-12 border-b border-slate-900">
           <div className="col-span-2 p-1 font-bold bg-slate-50 border-r border-slate-900">Name</div>
-          <div className="col-span-6 p-1 font-semibold border-r border-slate-900 truncate uppercase">{card.fullName}</div>
+          <div className="col-span-6 p-1 font-semibold border-r border-slate-900 truncate uppercase flex items-center gap-1.5">
+            <span className="truncate">{card.fullName}</span>
+            {card.isPendingTransfer && (
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-sans font-bold uppercase tracking-wide bg-amber-100 text-amber-900 border border-amber-400">
+                Pending Transfer
+              </span>
+            )}
+          </div>
           <div className="col-span-2 p-1 font-bold bg-slate-50 border-r border-slate-900">Month</div>
           <div className="col-span-2 p-1 font-semibold text-center font-mono">{card.month}</div>
         </div>

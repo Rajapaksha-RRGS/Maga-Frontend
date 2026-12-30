@@ -150,8 +150,14 @@ export default function ApprovalsPage() {
   const handleApproveSupervisor = async (supervisorId: string) => {
     setProcessingId(supervisorId);
     try {
-      await approveSupervisor(supervisorId, selectedDate);
-      toast.success('Supervisor entries approved.', { title: 'Approved' });
+      const result = await approveSupervisor(supervisorId, selectedDate);
+      if (result.heldPendingTransferCount && result.heldPendingTransferCount > 0) {
+        toast.info(result.message || 'Active entries approved; pending-transfer entries kept as submitted.', {
+          title: 'Partially Approved',
+        });
+      } else {
+        toast.success('Supervisor entries approved.', { title: 'Approved' });
+      }
       await loadData(selectedDate);
     } catch (err: any) {
       toast.error(err.message || 'Failed to approve supervisor entries');
@@ -167,9 +173,15 @@ export default function ApprovalsPage() {
   const handleConfirmApproveAll = async () => {
     setLoading(true);
     try {
-      await approveAllSubmitted(selectedDate);
+      const result = await approveAllSubmitted(selectedDate);
       setConfirmApproveAllOpen(false);
-      toast.success(`All pending submissions for ${selectedDate} approved.`, { title: 'Batch Approved' });
+      if (result.heldPendingTransferCount && result.heldPendingTransferCount > 0) {
+        toast.info(result.message || 'Active entries approved; pending-transfer entries kept as submitted.', {
+          title: 'Partially Approved',
+        });
+      } else {
+        toast.success(`All pending submissions for ${selectedDate} approved.`, { title: 'Batch Approved' });
+      }
       await loadData(selectedDate);
     } catch (err: any) {
       toast.error(err.message || 'Failed to batch approve entries');

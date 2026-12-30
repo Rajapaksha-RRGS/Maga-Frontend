@@ -209,7 +209,7 @@ export async function approveSupervisor(
   supervisorId: string,
   date: string,
   scope: 'labor' | 'operators' | 'equipment' | 'all' = 'all'
-): Promise<{ success: boolean; approvedCount: number }> {
+): Promise<{ success: boolean; approvedCount: number; heldPendingTransferCount?: number; message?: string }> {
   const res = await apiFetch(`${API_URL}/time-entries/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -226,7 +226,9 @@ export async function approveSupervisor(
 /**
  * Batch approve all submitted supervisors for a specific date
  */
-export async function approveAllSubmitted(date: string): Promise<{ success: boolean; approvedCount: number }> {
+export async function approveAllSubmitted(
+  date: string
+): Promise<{ success: boolean; approvedCount: number; heldPendingTransferCount?: number; message?: string }> {
   const res = await apiFetch(`${API_URL}/time-entries/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

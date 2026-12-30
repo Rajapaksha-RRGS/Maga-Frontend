@@ -59,7 +59,7 @@ export default function EmployeeForm({
   const [dailyRate, setDailyRate] = useState('0');
   const [resetToTradeGroupRate, setResetToTradeGroupRate] = useState(false);
   const [epfNo, setEpfNo] = useState('');
-  const [status, setStatus] = useState<'active' | 'inactive' | 'resigned' | 'pending_approval' | 'rejected'>('active');
+  const [status, setStatus] = useState<'active' | 'inactive' | 'resigned' | 'pending_approval' | 'pending_transfer' | 'rejected'>('active');
   const [documentUrl, setDocumentUrl] = useState<string | null>(null);
   const [documentFileName, setDocumentFileName] = useState<string | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
@@ -399,7 +399,11 @@ export default function EmployeeForm({
         <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-obsidian-700 bg-slate-50/80 dark:bg-obsidian-850/80">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">Employee Status:</span>
-            {status === 'pending_approval' ? (
+            {status === 'pending_transfer' ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-[#FBBF24] bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
+                Pending Transfer
+              </span>
+            ) : status === 'pending_approval' ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full">
                 Pending HO Approval
               </span>
@@ -407,7 +411,11 @@ export default function EmployeeForm({
               <StatusBadge status={status === 'active' ? 'active' : status === 'resigned' ? 'resigned' : 'inactive'} />
             )}
           </div>
-          {status === 'pending_approval' ? (
+          {status === 'pending_transfer' ? (
+            <span className="text-[11px] text-amber-800 dark:text-[#FBBF24] font-medium">
+              Awaiting releasing site approval
+            </span>
+          ) : status === 'pending_approval' ? (
             <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
               Legacy pending record
             </span>

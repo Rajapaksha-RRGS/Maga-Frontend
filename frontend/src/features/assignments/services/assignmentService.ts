@@ -202,7 +202,7 @@ export async function getAssignmentContext(date?: string, forceRefresh: boolean 
       supSvc.getAll(forceRefresh),
     ]);
     const nonOperators = employees.filter((e) =>
-      ['active', 'pending_approval', 'pending'].includes(e.status) &&
+      ['active', 'pending_transfer', 'pending_approval', 'pending'].includes(e.status) &&
       !e.isOperator &&
       !['operator', 'driver', 'heavy operator'].some((t) => (e.tradeGroup || '').toLowerCase().includes(t))
     );
@@ -305,7 +305,7 @@ export async function getOperatorAssignmentContext(forceRefresh: boolean = false
       supSvc.getAll(forceRefresh),
     ]);
     const operators = employees.filter((e) =>
-      ['active', 'pending_approval', 'pending'].includes(e.status) &&
+      ['active', 'pending_transfer', 'pending_approval', 'pending'].includes(e.status) &&
       Boolean(e.isOperator || ['operator', 'driver', 'heavy operator'].some((t) => (e.tradeGroup || '').toLowerCase().includes(t)))
     );
     return {

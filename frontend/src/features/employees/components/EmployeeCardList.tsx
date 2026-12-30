@@ -1,5 +1,5 @@
 
-import { Lock, FileText, Mail, Trash2, UserMinus } from 'lucide-react';
+import { Lock, Clock, FileText, Mail, Trash2, UserMinus } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
@@ -88,7 +88,15 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
             className="flex flex-col items-end gap-1 flex-shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
-            {emp.status === 'pending_approval' ? (
+            {emp.status === 'pending_transfer' ? (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-[#FBBF24] bg-amber-50 dark:bg-[rgba(245,158,11,0.12)] border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full whitespace-nowrap"
+                title={emp.lockReason || 'Pending inter-site transfer approval'}
+              >
+                <Clock size={10} className="text-amber-600 dark:text-[#FBBF24]" />
+                <span>Pending Transfer</span>
+              </span>
+            ) : emp.status === 'pending_approval' ? (
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 px-2 py-0.5 rounded-full"
                 title={emp.lockReason || 'Pending Head Office Super Admin Approval'}
@@ -100,7 +108,7 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
               <StatusBadge status={emp.status === 'active' ? 'active' : emp.status === 'resigned' ? 'resigned' : 'inactive'} />
             )}
 
-            {onToggleStatus && emp.status !== 'pending_approval' && emp.status !== 'resigned' && (
+            {onToggleStatus && emp.status !== 'pending_approval' && emp.status !== 'pending_transfer' && emp.status !== 'resigned' && (
               <button
                 type="button"
                 onClick={() => onToggleStatus(emp.id, emp.status as any)}
@@ -113,7 +121,7 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
                 {emp.status === 'active' ? 'Deactivate' : 'Activate'}
               </button>
             )}
-            {onResign && emp.status !== 'resigned' && (
+            {onResign && emp.status !== 'resigned' && emp.status !== 'pending_transfer' && (
               <button
                 type="button"
                 onClick={() => onResign(emp)}
