@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { UserCheck } from 'lucide-react';
+import { UserCheck, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
+import { getErrorMessage } from '../../utils/apiError';
 import {
   getAll as fetchProjectSupervisors,
   type Supervisor as ProjectSupervisor,
@@ -80,6 +81,8 @@ export default function SupervisorMobileApp() {
   const [operators, setOperators] = useState<OperatorEntry[]>([]);
   const [equipment, setEquipment] = useState<EquipmentLogEntry[]>([]);
   const [isDayLocked, setIsDayLocked] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dayStatus, setDayStatus] = useState<SupervisorDayStatus>({
     status: 'draft',
     isLocked: false,
@@ -88,19 +91,80 @@ export default function SupervisorMobileApp() {
     remarks: null,
   });
 
+  const isLaborLocked =
+    isDayLocked || dayStatus.laborStatus === 'submitted' || dayStatus.laborStatus === 'approved';
+  const isOperatorLocked =
+    isDayLocked || dayStatus.operatorStatus === 'submitted' || dayStatus.operatorStatus === 'approved';
+  const isEquipmentLocked =
+    isDayLocked || dayStatus.equipmentStatus === 'submitted' || dayStatus.equipmentStatus === 'approved';
+
   // Live debounced auto-save refs (Single Source of Truth)
   const laborSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const operatorSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const equipmentSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const equipmentSavePromiseRef = useRef<Promise<void> | null>(null);
+  const pendingLaborSaveRef = useRef<{ supId: string; date: string; data: LaborerEntry[]; clearedIds: string[] } | null>(null);
+  const pendingOperatorSaveRef = useRef<{ supId: string; date: string; data: OperatorEntry[]; clearedIds: string[] } | null>(null);
   const pendingEquipmentSaveRef = useRef<{ supId: string; date: string; data: EquipmentLogEntry[] } | null>(null);
-  const isInFlightSaveRef = useRef<boolean>(false);
+  const inFlightCountsRef = useRef<{ labor: number; operators: number; equipment: number }>({
+    labor: 0,
+    operators: 0,
+    equipment: 0,
+  });
+  const inFlightPromisesRef = useRef<{
+    labor: Promise<void> | null;
+    operators: Promise<void> | null;
+    equipment: Promise<void> | null;
+  }>({ labor: null, operators: null, equipment: null });
+  // Track rows that actually had server-confirmed input so explicit clearing sends
+  // `clearedEmployeeIds` without wiping untouched blank workers edited on another device.
+  const savedLaborInputIdsRef = useRef<Set<string>>(new Set());
+  const savedOperatorInputIdsRef = useRef<Set<string>>(new Set());
+  const loadSeqRef = useRef<number>(0);
+  const activeContextRef = useRef<{ supId: string; date: string }>({
+    supId: effectiveSupervisorId,
+    date: selectedDate,
+  });
+  useEffect(() => {
+    activeContextRef.current = { supId: effectiveSupervisorId, date: selectedDate };
+  }, [effectiveSupervisorId, selectedDate]);
+
   const isCheckingServerRef = useRef<boolean>(false);
   const lastSyncVersionRef = useRef<string | null>(null);
   const lastIsLockedRef = useRef<boolean>(false);
   const lastStatusRef = useRef<SupervisorDayStatus['status']>('draft');
   const [statusToast, setStatusToast] = useState<{ type: 'returned' | 'approved' | 'info'; message: string } | null>(null);
   const statusToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hasLaborInput = (l: LaborerEntry) =>
+    Boolean(
+      l.inTime ||
+        l.outTime ||
+        Number(l.additionalHours || 0) > 0 ||
+        (l.activities || []).some((a) => Number(a.hours || 0) > 0)
+    );
+
+  const hasOperatorInput = (o: OperatorEntry) =>
+    Boolean(
+      o.inTime ||
+        o.outTime ||
+        Number(o.additionalHours || 0) > 0 ||
+        (o.equipmentSplits || []).some((s) => Number(s.hours || 0) > 0)
+    );
+
+  const recomputePendingSync = () => {
+    const hasPending = Boolean(
+      pendingLaborSaveRef.current ||
+        pendingOperatorSaveRef.current ||
+        pendingEquipmentSaveRef.current ||
+        laborSaveTimeoutRef.current ||
+        operatorSaveTimeoutRef.current ||
+        equipmentSaveTimeoutRef.current ||
+        inFlightCountsRef.current.labor > 0 ||
+        inFlightCountsRef.current.operators > 0 ||
+        inFlightCountsRef.current.equipment > 0
+    );
+    setPendingSyncCount(hasPending ? 1 : 0);
+  };
 
   const showStatusToast = (type: 'returned' | 'approved' | 'info', message: string) => {
     setStatusToast({ type, message });
@@ -113,17 +177,87 @@ export default function SupervisorMobileApp() {
       laborSaveTimeoutRef.current ||
         operatorSaveTimeoutRef.current ||
         equipmentSaveTimeoutRef.current ||
-        equipmentSavePromiseRef.current ||
+        pendingLaborSaveRef.current ||
+        pendingOperatorSaveRef.current ||
         pendingEquipmentSaveRef.current ||
-        isInFlightSaveRef.current
+        inFlightCountsRef.current.labor > 0 ||
+        inFlightCountsRef.current.operators > 0 ||
+        inFlightCountsRef.current.equipment > 0
     );
+
+  const flushPendingSaves = async () => {
+    if (laborSaveTimeoutRef.current) {
+      clearTimeout(laborSaveTimeoutRef.current);
+      laborSaveTimeoutRef.current = null;
+    }
+    if (operatorSaveTimeoutRef.current) {
+      clearTimeout(operatorSaveTimeoutRef.current);
+      operatorSaveTimeoutRef.current = null;
+    }
+    if (equipmentSaveTimeoutRef.current) {
+      clearTimeout(equipmentSaveTimeoutRef.current);
+      equipmentSaveTimeoutRef.current = null;
+    }
+
+    const waiters: Promise<void>[] = [];
+    if (inFlightPromisesRef.current.labor) waiters.push(inFlightPromisesRef.current.labor);
+    if (inFlightPromisesRef.current.operators) waiters.push(inFlightPromisesRef.current.operators);
+    if (inFlightPromisesRef.current.equipment) waiters.push(inFlightPromisesRef.current.equipment);
+    if (waiters.length > 0) {
+      await Promise.allSettled(waiters);
+    }
+
+    const tasks: Promise<void>[] = [];
+    if (pendingLaborSaveRef.current) {
+      tasks.push(flushLaborSaveQueue());
+    }
+    if (pendingOperatorSaveRef.current) {
+      tasks.push(flushOperatorSaveQueue());
+    }
+    if (pendingEquipmentSaveRef.current) {
+      tasks.push(flushEquipmentSaveQueue());
+    }
+    if (tasks.length > 0) {
+      await Promise.allSettled(tasks);
+    }
+    recomputePendingSync();
+  };
 
   useEffect(() => {
     return () => {
-      if (laborSaveTimeoutRef.current) clearTimeout(laborSaveTimeoutRef.current);
-      if (operatorSaveTimeoutRef.current) clearTimeout(operatorSaveTimeoutRef.current);
-      if (equipmentSaveTimeoutRef.current) clearTimeout(equipmentSaveTimeoutRef.current);
+      if (laborSaveTimeoutRef.current) {
+        clearTimeout(laborSaveTimeoutRef.current);
+        laborSaveTimeoutRef.current = null;
+      }
+      if (operatorSaveTimeoutRef.current) {
+        clearTimeout(operatorSaveTimeoutRef.current);
+        operatorSaveTimeoutRef.current = null;
+      }
+      if (equipmentSaveTimeoutRef.current) {
+        clearTimeout(equipmentSaveTimeoutRef.current);
+        equipmentSaveTimeoutRef.current = null;
+      }
       if (statusToastTimerRef.current) clearTimeout(statusToastTimerRef.current);
+      // Fire-and-forget flush of any edits queued inside the 800ms debounce window before unmount
+      if (pendingLaborSaveRef.current) {
+        const snap = pendingLaborSaveRef.current;
+        pendingLaborSaveRef.current = null;
+        void supervisorStorage
+          .syncLaborersToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
+          .catch(() => {});
+      }
+      if (pendingOperatorSaveRef.current) {
+        const snap = pendingOperatorSaveRef.current;
+        pendingOperatorSaveRef.current = null;
+        void supervisorStorage
+          .syncOperatorsToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
+          .catch(() => {});
+      }
+      if (pendingEquipmentSaveRef.current) {
+        const snap = pendingEquipmentSaveRef.current;
+        pendingEquipmentSaveRef.current = null;
+        void supervisorStorage.syncEquipmentToBackend(snap.supId, snap.date, snap.data).catch(() => {});
+      }
     };
   }, []);
 
@@ -169,12 +303,69 @@ export default function SupervisorMobileApp() {
   }, [isAdminActing, currentSite?.id]);
 
   // Load data whenever selectedDate or effectiveSupervisorId changes (Direct from Backend - Single Source of Truth)
+  const loadShiftForContext = async (supId: string, date: string) => {
+    const seq = ++loadSeqRef.current;
+    // Immediately clear previous date/supervisor state & lock UI while fetching so edits
+    // can never be saved against an empty or stale roster during a transition.
+    setLaborers([]);
+    setOperators([]);
+    setEquipment([]);
+    savedLaborInputIdsRef.current = new Set();
+    savedOperatorInputIdsRef.current = new Set();
+    setLoadError(null);
+    setIsLoadingData(true);
+    lastSyncVersionRef.current = null;
+
+    try {
+      const [freshStatus, freshLaborers, freshOperators, freshEquipment, freshReminders] = await Promise.all([
+        supervisorStorage.fetchDayStatus(supId, date),
+        supervisorStorage.getAssignedEmployees(supId, date),
+        supervisorStorage.fetchOperators(supId, date),
+        supervisorStorage.fetchEquipment(supId, date),
+        fetchSupervisorReminders(supId, date).catch(() => []),
+      ]);
+      if (seq !== loadSeqRef.current) return;
+
+      if (!freshStatus.isFallback) {
+        setDayStatus(freshStatus);
+        setIsDayLocked(freshStatus.isLocked);
+        lastIsLockedRef.current = freshStatus.isLocked;
+        lastStatusRef.current = freshStatus.status;
+        lastSyncVersionRef.current = freshStatus.syncVersion ?? null;
+      }
+      setLaborers(freshLaborers);
+      setOperators(freshOperators);
+      setEquipment(freshEquipment);
+      savedLaborInputIdsRef.current = new Set(freshLaborers.filter(hasLaborInput).map((l) => l.id));
+      savedOperatorInputIdsRef.current = new Set(freshOperators.filter(hasOperatorInput).map((o) => o.id));
+      setReminders(freshReminders);
+      recomputePendingSync();
+      notifyNewAdminEvents(freshReminders, () => {
+        setNotificationsModalOpen(true);
+      });
+    } catch (err) {
+      if (seq !== loadSeqRef.current) return;
+      const msg = getErrorMessage(err, 'Could not load shift data from server. Please retry.');
+      setLoadError(msg);
+      toast.error(msg, { title: 'Load Failed' });
+    } finally {
+      if (seq === loadSeqRef.current) {
+        setIsLoadingData(false);
+      }
+    }
+  };
+
   useEffect(() => {
     if (!effectiveSupervisorId) {
+      loadSeqRef.current++;
       setLaborers([]);
       setOperators([]);
       setEquipment([]);
       setReminders([]);
+      savedLaborInputIdsRef.current = new Set();
+      savedOperatorInputIdsRef.current = new Set();
+      setLoadError(null);
+      setIsLoadingData(false);
       setDayStatus({
         status: 'draft',
         isLocked: false,
@@ -190,42 +381,8 @@ export default function SupervisorMobileApp() {
       return;
     }
 
-    // Reset view states while fetching fresh records from Database
-    let isCancelled = false;
-    lastSyncVersionRef.current = null;
-
-    Promise.all([
-      supervisorStorage.fetchDayStatus(effectiveSupervisorId, selectedDate),
-      supervisorStorage.getAssignedEmployees(effectiveSupervisorId, selectedDate),
-      supervisorStorage.fetchOperators(effectiveSupervisorId, selectedDate),
-      supervisorStorage.fetchEquipment(effectiveSupervisorId, selectedDate),
-      fetchSupervisorReminders(effectiveSupervisorId, selectedDate).catch(() => []),
-    ]).then(([freshStatus, freshLaborers, freshOperators, freshEquipment, freshReminders]) => {
-      if (isCancelled) return;
-      if (!freshStatus.isFallback) {
-        setDayStatus(freshStatus);
-        setIsDayLocked(freshStatus.isLocked);
-        lastIsLockedRef.current = freshStatus.isLocked;
-        lastStatusRef.current = freshStatus.status;
-        lastSyncVersionRef.current = freshStatus.syncVersion ?? null;
-      }
-      setLaborers(freshLaborers);
-      setOperators(freshOperators);
-      setEquipment(freshEquipment);
-      setReminders(freshReminders);
-      setPendingSyncCount(0);
-      notifyNewAdminEvents(freshReminders, () => {
-        setNotificationsModalOpen(true);
-      });
-    }).catch((err) => {
-      if (!isCancelled) {
-        console.warn('Error loading shift data from backend:', err);
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-    };
+    void loadShiftForContext(effectiveSupervisorId, selectedDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, effectiveSupervisorId]);
 
   // Initialize native local & push notifications channel (manual refresh only — no background polling)
@@ -317,11 +474,18 @@ export default function SupervisorMobileApp() {
           supervisorStorage.fetchOperators(supId, date),
           supervisorStorage.fetchEquipment(supId, date),
         ]);
-        // Guard against overwriting edits started while fetch was in-flight
-        if (reloadRecords || lockTransition || !hasPendingLocalEdits()) {
+        // Guard against overwriting edits started while fetch was in-flight or switching contexts
+        if (
+          activeContextRef.current.supId === supId &&
+          activeContextRef.current.date === date &&
+          (reloadRecords || lockTransition || !hasPendingLocalEdits())
+        ) {
           setLaborers(freshLaborers);
           setOperators(freshOperators);
           setEquipment(freshEquipment);
+          savedLaborInputIdsRef.current = new Set(freshLaborers.filter(hasLaborInput).map((l) => l.id));
+          savedOperatorInputIdsRef.current = new Set(freshOperators.filter(hasOperatorInput).map((o) => o.id));
+          setLoadError(null);
           if (syncChanged && !lockTransition && !reloadRecords) {
             showStatusToast('info', 'Shift data updated from server.');
           }
@@ -367,6 +531,7 @@ export default function SupervisorMobileApp() {
 
   // Site change
   const handleSelectSite = (site: SiteProject) => {
+    void flushPendingSaves();
     setCurrentSite(site);
     supervisorStorage.setActiveSite(site);
     if (isAdminActing) {
@@ -374,20 +539,15 @@ export default function SupervisorMobileApp() {
     }
   };
 
+  const handleDateChange = (nextDate: string) => {
+    if (!nextDate || nextDate === selectedDate) return;
+    void flushPendingSaves();
+    setSelectedDate(nextDate);
+  };
+
   const handleSelectSupervisor = (newSupId: string) => {
-    if (laborSaveTimeoutRef.current) {
-      clearTimeout(laborSaveTimeoutRef.current);
-      laborSaveTimeoutRef.current = null;
-    }
-    if (operatorSaveTimeoutRef.current) {
-      clearTimeout(operatorSaveTimeoutRef.current);
-      operatorSaveTimeoutRef.current = null;
-    }
-    if (equipmentSaveTimeoutRef.current) {
-      clearTimeout(equipmentSaveTimeoutRef.current);
-      equipmentSaveTimeoutRef.current = null;
-    }
-    pendingEquipmentSaveRef.current = null;
+    if (newSupId === selectedSupervisorId) return;
+    void flushPendingSaves();
     setSelectedSupervisorId(newSupId);
   };
 
@@ -406,113 +566,152 @@ export default function SupervisorMobileApp() {
 
   // Sync trigger to backend
   const handleSync = async () => {
-    if (!effectiveSupervisorId || isDayLocked) return;
+    if (!effectiveSupervisorId || isDayLocked || isLoadingData || loadError) return;
     setIsSyncing(true);
-    isInFlightSaveRef.current = true;
     try {
-      if (laborSaveTimeoutRef.current) { clearTimeout(laborSaveTimeoutRef.current); laborSaveTimeoutRef.current = null; }
-      if (operatorSaveTimeoutRef.current) { clearTimeout(operatorSaveTimeoutRef.current); operatorSaveTimeoutRef.current = null; }
-      if (equipmentSaveTimeoutRef.current) { clearTimeout(equipmentSaveTimeoutRef.current); equipmentSaveTimeoutRef.current = null; }
-      pendingEquipmentSaveRef.current = null;
-      if (equipmentSavePromiseRef.current) {
-        await equipmentSavePromiseRef.current.catch(() => {});
+      await flushPendingSaves();
+
+      const laborCleared = laborers
+        .filter((l) => savedLaborInputIdsRef.current.has(l.id) && !hasLaborInput(l))
+        .map((l) => l.id);
+      const opCleared = operators
+        .filter((o) => savedOperatorInputIdsRef.current.has(o.id) && !hasOperatorInput(o))
+        .map((o) => o.id);
+
+      const tasks: Promise<boolean>[] = [];
+      if (!isLaborLocked && laborers.length > 0) {
+        tasks.push(
+          supervisorStorage.syncLaborersToBackend(effectiveSupervisorId, selectedDate, laborers, {
+            clearedEmployeeIds: laborCleared,
+          })
+        );
+      }
+      if (!isOperatorLocked && operators.length > 0) {
+        tasks.push(
+          supervisorStorage.syncOperatorsToBackend(effectiveSupervisorId, selectedDate, operators, {
+            clearedEmployeeIds: opCleared,
+          })
+        );
+      }
+      if (!isEquipmentLocked && equipment.length > 0) {
+        tasks.push(
+          supervisorStorage.syncEquipmentToBackend(effectiveSupervisorId, selectedDate, equipment)
+        );
+      }
+      if (tasks.length > 0) {
+        await Promise.all(tasks);
       }
 
-      await supervisorStorage.syncToBackend(effectiveSupervisorId, selectedDate, laborers, operators, equipment);
-      
       // Re-fetch fresh state directly from backend to guarantee synchronization
       await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true);
-      setPendingSyncCount(0);
+      recomputePendingSync();
     } catch (err: any) {
       if (err instanceof DayLockedError) {
         await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true).catch(() => {});
-        setPendingSyncCount(0);
+        recomputePendingSync();
         toast.warning(err.message, { title: 'Sheet Locked' });
       } else {
-        console.error('Sync failed:', err);
+        toast.error(getErrorMessage(err, 'Failed to sync shift data.'), { title: 'Sync Failed' });
       }
     } finally {
-      isInFlightSaveRef.current = false;
       setIsSyncing(false);
     }
   };
 
   const handleLockedSyncRejection = async (message: string) => {
-    setPendingSyncCount(0);
+    recomputePendingSync();
     if (effectiveSupervisorId) {
       await refreshDayLockAndData(effectiveSupervisorId, selectedDate, true).catch(() => {});
     }
     toast.warning(message, { title: 'Sheet Locked' });
   };
 
-  // Live Auto-Save Data update handlers (Debounced to Backend API)
-  const handleSaveLaborers = (updated: LaborerEntry[]) => {
-    if (isDayLocked) return;
-    setLaborers(updated);
-    if (!effectiveSupervisorId) return;
-    const supId = effectiveSupervisorId;
-    const dateSnapshot = selectedDate;
-    setPendingSyncCount(1);
-    if (laborSaveTimeoutRef.current) clearTimeout(laborSaveTimeoutRef.current);
-    laborSaveTimeoutRef.current = setTimeout(async () => {
-      laborSaveTimeoutRef.current = null;
-      isInFlightSaveRef.current = true;
+  const flushLaborSaveQueue = async () => {
+    if (inFlightPromisesRef.current.labor) return inFlightPromisesRef.current.labor;
+    const run = (async () => {
+      inFlightCountsRef.current.labor++;
       try {
-        await supervisorStorage.syncLaborersToBackend(supId, dateSnapshot, updated);
-        setPendingSyncCount(0);
-        await refreshSyncVersionAfterLocalSave(supId, dateSnapshot);
-      } catch (err: any) {
-        if (err instanceof DayLockedError) {
-          await handleLockedSyncRejection(err.message);
-        } else if (err instanceof TimeConflictError) {
-          toast.error(err.message, { title: 'Time Conflict' });
-        } else if (err instanceof SheetValidationError) {
-          toast.error(err.message, { title: 'Validation Error' });
-        } else {
-          console.warn('Auto-save laborers error:', err);
+        while (pendingLaborSaveRef.current) {
+          const next = pendingLaborSaveRef.current;
+          pendingLaborSaveRef.current = null;
+          try {
+            await supervisorStorage.syncLaborersToBackend(next.supId, next.date, next.data, {
+              clearedEmployeeIds: next.clearedIds,
+            });
+            if (activeContextRef.current.supId === next.supId && activeContextRef.current.date === next.date) {
+              savedLaborInputIdsRef.current = new Set(next.data.filter(hasLaborInput).map((l) => l.id));
+            }
+            if (!pendingLaborSaveRef.current) {
+              await refreshSyncVersionAfterLocalSave(next.supId, next.date);
+            }
+          } catch (err: any) {
+            if (err instanceof DayLockedError) {
+              pendingLaborSaveRef.current = null;
+              await handleLockedSyncRejection(err.message);
+            } else if (err instanceof TimeConflictError) {
+              toast.error(err.message, { title: 'Time Conflict' });
+            } else if (err instanceof SheetValidationError) {
+              toast.error(err.message, { title: 'Validation Error' });
+            } else {
+              toast.error(getErrorMessage(err, 'Failed to save labor entries.'), { title: 'Auto-Save Failed' });
+            }
+          }
         }
       } finally {
-        isInFlightSaveRef.current = false;
+        inFlightCountsRef.current.labor--;
+        inFlightPromisesRef.current.labor = null;
+        recomputePendingSync();
       }
-    }, 800);
+    })();
+    inFlightPromisesRef.current.labor = run;
+    await run;
   };
 
-  const handleSaveOperators = (updated: OperatorEntry[]) => {
-    if (isDayLocked) return;
-    setOperators(updated);
-    if (!effectiveSupervisorId) return;
-    const supId = effectiveSupervisorId;
-    const dateSnapshot = selectedDate;
-    setPendingSyncCount(1);
-    if (operatorSaveTimeoutRef.current) clearTimeout(operatorSaveTimeoutRef.current);
-    operatorSaveTimeoutRef.current = setTimeout(async () => {
-      operatorSaveTimeoutRef.current = null;
-      isInFlightSaveRef.current = true;
+  const flushOperatorSaveQueue = async () => {
+    if (inFlightPromisesRef.current.operators) return inFlightPromisesRef.current.operators;
+    const run = (async () => {
+      inFlightCountsRef.current.operators++;
       try {
-        await supervisorStorage.syncOperatorsToBackend(supId, dateSnapshot, updated);
-        setPendingSyncCount(0);
-        await refreshSyncVersionAfterLocalSave(supId, dateSnapshot);
-      } catch (err: any) {
-        if (err instanceof DayLockedError) {
-          await handleLockedSyncRejection(err.message);
-        } else if (err instanceof TimeConflictError) {
-          toast.error(err.message, { title: 'Time Conflict' });
-        } else if (err instanceof SheetValidationError) {
-          toast.error(err.message, { title: 'Validation Error' });
-        } else {
-          console.warn('Auto-save operators error:', err);
+        while (pendingOperatorSaveRef.current) {
+          const next = pendingOperatorSaveRef.current;
+          pendingOperatorSaveRef.current = null;
+          try {
+            await supervisorStorage.syncOperatorsToBackend(next.supId, next.date, next.data, {
+              clearedEmployeeIds: next.clearedIds,
+            });
+            if (activeContextRef.current.supId === next.supId && activeContextRef.current.date === next.date) {
+              savedOperatorInputIdsRef.current = new Set(next.data.filter(hasOperatorInput).map((o) => o.id));
+            }
+            if (!pendingOperatorSaveRef.current) {
+              await refreshSyncVersionAfterLocalSave(next.supId, next.date);
+            }
+          } catch (err: any) {
+            if (err instanceof DayLockedError) {
+              pendingOperatorSaveRef.current = null;
+              await handleLockedSyncRejection(err.message);
+            } else if (err instanceof TimeConflictError) {
+              toast.error(err.message, { title: 'Time Conflict' });
+            } else if (err instanceof SheetValidationError) {
+              toast.error(err.message, { title: 'Validation Error' });
+            } else {
+              toast.error(getErrorMessage(err, 'Failed to save operator entries.'), { title: 'Auto-Save Failed' });
+            }
+          }
         }
       } finally {
-        isInFlightSaveRef.current = false;
+        inFlightCountsRef.current.operators--;
+        inFlightPromisesRef.current.operators = null;
+        recomputePendingSync();
       }
-    }, 800);
+    })();
+    inFlightPromisesRef.current.operators = run;
+    await run;
   };
 
   const flushEquipmentSaveQueue = async () => {
-    if (equipmentSavePromiseRef.current) return;
-
+    if (inFlightPromisesRef.current.equipment) return inFlightPromisesRef.current.equipment;
     const run = (async () => {
-      isInFlightSaveRef.current = true;
+      inFlightCountsRef.current.equipment++;
       try {
         while (pendingEquipmentSaveRef.current) {
           const next = pendingEquipmentSaveRef.current;
@@ -520,45 +719,120 @@ export default function SupervisorMobileApp() {
           try {
             await supervisorStorage.syncEquipmentToBackend(next.supId, next.date, next.data);
             if (!pendingEquipmentSaveRef.current) {
-              setPendingSyncCount(0);
               await refreshSyncVersionAfterLocalSave(next.supId, next.date);
             }
           } catch (err: any) {
-            pendingEquipmentSaveRef.current = null;
             if (err instanceof DayLockedError) {
+              pendingEquipmentSaveRef.current = null;
               await handleLockedSyncRejection(err.message);
             } else if (err instanceof TimeConflictError) {
               toast.error(err.message, { title: 'Time Conflict' });
             } else if (err instanceof SheetValidationError) {
               toast.error(err.message, { title: 'Validation Error' });
             } else {
-              console.warn('Auto-save equipment error:', err);
+              toast.error(getErrorMessage(err, 'Failed to save equipment logs.'), { title: 'Auto-Save Failed' });
             }
           }
         }
       } finally {
-        equipmentSavePromiseRef.current = null;
-        isInFlightSaveRef.current = false;
+        inFlightCountsRef.current.equipment--;
+        inFlightPromisesRef.current.equipment = null;
+        recomputePendingSync();
       }
     })();
-
-    equipmentSavePromiseRef.current = run;
+    inFlightPromisesRef.current.equipment = run;
     await run;
   };
 
+  // Live Auto-Save Data update handlers (Debounced to Backend API)
+  const handleSaveLaborers = (updated: LaborerEntry[]) => {
+    if (isLaborLocked || isLoadingData || Boolean(loadError)) return;
+    setLaborers(updated);
+    if (!effectiveSupervisorId) return;
+    const supId = effectiveSupervisorId;
+    const dateSnapshot = selectedDate;
+    const clearedIds = updated
+      .filter((l) => savedLaborInputIdsRef.current.has(l.id) && !hasLaborInput(l))
+      .map((l) => l.id);
+    pendingLaborSaveRef.current = { supId, date: dateSnapshot, data: updated, clearedIds };
+    recomputePendingSync();
+    if (laborSaveTimeoutRef.current) clearTimeout(laborSaveTimeoutRef.current);
+    laborSaveTimeoutRef.current = setTimeout(() => {
+      laborSaveTimeoutRef.current = null;
+      void flushLaborSaveQueue();
+    }, 800);
+  };
+
+  const handleSaveOperators = (updated: OperatorEntry[]) => {
+    if (isOperatorLocked || isLoadingData || Boolean(loadError)) return;
+    setOperators(updated);
+    if (!effectiveSupervisorId) return;
+    const supId = effectiveSupervisorId;
+    const dateSnapshot = selectedDate;
+    const clearedIds = updated
+      .filter((o) => savedOperatorInputIdsRef.current.has(o.id) && !hasOperatorInput(o))
+      .map((o) => o.id);
+    pendingOperatorSaveRef.current = { supId, date: dateSnapshot, data: updated, clearedIds };
+    recomputePendingSync();
+    if (operatorSaveTimeoutRef.current) clearTimeout(operatorSaveTimeoutRef.current);
+    operatorSaveTimeoutRef.current = setTimeout(() => {
+      operatorSaveTimeoutRef.current = null;
+      void flushOperatorSaveQueue();
+    }, 800);
+  };
+
   const handleSaveEquipment = (updated: EquipmentLogEntry[]) => {
-    if (isDayLocked) return;
+    if (isEquipmentLocked || isLoadingData || Boolean(loadError)) return;
     setEquipment(updated);
     if (!effectiveSupervisorId) return;
     const supId = effectiveSupervisorId;
     const dateSnapshot = selectedDate;
-    setPendingSyncCount(1);
+    pendingEquipmentSaveRef.current = { supId, date: dateSnapshot, data: updated };
+    recomputePendingSync();
     if (equipmentSaveTimeoutRef.current) clearTimeout(equipmentSaveTimeoutRef.current);
     equipmentSaveTimeoutRef.current = setTimeout(() => {
       equipmentSaveTimeoutRef.current = null;
-      pendingEquipmentSaveRef.current = { supId, date: dateSnapshot, data: updated };
       void flushEquipmentSaveQueue();
     }, 800);
+  };
+
+  // Explicit removal handlers strip deleted IDs from pending auto-save queues so an older
+  // debounced save cannot race with DELETE /api/assignments/* and re-insert removed rows.
+  const handleRemoveLaborersState = (removedIds: string[]) => {
+    const idSet = new Set(removedIds);
+    setLaborers((prev) => prev.filter((l) => !idSet.has(l.id)));
+    for (const id of removedIds) savedLaborInputIdsRef.current.delete(id);
+    if (pendingLaborSaveRef.current) {
+      pendingLaborSaveRef.current = {
+        ...pendingLaborSaveRef.current,
+        data: pendingLaborSaveRef.current.data.filter((l) => !idSet.has(l.id)),
+        clearedIds: pendingLaborSaveRef.current.clearedIds.filter((id) => !idSet.has(id)),
+      };
+    }
+  };
+
+  const handleRemoveOperatorsState = (removedIds: string[]) => {
+    const idSet = new Set(removedIds);
+    setOperators((prev) => prev.filter((o) => !idSet.has(o.id)));
+    for (const id of removedIds) savedOperatorInputIdsRef.current.delete(id);
+    if (pendingOperatorSaveRef.current) {
+      pendingOperatorSaveRef.current = {
+        ...pendingOperatorSaveRef.current,
+        data: pendingOperatorSaveRef.current.data.filter((o) => !idSet.has(o.id)),
+        clearedIds: pendingOperatorSaveRef.current.clearedIds.filter((id) => !idSet.has(id)),
+      };
+    }
+  };
+
+  const handleRemoveEquipmentState = (removedIds: string[]) => {
+    const idSet = new Set(removedIds);
+    setEquipment((prev) => prev.filter((e) => !idSet.has(e.id)));
+    if (pendingEquipmentSaveRef.current) {
+      pendingEquipmentSaveRef.current = {
+        ...pendingEquipmentSaveRef.current,
+        data: pendingEquipmentSaveRef.current.data.filter((e) => !idSet.has(e.id)),
+      };
+    }
   };
 
   const handleLockDay = async () => {
@@ -566,20 +840,26 @@ export default function SupervisorMobileApp() {
       toast.warning('Please select a supervisor first.', { title: 'Supervisor Required' });
       return;
     }
-    isInFlightSaveRef.current = true;
+    if (isLoadingData || loadError) {
+      toast.warning('Wait for shift data to finish loading before submitting.', { title: 'Not Ready' });
+      return;
+    }
     try {
-      if (laborSaveTimeoutRef.current) { clearTimeout(laborSaveTimeoutRef.current); laborSaveTimeoutRef.current = null; }
-      if (operatorSaveTimeoutRef.current) { clearTimeout(operatorSaveTimeoutRef.current); operatorSaveTimeoutRef.current = null; }
-      if (equipmentSaveTimeoutRef.current) { clearTimeout(equipmentSaveTimeoutRef.current); equipmentSaveTimeoutRef.current = null; }
-      pendingEquipmentSaveRef.current = null;
-      if (equipmentSavePromiseRef.current) {
-        await equipmentSavePromiseRef.current.catch(() => {});
-      }
+      await flushPendingSaves();
 
-      const result = await supervisorStorage.submitDayToBackend(effectiveSupervisorId, selectedDate, laborers, operators, equipment);
+      const result = await supervisorStorage.submitDayToBackend(
+        effectiveSupervisorId,
+        selectedDate,
+        isLaborLocked ? [] : laborers,
+        isOperatorLocked ? [] : operators,
+        isEquipmentLocked ? [] : equipment
+      );
       if (result.status && result.isLocked !== undefined) {
         setDayStatus({
           status: result.status,
+          laborStatus: result.laborStatus,
+          operatorStatus: result.operatorStatus,
+          equipmentStatus: result.equipmentStatus,
           isLocked: result.isLocked,
           submittedAt: result.submittedAt,
           remarks: null,
@@ -598,14 +878,12 @@ export default function SupervisorMobileApp() {
           lastSyncVersionRef.current = freshStatus.syncVersion ?? null;
         }
       }
-      setPendingSyncCount(0);
+      recomputePendingSync();
       if (result.offline && result.message) {
         toast.info(result.message, { title: 'Saved Offline' });
       }
     } catch (err: unknown) {
       throw err;
-    } finally {
-      isInFlightSaveRef.current = false;
     }
   };
 
@@ -689,7 +967,7 @@ export default function SupervisorMobileApp() {
       {/* ── Sub-Header (Date Stepper & Contextual Action) ──────────────────── */}
       <SupervisorSubHeader
         selectedDate={selectedDate}
-        onDateChange={setSelectedDate}
+        onDateChange={handleDateChange}
         showSupervisorSelector={isAdminActing}
         supervisors={supervisors}
         selectedSupervisorId={selectedSupervisorId}
@@ -714,6 +992,33 @@ export default function SupervisorMobileApp() {
                   ? 'No active supervisors are configured for this project yet.'
                   : 'Choose a supervisor from the dropdown above to load their assigned workers, operators, and equipment for this date.'}
             </p>
+          </div>
+        ) : isLoadingData ? (
+          <div className="mt-6 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 rounded-2xl p-8 text-center shadow-xs space-y-2.5">
+            <Loader2 size={24} className="animate-spin text-blue-600 dark:text-blue-400 mx-auto" />
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Loading shift records for {selectedDate}…
+            </p>
+          </div>
+        ) : loadError ? (
+          <div className="mt-6 bg-white dark:bg-obsidian-900 border border-rose-200 dark:border-rose-800 rounded-2xl p-6 text-center shadow-xs space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+              <AlertTriangle size={24} />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Failed to Load Shift Data
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {loadError} Editing is paused until the latest records load safely.
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadShiftForContext(effectiveSupervisorId, selectedDate)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw size={14} />
+              <span>Retry</span>
+            </button>
           </div>
         ) : (
           <>
@@ -744,7 +1049,8 @@ export default function SupervisorMobileApp() {
           <LaborEntryView
             laborers={laborers}
             onSaveLaborers={handleSaveLaborers}
-            isDayLocked={isDayLocked}
+            onRemoveLaborers={handleRemoveLaborersState}
+            isDayLocked={isLaborLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
             supervisorId={effectiveSupervisorId}
@@ -756,8 +1062,9 @@ export default function SupervisorMobileApp() {
             operators={operators}
             equipment={equipment}
             onSaveOperators={handleSaveOperators}
+            onRemoveOperators={handleRemoveOperatorsState}
             onSaveEquipment={handleSaveEquipment}
-            isDayLocked={isDayLocked}
+            isDayLocked={isOperatorLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
             supervisorId={effectiveSupervisorId}
@@ -769,7 +1076,8 @@ export default function SupervisorMobileApp() {
             equipment={equipment}
             operators={operators}
             onSaveEquipment={handleSaveEquipment}
-            isDayLocked={isDayLocked}
+            onRemoveEquipment={handleRemoveEquipmentState}
+            isDayLocked={isEquipmentLocked}
             selectedDate={selectedDate}
             projectId={currentSite.id}
             supervisorId={effectiveSupervisorId}

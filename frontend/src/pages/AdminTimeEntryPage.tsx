@@ -15,6 +15,8 @@ import {
   UserCheck,
   Loader2,
   ChevronRight,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { useAdminTimeEntryWorkspace } from '../features/admin-time-entry/hooks/useAdminTimeEntryWorkspace';
 import { SupervisorCommandBar } from '../features/admin-time-entry/components/SupervisorCommandBar';
@@ -208,6 +210,26 @@ export function AdminTimeEntryPage() {
           <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
             Loading {supervisorName}&apos;s roster &amp; entries for {ws.selectedDate}…
           </p>
+        </div>
+      ) : ws.loadError ? (
+        <div className="mb-3.5 bg-white dark:bg-obsidian-900 rounded-2xl border border-rose-200 dark:border-rose-800 p-10 text-center space-y-3 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <AlertTriangle size={24} />
+          </div>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
+            Failed to Load Sheet Records
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
+            {ws.loadError} Editing is paused until records load safely from the server.
+          </p>
+          <button
+            type="button"
+            onClick={() => void ws.refreshCurrent()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+          >
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
         </div>
       ) : (
         <>

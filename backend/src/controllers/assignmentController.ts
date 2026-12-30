@@ -579,10 +579,24 @@ export const unassignEmployee = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const targetEmpId = existingAsgn?.employeeId || id;
-    const targetSheetId = existingAsgn?.dailySheet?.id;
+    let targetSheet = existingAsgn?.dailySheet || null;
+    if (!targetSheet && targetDate && supervisorId) {
+      targetSheet = await prisma.mF_OP_DailySheet.findUnique({
+        where: {
+          projectId_supervisorId_date: {
+            projectId,
+            supervisorId,
+            date: targetDate,
+          },
+        },
+        select: { id: true, status: true, laborStatus: true, isLocked: true, date: true, supervisorId: true },
+      });
+    }
 
-    if (isTabLocked(existingAsgn?.dailySheet, 'labor')) {
+    const targetEmpId = existingAsgn?.employeeId || id;
+    const targetSheetId = targetSheet?.id;
+
+    if (isTabLocked(targetSheet, 'labor')) {
       res.status(403).json({
         error: 'Cannot unassign employee: This labor sheet is already submitted or approved.',
       });
@@ -1285,7 +1299,21 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    if (isTabLocked(existingEqAsgn?.dailySheet, 'operators') || isTabLocked(existingDailyAsgn?.dailySheet, 'operators')) {
+    let targetOpSheet = existingEqAsgn?.dailySheet || existingDailyAsgn?.dailySheet || null;
+    if (!targetOpSheet && targetDate && supervisorId) {
+      targetOpSheet = await prisma.mF_OP_DailySheet.findUnique({
+        where: {
+          projectId_supervisorId_date: {
+            projectId,
+            supervisorId,
+            date: targetDate,
+          },
+        },
+        select: { id: true, status: true, operatorStatus: true, isLocked: true, date: true, supervisorId: true },
+      });
+    }
+
+    if (isTabLocked(targetOpSheet, 'operators')) {
       res.status(403).json({
         error: 'Cannot unassign operator: This operators sheet is already submitted or approved.',
       });
@@ -1293,7 +1321,7 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
     }
 
     const targetOpId = existingEqAsgn?.operatorId || existingDailyAsgn?.employeeId || id;
-    const targetSheetId = existingEqAsgn?.dailySheetId || existingDailyAsgn?.dailySheetId;
+    const targetSheetId = targetOpSheet?.id;
     const sheetScopeFilter = targetSheetId
       ? { id: targetSheetId, projectId }
       : { projectId, ...(targetDate ? { date: targetDate } : {}), ...(supervisorId ? { supervisorId } : {}) };
@@ -1331,8 +1359,9 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // 1. Delete from DailyEquipmentAssignment ONLY on target unlocked draft sheet
-    await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
+    // 1. Detach operatorId from DailyEquipmentAssignment instead of deleting the row, because
+    // DailyEquipmentAssignment cascades to EquipmentDailyLog and EquipmentDailyLogActivity.
+    await prisma.mF_OP_DailyEquipmentAssignment.updateMany({
       where: {
         OR: [
           { id },
@@ -1344,6 +1373,9 @@ export const unassignOperator = async (req: Request, res: Response): Promise<voi
           status: 'draft',
           isLocked: false,
         },
+      },
+      data: {
+        operatorId: null,
       },
     });
 
@@ -1446,8 +1478,11 @@ export const copyOperatorGangsFromDate = async (req: Request, res: Response): Pr
       }
 
       if (overwrite) {
-        await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
+        // Clear operatorId only — never delete DailyEquipmentAssignment rows because they
+        // cascade-delete EquipmentDailyLog and EquipmentDailyLogActivity entries.
+        await prisma.mF_OP_DailyEquipmentAssignment.updateMany({
           where: { dailySheetId: targetSheet.id },
+          data: { operatorId: null },
         });
       }
 
@@ -1714,14 +1749,24 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
     const dateStr = (req.query.date as string) || (req.body?.date as string);
     const supervisorId = (req.query.supervisorId as string) || (req.body?.supervisorId as string);
     const targetDate = dateStr ? parseDate(dateStr) : undefined;
+    const projectId = await resolveStrictProjectId(req, supervisorId);
 
-    // Support deleting by either assignment ID or equipment ID
+    // Support deleting by either assignment ID or equipment ID strictly within the resolved project
     const existingAsgn = await prisma.mF_OP_DailyEquipmentAssignment.findFirst({
       where: {
         OR: [{ id }, { equipmentId: id }],
+        dailySheet: {
+          projectId,
+          ...(targetDate ? { date: targetDate } : {}),
+          ...(supervisorId ? { supervisorId } : {}),
+        },
       },
       select: { id: true, equipmentId: true },
     });
+    if (!existingAsgn && (!targetDate || !supervisorId)) {
+      res.status(404).json({ error: 'Equipment assignment not found for this project/supervisor.' });
+      return;
+    }
     const targetEqId = existingAsgn?.equipmentId || id;
 
     const whereClause: any = {
@@ -1730,14 +1775,12 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
         { equipmentId: id },
         ...(targetEqId ? [{ equipmentId: targetEqId }] : []),
       ],
-    };
-
-    if (targetDate || supervisorId) {
-      whereClause.dailySheet = {
+      dailySheet: {
+        projectId,
         ...(targetDate ? { date: targetDate } : {}),
         ...(supervisorId ? { supervisorId } : {}),
-      };
-    }
+      },
+    };
 
     const assignmentsToDelete = await prisma.mF_OP_DailyEquipmentAssignment.findMany({
       where: whereClause,
@@ -1758,8 +1801,11 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
     }
 
     if (assignmentsToDelete.length === 0) {
-      const byId = await prisma.mF_OP_DailyEquipmentAssignment.findUnique({
-        where: { id },
+      const byId = await prisma.mF_OP_DailyEquipmentAssignment.findFirst({
+        where: {
+          id,
+          dailySheet: { projectId },
+        },
         include: { dailyLog: true, dailySheet: { select: { status: true, equipmentStatus: true, isLocked: true } } },
       });
       if (byId && (isTabLocked(byId.dailySheet, 'equipment') || byId.dailyLog?.status === 'submitted' || byId.dailyLog?.status === 'approved')) {
@@ -1768,10 +1814,8 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
         });
         return;
       }
-      try {
-        await prisma.mF_OP_DailyEquipmentAssignment.delete({ where: { id } });
-      } catch (err: any) {
-        if (err.code !== 'P2025') throw err;
+      if (byId) {
+        await prisma.mF_OP_DailyEquipmentAssignment.delete({ where: { id: byId.id } });
       }
       res.json({ success: true, message: 'Equipment unassigned successfully' });
       return;
@@ -1793,6 +1837,10 @@ export const unassignEquipment = async (req: Request, res: Response): Promise<vo
 
     res.json({ success: true, message: 'Equipment unassigned successfully' });
   } catch (error: any) {
+    if (error instanceof ProjectContextError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Error unassigning equipment:', error);
     res.status(500).json({ error: 'Failed to unassign equipment' });
   }
@@ -1838,8 +1886,13 @@ export const copyEquipmentGangsFromDate = async (req: Request, res: Response): P
       }
 
       if (overwrite) {
+        // Only remove equipment rows without logged utilization so overwriting a roster copy
+        // never wipes saved or submitted EquipmentDailyLog records.
         await prisma.mF_OP_DailyEquipmentAssignment.deleteMany({
-          where: { dailySheetId: targetSheet.id },
+          where: {
+            dailySheetId: targetSheet.id,
+            dailyLog: { is: null },
+          },
         });
       }
 

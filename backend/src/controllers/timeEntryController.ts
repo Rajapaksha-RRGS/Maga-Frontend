@@ -4287,7 +4287,7 @@ export const saveOperatorEntry = async (req: Request, res: Response): Promise<vo
 // 10. POST /api/time-entries/operators/bulk — Save bulk operator entries
 export const saveBulkOperatorEntries = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { entries, date, supervisorId, activeEmployeeIds } = req.body || {};
+    const { entries, date, supervisorId, clearedEmployeeIds } = req.body || {};
     if (!Array.isArray(entries) || !date) {
       res.status(400).json({ error: 'entries array and date are required' });
       return;
@@ -4581,67 +4581,41 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
       }
     }
 
-    // Track employees whose draft entries were removed or cleared so meal deduplication rebalances cleanly
+    // Track operators whose draft times were explicitly cleared so meal deduplication rebalances cleanly.
+    // Never infer removals from omission in `entries`/`activeEmployeeIds` — partial or stale client state
+    // (e.g. failed fetch or rapid date switch) must never wipe unrelated operators from the sheet.
+    const explicitClearedOpIds = Array.isArray(clearedEmployeeIds)
+      ? Array.from(new Set(clearedEmployeeIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)))
+      : [];
     const preparedOpIdSet = new Set(preparedOps.map((p) => p.opId));
     const preparedOpIds = Array.from(preparedOpIdSet);
-    const activeOpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
-    const clearedOrRemovedOpIds = activeOpSet
-      ? allExistingOpDateEntries
-          .filter(
-            (e) =>
-              e.dailySheetId === dailySheet.id &&
-              e.status === 'draft' &&
-              (!activeOpSet.has(e.employeeId) || !preparedOpIdSet.has(e.employeeId))
-          )
-          .map((e) => e.employeeId)
-      : [];
-    const affectedOpIds = Array.from(new Set([...opIds, ...clearedOrRemovedOpIds]));
+    const clearedOpIdsToDelete = explicitClearedOpIds.filter((id) => !preparedOpIdSet.has(id));
+    const affectedOpIds = Array.from(new Set([...opIds, ...clearedOpIdsToDelete]));
 
-    // Phase 2: Execute all cleanup, upserts, and splits atomically inside a sheet-locked transaction
+    // Phase 2: Execute explicit clears, upserts, and splits atomically inside a sheet-locked transaction
     await prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dailySheet.id}))`;
 
-        if (Array.isArray(activeEmployeeIds)) {
+        if (clearedOpIdsToDelete.length > 0) {
           await tx.mF_OP_TimeEntry.deleteMany({
             where: {
               dailySheetId: dailySheet.id,
               status: 'draft',
-              ...(preparedOpIds.length > 0 ? { employeeId: { notIn: preparedOpIds } } : {}),
+              employeeId: { in: clearedOpIdsToDelete },
               employee: buildScopeEmployeeFilter('operators'),
             },
           });
-          await tx.mF_OP_DailyEquipmentAssignment.updateMany({
-            where: {
-              dailySheetId: dailySheet.id,
-              operatorId: { not: null, notIn: activeEmployeeIds },
-            },
-            data: {
-              operatorId: null,
-            },
-          });
-          await tx.mF_OP_DailyAssignment.deleteMany({
-            where: {
-              dailySheetId: dailySheet.id,
-              employeeId: { notIn: activeEmployeeIds },
-              employee: {
-                OR: [
-                  { isOperator: true },
-                  { corporateEmployee: { isOperator: true } },
-                ],
-              },
-            },
-          });
+        }
 
-          if (activeEmployeeIds.length > 0) {
-            await tx.mF_OP_DailyAssignment.createMany({
-              data: activeEmployeeIds.map((opId: string) => ({
-                dailySheetId: dailySheet.id,
-                employeeId: opId,
-              })),
-              skipDuplicates: true,
-            });
-          }
+        if (preparedOpIds.length > 0) {
+          await tx.mF_OP_DailyAssignment.createMany({
+            data: preparedOpIds.map((opId: string) => ({
+              dailySheetId: dailySheet.id,
+              employeeId: opId,
+            })),
+            skipDuplicates: true,
+          });
         }
 
         const allRedundantIds = preparedOps.flatMap((p) => p.redundantIds);
@@ -4725,14 +4699,23 @@ export const saveBulkOperatorEntries = async (req: Request, res: Response): Prom
           }
         }
 
-        await rebalanceDraftMealsForEmployeesOnDate(
-          projectId,
-          targetDate,
-          affectedOpIds,
-          mealPolicy,
-          { standardHoursCap, isAllOvertime, isSaturday },
-          tx
-        );
+        if (affectedOpIds.length > 0) {
+          await rebalanceDraftMealsForEmployeesOnDate(
+            projectId,
+            targetDate,
+            affectedOpIds,
+            mealPolicy,
+            { standardHoursCap, isAllOvertime, isSaturday },
+            tx
+          );
+        }
+
+        if (preparedOps.length > 0 || clearedOpIdsToDelete.length > 0) {
+          await tx.mF_OP_DailySheet.update({
+            where: { id: dailySheet.id },
+            data: { updatedAt: new Date() },
+          });
+        }
       },
       { maxWait: 10000, timeout: 20000 }
     );
@@ -4781,18 +4764,14 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
     const dedupedEntries = Array.from(uniqueEntriesMap.entries());
     const incomingEqIds = dedupedEntries.map(([eqId]) => eqId);
 
-    // Pre-load project activity codes, stale draft assignments, equipment master units, & unit master in parallel
-    const [projectActivities, staleAssignments, projectEquipments, unitMasters] = await Promise.all([
+    // Pre-load project activity codes, equipment master units, & unit master in parallel.
+    // Equipment removals happen only through explicit DELETE /api/assignments/equipment/:id —
+    // never delete omitted assignments/logs during bulk save because a partial or stale client
+    // payload would silently cascade-delete unrelated equipment logs and activity splits.
+    const [projectActivities, projectEquipments, unitMasters] = await Promise.all([
       prisma.mF_P_ActivityCode.findMany({
         where: { projectId },
         select: { id: true, code: true },
-      }),
-      prisma.mF_OP_DailyEquipmentAssignment.findMany({
-        where: {
-          dailySheetId: dailySheet.id,
-          ...(incomingEqIds.length > 0 ? { equipmentId: { notIn: incomingEqIds } } : {}),
-        },
-        include: { dailyLog: true },
       }),
       incomingEqIds.length > 0
         ? prisma.mF_P_Equipment.findMany({
@@ -4821,22 +4800,6 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
         activityResolutionCache.set(`${projectId}_${pa.code.toUpperCase()}`, pa.id);
         activityResolutionCache.set(`${projectId}_${pa.code.toLowerCase()}`, pa.id);
       }
-    }
-
-    // Reconcile: delete stale draft equipment assignments removed by supervisor
-    const removableStale = staleAssignments.filter(
-      (asgn) => !asgn.dailyLog || asgn.dailyLog.status === 'draft' || asgn.dailyLog.status === 'pending'
-    );
-    if (removableStale.length > 0) {
-      const staleLogIds = removableStale.map((a) => a.dailyLog?.id).filter((id): id is string => Boolean(id));
-      const staleAsgnIds = removableStale.map((a) => a.id);
-      await prisma.$transaction(async (tx) => {
-        if (staleLogIds.length > 0) {
-          await tx.mF_OP_EquipmentDailyLogActivity.deleteMany({ where: { dailyLogId: { in: staleLogIds } } });
-          await tx.mF_OP_EquipmentDailyLog.deleteMany({ where: { id: { in: staleLogIds } } });
-        }
-        await tx.mF_OP_DailyEquipmentAssignment.deleteMany({ where: { id: { in: staleAsgnIds } } });
-      });
     }
 
     // Step 1: Resolve unit, splits, and derived totalUtilization BEFORE writing daily logs
@@ -5065,6 +5028,16 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
             skipDuplicates: true,
           });
         }
+
+        await tx.mF_OP_DailySheet.update({
+          where: { id: dailySheet.id },
+          data: { updatedAt: new Date() },
+        });
+      });
+    } else if (dedupedEntries.length > 0) {
+      await prisma.mF_OP_DailySheet.update({
+        where: { id: dailySheet.id },
+        data: { updatedAt: new Date() },
       });
     }
 
@@ -5086,7 +5059,7 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
 // 12. POST /api/time-entries/labor/bulk — Save bulk labor time entries
 export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { entries, date, supervisorId, activeEmployeeIds } = req.body || {};
+    const { entries, date, supervisorId, absentEmployeeIds, clearedEmployeeIds } = req.body || {};
     if (!Array.isArray(entries) || !date) {
       res.status(400).json({ error: 'entries array and date are required' });
       return;
@@ -5457,60 +5430,54 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
       });
     }
 
-    const activeEmpSet = Array.isArray(activeEmployeeIds) ? new Set<string>(activeEmployeeIds) : null;
-    const clearedOrRemovedEmpIds = activeEmpSet
-      ? allExistingDateEntries
-          .filter(
-            (e) =>
-              e.dailySheetId === dailySheet.id &&
-              e.status === 'draft' &&
-              (!activeEmpSet.has(e.employeeId) || !entriesByEmployee.has(e.employeeId))
-          )
-          .map((e) => e.employeeId)
-      : [];
-    // Only employees with multi-supervisor shifts or removed/cleared entries need cross-sheet meal rebalancing
+    // Only delete draft TimeEntry rows for employees explicitly marked absent or cleared by the client.
+    // Never delete assignments or draft entries simply because an employee is omitted from `entries` or
+    // `activeEmployeeIds` — a partial payload from a failed fetch or date-switch race would wipe the sheet.
+    const explicitClearIdSet = new Set<string>();
+    for (const src of [absentEmployeeIds, clearedEmployeeIds]) {
+      if (Array.isArray(src)) {
+        for (const id of src) {
+          if (typeof id === 'string' && id.trim() && !entriesByEmployee.has(id.trim())) {
+            explicitClearIdSet.add(id.trim());
+          }
+        }
+      }
+    }
+    const explicitClearIds = Array.from(explicitClearIdSet);
+    const preparedEmpIds = preparedEntries.map((p) => p.employeeId);
+
+    // Only employees with multi-supervisor shifts or explicitly cleared entries need cross-sheet meal rebalancing
     const empIdsNeedingMealRebalance = Array.from(
       new Set([
         ...preparedEntries.filter((p) => p.hasOtherSupEntries).map((p) => p.employeeId),
-        ...clearedOrRemovedEmpIds,
+        ...explicitClearIds,
       ])
     );
 
-    // Phase 2: Execute cleanup, batched upserts, and splits atomically inside a sheet-locked transaction
+    // Phase 2: Execute explicit clears, batched upserts, and splits atomically inside a sheet-locked transaction
     await prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dailySheet.id}))`;
 
-        if (Array.isArray(activeEmployeeIds)) {
+        if (explicitClearIds.length > 0) {
           await tx.mF_OP_TimeEntry.deleteMany({
             where: {
               dailySheetId: dailySheet.id,
               status: 'draft',
-              ...(allEmpIds.length > 0 ? { employeeId: { notIn: allEmpIds } } : {}),
+              employeeId: { in: explicitClearIds },
               employee: buildScopeEmployeeFilter('labor'),
             },
           });
+        }
 
-          await tx.mF_OP_DailyAssignment.deleteMany({
-            where: {
+        if (preparedEmpIds.length > 0) {
+          await tx.mF_OP_DailyAssignment.createMany({
+            data: preparedEmpIds.map((empId: string) => ({
               dailySheetId: dailySheet.id,
-              employeeId: { notIn: activeEmployeeIds },
-              employee: {
-                isOperator: false,
-                corporateEmployee: { isOperator: false },
-              },
-            },
+              employeeId: empId,
+            })),
+            skipDuplicates: true,
           });
-
-          if (activeEmployeeIds.length > 0) {
-            await tx.mF_OP_DailyAssignment.createMany({
-              data: activeEmployeeIds.map((empId: string) => ({
-                dailySheetId: dailySheet.id,
-                employeeId: empId,
-              })),
-              skipDuplicates: true,
-            });
-          }
         }
 
         if (preparedEntries.length > 0) {
@@ -5743,6 +5710,13 @@ export const saveBulkLaborTimeEntries = async (req: Request, res: Response): Pro
             { standardHoursCap, isAllOvertime, isSaturday },
             tx
           );
+        }
+
+        if (preparedEntries.length > 0 || explicitClearIds.length > 0) {
+          await tx.mF_OP_DailySheet.update({
+            where: { id: dailySheet.id },
+            data: { updatedAt: new Date() },
+          });
         }
       },
       { maxWait: 10000, timeout: 20000 }

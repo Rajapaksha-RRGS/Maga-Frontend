@@ -207,6 +207,7 @@ export function useAdminTimeEntryWorkspace() {
   const [equipment, setEquipment] = useState<EquipmentLogEntry[]>([]);
   const [dayStatus, setDayStatus] = useState<SupervisorDayStatus>(DEFAULT_DAY_STATUS);
   const [loadingRecords, setLoadingRecords] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pastRosterInfo, setPastRosterInfo] = useState<PastRosterInfo | null>(null);
   const [isCopyingRoster, setIsCopyingRoster] = useState<boolean>(false);
 
@@ -224,9 +225,13 @@ export function useAdminTimeEntryWorkspace() {
   const operatorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const equipmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const pendingLaborRef = useRef<{ supId: string; date: string; data: LaborerEntry[] } | null>(null);
-  const pendingOperatorRef = useRef<{ supId: string; date: string; data: OperatorEntry[] } | null>(null);
+  const pendingLaborRef = useRef<{ supId: string; date: string; data: LaborerEntry[]; clearedIds: string[] } | null>(null);
+  const pendingOperatorRef = useRef<{ supId: string; date: string; data: OperatorEntry[]; clearedIds: string[] } | null>(null);
   const pendingEquipmentRef = useRef<{ supId: string; date: string; data: EquipmentLogEntry[] } | null>(null);
+  // Track rows that had backend-confirmed input so explicit clearing sends `clearedEmployeeIds`
+  // without risking clearing untouched blank workers edited on another device.
+  const savedLaborInputIdsRef = useRef<Set<string>>(new Set());
+  const savedOperatorInputIdsRef = useRef<Set<string>>(new Set());
   const dirtyTabsRef = useRef<{ labor: boolean; operators: boolean; equipment: boolean }>({
     labor: false,
     operators: false,
@@ -355,7 +360,7 @@ export function useAdminTimeEntryWorkspace() {
         const snap = pendingLaborRef.current;
         pendingLaborRef.current = null;
         const p = supervisorStorage
-          .syncLaborersToBackend(snap.supId, snap.date, snap.data)
+          .syncLaborersToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
           .then((ok) => {
             if (ok) {
               if (!pendingLaborRef.current) dirtyTabsRef.current.labor = false;
@@ -363,6 +368,7 @@ export function useAdminTimeEntryWorkspace() {
                 activeContextRef.current.supId === snap.supId &&
                 activeContextRef.current.date === snap.date
               ) {
+                savedLaborInputIdsRef.current = new Set(snap.data.filter(hasLaborRowInput).map((l) => l.id));
                 setSavedLaborSigs(buildMap(snap.data, buildLaborRowSignature));
               }
             }
@@ -378,7 +384,7 @@ export function useAdminTimeEntryWorkspace() {
         const snap = pendingOperatorRef.current;
         pendingOperatorRef.current = null;
         const p = supervisorStorage
-          .syncOperatorsToBackend(snap.supId, snap.date, snap.data)
+          .syncOperatorsToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
           .then((ok) => {
             if (ok) {
               if (!pendingOperatorRef.current) dirtyTabsRef.current.operators = false;
@@ -386,6 +392,7 @@ export function useAdminTimeEntryWorkspace() {
                 activeContextRef.current.supId === snap.supId &&
                 activeContextRef.current.date === snap.date
               ) {
+                savedOperatorInputIdsRef.current = new Set(snap.data.filter(hasOperatorRowInput).map((o) => o.id));
                 setSavedOperatorSigs(buildMap(snap.data, buildOperatorRowSignature));
               }
             }
@@ -491,11 +498,11 @@ export function useAdminTimeEntryWorkspace() {
 
       const flushKeyTenant = mountTenantId || activeTenantId;
 
-      const scheduleTabFlush = <T,>(
+      const scheduleTabFlush = <T extends { supId: string; date: string }>(
         label: string,
         inFlight: { supId: string; date: string; promise: Promise<boolean> } | null,
-        pending: { supId: string; date: string; data: T } | null,
-        syncFn: (supId: string, date: string, data: T) => Promise<boolean>
+        pending: T | null,
+        syncFn: (snap: T) => Promise<boolean>
       ) => {
         if (inFlight) {
           registerPendingFlush(flushKeyTenant, inFlight.supId, inFlight.date, inFlight.promise);
@@ -507,7 +514,7 @@ export function useAdminTimeEntryWorkspace() {
             await inFlight.promise.catch(() => {});
           }
           try {
-            const ok = await syncFn(pending.supId, pending.date, pending.data);
+            const ok = await syncFn(pending);
             if (!ok) {
               toast.error(`Failed to save pending ${label} changes while leaving Time Entry.`, {
                 title: 'Auto-Save Failed',
@@ -533,19 +540,19 @@ export function useAdminTimeEntryWorkspace() {
         'labor',
         inFlightSync.labor,
         pendingLabor,
-        (supId, date, data) => supervisorStorage.syncLaborersToBackend(supId, date, data)
+        (snap) => supervisorStorage.syncLaborersToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
       );
       scheduleTabFlush(
         'operator',
         inFlightSync.operators,
         pendingOp,
-        (supId, date, data) => supervisorStorage.syncOperatorsToBackend(supId, date, data)
+        (snap) => supervisorStorage.syncOperatorsToBackend(snap.supId, snap.date, snap.data, { clearedEmployeeIds: snap.clearedIds })
       );
       scheduleTabFlush(
         'equipment',
         inFlightSync.equipment,
         pendingEq,
-        (supId, date, data) => supervisorStorage.syncEquipmentToBackend(supId, date, data)
+        (snap) => supervisorStorage.syncEquipmentToBackend(snap.supId, snap.date, snap.data)
       );
     };
   }, []);
@@ -714,14 +721,18 @@ export function useAdminTimeEntryWorkspace() {
         setDayStatus(DEFAULT_DAY_STATUS);
         setPastRosterInfo(null);
         setApprovalBlockError(null);
+        setLoadError(null);
         setSaveError(null);
         setSaveState('idle');
+        savedLaborInputIdsRef.current = new Set();
+        savedOperatorInputIdsRef.current = new Set();
         dirtyTabsRef.current = { labor: false, operators: false, equipment: false };
         return;
       }
 
       if (showSpinner) setLoadingRecords(true);
       setApprovalBlockError(null);
+      setLoadError(null);
 
       try {
         // Wait for any unmount/in-flight flush for this exact sheet before reading from server
@@ -766,11 +777,13 @@ export function useAdminTimeEntryWorkspace() {
         if (freshLabor !== null) {
           const nextLabor = laborLocked ? freshLabor : withDefaultLaborActivity(freshLabor);
           setLaborers(nextLabor);
+          savedLaborInputIdsRef.current = new Set(nextLabor.filter(hasLaborRowInput).map((l) => l.id));
           setSavedLaborSigs(buildMap(nextLabor, buildLaborRowSignature));
           dirtyTabsRef.current.labor = false;
         }
         if (freshOps !== null) {
           setOperators(freshOps);
+          savedOperatorInputIdsRef.current = new Set(freshOps.filter(hasOperatorRowInput).map((o) => o.id));
           setSavedOperatorSigs(buildMap(freshOps, buildOperatorRowSignature));
           dirtyTabsRef.current.operators = false;
         }
@@ -823,7 +836,9 @@ export function useAdminTimeEntryWorkspace() {
       } catch (err) {
         if (seq === loadSeqRef.current) {
           console.warn('Error loading supervisor records:', err);
-          toast.error('Could not load supervisor sheet records.');
+          const msg = getErrorMessage(err, 'Could not load supervisor sheet records.');
+          setLoadError(msg);
+          toast.error(msg, { title: 'Load Failed' });
         }
       } finally {
         if (seq === loadSeqRef.current) {
@@ -856,7 +871,13 @@ export function useAdminTimeEntryWorkspace() {
   const setSelectedDate = useCallback(
     async (nextDate: string) => {
       if (!nextDate || nextDate === selectedDate) return;
-      await flushPendingSaves().catch(() => {});
+      try {
+        await flushPendingSaves();
+      } catch (err) {
+        toast.error(getErrorMessage(err, 'Some unsaved edits failed to sync before switching dates.'), {
+          title: 'Auto-Save Failed',
+        });
+      }
       setSelectedDateState(nextDate);
     },
     [selectedDate, flushPendingSaves]
@@ -865,7 +886,13 @@ export function useAdminTimeEntryWorkspace() {
   const setSelectedSupervisorId = useCallback(
     async (nextSupId: string) => {
       if (nextSupId === selectedSupervisorId) return;
-      await flushPendingSaves().catch(() => {});
+      try {
+        await flushPendingSaves();
+      } catch (err) {
+        toast.error(getErrorMessage(err, 'Some unsaved edits failed to sync before switching supervisors.'), {
+          title: 'Auto-Save Failed',
+        });
+      }
       setSelectedSupervisorIdState(nextSupId);
     },
     [selectedSupervisorId, flushPendingSaves]
@@ -874,13 +901,16 @@ export function useAdminTimeEntryWorkspace() {
   // Debounced auto-save handlers
   const updateLaborers = useCallback(
     (updater: LaborerEntry[] | ((prev: LaborerEntry[]) => LaborerEntry[])) => {
-      if (isLaborLocked || !selectedSupervisorId) return;
+      if (isLaborLocked || !selectedSupervisorId || Boolean(loadError)) return;
       setLaborers((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
         const dateSnap = selectedDate;
+        const clearedIds = next
+          .filter((l) => savedLaborInputIdsRef.current.has(l.id) && !hasLaborRowInput(l))
+          .map((l) => l.id);
         dirtyTabsRef.current.labor = true;
-        pendingLaborRef.current = { supId, date: dateSnap, data: next };
+        pendingLaborRef.current = { supId, date: dateSnap, data: next, clearedIds };
         setSaveError(null);
         setSaveState('pending');
 
@@ -894,7 +924,8 @@ export function useAdminTimeEntryWorkspace() {
           const syncPromise = supervisorStorage.syncLaborersToBackend(
             snap.supId,
             snap.date,
-            snap.data
+            snap.data,
+            { clearedEmployeeIds: snap.clearedIds }
           );
           inFlightSyncRef.current.labor = { supId: snap.supId, date: snap.date, promise: syncPromise };
           try {
@@ -907,6 +938,7 @@ export function useAdminTimeEntryWorkspace() {
                 activeContextRef.current.supId === snap.supId &&
                 activeContextRef.current.date === snap.date
               ) {
+                savedLaborInputIdsRef.current = new Set(snap.data.filter(hasLaborRowInput).map((l) => l.id));
                 setSavedLaborSigs(buildMap(snap.data, buildLaborRowSignature));
               }
             }
@@ -948,18 +980,21 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isLaborLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isLaborLocked, selectedSupervisorId, selectedDate, loadError, loadSupervisorData]
   );
 
   const updateOperators = useCallback(
     (updater: OperatorEntry[] | ((prev: OperatorEntry[]) => OperatorEntry[])) => {
-      if (isOperatorLocked || !selectedSupervisorId) return;
+      if (isOperatorLocked || !selectedSupervisorId || Boolean(loadError)) return;
       setOperators((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
         const dateSnap = selectedDate;
+        const clearedIds = next
+          .filter((o) => savedOperatorInputIdsRef.current.has(o.id) && !hasOperatorRowInput(o))
+          .map((o) => o.id);
         dirtyTabsRef.current.operators = true;
-        pendingOperatorRef.current = { supId, date: dateSnap, data: next };
+        pendingOperatorRef.current = { supId, date: dateSnap, data: next, clearedIds };
         setSaveError(null);
         setSaveState('pending');
 
@@ -973,7 +1008,8 @@ export function useAdminTimeEntryWorkspace() {
           const syncPromise = supervisorStorage.syncOperatorsToBackend(
             snap.supId,
             snap.date,
-            snap.data
+            snap.data,
+            { clearedEmployeeIds: snap.clearedIds }
           );
           inFlightSyncRef.current.operators = { supId: snap.supId, date: snap.date, promise: syncPromise };
           try {
@@ -986,6 +1022,7 @@ export function useAdminTimeEntryWorkspace() {
                 activeContextRef.current.supId === snap.supId &&
                 activeContextRef.current.date === snap.date
               ) {
+                savedOperatorInputIdsRef.current = new Set(snap.data.filter(hasOperatorRowInput).map((o) => o.id));
                 setSavedOperatorSigs(buildMap(snap.data, buildOperatorRowSignature));
               }
             }
@@ -1027,12 +1064,12 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isOperatorLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, loadError, loadSupervisorData]
   );
 
   const updateEquipment = useCallback(
     (updater: EquipmentLogEntry[] | ((prev: EquipmentLogEntry[]) => EquipmentLogEntry[])) => {
-      if (isEquipmentLocked || !selectedSupervisorId) return;
+      if (isEquipmentLocked || !selectedSupervisorId || Boolean(loadError)) return;
       setEquipment((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         const supId = selectedSupervisorId;
@@ -1106,7 +1143,7 @@ export function useAdminTimeEntryWorkspace() {
         return next;
       });
     },
-    [isEquipmentLocked, selectedSupervisorId, selectedDate, loadSupervisorData]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, loadError, loadSupervisorData]
   );
 
   // 1-Click Load Previous Day (Roster Only!)
@@ -1173,7 +1210,7 @@ export function useAdminTimeEntryWorkspace() {
   // Add / Remove from Site Pool (persisted immediately to backend assignments)
   const addLaborersFromPool = useCallback(
     async (newLaborers: LaborerEntry[]) => {
-      if (isLaborLocked || !selectedSupervisorId) return;
+      if (isLaborLocked || !selectedSupervisorId || Boolean(loadError)) return;
       const existingIds = new Set(laborers.map((l) => l.id));
       const toAdd = newLaborers.filter((l) => !existingIds.has(l.id));
       if (toAdd.length === 0) return;
@@ -1187,33 +1224,51 @@ export function useAdminTimeEntryWorkspace() {
           ...l,
           usualTimePairs: usualMap[l.id] || l.usualTimePairs || [],
         }));
-        updateLaborers((prev) => [...prev, ...enriched]);
+        setLaborers((prev) => [...prev, ...enriched]);
+        setSavedLaborSigs((prev) => ({ ...prev, ...buildMap(enriched, buildLaborRowSignature) }));
         void invalidateSiteLaborPool(queryClient, currentSiteIdRef.current, selectedDate);
         toast.success(`Added ${toAdd.length} laborer(s) to sheet.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add laborers to supervisor sheet.'));
       }
     },
-    [isLaborLocked, selectedSupervisorId, selectedDate, laborers, updateLaborers, queryClient]
+    [isLaborLocked, selectedSupervisorId, selectedDate, loadError, laborers, buildMap, queryClient]
   );
 
   const removeLaborer = useCallback(
     async (laborerId: string) => {
-      if (isLaborLocked || !selectedSupervisorId) return;
-      updateLaborers((prev) => prev.filter((l) => l.id !== laborerId));
+      if (isLaborLocked || !selectedSupervisorId || Boolean(loadError)) return;
       try {
+        if (inFlightSyncRef.current.labor) {
+          await inFlightSyncRef.current.labor.promise.catch(() => {});
+        }
         await assignmentService.unassign(selectedDate, laborerId, selectedSupervisorId);
+        // Strip removed ID from any queued auto-save so a pending edit cannot re-create it.
+        if (pendingLaborRef.current) {
+          pendingLaborRef.current = {
+            ...pendingLaborRef.current,
+            data: pendingLaborRef.current.data.filter((l) => l.id !== laborerId),
+            clearedIds: pendingLaborRef.current.clearedIds.filter((id) => id !== laborerId),
+          };
+        }
+        savedLaborInputIdsRef.current.delete(laborerId);
+        setLaborers((prev) => prev.filter((l) => l.id !== laborerId));
+        setSavedLaborSigs((prev) => {
+          const next = { ...prev };
+          delete next[laborerId];
+          return next;
+        });
         void invalidateSiteLaborPool(queryClient, currentSiteIdRef.current, selectedDate);
       } catch (err) {
-        console.warn('Unassign laborer error:', err);
+        toast.error(getErrorMessage(err, 'Failed to remove laborer from sheet.'));
       }
     },
-    [isLaborLocked, selectedSupervisorId, selectedDate, updateLaborers, queryClient]
+    [isLaborLocked, selectedSupervisorId, selectedDate, loadError, queryClient]
   );
 
   const addOperatorsFromPool = useCallback(
     async (newOps: OperatorEntry[]) => {
-      if (isOperatorLocked || !selectedSupervisorId) return;
+      if (isOperatorLocked || !selectedSupervisorId || Boolean(loadError)) return;
       const existingIds = new Set(operators.map((o) => o.id));
       const toAdd = newOps.filter((o) => !existingIds.has(o.id));
       if (toAdd.length === 0) return;
@@ -1227,31 +1282,48 @@ export function useAdminTimeEntryWorkspace() {
           ...o,
           usualTimePairs: usualMap[o.id] || o.usualTimePairs || [],
         }));
-        updateOperators((prev) => [...prev, ...enriched]);
+        setOperators((prev) => [...prev, ...enriched]);
+        setSavedOperatorSigs((prev) => ({ ...prev, ...buildMap(enriched, buildOperatorRowSignature) }));
         toast.success(`Added ${toAdd.length} operator(s) to sheet.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add operators to supervisor sheet.'));
       }
     },
-    [isOperatorLocked, selectedSupervisorId, selectedDate, operators, updateOperators]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, loadError, operators, buildMap]
   );
 
   const removeOperator = useCallback(
     async (operatorId: string) => {
-      if (isOperatorLocked || !selectedSupervisorId) return;
-      updateOperators((prev) => prev.filter((o) => o.id !== operatorId));
+      if (isOperatorLocked || !selectedSupervisorId || Boolean(loadError)) return;
       try {
+        if (inFlightSyncRef.current.operators) {
+          await inFlightSyncRef.current.operators.promise.catch(() => {});
+        }
         await assignmentService.unassignOperator(operatorId, selectedDate, selectedSupervisorId);
+        if (pendingOperatorRef.current) {
+          pendingOperatorRef.current = {
+            ...pendingOperatorRef.current,
+            data: pendingOperatorRef.current.data.filter((o) => o.id !== operatorId),
+            clearedIds: pendingOperatorRef.current.clearedIds.filter((id) => id !== operatorId),
+          };
+        }
+        savedOperatorInputIdsRef.current.delete(operatorId);
+        setOperators((prev) => prev.filter((o) => o.id !== operatorId));
+        setSavedOperatorSigs((prev) => {
+          const next = { ...prev };
+          delete next[operatorId];
+          return next;
+        });
       } catch (err) {
-        console.warn('Unassign operator error:', err);
+        toast.error(getErrorMessage(err, 'Failed to remove operator from sheet.'));
       }
     },
-    [isOperatorLocked, selectedSupervisorId, selectedDate, updateOperators]
+    [isOperatorLocked, selectedSupervisorId, selectedDate, loadError]
   );
 
   const addEquipmentFromPool = useCallback(
     async (newEntry: EquipmentLogEntry) => {
-      if (isEquipmentLocked || !selectedSupervisorId) return;
+      if (isEquipmentLocked || !selectedSupervisorId || Boolean(loadError)) return;
       if (equipment.some((e) => e.id === newEntry.id)) return;
       try {
         await assignmentService.assignEquipment(
@@ -1259,31 +1331,47 @@ export function useAdminTimeEntryWorkspace() {
           selectedSupervisorId,
           [newEntry.id]
         );
-        updateEquipment((prev) => [...withDefaultEquipmentActivity([newEntry]), ...prev]);
+        const enriched = withDefaultEquipmentActivity([newEntry]);
+        setEquipment((prev) => [...enriched, ...prev]);
+        setSavedEquipmentSigs((prev) => ({ ...prev, ...buildMap(enriched, buildEquipmentRowSignature) }));
         toast.success(`Added ${newEntry.code} to equipment log.`);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Failed to add equipment to supervisor sheet.'));
       }
     },
-    [isEquipmentLocked, selectedSupervisorId, selectedDate, equipment, updateEquipment]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, loadError, equipment, buildMap]
   );
 
   const removeEquipment = useCallback(
     async (eqId: string) => {
-      if (isEquipmentLocked || !selectedSupervisorId) return;
-      updateEquipment((prev) => prev.filter((e) => e.id !== eqId));
+      if (isEquipmentLocked || !selectedSupervisorId || Boolean(loadError)) return;
       try {
+        if (inFlightSyncRef.current.equipment) {
+          await inFlightSyncRef.current.equipment.promise.catch(() => {});
+        }
         await assignmentService.unassignEquipment(eqId, selectedDate, selectedSupervisorId);
+        if (pendingEquipmentRef.current) {
+          pendingEquipmentRef.current = {
+            ...pendingEquipmentRef.current,
+            data: pendingEquipmentRef.current.data.filter((e) => e.id !== eqId),
+          };
+        }
+        setEquipment((prev) => prev.filter((e) => e.id !== eqId));
+        setSavedEquipmentSigs((prev) => {
+          const next = { ...prev };
+          delete next[eqId];
+          return next;
+        });
       } catch (err) {
-        console.warn('Unassign equipment error:', err);
+        toast.error(getErrorMessage(err, 'Failed to remove equipment from log.'));
       }
     },
-    [isEquipmentLocked, selectedSupervisorId, selectedDate, updateEquipment]
+    [isEquipmentLocked, selectedSupervisorId, selectedDate, loadError]
   );
 
   // Manual Save Draft (only syncs unlocked tabs that have unsaved changes, avoiding redundant double-sync)
   const handleSaveDraft = useCallback(async () => {
-    if (!selectedSupervisorId || isDayLocked) return;
+    if (!selectedSupervisorId || isDayLocked || Boolean(loadError)) return;
     setSaveState('saving');
     setSaveError(null);
     try {
@@ -1296,38 +1384,50 @@ export function useAdminTimeEntryWorkspace() {
         const laborSnap = laborers;
         const supSnap = selectedSupervisorId;
         const dateSnap = selectedDate;
+        const clearedIds = laborSnap
+          .filter((l) => savedLaborInputIdsRef.current.has(l.id) && !hasLaborRowInput(l))
+          .map((l) => l.id);
         tasks.push(
-          supervisorStorage.syncLaborersToBackend(supSnap, dateSnap, laborSnap).then((ok) => {
-            if (ok) {
-              dirtyTabsRef.current.labor = false;
-              if (
-                activeContextRef.current.supId === supSnap &&
-                activeContextRef.current.date === dateSnap
-              ) {
-                setSavedLaborSigs(buildMap(laborSnap, buildLaborRowSignature));
+          supervisorStorage
+            .syncLaborersToBackend(supSnap, dateSnap, laborSnap, { clearedEmployeeIds: clearedIds })
+            .then((ok) => {
+              if (ok) {
+                dirtyTabsRef.current.labor = false;
+                if (
+                  activeContextRef.current.supId === supSnap &&
+                  activeContextRef.current.date === dateSnap
+                ) {
+                  savedLaborInputIdsRef.current = new Set(laborSnap.filter(hasLaborRowInput).map((l) => l.id));
+                  setSavedLaborSigs(buildMap(laborSnap, buildLaborRowSignature));
+                }
               }
-            }
-            return ok;
-          })
+              return ok;
+            })
         );
       }
       if (!isOperatorLocked && dirtyTabsRef.current.operators) {
         const opSnap = operators;
         const supSnap = selectedSupervisorId;
         const dateSnap = selectedDate;
+        const clearedIds = opSnap
+          .filter((o) => savedOperatorInputIdsRef.current.has(o.id) && !hasOperatorRowInput(o))
+          .map((o) => o.id);
         tasks.push(
-          supervisorStorage.syncOperatorsToBackend(supSnap, dateSnap, opSnap).then((ok) => {
-            if (ok) {
-              dirtyTabsRef.current.operators = false;
-              if (
-                activeContextRef.current.supId === supSnap &&
-                activeContextRef.current.date === dateSnap
-              ) {
-                setSavedOperatorSigs(buildMap(opSnap, buildOperatorRowSignature));
+          supervisorStorage
+            .syncOperatorsToBackend(supSnap, dateSnap, opSnap, { clearedEmployeeIds: clearedIds })
+            .then((ok) => {
+              if (ok) {
+                dirtyTabsRef.current.operators = false;
+                if (
+                  activeContextRef.current.supId === supSnap &&
+                  activeContextRef.current.date === dateSnap
+                ) {
+                  savedOperatorInputIdsRef.current = new Set(opSnap.filter(hasOperatorRowInput).map((o) => o.id));
+                  setSavedOperatorSigs(buildMap(opSnap, buildOperatorRowSignature));
+                }
               }
-            }
-            return ok;
-          })
+              return ok;
+            })
         );
       }
       if (!isEquipmentLocked && dirtyTabsRef.current.equipment) {
@@ -1375,6 +1475,7 @@ export function useAdminTimeEntryWorkspace() {
     isLaborLocked,
     isOperatorLocked,
     isEquipmentLocked,
+    loadError,
     flushPendingSaves,
     selectedDate,
     laborers,
@@ -1690,6 +1791,7 @@ export function useAdminTimeEntryWorkspace() {
     isOperatorLocked,
     isEquipmentLocked,
     loadingRecords,
+    loadError,
     pastRosterInfo,
     isCopyingRoster,
     saveState,

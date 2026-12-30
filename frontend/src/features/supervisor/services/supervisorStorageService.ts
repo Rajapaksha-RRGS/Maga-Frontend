@@ -444,9 +444,12 @@ export const supervisorStorage = {
         const res = await apiFetch(
           `${API_URL}/assignments/equipment?date=${encodeURIComponent(date)}&supervisorId=${encodeURIComponent(supervisorId)}`
         );
-        if (res.ok) {
-          const assignedData = await res.json();
-          const mapped: EquipmentLogEntry[] = (assignedData || []).map((asgn: any) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => null);
+          throw new Error(errData?.error || `Failed to load equipment logs (HTTP ${res.status}).`);
+        }
+        const assignedData = await res.json();
+        const mapped: EquipmentLogEntry[] = (assignedData || []).map((asgn: any) => {
             const dbPrimaryUnit: EquipmentRatingUnit = normalizeRatingUnit(asgn.dailyLog?.unitCode || asgn.primaryUnit);
             const dbAvailableUnits: EquipmentRatingUnit[] = [dbPrimaryUnit];
             const log = asgn.dailyLog;
@@ -526,33 +529,35 @@ export const supervisorStorage = {
             };
           });
           return mapped;
-        }
       } else {
         const res = await apiFetch(`${API_URL}/equipment`);
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
-            return data.map((eq: any) => ({
-              id: eq.id,
-              code: eq.code || eq.name,
-              name: eq.name,
-              type: eq.type || 'Equipment',
-              availableUnits: ['Hrs', 'Days', 'EX.hrs', 'mth'],
-              activeUnit: 'Hrs',
-              startMeter: 0,
-              endMeter: 0,
-              netHours: 0,
-              workingHours: 0,
-              idleHours: 0,
-              breakdownHours: 0,
-              fuelIssuedLiters: 0,
-              status: 'pending',
-            }));
-          }
+        if (!res.ok) {
+          const errData = await res.json().catch(() => null);
+          throw new Error(errData?.error || `Failed to load equipment list (HTTP ${res.status}).`);
+        }
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          return data.map((eq: any) => ({
+            id: eq.id,
+            code: eq.code || eq.name,
+            name: eq.name,
+            type: eq.type || 'Equipment',
+            availableUnits: ['Hrs', 'Days', 'EX.hrs', 'mth'],
+            activeUnit: 'Hrs',
+            startMeter: 0,
+            endMeter: 0,
+            netHours: 0,
+            workingHours: 0,
+            idleHours: 0,
+            breakdownHours: 0,
+            fuelIssuedLiters: 0,
+            status: 'pending',
+          }));
         }
       }
     } catch (err) {
       console.warn('Could not fetch equipment from backend:', err);
+      throw err instanceof Error ? err : new Error('Failed to load equipment from server.');
     }
     return [];
   },
@@ -761,76 +766,85 @@ export const supervisorStorage = {
         apiFetch(`${API_URL}/time-entries?supervisorId=${encodeURIComponent(supervisorId)}&date=${encodeURIComponent(date)}`),
       ]);
 
-      if (resAssigned.ok) {
-        const assignedList = await resAssigned.json();
-        const timeEntryList = resEntries.ok ? await resEntries.json() : [];
-
-        const laborOnlyList = (assignedList || []).filter((emp: any) => !emp.isOperator && !emp.corporateEmployee?.isOperator);
-        const laborList: LaborerEntry[] = laborOnlyList.map((emp: any) => {
-          const myEntries = timeEntryList.filter((e: any) => e.employeeId === emp.id);
-
-          const backendInTime = myEntries[0]?.inTime || '';
-          const backendOutTime = myEntries[0]?.outTime || '';
-          const backendShift = Number(myEntries[0]?.shiftHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.shiftHours) || 0), 0));
-          const backendOt = Number(myEntries[0]?.overtimeHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.overtimeHours) || 0), 0));
-          
-          const backendActivities: ActivitySplit[] = (myEntries[0]?.activitySplits || []).map((s: any, idx: number) => ({
-            id: s.id || `act-${idx}`,
-            activityCode: s.activityCode?.code || '',
-            hours: Number(s.hours) || 0,
-            chargedBusinessPartnerId: s.chargedBusinessPartnerId || null,
-            chargedBusinessPartnerName: s.chargedBusinessPartner?.name || null,
-          }));
-
-          const hasBothTimes = Boolean(backendInTime && backendOutTime);
-          const hasAnyData = Boolean(backendInTime || backendOutTime || backendActivities.length > 0);
-          const serverStatus = myEntries[0]?.status;
-          let status: 'draft' | 'pending' | 'done' = 'pending';
-          if (serverStatus === 'approved' || serverStatus === 'submitted' || serverStatus === 'done' || hasBothTimes) {
-            status = 'done';
-          } else if (hasAnyData) {
-            status = 'draft';
-          }
-
-          return {
-            id: emp.id,
-            employeeCode: emp.employeeCode || '',
-            callingName: emp.callingName || emp.fullName || '',
-            fullName: emp.fullName || '',
-            tradeGroup: emp.tradeGroup || 'General labour',
-            businessPartner: emp.businessPartner || 'Direct',
-            nic: emp.nicNo || '',
-            inTime: backendInTime,
-            outTime: backendOutTime,
-            shiftHours: backendShift,
-            otHours: backendOt,
-            breakHours: Number(myEntries[0]?.breakHours || 0),
-            additionalHours: Number(myEntries[0]?.additionalHours || 0),
-            isLunchDeducted: Boolean(myEntries[0]?.isLunchDeducted),
-            isDinnerDeducted: Boolean(myEntries[0]?.isDinnerDeducted),
-            activities: backendActivities,
-            status,
-            isAbsent: false,
-            claimedBySupervisor: emp.claimedBySupervisor,
-            claimedSupervisorId: emp.claimedSupervisorId,
-            claimedInTime: emp.claimedInTime,
-            claimedOutTime: emp.claimedOutTime,
-            claimedHours: emp.claimedHours,
-            claimedByMe: emp.claimedByMe,
-            claimedShifts: emp.claimedShifts || [],
-            otherShiftHours: Number(emp.otherShiftHours || 0),
-            otherShiftLunchDeducted: Boolean(emp.otherShiftLunchDeducted),
-            otherShiftDinnerDeducted: Boolean(emp.otherShiftDinnerDeducted),
-            usualTimePairs: Array.isArray(emp.usualTimePairs) ? emp.usualTimePairs : [],
-          };
-        });
-
-        return laborList;
+      // Require BOTH assigned roster and time entries to succeed — returning [] on a failed
+      // roster fetch or blank times on a failed entries fetch would overwrite real data on next save.
+      if (!resAssigned.ok) {
+        const errData = await resAssigned.json().catch(() => null);
+        throw new Error(errData?.error || `Failed to load assigned laborers (HTTP ${resAssigned.status}).`);
       }
+      if (!resEntries.ok) {
+        const errData = await resEntries.json().catch(() => null);
+        throw new Error(errData?.error || `Failed to load labor time entries (HTTP ${resEntries.status}).`);
+      }
+
+      const assignedList = await resAssigned.json();
+      const timeEntryList = await resEntries.json();
+
+      const laborOnlyList = (assignedList || []).filter((emp: any) => !emp.isOperator && !emp.corporateEmployee?.isOperator);
+      const laborList: LaborerEntry[] = laborOnlyList.map((emp: any) => {
+        const myEntries = timeEntryList.filter((e: any) => e.employeeId === emp.id);
+
+        const backendInTime = myEntries[0]?.inTime || '';
+        const backendOutTime = myEntries[0]?.outTime || '';
+        const backendShift = Number(myEntries[0]?.shiftHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.shiftHours) || 0), 0));
+        const backendOt = Number(myEntries[0]?.overtimeHours ?? myEntries.reduce((sum: number, e: any) => sum + (Number(e.overtimeHours) || 0), 0));
+        
+        const backendActivities: ActivitySplit[] = (myEntries[0]?.activitySplits || []).map((s: any, idx: number) => ({
+          id: s.id || `act-${idx}`,
+          activityCode: s.activityCode?.code || '',
+          hours: Number(s.hours) || 0,
+          chargedBusinessPartnerId: s.chargedBusinessPartnerId || null,
+          chargedBusinessPartnerName: s.chargedBusinessPartner?.name || null,
+        }));
+
+        const hasBothTimes = Boolean(backendInTime && backendOutTime);
+        const hasAnyData = Boolean(backendInTime || backendOutTime || backendActivities.length > 0);
+        const serverStatus = myEntries[0]?.status;
+        let status: 'draft' | 'pending' | 'done' = 'pending';
+        if (serverStatus === 'approved' || serverStatus === 'submitted' || serverStatus === 'done' || hasBothTimes) {
+          status = 'done';
+        } else if (hasAnyData) {
+          status = 'draft';
+        }
+
+        return {
+          id: emp.id,
+          employeeCode: emp.employeeCode || '',
+          callingName: emp.callingName || emp.fullName || '',
+          fullName: emp.fullName || '',
+          tradeGroup: emp.tradeGroup || 'General labour',
+          businessPartner: emp.businessPartner || 'Direct',
+          nic: emp.nicNo || '',
+          inTime: backendInTime,
+          outTime: backendOutTime,
+          shiftHours: backendShift,
+          otHours: backendOt,
+          breakHours: Number(myEntries[0]?.breakHours || 0),
+          additionalHours: Number(myEntries[0]?.additionalHours || 0),
+          isLunchDeducted: Boolean(myEntries[0]?.isLunchDeducted),
+          isDinnerDeducted: Boolean(myEntries[0]?.isDinnerDeducted),
+          activities: backendActivities,
+          status,
+          isAbsent: false,
+          claimedBySupervisor: emp.claimedBySupervisor,
+          claimedSupervisorId: emp.claimedSupervisorId,
+          claimedInTime: emp.claimedInTime,
+          claimedOutTime: emp.claimedOutTime,
+          claimedHours: emp.claimedHours,
+          claimedByMe: emp.claimedByMe,
+          claimedShifts: emp.claimedShifts || [],
+          otherShiftHours: Number(emp.otherShiftHours || 0),
+          otherShiftLunchDeducted: Boolean(emp.otherShiftLunchDeducted),
+          otherShiftDinnerDeducted: Boolean(emp.otherShiftDinnerDeducted),
+          usualTimePairs: Array.isArray(emp.usualTimePairs) ? emp.usualTimePairs : [],
+        };
+      });
+
+      return laborList;
     } catch (error) {
       console.warn('Could not fetch assigned laborers from backend:', error);
+      throw error instanceof Error ? error : new Error('Failed to load assigned laborers from server.');
     }
-    return [];
   },
 
   // ── 5. Machine Operators (Direct from Database) ──────────────────────────
@@ -839,68 +853,70 @@ export const supervisorStorage = {
       const res = await apiFetch(
         `${API_URL}/assignments/operator?date=${encodeURIComponent(date)}&supervisorId=${encodeURIComponent(supervisorId)}`
       );
-      if (res.ok) {
-        const assignedData = await res.json();
-        const mapped: OperatorEntry[] = (assignedData || []).map((asgn: any) => {
-          const opId = asgn.operatorId || asgn.id;
-          const te = asgn.timeEntry;
-          const backendInTime = te?.inTime || '';
-          const backendOutTime = te?.outTime || '';
-          const backendShift = Number(te?.shiftHours || 0);
-          const backendOt = Number(te?.otHours || 0);
-          const backendEqId = te?.assignedEquipmentId || asgn.equipmentId || '';
-          const backendSplits = (te?.equipmentSplits && te.equipmentSplits.length > 0)
-            ? te.equipmentSplits
-            : (backendEqId ? [{ id: '1', equipmentId: backendEqId, hours: backendShift }] : []);
-
-          const hasTimes = !!(backendInTime && backendOutTime);
-          let status: 'draft' | 'pending' | 'done' = 'pending';
-          if (te?.status === 'done' || te?.status === 'approved' || hasTimes) {
-            status = 'done';
-          } else if (te?.status) {
-            status = te.status;
-          } else if (backendInTime || backendSplits.length > 0) {
-            status = 'draft';
-          }
-
-          return {
-            id: opId,
-            callingName: asgn.operatorName || asgn.callingName || 'Operator',
-            employeeNumber: asgn.operatorCode || asgn.employeeCode || '',
-            licenseNo: asgn.licenseNo || '',
-            designation: asgn.operatorTrade || 'Machine Operator',
-            inTime: backendInTime,
-            outTime: backendOutTime,
-            shiftHours: backendShift,
-            otHours: backendOt,
-            additionalHours: Number(te?.additionalHours || 0),
-            breakHours: Number(te?.breakHours || 0),
-            isLunchDeducted: Boolean(te?.isLunchDeducted),
-            isDinnerDeducted: Boolean(te?.isDinnerDeducted),
-            assignedEquipmentId: backendEqId,
-            equipmentSplits: backendSplits,
-            status,
-            notes: te?.notes || '',
-            claimedBySupervisor: asgn.claimedBySupervisor,
-            claimedSupervisorId: asgn.claimedSupervisorId,
-            claimedInTime: asgn.claimedInTime,
-            claimedOutTime: asgn.claimedOutTime,
-            claimedHours: asgn.claimedHours,
-            claimedMachineCodes: asgn.claimedMachineCodes,
-            claimedByMe: asgn.claimedByMe,
-            claimedShifts: asgn.claimedShifts || [],
-            otherShiftHours: Number(asgn.otherShiftHours || 0),
-            otherShiftLunchDeducted: Boolean(asgn.otherShiftLunchDeducted),
-            otherShiftDinnerDeducted: Boolean(asgn.otherShiftDinnerDeducted),
-            usualTimePairs: Array.isArray(asgn.usualTimePairs) ? asgn.usualTimePairs : [],
-          };
-        });
-        return mapped;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `Failed to load operators (HTTP ${res.status}).`);
       }
+      const assignedData = await res.json();
+      const mapped: OperatorEntry[] = (assignedData || []).map((asgn: any) => {
+        const opId = asgn.operatorId || asgn.id;
+        const te = asgn.timeEntry;
+        const backendInTime = te?.inTime || '';
+        const backendOutTime = te?.outTime || '';
+        const backendShift = Number(te?.shiftHours || 0);
+        const backendOt = Number(te?.otHours || 0);
+        const backendEqId = te?.assignedEquipmentId || asgn.equipmentId || '';
+        const backendSplits = (te?.equipmentSplits && te.equipmentSplits.length > 0)
+          ? te.equipmentSplits
+          : (backendEqId ? [{ id: '1', equipmentId: backendEqId, hours: backendShift }] : []);
+
+        const hasTimes = !!(backendInTime && backendOutTime);
+        let status: 'draft' | 'pending' | 'done' = 'pending';
+        if (te?.status === 'done' || te?.status === 'approved' || hasTimes) {
+          status = 'done';
+        } else if (te?.status) {
+          status = te.status;
+        } else if (backendInTime || backendSplits.length > 0) {
+          status = 'draft';
+        }
+
+        return {
+          id: opId,
+          callingName: asgn.operatorName || asgn.callingName || 'Operator',
+          employeeNumber: asgn.operatorCode || asgn.employeeCode || '',
+          licenseNo: asgn.licenseNo || '',
+          designation: asgn.operatorTrade || 'Machine Operator',
+          inTime: backendInTime,
+          outTime: backendOutTime,
+          shiftHours: backendShift,
+          otHours: backendOt,
+          additionalHours: Number(te?.additionalHours || 0),
+          breakHours: Number(te?.breakHours || 0),
+          isLunchDeducted: Boolean(te?.isLunchDeducted),
+          isDinnerDeducted: Boolean(te?.isDinnerDeducted),
+          assignedEquipmentId: backendEqId,
+          equipmentSplits: backendSplits,
+          status,
+          notes: te?.notes || '',
+          claimedBySupervisor: asgn.claimedBySupervisor,
+          claimedSupervisorId: asgn.claimedSupervisorId,
+          claimedInTime: asgn.claimedInTime,
+          claimedOutTime: asgn.claimedOutTime,
+          claimedHours: asgn.claimedHours,
+          claimedMachineCodes: asgn.claimedMachineCodes,
+          claimedByMe: asgn.claimedByMe,
+          claimedShifts: asgn.claimedShifts || [],
+          otherShiftHours: Number(asgn.otherShiftHours || 0),
+          otherShiftLunchDeducted: Boolean(asgn.otherShiftLunchDeducted),
+          otherShiftDinnerDeducted: Boolean(asgn.otherShiftDinnerDeducted),
+          usualTimePairs: Array.isArray(asgn.usualTimePairs) ? asgn.usualTimePairs : [],
+        };
+      });
+      return mapped;
     } catch (err) {
       console.warn('Backend unavailable for operators:', err);
+      throw err instanceof Error ? err : new Error('Failed to load operators from server.');
     }
-    return [];
   },
 
   // ── 6. Day Lock Status & Server Lifecycle ────────────────────────────────
@@ -949,9 +965,16 @@ export const supervisorStorage = {
   },
 
   // ── 7. Direct Backend Sync Pipelines (Single Source of Truth) ─────────────
-  async syncLaborersToBackend(supervisorId: string, date: string, laborers: LaborerEntry[]): Promise<boolean> {
+  async syncLaborersToBackend(
+    supervisorId: string,
+    date: string,
+    laborers: LaborerEntry[],
+    options?: { clearedEmployeeIds?: string[] }
+  ): Promise<boolean> {
     try {
       const validLaborers = laborers.filter((l) => !l.isAbsent);
+      const absentEmployeeIds = laborers.filter((l) => Boolean(l.isAbsent)).map((l) => l.id);
+      const clearedEmployeeIds = options?.clearedEmployeeIds || [];
       
       const zidleId ="ZIDLE";
 
@@ -1029,11 +1052,16 @@ export const supervisorStorage = {
         }
       }
 
-      const activeEmployeeIds = validLaborers.map((l) => l.id);
       const res = await apiFetch(`${API_URL}/time-entries/labor/bulk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
+        body: JSON.stringify({
+          supervisorId,
+          date,
+          entries,
+          ...(absentEmployeeIds.length > 0 ? { absentEmployeeIds } : {}),
+          ...(clearedEmployeeIds.length > 0 ? { clearedEmployeeIds } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -1066,9 +1094,15 @@ export const supervisorStorage = {
     }
   },
 
-  async syncOperatorsToBackend(supervisorId: string, date: string, operators: OperatorEntry[]): Promise<boolean> {
+  async syncOperatorsToBackend(
+    supervisorId: string,
+    date: string,
+    operators: OperatorEntry[],
+    options?: { clearedEmployeeIds?: string[] }
+  ): Promise<boolean> {
     try {
       const validOps = operators.filter((o) => !!o.id);
+      const clearedEmployeeIds = options?.clearedEmployeeIds || [];
       const entries = [];
 
       for (const op of validOps) {
@@ -1112,11 +1146,15 @@ export const supervisorStorage = {
         });
       }
 
-      const activeEmployeeIds = validOps.map((o) => o.id);
       const res = await apiFetch(`${API_URL}/time-entries/operators/bulk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supervisorId, date, entries, activeEmployeeIds }),
+        body: JSON.stringify({
+          supervisorId,
+          date,
+          entries,
+          ...(clearedEmployeeIds.length > 0 ? { clearedEmployeeIds } : {}),
+        }),
       });
 
       if (!res.ok) {

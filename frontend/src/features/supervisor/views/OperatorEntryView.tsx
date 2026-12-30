@@ -51,6 +51,7 @@ interface OperatorEntryViewProps {
   operators: OperatorEntry[];
   equipment: EquipmentLogEntry[];
   onSaveOperators: (updated: OperatorEntry[]) => void;
+  onRemoveOperators?: (removedIds: string[]) => void;
   onSaveEquipment?: (updated: EquipmentLogEntry[]) => void;
   searchQuery?: string;
   statusFilter?: 'all' | 'pending' | 'done';
@@ -64,6 +65,7 @@ export function OperatorEntryView({
   operators,
   equipment,
   onSaveOperators,
+  onRemoveOperators,
   onSaveEquipment: _onSaveEquipment,
   searchQuery: externalSearchQuery = '',
   statusFilter: externalStatusFilter = 'all',
@@ -624,7 +626,7 @@ export function OperatorEntryView({
     onSaveOperators(updated);
   };
 
-  const handleRemoveOperator = (operatorId: string) => {
+  const handleRemoveOperator = async (operatorId: string) => {
     const op = operators.find((o) => o.id === operatorId);
     if (!op) return;
     const name = op.callingName || op.employeeNumber || 'this operator';
@@ -634,37 +636,64 @@ export function OperatorEntryView({
         return;
       }
     }
-    const updated = operators.filter((o) => o.id !== operatorId);
-    onSaveOperators(updated);
+
+    if (selectedDate) {
+      try {
+        await assignmentService.unassignOperator(operatorId, selectedDate, effectiveSupervisorId);
+      } catch (err: unknown) {
+        toast.error(getErrorMessage(err, `Failed to remove ${name}.`), {
+          title: 'Remove Failed',
+        });
+        return;
+      }
+    }
+
+    if (onRemoveOperators) {
+      onRemoveOperators([operatorId]);
+    } else {
+      onSaveOperators(operators.filter((o) => o.id !== operatorId));
+    }
     setSelectedOperatorIds((prev) => prev.filter((id) => id !== operatorId));
     if (expandedId === operatorId) {
       setExpandedId(null);
     }
-
-    // Real-time backend unassign
-    assignmentService.unassignOperator(operatorId, selectedDate, effectiveSupervisorId).catch((err: any) => {
-      console.warn('[OperatorEntryView] Background unassign error:', err);
-    });
   };
 
-  const handleBatchRemoveOperators = () => {
+  const handleBatchRemoveOperators = async () => {
     if (selectedOperatorIds.length === 0) return;
-    if (window.confirm(`Remove ${selectedOperatorIds.length} selected operator(s) from today's list?`)) {
-      const idsToRemove = [...selectedOperatorIds];
-      const removeSet = new Set(idsToRemove);
-      const updated = operators.filter((o) => !removeSet.has(o.id));
-      onSaveOperators(updated);
-      setSelectedOperatorIds([]);
-      if (expandedId && removeSet.has(expandedId)) {
-        setExpandedId(null);
-      }
+    if (!window.confirm(`Remove ${selectedOperatorIds.length} selected operator(s) from today's list?`)) {
+      return;
+    }
 
-      // Real-time backend unassign for each operator
-      idsToRemove.forEach((id) => {
-        assignmentService.unassignOperator(id, selectedDate, effectiveSupervisorId).catch((err: any) => {
-          console.warn('[OperatorEntryView] Background batch unassign error:', err);
-        });
+    const idsToRemove = [...selectedOperatorIds];
+    const succeededIds: string[] = [];
+    if (selectedDate) {
+      const results = await Promise.allSettled(
+        idsToRemove.map((id) => assignmentService.unassignOperator(id, selectedDate, effectiveSupervisorId))
+      );
+      results.forEach((r, idx) => {
+        if (r.status === 'fulfilled') succeededIds.push(idsToRemove[idx]);
       });
+      const failedCount = idsToRemove.length - succeededIds.length;
+      if (failedCount > 0) {
+        toast.error(`Failed to remove ${failedCount} operator(s). Please retry.`, {
+          title: 'Remove Failed',
+        });
+      }
+    } else {
+      succeededIds.push(...idsToRemove);
+    }
+
+    if (succeededIds.length === 0) return;
+    const removeSet = new Set(succeededIds);
+    if (onRemoveOperators) {
+      onRemoveOperators(succeededIds);
+    } else {
+      onSaveOperators(operators.filter((o) => !removeSet.has(o.id)));
+    }
+    setSelectedOperatorIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    if (expandedId && removeSet.has(expandedId)) {
+      setExpandedId(null);
     }
   };
 

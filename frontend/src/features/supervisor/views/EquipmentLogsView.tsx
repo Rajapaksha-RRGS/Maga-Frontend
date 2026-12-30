@@ -37,6 +37,7 @@ interface EquipmentLogsViewProps {
   equipment: EquipmentLogEntry[];
   operators: OperatorEntry[];
   onSaveEquipment: (updated: EquipmentLogEntry[]) => void;
+  onRemoveEquipment?: (removedIds: string[]) => void;
   isDayLocked?: boolean;
   selectedDate?: string;
   projectId?: string;
@@ -164,6 +165,7 @@ export function EquipmentLogsView({
   equipment,
   operators,
   onSaveEquipment,
+  onRemoveEquipment,
   isDayLocked = false,
   selectedDate = '',
   projectId,
@@ -578,7 +580,7 @@ export function EquipmentLogsView({
     onSaveEquipment(updated);
   };
 
-  const handleRemoveEquipment = (eqId: string) => {
+  const handleRemoveEquipment = async (eqId: string) => {
     const eq = equipment.find((e) => e.id === eqId);
     if (!eq) return;
     const name = eq.name || eq.code || 'this machine';
@@ -595,17 +597,25 @@ export function EquipmentLogsView({
         return;
       }
     }
-    const updated = equipment.filter((e) => e.id !== eqId);
-    onSaveEquipment(updated);
-    if (expandedId === eqId) {
-      setExpandedId(null);
+
+    if (selectedDate) {
+      try {
+        await assignmentService.unassignEquipment(eqId, selectedDate, effectiveSupervisorId);
+      } catch (err: unknown) {
+        toast.error(getErrorMessage(err, `Failed to remove ${name}.`), {
+          title: 'Remove Failed',
+        });
+        return;
+      }
     }
 
-    // Real-time backend unassign
-    if (selectedDate) {
-      assignmentService.unassignEquipment(eqId, selectedDate, effectiveSupervisorId).catch((err: any) => {
-        console.warn('[EquipmentLogsView] Background unassign error:', err);
-      });
+    if (onRemoveEquipment) {
+      onRemoveEquipment([eqId]);
+    } else {
+      onSaveEquipment(equipment.filter((e) => e.id !== eqId));
+    }
+    if (expandedId === eqId) {
+      setExpandedId(null);
     }
   };
 

@@ -53,6 +53,7 @@ import {
 interface LaborEntryViewProps {
   laborers: LaborerEntry[];
   onSaveLaborers: (updated: LaborerEntry[]) => void;
+  onRemoveLaborers?: (removedIds: string[]) => void;
   searchQuery?: string;
   statusFilter?: 'all' | 'pending' | 'done';
   isDayLocked?: boolean;
@@ -92,6 +93,7 @@ function getWorkerEffectiveShift(
 export function LaborEntryView({
   laborers,
   onSaveLaborers,
+  onRemoveLaborers,
   searchQuery: externalSearchQuery = '',
   statusFilter: externalStatusFilter = 'all',
   isDayLocked = false,
@@ -844,7 +846,7 @@ export function LaborEntryView({
     onSaveLaborers(updated);
   };
 
-  const handleRemoveLaborer = (laborerId: string) => {
+  const handleRemoveLaborer = async (laborerId: string) => {
     const worker = laborers.find((l) => l.id === laborerId);
     if (!worker) return;
     const name = worker.callingName || worker.employeeCode || 'this worker';
@@ -854,50 +856,67 @@ export function LaborEntryView({
         return;
       }
     }
-    const updated = laborers.filter((l) => l.id !== laborerId);
-    onSaveLaborers(updated);
+
+    // Persist unassign on backend before removing from local state so failed deletes never hide saved rows
+    if (selectedDate) {
+      try {
+        await assignmentService.unassign(selectedDate, laborerId, effectiveSupervisorId);
+        void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
+      } catch (err: unknown) {
+        toast.error(getErrorMessage(err, `Failed to remove ${name}.`), {
+          title: 'Remove Failed',
+        });
+        return;
+      }
+    }
+
+    if (onRemoveLaborers) {
+      onRemoveLaborers([laborerId]);
+    } else {
+      onSaveLaborers(laborers.filter((l) => l.id !== laborerId));
+    }
     setSelectedWorkerIds((prev) => prev.filter((id) => id !== laborerId));
     if (expandedId === laborerId) {
       setExpandedId(null);
     }
-
-    // Real-time backend unassign
-    if (selectedDate) {
-      assignmentService
-        .unassign(selectedDate, laborerId, effectiveSupervisorId)
-        .then(() => {
-          void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
-        })
-        .catch((err: any) => {
-          console.warn('[LaborEntryView] Background unassign error:', err);
-        });
-    }
   };
 
-  const handleBatchRemoveLaborers = () => {
+  const handleBatchRemoveLaborers = async () => {
     if (selectedWorkerIds.length === 0) return;
-    if (window.confirm(`Remove ${selectedWorkerIds.length} selected worker(s) from today's list?`)) {
-      const idsToRemove = [...selectedWorkerIds];
-      const removeSet = new Set(idsToRemove);
-      const updated = laborers.filter((l) => !removeSet.has(l.id));
-      onSaveLaborers(updated);
-      setSelectedWorkerIds([]);
-      if (expandedId && removeSet.has(expandedId)) {
-        setExpandedId(null);
-      }
+    if (!window.confirm(`Remove ${selectedWorkerIds.length} selected worker(s) from today's list?`)) {
+      return;
+    }
 
-      // Real-time backend unassign for each
-      if (selectedDate) {
-        void Promise.all(
-          idsToRemove.map((id) =>
-            assignmentService.unassign(selectedDate, id, effectiveSupervisorId).catch((err: any) => {
-              console.warn('[LaborEntryView] Background batch unassign error:', err);
-            })
-          )
-        ).then(() => {
-          void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
+    const idsToRemove = [...selectedWorkerIds];
+    const succeededIds: string[] = [];
+    if (selectedDate) {
+      const results = await Promise.allSettled(
+        idsToRemove.map((id) => assignmentService.unassign(selectedDate, id, effectiveSupervisorId))
+      );
+      results.forEach((r, idx) => {
+        if (r.status === 'fulfilled') succeededIds.push(idsToRemove[idx]);
+      });
+      void invalidateSiteLaborPool(queryClient, projectId, selectedDate);
+      const failedCount = idsToRemove.length - succeededIds.length;
+      if (failedCount > 0) {
+        toast.error(`Failed to remove ${failedCount} worker(s). Please retry.`, {
+          title: 'Remove Failed',
         });
       }
+    } else {
+      succeededIds.push(...idsToRemove);
+    }
+
+    if (succeededIds.length === 0) return;
+    const removeSet = new Set(succeededIds);
+    if (onRemoveLaborers) {
+      onRemoveLaborers(succeededIds);
+    } else {
+      onSaveLaborers(laborers.filter((l) => !removeSet.has(l.id)));
+    }
+    setSelectedWorkerIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    if (expandedId && removeSet.has(expandedId)) {
+      setExpandedId(null);
     }
   };
 
