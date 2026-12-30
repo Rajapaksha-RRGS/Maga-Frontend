@@ -292,10 +292,12 @@ export async function resignEmployee(
 
 export interface BatchEnrollResult {
   success: boolean;
+  committed?: boolean;
+  error?: string;
   total: number;
   enrolledCount: number;
   failedCount: number;
-  errors: Array<{ code: string; reason: string }>;
+  errors: Array<{ row?: number; code: string; name?: string; field?: string; reason: string; suggestion?: string }>;
 }
 
 export interface BatchDirectRegisterRowInput {
@@ -425,22 +427,33 @@ export async function sendEmployeesToHeadOffice(employeeIds?: string[]): Promise
   return data;
 }
 
-/** Bulk enroll corporate employees to current site in a single network round-trip */
+/** Bulk enroll corporate employees to current site atomically (all-or-nothing) */
 export async function batchEnroll(items: any[]): Promise<BatchEnrollResult> {
   const res = await apiFetch(`${API_URL}/employees/batch-enroll`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ employees: items }),
   });
+  const data = await res.json().catch(() => null);
+  if (res.status === 422 && data) {
+    return {
+      success: false,
+      committed: false,
+      error: data.error || 'Import rejected due to validation errors. No employees were enrolled.',
+      total: data.total ?? items.length,
+      enrolledCount: 0,
+      failedCount: data.failedCount ?? (Array.isArray(data.errors) ? data.errors.length : 0),
+      errors: Array.isArray(data.errors) ? data.errors : [],
+    };
+  }
   if (!res.ok) {
-    const errData = await res.json().catch(() => null);
-    throw new Error(errData?.error || 'Failed to batch enroll employees');
+    throw new Error(data?.error || 'Failed to batch enroll employees');
   }
   cacheManager.invalidate('employees');
   cacheManager.invalidate('reports');
   cacheManager.invalidate('dashboard');
   cacheManager.invalidate('assignments:context');
-  return res.json();
+  return data;
 }
 
 export interface DeleteEmployeeError extends Error {

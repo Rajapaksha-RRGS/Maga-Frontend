@@ -72,7 +72,6 @@ export default function EmployeesPage() {
     statusFilter,
     setStatusFilter,
     clearFilters,
-    businessPartners,
     tradeGroups,
     batchEnrollEmployees,
     addEmployee,
@@ -308,12 +307,20 @@ export default function EmployeesPage() {
         };
       });
 
-      await batchEnrollEmployees(payload);
+      const enrollResult = await batchEnrollEmployees(payload);
+      if (enrollResult && (enrollResult.committed === false || enrollResult.failedCount > 0)) {
+        showFeedback(
+          'error',
+          enrollResult.error ||
+            `Import rejected: ${enrollResult.failedCount} error(s) found. No employees were enrolled. Error report downloaded.`
+        );
+        return;
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: partnersQueryKey }),
         invalidateSiteLaborPool(queryClient),
       ]);
-      showFeedback('success', `Successfully enrolled ${payload.length} employee${payload.length !== 1 ? 's' : ''}.`);
+      showFeedback('success', `Successfully enrolled ${enrollResult?.enrolledCount ?? payload.length} employee${(enrollResult?.enrolledCount ?? payload.length) !== 1 ? 's' : ''}.`);
     } catch (err: any) {
       console.error('Batch import failed:', err);
       showFeedback('error', err.message || 'Failed to import employees');
@@ -446,11 +453,18 @@ export default function EmployeesPage() {
     unsentHoCount !== 1 ? 's' : ''
   } waiting to be emailed)`;
 
-  // Partner names for filter: prefer registered partners, fallback to employee derived
-  const filterPartnerNames =
+  // Partner codes for filter: display BP codes to match the employee table column
+  const filterPartnerCodes =
     registeredPartners.length > 0
-      ? [...new Set(registeredPartners.map((p) => p.name))].sort()
-      : businessPartners;
+      ? [...new Set(registeredPartners.map((p) => p.code).filter(Boolean))].sort()
+      : [
+          ...new Set(
+            employees
+              .filter((e) => isExternalEmployeeTypeClient(e.employeeType))
+              .map((e) => e.businessPartnerCode || e.businessPartner)
+              .filter((bp): bp is string => Boolean(bp?.trim()))
+          ),
+        ].sort();
 
   return (
     <div
@@ -641,7 +655,7 @@ export default function EmployeesPage() {
                   />
                 </div>
                 <EmployeeFilters
-                  businessPartners={filterPartnerNames}
+                  businessPartners={filterPartnerCodes}
                   tradeGroups={tradeGroups}
                   businessPartnerFilter={businessPartnerFilter}
                   tradeGroupFilter={tradeGroupFilter}
@@ -755,7 +769,7 @@ export default function EmployeesPage() {
                     onDelete={openDeleteDialog}
                     search={search}
                     onSearchChange={setSearch}
-                    businessPartners={filterPartnerNames}
+                    businessPartners={filterPartnerCodes}
                     businessPartnerFilter={businessPartnerFilter}
                     onBusinessPartnerChange={setBusinessPartnerFilter}
                     tradeGroups={tradeGroups}

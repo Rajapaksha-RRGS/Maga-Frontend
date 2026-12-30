@@ -26,14 +26,9 @@ import {
   Copy,
   X,
   AlertCircle,
-  HardHat,
   Users,
   Wrench,
   FileText,
-  MapPin,
-  Phone,
-  Mail,
-  Briefcase,
   Check,
   Clock,
   AlertTriangle,
@@ -574,8 +569,6 @@ export default function SAProjectsPage() {
               <tr>
                 <th className="px-4 py-3 whitespace-nowrap">Site Code</th>
                 <th className="px-4 py-3 whitespace-nowrap">Project Title & Description</th>
-                <th className="px-4 py-3 whitespace-nowrap">Manager & Unit</th>
-                <th className="px-4 py-3 whitespace-nowrap">Location & Address</th>
                 <th className="px-4 py-3 whitespace-nowrap">Resources</th>
                 <th className="px-4 py-3 whitespace-nowrap">Status</th>
                 <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
@@ -584,7 +577,7 @@ export default function SAProjectsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700 text-slate-700 dark:text-zinc-200">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-slate-400 dark:text-zinc-400">
+                  <td colSpan={5} className="text-center py-12 text-slate-400 dark:text-zinc-400">
                     <div className="flex flex-col items-center gap-2">
                       <RefreshCw size={20} className="animate-spin text-violet-600 dark:text-violet-400" />
                       <span>Loading project master records…</span>
@@ -593,7 +586,7 @@ export default function SAProjectsPage() {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-slate-400 dark:text-zinc-400">
+                  <td colSpan={5} className="text-center py-12 text-slate-400 dark:text-zinc-400">
                     <Building2 size={32} className="mx-auto mb-2 text-slate-300 dark:text-zinc-600" />
                     <p className="font-medium text-slate-600 dark:text-zinc-300">No projects found</p>
                     <p className="text-[11px] mt-0.5">
@@ -626,50 +619,6 @@ export default function SAProjectsPage() {
                       )}
                       {proj.description && (
                         <p className="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-2 mt-0.5">{proj.description}</p>
-                      )}
-                    </td>
-
-                    {/* Manager & Enterprise Unit */}
-                    <td className="px-4 py-3.5">
-                      {proj.projectManager ? (
-                        <div className="font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
-                          <HardHat size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                          <span>{proj.projectManager}</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 dark:text-zinc-400 italic text-[11px]">Unassigned Manager</span>
-                      )}
-                      {proj.enterpriseUnit && (
-                        <div className="text-[11px] text-slate-600 dark:text-zinc-300 flex items-center gap-1 mt-1 font-medium">
-                          <Briefcase size={11} className="text-slate-400 dark:text-zinc-400 shrink-0" />
-                          <span>{proj.enterpriseUnit}</span>
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Location & Address */}
-                    <td className="px-4 py-3.5 max-w-[200px]">
-                      {proj.addressLine1 || proj.addressLine2 ? (
-                        <div className="text-slate-700 dark:text-zinc-200 text-[11px] flex items-start gap-1">
-                          <MapPin size={12} className="text-slate-400 dark:text-zinc-400 shrink-0 mt-0.5" />
-                          <span className="line-clamp-2">
-                            {[proj.addressLine1, proj.addressLine2].filter(Boolean).join(', ')}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 dark:text-zinc-400 italic text-[11px]">No address</span>
-                      )}
-                      {proj.phone && (
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
-                          <Phone size={10} className="text-slate-400 dark:text-zinc-400" />
-                          <span>{proj.phone}</span>
-                        </div>
-                      )}
-                      {proj.email && (
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
-                          <Mail size={10} className="text-slate-400 dark:text-zinc-400" />
-                          <span className="truncate max-w-[160px]">{proj.email}</span>
-                        </div>
                       )}
                     </td>
 

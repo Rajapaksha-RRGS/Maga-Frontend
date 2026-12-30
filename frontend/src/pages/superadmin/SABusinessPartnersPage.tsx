@@ -17,7 +17,6 @@ import {
   Phone,
   Mail,
   User,
-  Star,
   Users,
   Briefcase,
   AlertCircle,
@@ -48,7 +47,6 @@ const BP_SAMPLE_HEADERS = [
   'contactPerson',
   'phone',
   'email',
-  'rating',
 ];
 const BP_SAMPLE_DATA = [
   {
@@ -62,7 +60,6 @@ const BP_SAMPLE_DATA = [
     contactPerson: 'Sunil Weerasinghe',
     phone: '011-2808835',
     email: 'info@sierra.lk',
-    rating: 'A',
   },
   {
     code: 'BP1020469',
@@ -75,7 +72,6 @@ const BP_SAMPLE_DATA = [
     contactPerson: 'Vanitha S',
     phone: '077-5767921',
     email: 'vanitha@mail.com',
-    rating: 'B',
   },
   {
     code: 'BP1016329',
@@ -88,7 +84,6 @@ const BP_SAMPLE_DATA = [
     contactPerson: 'Arumugam Pillai',
     phone: '077-4557850',
     email: '',
-    rating: 'A',
   },
   {
     code: 'BP1009988',
@@ -101,7 +96,6 @@ const BP_SAMPLE_DATA = [
     contactPerson: 'D. M. Perera',
     phone: '071-2345678',
     email: 'contact@lankapiling.lk',
-    rating: 'A',
   },
 ];
 const BP_REQUIRED_FIELDS = ['code', 'name'];
@@ -160,7 +154,6 @@ export default function SABusinessPartnersPage() {
   const [formContactPerson, setFormContactPerson] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formEmail, setFormEmail] = useState('');
-  const [formRating, setFormRating] = useState('');
 
   const fetchPartners = async () => {
     setIsLoading(true);
@@ -228,7 +221,6 @@ export default function SABusinessPartnersPage() {
     setFormContactPerson('');
     setFormPhone('');
     setFormEmail('');
-    setFormRating('');
     setFormError('');
     setIsAddModalOpen(true);
   };
@@ -247,7 +239,6 @@ export default function SABusinessPartnersPage() {
     setFormContactPerson(bp.contactPerson || '');
     setFormPhone(bp.phone || '');
     setFormEmail(bp.email || '');
-    setFormRating(bp.rating || '');
     setFormError('');
     setIsAddModalOpen(true);
   };
@@ -286,6 +277,7 @@ export default function SABusinessPartnersPage() {
     setFormError('');
 
     try {
+      // Rating is intentionally omitted so legacy database values remain untouched on updates.
       const payload = {
         name: formName.trim(),
         type: formType.trim() || undefined,
@@ -299,7 +291,6 @@ export default function SABusinessPartnersPage() {
         contactPerson: formContactPerson.trim() || undefined,
         phone: formPhone.trim() || undefined,
         email: formEmail.trim() || undefined,
-        rating: formRating.trim() || undefined,
       };
 
       if (editingPartner) {
@@ -392,7 +383,7 @@ export default function SABusinessPartnersPage() {
               icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
               onClick={() => setIsCsvModalOpen(true)}
             >
-              Import CSV
+              Import Excel / CSV
             </Button>
             <Button
               id="sa-add-bp-btn"
@@ -562,9 +553,6 @@ export default function SABusinessPartnersPage() {
                 <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Workforce
                 </th>
-                <th className="px-4 py-3 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
-                  Rating
-                </th>
                 <th className="px-4 py-3 text-center font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">
                   Status
                 </th>
@@ -593,9 +581,6 @@ export default function SABusinessPartnersPage() {
                       <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16" />
-                    </td>
-                    <td className="px-4 py-3">
                       <div className="h-4 bg-violet-50 dark:bg-violet-500/10 rounded w-16 mx-auto" />
                     </td>
                     <td className="px-4 py-3">
@@ -605,7 +590,7 @@ export default function SABusinessPartnersPage() {
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400 dark:text-zinc-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400 dark:text-zinc-400">
                     <Building2 size={32} className="mx-auto text-slate-300 dark:text-zinc-600 mb-2" />
                     <p className="font-medium text-slate-600 dark:text-zinc-300">No Business Partners Found</p>
                     <p className="text-[11px] text-slate-400 dark:text-zinc-400 mt-0.5">
@@ -701,18 +686,6 @@ export default function SABusinessPartnersPage() {
                         <Users size={11} className="text-slate-400 dark:text-zinc-400" />
                         {bp._count?.corporateEmployees ?? 0}
                       </span>
-                    </td>
-
-                    {/* Rating */}
-                    <td className="px-4 py-3">
-                      {bp.rating ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded">
-                          <Star size={11} className="fill-amber-400 text-amber-400" />
-                          {bp.rating}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 dark:text-zinc-400 text-[11px]">Standard</span>
-                      )}
                     </td>
 
                     {/* Status Toggle */}
@@ -1019,40 +992,21 @@ export default function SABusinessPartnersPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Email */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
-                      Email Address
-                    </label>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
-                  </div>
-                  <input
-                    type="email"
-                    placeholder="e.g. info@partner.lk"
-                    value={formEmail}
-                    onChange={(e) => setFormEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
+              {/* Email */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
+                    Email Address
+                  </label>
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
                 </div>
-
-                {/* Rating / Grade */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-zinc-200 uppercase tracking-wide">
-                      Grade / Rating
-                    </label>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-normal">Optional</span>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade A, Class 1, ★★★★★"
-                    value={formRating}
-                    onChange={(e) => setFormRating(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
-                </div>
+                <input
+                  type="email"
+                  placeholder="e.g. info@partner.lk"
+                  value={formEmail}
+                  onChange={(e) => setFormEmail(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                />
               </div>
 
               {/* Modal Buttons */}
@@ -1090,7 +1044,7 @@ export default function SABusinessPartnersPage() {
       <SACsvImportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
-        title="Import Corporate Business Partners via CSV"
+        title="Import Corporate Business Partners via Excel / CSV"
         entityName="Business Partner"
         endpoint="/corporate/business-partners/bulk-import"
         sampleHeaders={BP_SAMPLE_HEADERS}
@@ -1103,7 +1057,6 @@ export default function SABusinessPartnersPage() {
           contactPerson: 'Contact Person',
           phone: 'Phone Number',
           email: 'Email Address',
-          rating: 'Rating / Grade',
         }}
         onSuccess={() => {
           fetchPartners();

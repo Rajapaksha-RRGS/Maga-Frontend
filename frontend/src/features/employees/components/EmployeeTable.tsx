@@ -164,7 +164,7 @@ export default function EmployeeTable({
                 options={businessPartners}
                 allValue=""
                 allLabel="All Partners"
-                searchPlaceholder="Search partner..."
+                searchPlaceholder="Search BP code..."
               />
             )
           : undefined,
@@ -175,7 +175,9 @@ export default function EmployeeTable({
           }
           return (
             <span
-              className="text-xs font-medium text-slate-800 dark:text-zinc-100 truncate max-w-[180px] block"
+              className={`text-xs font-medium text-slate-800 dark:text-zinc-100 truncate max-w-[180px] block ${
+                e.businessPartnerCode ? 'font-mono' : ''
+              }`}
               title={e.businessPartnerCode ? `${e.businessPartnerCode} — ${e.businessPartner}` : e.businessPartner}
             >
               {e.businessPartnerCode || e.businessPartner}

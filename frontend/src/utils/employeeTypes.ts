@@ -84,6 +84,9 @@ export function pickProjectTradeRateClient(
 export {
   normalizeNicClient,
   isValidSriLankanNicClient,
+  isScientificNotationNicClient,
+  isExcelTruncatedNicClient,
+  validateNicOrPassportClient,
   isValidNicOrPassportClient,
   getNicVariantsClient,
   getCanonicalNicClient,

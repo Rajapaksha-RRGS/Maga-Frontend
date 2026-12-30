@@ -249,7 +249,7 @@ export default function SATradeGroupsPage() {
               icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
               onClick={() => setIsCsvModalOpen(true)}
             >
-              Import CSV
+              Import Excel / CSV
             </Button>
             <Button
               variant="royal"
@@ -506,7 +506,7 @@ export default function SATradeGroupsPage() {
       <SACsvImportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
-        title="Import Corporate Trade Groups via CSV"
+        title="Import Corporate Trade Groups via Excel / CSV"
         entityName="Trade Group"
         endpoint="/corporate/trade-groups/bulk-import"
         sampleHeaders={TG_SAMPLE_HEADERS}

@@ -204,20 +204,23 @@ export default function SearchableTradeGroupSelect({
                         : 'hover:bg-slate-50 dark:hover:bg-obsidian-800 text-slate-700 dark:text-zinc-200',
                     ].join(' ')}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                    {/* Stack the classification badge below code + name so long labels stay readable in narrow columns */}
+                    <div className="min-w-0 flex-1 flex flex-col gap-1">
+                      <div className="flex items-start gap-2 min-w-0">
                         <span className="font-mono font-bold text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 border border-violet-200/80 dark:border-violet-500/30 px-1.5 py-0.5 rounded shrink-0">
                           {tg.code}
                         </span>
-                        <span className="text-slate-800 dark:text-zinc-100 font-medium truncate">
+                        <span className="text-slate-800 dark:text-zinc-100 font-medium leading-snug break-words min-w-0 flex-1">
                           {tg.name}
                         </span>
-                        {tg.employeeType && (
-                          <span className="ml-auto shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-obsidian-700">
+                      </div>
+                      {tg.employeeType && (
+                        <div className="flex items-center">
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-obsidian-850 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-obsidian-700 whitespace-nowrap">
                             {formatEmployeeTypeLabel(tg.employeeType)} · {normalizeSkillLevelClient(tg.skillLevel) === 'UNSKILLED' ? 'Unskilled' : 'Skilled'}
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     {isSelected && (

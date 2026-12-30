@@ -12,6 +12,7 @@ import * as employeeService from '../services/employeeService';
 import { getCurrentTenantId } from '../../../config/api';
 import { toast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../utils/apiError';
+import { downloadImportErrorReportExcel } from '../../../utils/importErrorReport';
 
 export const EMPLOYEES_STALE_TIME_MS = 3 * 60 * 1000; // 3m: avoid refetching on page navigation
 
@@ -120,8 +121,21 @@ export function useEmployees(): UseEmployeesReturn {
   const batchEnrollEmployees = async (items: any[]) => {
     try {
       const result = await employeeService.batchEnroll(items);
+      if (result.committed === false || result.failedCount > 0) {
+        const downloaded = await downloadImportErrorReportExcel({
+          entityName: 'site_employee_enroll',
+          errors: result.errors,
+        });
+        toast.error(
+          `${result.error || `Import rejected: ${result.failedCount} error(s) found. No employees were enrolled.`}${
+            downloaded ? ` Error report downloaded: ${downloaded}` : ''
+          }`,
+          { title: 'Import Rejected (0 Enrolled)' }
+        );
+        return result;
+      }
       await queryClient.invalidateQueries({ queryKey: listQueryKey });
-      toast.success(`Enrolled ${items.length} employee(s).`, { title: 'Enrolled' });
+      toast.success(`Enrolled ${result.enrolledCount ?? items.length} employee(s).`, { title: 'Enrolled' });
       return result;
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to enroll employees'));
@@ -190,6 +204,13 @@ export function useEmployees(): UseEmployeesReturn {
     try {
       const result = await employeeService.resignEmployee(id, payload);
       applyUpdatedEmployee(result.employee);
+      // Keep Head Office global employee pool & pending transfer caches in sync after a site
+      // resignation so re-registering the resigned NIC in Super Admin never hits a stale cache.
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['sa-corporate-employees'] }),
+        queryClient.invalidateQueries({ queryKey: ['sa-corporate-employees-pending'] }),
+        queryClient.invalidateQueries({ queryKey: ['corporate-transfers-pending'] }),
+      ]);
       const warnTotal =
         (result.warnings?.futureAssignments || 0) +
         (result.warnings?.futureOperatorAssignments || 0) +

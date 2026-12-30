@@ -38,6 +38,7 @@ import {
   getEquivalentNicLabel,
   isValidSriLankanNic,
   isValidNicOrPassport,
+  validateNicOrPassport,
   formatNicConflictMessage,
   findNicConflict,
   pickNicConflictFromOwners,
@@ -797,14 +798,15 @@ export const batchDirectRegisterEmployees = async (req: Request, res: Response):
 
       const allowPassport = resolvedTg?.employeeType === 'FOREIGN';
       const canonicalNic = getCanonicalNic(nicNo);
+      const nicFormatCheck = nicNo ? validateNicOrPassport(nicNo, allowPassport) : null;
       if (!nicNo) {
         pushErr('nicNo', 'NIC number is required.');
-      } else if (!isValidNicOrPassport(nicNo, allowPassport)) {
+      } else if (nicFormatCheck && !nicFormatCheck.valid) {
         pushErr(
           'nicNo',
-          allowPassport
-            ? `Invalid Passport / ID format ("${nicNo}").`
-            : `Invalid Sri Lankan NIC format ("${nicNo}"). Expected 9 digits + V/X or 12 digits.`
+          nicFormatCheck.suggestion
+            ? `${nicFormatCheck.reason} ${nicFormatCheck.suggestion}`
+            : nicFormatCheck.reason || `Invalid NIC format ("${nicNo}").`
         );
       } else if (seenNicRows.has(canonicalNic)) {
         const firstIdx = seenNicRows.get(canonicalNic)!;
@@ -2079,99 +2081,101 @@ export const transferEmployee = async (req: Request, res: Response): Promise<voi
 
     const fromProjectId = prevSiteEmp?.projectId || null;
 
+    // Pre-resolve trade group and daily rate outside the interactive tx so we avoid
+    // extra global-client round-trips and 5000ms default timeout failures.
+    const targetBpId = null;
+    const targetTradeGroupId = (await resolveTradeGroup(tradeGroup)) || corpEmp.tradeGroupId;
+    let resolvedSiteDailyRate = 0;
+    if (dailyRate !== undefined && dailyRate !== null && String(dailyRate).trim() !== '') {
+      const parsed = parseFloat(String(dailyRate));
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        res.status(400).json({ error: 'Daily rate must be a valid non-negative number' });
+        return;
+      }
+      resolvedSiteDailyRate = parsed;
+    } else {
+      const effectiveTgId = targetTradeGroupId || corpEmp.tradeGroupId;
+      const tradeRate = await resolveProjectTradeRate(targetProjectId, effectiveTgId);
+      resolvedSiteDailyRate = tradeRate !== null && tradeRate > 0 ? tradeRate : 0;
+    }
+
+    const transferDate = req.body.startDate ? new Date(req.body.startDate) : new Date();
+
     // 3. Perform transfer atomically
-    const result = await prisma.$transaction(async (tx) => {
-      // Deactivate in previous site
-      if (prevSiteEmp) {
-        await tx.mF_P_Employee.update({
-          where: { id: prevSiteEmp.id },
-          data: { status: 'inactive' },
-        });
-      }
-
-      const transferDate = req.body.startDate ? new Date(req.body.startDate) : new Date();
-
-      // Close any previous open transfers for this employee
-      await tx.mF_G_EmployeeTransfer.updateMany({
-        where: {
-          corporateEmployeeId: corpEmp.id,
-          status: 'active',
-          endDate: null,
-        },
-        data: {
-          status: 'transferred',
-          endDate: transferDate,
-        },
-      });
-
-      // Record transfer in ledger
-      await tx.mF_G_EmployeeTransfer.create({
-        data: {
-          corporateEmployeeId: corpEmp.id,
-          fromProjectId,
-          toProjectId: targetProjectId,
-          startDate: transferDate,
-          status: 'active',
-          remarks: remarks || `Transferred to site ${targetProjectId}`,
-        },
-      });
-
-      // Keep corporate employee currentProjectId in sync
-      await tx.mF_G_Employee.update({
-        where: { id: corpEmp.id },
-        data: {
-          currentProjectId: targetProjectId,
-        },
-      });
-
-      // Internal employees do not belong to an external business partner
-      const targetBpId = null;
-      const targetTradeGroupId = (await resolveTradeGroup(tradeGroup)) || corpEmp.tradeGroupId;
-
-      // Resolve daily rate: explicit manual input -> target project's Trade Group rate (0 if unconfigured).
-      // Never falls back to legacy corporate dailyRate.
-      let resolvedSiteDailyRate = 0;
-      if (dailyRate !== undefined && dailyRate !== null && String(dailyRate).trim() !== '') {
-        const parsed = parseFloat(String(dailyRate));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw Object.assign(new Error('Daily rate must be a valid non-negative number'), { statusCode: 400 });
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // Deactivate in previous site
+        if (prevSiteEmp) {
+          await tx.mF_P_Employee.update({
+            where: { id: prevSiteEmp.id },
+            data: { status: 'inactive' },
+          });
         }
-        resolvedSiteDailyRate = parsed;
-      } else {
-        const effectiveTgId = targetTradeGroupId || corpEmp.tradeGroupId;
-        const tradeRate = await resolveProjectTradeRate(targetProjectId, effectiveTgId);
-        resolvedSiteDailyRate = tradeRate !== null && tradeRate > 0 ? tradeRate : 0;
-      }
 
-      // Upsert into target site
-      const siteEmp = await tx.mF_P_Employee.upsert({
-        where: {
-          projectId_corporateEmployeeId: {
+        // Close any previous open transfers for this employee
+        await tx.mF_G_EmployeeTransfer.updateMany({
+          where: {
+            corporateEmployeeId: corpEmp.id,
+            status: 'active',
+            endDate: null,
+          },
+          data: {
+            status: 'transferred',
+            endDate: transferDate,
+          },
+        });
+
+        // Record transfer in ledger
+        await tx.mF_G_EmployeeTransfer.create({
+          data: {
+            corporateEmployeeId: corpEmp.id,
+            fromProjectId,
+            toProjectId: targetProjectId,
+            startDate: transferDate,
+            status: 'active',
+            remarks: remarks || `Transferred to site ${targetProjectId}`,
+          },
+        });
+
+        // Keep corporate employee currentProjectId in sync
+        await tx.mF_G_Employee.update({
+          where: { id: corpEmp.id },
+          data: {
+            currentProjectId: targetProjectId,
+          },
+        });
+
+        // Upsert into target site
+        const siteEmp = await tx.mF_P_Employee.upsert({
+          where: {
+            projectId_corporateEmployeeId: {
+              projectId: targetProjectId,
+              corporateEmployeeId: corpEmp.id,
+            },
+          },
+          update: {
+            callingName: callingName.trim(),
+            dailyRate: resolvedSiteDailyRate,
+            tradeGroupId: targetTradeGroupId,
+            businessPartnerId: targetBpId,
+            status: 'active',
+          },
+          create: {
             projectId: targetProjectId,
             corporateEmployeeId: corpEmp.id,
+            callingName: callingName.trim(),
+            dailyRate: resolvedSiteDailyRate,
+            tradeGroupId: targetTradeGroupId,
+            businessPartnerId: targetBpId,
+            status: 'active',
           },
-        },
-        update: {
-          callingName: callingName.trim(),
-          dailyRate: resolvedSiteDailyRate,
-          tradeGroupId: targetTradeGroupId,
-          businessPartnerId: targetBpId,
-          status: 'active',
-        },
-        create: {
-          projectId: targetProjectId,
-          corporateEmployeeId: corpEmp.id,
-          callingName: callingName.trim(),
-          dailyRate: resolvedSiteDailyRate,
-          tradeGroupId: targetTradeGroupId,
-          businessPartnerId: targetBpId,
-          status: 'active',
-        },
-        select: employeeSelectOptimized,
-      });
+          select: employeeSelectOptimized,
+        });
 
-      return siteEmp;
-    });
+        return siteEmp;
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     res.status(200).json({
       success: true,
@@ -2625,17 +2629,64 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
       tgByKey.set(tg.code.toLowerCase().trim(), tg);
     }
 
-    let enrolledCount = 0;
-    const errors: Array<{ code: string; reason: string }> = [];
+    const errors: Array<{ row: number; code: string; name?: string; field: string; reason: string; suggestion?: string }> = [];
+    const seenCodes = new Set<string>();
 
-    // 2. Perform high-speed parallel site upserts across the connection pool (no 5s transaction timeout!)
-    const enrollPromises = rawItems.map(async (item: any) => {
+    interface ValidEnrollOp {
+      rowNum: number;
+      code: string;
+      corpEmp: (typeof corpEmployees)[0];
+      callingName: string;
+      resolvedTgId: string | null;
+      resolvedBpId: string | null;
+      empType: string;
+      manualRate: number | null;
+      existingSiteEmp?: (typeof corpEmployees)[0]['projectEmployees'][0];
+      isOperator: boolean;
+    }
+
+    const validOps: ValidEnrollOp[] = [];
+
+    // 2. Validate ALL rows first (strict ALL-OR-NOTHING: 0 rows written if any row fails)
+    for (let i = 0; i < rawItems.length; i++) {
+      const rowNum = i + 1;
+      const item = rawItems[i] || {};
       const code = String(item.employeeCode || item.code || '').trim().toUpperCase();
-      const corpEmp = corpMap.get(code);
+      if (!code) {
+        errors.push({
+          row: rowNum,
+          code: '',
+          name: item.fullName || undefined,
+          field: 'Employee Code',
+          reason: 'Employee Code is required.',
+          suggestion: 'Provide a valid Corporate Master employee code.',
+        });
+        continue;
+      }
+      if (seenCodes.has(code)) {
+        errors.push({
+          row: rowNum,
+          code,
+          name: item.fullName || undefined,
+          field: 'Employee Code',
+          reason: `Duplicate employee code '${code}' in batch.`,
+          suggestion: 'Remove duplicate selections before importing.',
+        });
+        continue;
+      }
+      seenCodes.add(code);
 
+      const corpEmp = corpMap.get(code);
       if (!corpEmp) {
-        errors.push({ code, reason: `Employee '${code}' not found in Corporate Master.` });
-        return;
+        errors.push({
+          row: rowNum,
+          code,
+          name: item.fullName || undefined,
+          field: 'Employee Code',
+          reason: `Employee '${code}' not found in Corporate Master.`,
+          suggestion: 'Register the employee in Global Employee Master first.',
+        });
+        continue;
       }
 
       const tgNameOrCode = item.tradeGroup || item.trade || '';
@@ -2659,17 +2710,27 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
       const conflictProject = activeOtherSite || currentOtherSite;
       if (conflictProject) {
         errors.push({
+          row: rowNum,
           code,
+          name: corpEmp.fullName,
+          field: 'Current Site',
           reason: `Employee '${code}' is currently active in project '${conflictProject.projectCode}' (${conflictProject.projectName}). Use Employee Transfer instead.`,
+          suggestion: isInternal
+            ? `Submit a transfer request from '${conflictProject.projectCode}' instead of enrolling.`
+            : `Deactivate/resign on '${conflictProject.projectCode}' or register under a new code if applicable.`,
         });
-        return;
+        continue;
       }
 
       const existingSiteEmp = corpEmp.projectEmployees.find((pe) => pe.projectId === projectId);
-      const bpCodeOrName = isInternal ? '' : (item.businessPartnerCode || item.businessPartnerName || item.businessPartner || '');
+      const bpCodeOrName = isInternal
+        ? ''
+        : item.businessPartnerCode || item.businessPartnerName || item.businessPartner || '';
       const resolvedBpId = isInternal
         ? null
-        : (corpEmp.corporateBusinessPartnerId || (bpCodeOrName ? bpMap.get(bpCodeOrName.toLowerCase().trim()) : null) || null);
+        : corpEmp.corporateBusinessPartnerId ||
+          (bpCodeOrName ? bpMap.get(bpCodeOrName.toLowerCase().trim()) : null) ||
+          null;
 
       // Preserve existing site callingName on re-enrollment when caller doesn't supply one explicitly
       const explicitCallingName = typeof item.callingName === 'string' ? item.callingName.trim() : '';
@@ -2678,65 +2739,116 @@ export const batchEnrollEmployees = async (req: Request, res: Response): Promise
         existingSiteEmp?.callingName ||
         (corpEmp.fullName || 'Worker').trim().split(' ')[0] ||
         'Worker';
-      const projectRate = await resolveProjectTradeRate(projectId, resolvedTgId);
       const itemRateNum = Number(item.dailyRate);
-      const { dailyRate, hasSpecialRate } = computeInitialSiteRate({
-        employeeType: empType,
-        projectTradeRate: projectRate,
-        manualRate: Number.isFinite(itemRateNum) && itemRateNum > 0 ? itemRateNum : null,
-        corporateRate: corpEmp.dailyRate !== null && corpEmp.dailyRate !== undefined ? Number(corpEmp.dailyRate) : null,
-        existingSiteRate:
-          existingSiteEmp?.dailyRate !== null && existingSiteEmp?.dailyRate !== undefined
-            ? Number(existingSiteEmp.dailyRate)
-            : null,
-        existingHasSpecialRate: Boolean(existingSiteEmp?.hasSpecialRate),
-      });
-
       const isOperator =
         item.isOperator !== undefined
           ? Boolean(item.isOperator === true || item.isOperator === 'true')
           : corpEmp.isOperator;
 
-      await prisma.mF_P_Employee.upsert({
-        where: {
-          projectId_corporateEmployeeId: {
-            projectId,
-            corporateEmployeeId: corpEmp.id,
-          },
-        },
-        update: {
-          callingName,
-          dailyRate,
-          hasSpecialRate,
-          tradeGroupId: resolvedTgId,
-          businessPartnerId: resolvedBpId,
-          isOperator,
-          status: 'active',
-        },
-        create: {
-          projectId,
-          corporateEmployeeId: corpEmp.id,
-          callingName,
-          dailyRate,
-          hasSpecialRate,
-          tradeGroupId: resolvedTgId,
-          businessPartnerId: resolvedBpId,
-          isOperator,
-          status: 'active',
-        },
+      validOps.push({
+        rowNum,
+        code,
+        corpEmp,
+        callingName,
+        resolvedTgId,
+        resolvedBpId,
+        empType,
+        manualRate: Number.isFinite(itemRateNum) && itemRateNum > 0 ? itemRateNum : null,
+        existingSiteEmp,
+        isOperator,
+      });
+    }
+
+    if (errors.length > 0) {
+      res.status(422).json({
+        success: false,
+        committed: false,
+        error: `Import rejected: ${errors.length} error(s) found. No employees were enrolled.`,
+        total: rawItems.length,
+        enrolledCount: 0,
+        failedCount: errors.length,
+        errors,
+      });
+      return;
+    }
+
+    // Pre-resolve trade rates (read-only) before opening the write transaction
+    const rateByTgId = new Map<string, number | null>();
+    const uniqueTgIds = Array.from(new Set(validOps.map((op) => op.resolvedTgId || '')));
+    await Promise.all(
+      uniqueTgIds.map(async (tgKey) => {
+        rateByTgId.set(tgKey, await resolveProjectTradeRate(projectId, tgKey || null));
+      })
+    );
+
+    const toCreate: any[] = [];
+    const toUpdate: Array<{ corporateEmployeeId: string; data: any }> = [];
+
+    for (const op of validOps) {
+      const projectRate = rateByTgId.get(op.resolvedTgId || '') ?? null;
+      const { dailyRate, hasSpecialRate } = computeInitialSiteRate({
+        employeeType: op.empType,
+        projectTradeRate: projectRate,
+        manualRate: op.manualRate,
+        corporateRate:
+          op.corpEmp.dailyRate !== null && op.corpEmp.dailyRate !== undefined
+            ? Number(op.corpEmp.dailyRate)
+            : null,
+        existingSiteRate:
+          op.existingSiteEmp?.dailyRate !== null && op.existingSiteEmp?.dailyRate !== undefined
+            ? Number(op.existingSiteEmp.dailyRate)
+            : null,
+        existingHasSpecialRate: Boolean(op.existingSiteEmp?.hasSpecialRate),
       });
 
-      enrolledCount++;
-    });
+      const payload = {
+        callingName: op.callingName,
+        dailyRate,
+        hasSpecialRate,
+        tradeGroupId: op.resolvedTgId,
+        businessPartnerId: op.resolvedBpId,
+        isOperator: op.isOperator,
+        status: 'active',
+      };
 
-    await Promise.all(enrollPromises);
+      if (op.existingSiteEmp) {
+        toUpdate.push({ corporateEmployeeId: op.corpEmp.id, data: payload });
+      } else {
+        toCreate.push({
+          projectId,
+          corporateEmployeeId: op.corpEmp.id,
+          ...payload,
+        });
+      }
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        for (let i = 0; i < toCreate.length; i += 500) {
+          await tx.mF_P_Employee.createMany({ data: toCreate.slice(i, i + 500) });
+        }
+        for (const upd of toUpdate) {
+          await tx.mF_P_Employee.update({
+            where: {
+              projectId_corporateEmployeeId: {
+                projectId,
+                corporateEmployeeId: upd.corporateEmployeeId,
+              },
+            },
+            data: upd.data,
+          });
+        }
+      },
+      { maxWait: 10000, timeout: 60000 }
+    );
 
     res.json({
       success: true,
+      committed: true,
       total: rawItems.length,
-      enrolledCount,
-      failedCount: errors.length,
-      errors,
+      enrolledCount: validOps.length,
+      failedCount: 0,
+      errors: [],
     });
   } catch (error: any) {
     if (error instanceof ProjectContextError) {

@@ -23,7 +23,19 @@ import {
   HelpCircle,
   Info,
 } from 'lucide-react';
-import api from '../config/api';
+import { API_URL, apiFetch } from '../config/api';
+import {
+  downloadExcelTemplate,
+  downloadImportErrorReportExcel,
+  exportToCsvString,
+  parseExcelFileToRows,
+  triggerCsvDownload,
+} from '../utils/importErrorReport';
+import {
+  getCanonicalNicClient,
+  isScientificNotationNicClient,
+  validateNicOrPassportClient,
+} from '../utils/nicUtils';
 
 export interface CsvImportErrorItem {
   row: number;
@@ -246,37 +258,6 @@ function parseCsvText(
   return { headers: sampleHeaders, rows, delimiter };
 }
 
-/**
- * Converts array of objects to standard CSV string
- */
-function exportToCsvString(headers: string[], data: Record<string, any>[]): string {
-  const headerRow = headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(',');
-  const dataRows = data.map((row) =>
-    headers
-      .map((h) => {
-        const val = row[h] !== undefined && row[h] !== null ? String(row[h]) : '';
-        return `"${val.replace(/"/g, '""')}"`;
-      })
-      .join(','),
-  );
-  return [headerRow, ...dataRows].join('\r\n');
-}
-
-/**
- * Triggers browser download of a CSV file
- */
-function triggerCsvDownload(filename: string, csvContent: string) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
 export default function SACsvImportModal({
   isOpen,
   onClose,
@@ -301,9 +282,13 @@ export default function SACsvImportModal({
   const [isDragging, setIsDragging] = useState(false);
 
   // Submission & Results
+  const [isParsingFile, setIsParsingFile] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [autoDownloadedFile, setAutoDownloadedFile] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<{
     success: boolean;
+    committed?: boolean;
+    error?: string;
     total: number;
     importedCount: number;
     insertedCount?: number;
@@ -320,6 +305,35 @@ export default function SACsvImportModal({
     statusText: string;
   } | null>(null);
   const [displayPercentage, setDisplayPercentage] = useState<number>(0);
+
+  const isEmployeeImport = useMemo(
+    () =>
+      entityName.toLowerCase().includes('employee') ||
+      sampleHeaders.includes('employeeCode'),
+    [entityName, sampleHeaders]
+  );
+
+  // Helper to pre-check a row's NIC / identifier cell so Excel scientific notation and
+  // truncated 12-digit values are flagged visibly in preview before clicking Import.
+  const getPreviewNicIssue = (row: Record<string, string>): { code?: string; reason: string } | null => {
+    const rawNic = row.nicNo?.trim();
+    if (!rawNic) return null;
+    if (!isEmployeeImport) {
+      if (isScientificNotationNicClient(rawNic)) {
+        return {
+          code: 'SCIENTIFIC_NOTATION',
+          reason: `Identifier '${rawNic}' is in Excel scientific notation — re-export as Text (@).`,
+        };
+      }
+      return null;
+    }
+    const allowPassport = String(row.employeeType || '').trim().toUpperCase() === 'FOREIGN';
+    const check = validateNicOrPassportClient(rawNic, allowPassport);
+    if (!check.valid) {
+      return { code: check.code, reason: check.reason || `Invalid NIC '${rawNic}'.` };
+    }
+    return null;
+  };
 
   // ── Ultra-Smooth Micro-Tick Easing Engine (60fps Interpolation) ─────────────
   useEffect(() => {
@@ -347,13 +361,24 @@ export default function SACsvImportModal({
 
   // ── Pre-Validation Analysis (Unconditional Hook at Top-Level) ───────────────
   const validationSummary = useMemo(() => {
-    if (parsedRows.length === 0) return { missingCount: 0, duplicateCount: 0, duplicateNicCount: 0, validCount: 0 };
+    if (parsedRows.length === 0) {
+      return {
+        missingCount: 0,
+        duplicateCount: 0,
+        duplicateNicCount: 0,
+        invalidNicCount: 0,
+        scientificNicCount: 0,
+        validCount: 0,
+      };
+    }
 
     let missing = 0;
     const seenCodes = new Set<string>();
     const seenNics = new Set<string>();
     let duplicates = 0;
     let duplicateNics = 0;
+    let invalidNics = 0;
+    let scientificNics = 0;
 
     const primaryKey = requiredFields[0] || 'code';
 
@@ -370,12 +395,20 @@ export default function SACsvImportModal({
           seenCodes.add(codeVal);
         }
       }
-      const nicVal = row.nicNo?.trim().toUpperCase();
-      if (nicVal) {
-        if (seenNics.has(nicVal)) {
+      const nicIssue = getPreviewNicIssue(row);
+      if (nicIssue) {
+        invalidNics++;
+        if (nicIssue.code === 'SCIENTIFIC_NOTATION') {
+          scientificNics++;
+        }
+      }
+      const nicVal = row.nicNo?.trim();
+      if (nicVal && isEmployeeImport) {
+        const canonical = getCanonicalNicClient(nicVal);
+        if (seenNics.has(canonical)) {
           duplicateNics++;
         } else {
-          seenNics.add(nicVal);
+          seenNics.add(canonical);
         }
       }
     });
@@ -384,9 +417,11 @@ export default function SACsvImportModal({
       missingCount: missing,
       duplicateCount: duplicates,
       duplicateNicCount: duplicateNics,
+      invalidNicCount: invalidNics,
+      scientificNicCount: scientificNics,
       validCount: parsedRows.length - missing,
     };
-  }, [parsedRows, requiredFields]);
+  }, [parsedRows, requiredFields, isEmployeeImport]);
 
   // ── 1. Reset state ──────────────────────────────────────────────────────────
   const handleReset = () => {
@@ -396,23 +431,49 @@ export default function SACsvImportModal({
     setDetectedDelimiter(',');
     setParseError(null);
     setImportResult(null);
+    setAutoDownloadedFile(null);
     setUploadProgress(null);
     setDisplayPercentage(0);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // ── 2. Handle File Processing ───────────────────────────────────────────────
-  const processFile = (file: File) => {
+  // ── 2. Handle File Processing (.xlsx primary, .csv/.txt/.tsv supported) ─────
+  const processFile = async (file: File) => {
     const lower = file.name.toLowerCase();
-    const isAllowed = lower.endsWith('.csv') || lower.endsWith('.txt') || lower.endsWith('.tsv');
-    if (!isAllowed) {
-      setParseError('Please upload a valid spreadsheet file (.csv, .txt, or .tsv format).');
+    const isExcel = lower.endsWith('.xlsx');
+    const isCsv = lower.endsWith('.csv') || lower.endsWith('.txt') || lower.endsWith('.tsv');
+    if (!isExcel && !isCsv) {
+      setParseError('Please upload a valid Excel (.xlsx) or CSV (.csv, .txt, .tsv) spreadsheet.');
       return;
     }
 
     setParseError(null);
     setImportResult(null);
+    setAutoDownloadedFile(null);
     setSelectedFile(file);
+
+    if (isExcel) {
+      setIsParsingFile(true);
+      try {
+        const { headers, rows } = await parseExcelFileToRows(file, sampleHeaders, findCanonicalKey);
+        if (rows.length === 0) {
+          setParseError('The uploaded Excel workbook is empty or contains only blank rows.');
+          setParsedRows([]);
+          setParsedHeaders([]);
+          return;
+        }
+        setDetectedDelimiter('xlsx');
+        setParsedHeaders(headers);
+        setParsedRows(rows);
+      } catch (err: any) {
+        setParseError(`Failed to read Excel file: ${err?.message || 'Invalid .xlsx workbook'}`);
+        setParsedRows([]);
+        setParsedHeaders([]);
+      } finally {
+        setIsParsingFile(false);
+      }
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -442,201 +503,144 @@ export default function SACsvImportModal({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) processFile(file);
+    if (file) void processFile(file);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) processFile(file);
+    if (file) void processFile(file);
   };
 
-  // ── 3. Download Sample CSV Template ─────────────────────────────────────────
-  const handleDownloadSample = () => {
+  // ── 3. Download Sample Templates (.xlsx recommended with Text-locked NIC/ID) ─
+  const handleDownloadSampleExcel = async () => {
+    try {
+      await downloadExcelTemplate({
+        entityName,
+        headers: sampleHeaders,
+        sampleData,
+      });
+    } catch (err: any) {
+      setParseError(`Failed to generate Excel template: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleDownloadSampleCsv = () => {
     const csvContent = exportToCsvString(sampleHeaders, sampleData);
     const filename = `${entityName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_template.csv`;
     triggerCsvDownload(filename, csvContent);
   };
 
-  // ── 4. Download Failed Rows CSV with Error & Suggestion Columns ─────────────
+  // ── 4. Download Failed Rows Excel (.xlsx, Text-locked NIC/ID columns) ───────
   const handleDownloadFailedRows = () => {
     if (!importResult || importResult.errors.length === 0) return;
-
-    // Export only failed rows with clear error explanation columns (+1 accounts for header row in Excel)
-    const failedRowsData = importResult.errors.map((err) => {
-      const originalRow = parsedRows[err.row - 1] || {};
-      return {
-        Excel_Row: err.row + 1,
-        Identifier: err.code || err.name || '—',
-        Issue_Field: err.field || 'General',
-        Failure_Reason: err.reason,
-        Suggested_Fix: err.suggestion || '',
-        ...originalRow,
-      };
+    void downloadImportErrorReportExcel({
+      entityName,
+      errors: importResult.errors,
+      originalRows: parsedRows,
+      sampleHeaders,
     });
-
-    const exportHeaders = [
-      'Excel_Row',
-      'Identifier',
-      'Issue_Field',
-      'Failure_Reason',
-      'Suggested_Fix',
-      ...sampleHeaders,
-    ];
-    const csvContent = exportToCsvString(exportHeaders, failedRowsData);
-    const filename = `${entityName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_failed_records.csv`;
-    triggerCsvDownload(filename, csvContent);
   };
 
-  // ── 5. Execute Import API Call with Chunked Progress ────────────────────────
-  const BATCH_SIZE = 50;
-
+  // ── 5. Execute STRICT ALL-OR-NOTHING Import in a Single Atomic Request ───────
+  // Sending the entire file in one request ensures zero records are saved if ANY row
+  // fails validation or hits a database constraint. Earlier chunked uploads risked
+  // committing batch 1 before batch 3 failed.
   const handleExecuteImport = async () => {
     if (parsedRows.length === 0 || isSubmitting) return;
 
     setIsSubmitting(true);
     setParseError(null);
     setImportResult(null);
+    setAutoDownloadedFile(null);
 
     const totalRecords = parsedRows.length;
-    let accumulatedImported = 0;
-    let accumulatedInserted = 0;
-    let accumulatedUpdated = 0;
-    const accumulatedErrors: CsvImportErrorItem[] = [];
-
-    // Filter duplicate primary keys across the entire CSV BEFORE chunking into batches.
-    // Otherwise batch 1 inserts row N and batch 2 sees it in the DB as "existing", silently overwriting it.
-    const primaryKey = requiredFields[0] || 'code';
-    const seenPrimaryRow = new Map<string, number>();
-    const rowsToUpload: Array<{ originalRowNum: number; record: Record<string, string> }> = [];
-
-    parsedRows.forEach((row, idx) => {
-      const originalRowNum = idx + 1;
-      const rawKey = (row[primaryKey] || '').trim().toUpperCase();
-      if (rawKey) {
-        const firstRow = seenPrimaryRow.get(rawKey);
-        if (firstRow !== undefined) {
-          accumulatedErrors.push({
-            row: originalRowNum,
-            code: rawKey,
-            name: row.fullName || row.equipmentName || row.name || undefined,
-            field: columnLabels[primaryKey] || primaryKey,
-            reason: `Duplicate ${columnLabels[primaryKey] || primaryKey} '${rawKey}' in spreadsheet (already appears on data row #${firstRow}). Skipped to prevent overwriting the earlier row.`,
-            suggestion: 'Remove duplicate rows or give each record a unique identifier code before re-uploading.',
-          });
-          return;
-        }
-        seenPrimaryRow.set(rawKey, originalRowNum);
-      }
-      rowsToUpload.push({ originalRowNum, record: row });
-    });
-
-    const uploadTotal = rowsToUpload.length;
-    const totalBatches = Math.max(1, Math.ceil(uploadTotal / BATCH_SIZE));
+    const url = endpoint.startsWith('http')
+      ? endpoint
+      : `${API_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 
     setUploadProgress({
       processed: 0,
       total: totalRecords,
-      percentage: 0,
+      percentage: 15,
       currentBatch: 1,
-      totalBatches,
-      statusText:
-        uploadTotal === 0
-          ? 'No unique records left to upload. Compiling scorecard…'
-          : `Preparing to import ${uploadTotal} unique records across ${totalBatches} batch${totalBatches > 1 ? 'es' : ''}…`,
+      totalBatches: 1,
+      statusText: `Validating all ${totalRecords} records atomically (all-or-nothing)…`,
     });
 
     try {
-      for (let b = 0; b < totalBatches && uploadTotal > 0; b++) {
-        const startIdx = b * BATCH_SIZE;
-        const endIdx = Math.min(startIdx + BATCH_SIZE, uploadTotal);
-        const batchSlice = rowsToUpload.slice(startIdx, endIdx);
-        const batchRecords = batchSlice.map((entry) => entry.record);
+      const res = await apiFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: parsedRows }),
+      });
+      const data = await res.json().catch(() => null);
 
-        setUploadProgress({
-          processed: startIdx,
-          total: totalRecords,
-          percentage: Math.round((startIdx / uploadTotal) * 100),
-          currentBatch: b + 1,
-          totalBatches,
-          statusText: `Uploading batch ${b + 1} of ${totalBatches} (rows ${startIdx + 1}–${endIdx})…`,
+      const responseErrors: CsvImportErrorItem[] = Array.isArray(data?.errors) ? data.errors : [];
+      const wasRejected =
+        res.status === 422 || data?.committed === false || responseErrors.length > 0;
+
+      if (wasRejected) {
+        const sortedErrors = [...responseErrors].sort((a, b) => (a.row || 0) - (b.row || 0));
+        const failedCount = data?.failedCount ?? sortedErrors.length;
+        const downloaded = await downloadImportErrorReportExcel({
+          entityName,
+          errors: sortedErrors,
+          originalRows: parsedRows,
+          sampleHeaders,
         });
-
-        const res = await api.post(endpoint, { records: batchRecords });
-        const data = res.data;
-
-        accumulatedImported += data.importedCount ?? 0;
-        accumulatedInserted += data.insertedCount ?? 0;
-        accumulatedUpdated += data.updatedCount ?? 0;
-
-        if (Array.isArray(data.errors) && data.errors.length > 0) {
-          const adjustedErrors = data.errors.map((err: CsvImportErrorItem) => {
-            const batchIdx = Math.max(0, (err.row || 1) - 1);
-            const mappedOriginalRow = batchSlice[batchIdx]?.originalRowNum ?? ((err.row || 1) + startIdx);
-            return {
-              ...err,
-              row: mappedOriginalRow,
-            };
-          });
-          accumulatedErrors.push(...adjustedErrors);
-        }
-
-        const currentProcessed = endIdx;
-        const currentPercent = Math.round((currentProcessed / uploadTotal) * 100);
-
-        setUploadProgress({
-          processed: currentProcessed,
+        setAutoDownloadedFile(downloaded);
+        setImportResult({
+          success: false,
+          committed: false,
+          error:
+            data?.error ||
+            `Import rejected: ${failedCount} error(s) found. Zero records were saved.`,
           total: totalRecords,
-          percentage: currentPercent,
-          currentBatch: b + 1,
-          totalBatches,
-          statusText:
-            currentProcessed < uploadTotal
-              ? `Batch ${b + 1} done (${currentProcessed}/${uploadTotal} records). Continuing…`
-              : `All ${totalRecords} records processed. Compiling scorecard…`,
+          importedCount: 0,
+          insertedCount: 0,
+          updatedCount: 0,
+          failedCount,
+          errors: sortedErrors,
         });
-
-        if (b < totalBatches - 1) {
-          await new Promise((r) => setTimeout(r, 60));
-        }
+        return;
       }
 
-      // Sort combined errors by original row order so diagnosis matches the spreadsheet
-      accumulatedErrors.sort((a, b) => (a.row || 0) - (b.row || 0));
+      if (!res.ok) {
+        throw new Error(
+          data?.error || data?.message || `Failed to upload records to server (${res.status}).`
+        );
+      }
 
-      setUploadProgress((prev) =>
-        prev
-          ? {
-              ...prev,
-              percentage: 100,
-              processed: totalRecords,
-              statusText: `All ${totalRecords} records processed! Compiling scorecard…`,
-            }
-          : null
-      );
-      // Allow visual display to glide smoothly to 100%
-      await new Promise((r) => setTimeout(r, 380));
+      setUploadProgress({
+        processed: totalRecords,
+        total: totalRecords,
+        percentage: 100,
+        currentBatch: 1,
+        totalBatches: 1,
+        statusText: `All ${totalRecords} records validated and saved!`,
+      });
+      await new Promise((r) => setTimeout(r, 250));
 
-      const finalFailed = accumulatedErrors.length;
+      const importedCount = data?.importedCount ?? 0;
       setImportResult({
         success: true,
+        committed: true,
         total: totalRecords,
-        importedCount: accumulatedImported,
-        insertedCount: accumulatedInserted,
-        updatedCount: accumulatedUpdated,
-        failedCount: finalFailed,
-        errors: accumulatedErrors,
+        importedCount,
+        insertedCount: data?.insertedCount ?? 0,
+        updatedCount: data?.updatedCount ?? 0,
+        failedCount: 0,
+        errors: [],
       });
 
-      if (onSuccess && accumulatedImported > 0) {
+      if (onSuccess && importedCount > 0) {
         onSuccess();
       }
     } catch (err: any) {
       setParseError(
-        err.response?.data?.error ||
-          err.message ||
-          'Failed to upload records to server. Please try again.',
+        err?.message || 'Failed to upload records to server. Please try again.'
       );
     } finally {
       setIsSubmitting(false);
@@ -658,7 +662,7 @@ export default function SACsvImportModal({
             <div>
               <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
               <p className="text-[11px] text-violet-200/80">
-                Bulk add or update {entityName.toLowerCase()}s using a CSV spreadsheet with smart column mapping
+                Bulk add or update {entityName.toLowerCase()}s using Excel (.xlsx recommended) or CSV with smart column mapping
               </p>
             </div>
           </div>
@@ -681,7 +685,7 @@ export default function SACsvImportModal({
             <div className="text-xs text-slate-600 dark:text-zinc-300 space-y-0.5">
               <div className="font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-1.5">
                 <Info size={14} className="text-violet-600 dark:text-violet-400" />
-                <span>Standard CSV Template & Column Aliases:</span>
+                <span>Recommended Excel (.xlsx) Template & Column Aliases:</span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Required columns:{' '}
@@ -689,18 +693,28 @@ export default function SACsvImportModal({
                   {requiredFields.join(', ')}
                 </span>
                 <span className="text-slate-400 dark:text-zinc-500 ml-1.5">
-                  (Smart mapping supports ERP Code, Full Name, Trade Group, etc.)
+                  (NIC / EPF / Code columns are locked as Text to stop scientific notation like 1.99E+11)
                 </span>
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadSample}
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-obsidian-800 border border-violet-200 dark:border-obsidian-700 hover:border-violet-300 dark:hover:border-obsidian-600 hover:bg-violet-50 dark:hover:bg-obsidian-700 text-violet-700 dark:text-zinc-100 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0"
-            >
-              <Download size={13} className="text-[#C9A84C]" />
-              <span>Download Sample (.csv)</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleDownloadSampleExcel()}
+                className="inline-flex items-center gap-1.5 bg-white dark:bg-obsidian-800 border border-violet-200 dark:border-obsidian-700 hover:border-violet-300 dark:hover:border-obsidian-600 hover:bg-violet-50 dark:hover:bg-obsidian-700 text-violet-700 dark:text-zinc-100 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+              >
+                <Download size={13} className="text-[#C9A84C]" />
+                <span>Download Sample (.xlsx)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadSampleCsv}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 hover:text-violet-700 dark:hover:text-violet-300 px-2 py-1.5 rounded-lg hover:bg-violet-100/50 dark:hover:bg-obsidian-800 transition-colors cursor-pointer"
+                title="Legacy CSV template"
+              >
+                .csv
+              </button>
+            </div>
           </div>
 
           {/* ── Parse / Upload Error Banner ─────────────────────────────────── */}
@@ -736,18 +750,20 @@ export default function SACsvImportModal({
                     id={fileInputId}
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,text/csv,.txt,text/plain,.tsv"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,text/csv,.txt,text/plain,.tsv"
                     onChange={handleFileChange}
                     className="hidden"
                   />
                   <div className="w-12 h-12 mx-auto rounded-full bg-violet-100/70 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400 flex items-center justify-center mb-3">
-                    <UploadCloud size={24} />
+                    {isParsingFile ? <Loader2 size={24} className="animate-spin" /> : <UploadCloud size={24} />}
                   </div>
                   <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
-                    Click to browse or drag & drop your data file here
+                    {isParsingFile
+                      ? 'Reading spreadsheet…'
+                      : 'Click to browse or drag & drop your Excel / CSV file here'}
                   </h3>
                   <p className="text-xs text-slate-400 dark:text-zinc-400 mt-1">
-                    Supports .csv, .txt, or .tsv files (Auto-detects Comma <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">,</span> or Pipe <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">|</span> or Semicolon <span className="font-mono text-violet-600 dark:text-violet-400 font-bold">;</span>)
+                    Recommended: <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">.xlsx</span> (preserves full 12-digit NICs). Also supports .csv, .txt, and .tsv
                   </p>
                 </div>
               ) : (
@@ -812,13 +828,34 @@ export default function SACsvImportModal({
                       </span>
 
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-800 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 rounded-full font-mono">
-                        Format: {detectedDelimiter === '|' ? 'Pipe (|)' : detectedDelimiter === ';' ? 'Semicolon (;)' : detectedDelimiter === '\t' ? 'Tab (\\t)' : 'Comma (,)'}
+                        Format: {detectedDelimiter === 'xlsx' ? 'Excel (.xlsx)' : detectedDelimiter === '|' ? 'Pipe (|)' : detectedDelimiter === ';' ? 'Semicolon (;)' : detectedDelimiter === '\t' ? 'Tab (\\t)' : 'Comma (,)'}
                       </span>
 
                       {validationSummary.missingCount > 0 && (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-2.5 py-1 rounded-full">
                           <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400" />
                           {validationSummary.missingCount} row{validationSummary.missingCount !== 1 ? 's' : ''} missing required fields
+                        </span>
+                      )}
+
+                      {validationSummary.duplicateCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-2.5 py-1 rounded-full">
+                          <XCircle size={12} className="text-red-600 dark:text-red-400" />
+                          {validationSummary.duplicateCount} duplicate code{validationSummary.duplicateCount !== 1 ? 's' : ''} in CSV
+                        </span>
+                      )}
+
+                      {validationSummary.scientificNicCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-300 dark:border-red-500/40 px-2.5 py-1 rounded-full">
+                          <XCircle size={12} className="text-red-600 dark:text-red-400" />
+                          {validationSummary.scientificNicCount} Excel scientific-notation NIC{validationSummary.scientificNicCount !== 1 ? 's' : ''} (re-export as Text)
+                        </span>
+                      )}
+
+                      {validationSummary.invalidNicCount > validationSummary.scientificNicCount && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-2.5 py-1 rounded-full">
+                          <XCircle size={12} className="text-red-600 dark:text-red-400" />
+                          {validationSummary.invalidNicCount - validationSummary.scientificNicCount} invalid/truncated NIC{(validationSummary.invalidNicCount - validationSummary.scientificNicCount) !== 1 ? 's' : ''}
                         </span>
                       )}
 
@@ -864,30 +901,41 @@ export default function SACsvImportModal({
                         <tbody className="divide-y divide-slate-100 dark:divide-obsidian-700">
                           {parsedRows.slice(0, 10).map((row, idx) => {
                             const isMissingReq = requiredFields.some((f) => !row[f]?.trim());
+                            const nicIssue = getPreviewNicIssue(row);
                             return (
                               <tr
                                 key={idx}
                                 className={
-                                  isMissingReq ? 'bg-amber-50/50 dark:bg-amber-500/10' : 'hover:bg-slate-50/50 dark:hover:bg-obsidian-800/60'
+                                  nicIssue
+                                    ? 'bg-red-50/60 dark:bg-red-500/10'
+                                    : isMissingReq
+                                      ? 'bg-amber-50/50 dark:bg-amber-500/10'
+                                      : 'hover:bg-slate-50/50 dark:hover:bg-obsidian-800/60'
                                 }
                               >
                                 <td className="px-3 py-2 text-center text-slate-400 dark:text-zinc-500 font-mono text-[11px]">
                                   {idx + 1}
                                 </td>
-                                {parsedHeaders.map((header) => (
-                                  <td
-                                    key={header}
-                                    className={`px-3 py-2 font-mono text-[11px] truncate max-w-[160px] ${
-                                      !row[header]?.trim() && requiredFields.includes(header)
-                                        ? 'text-red-500 dark:text-red-400 italic'
-                                        : 'text-slate-700 dark:text-zinc-200'
-                                    }`}
-                                  >
-                                    {row[header]?.trim() || (
-                                      <span className="text-slate-300 dark:text-zinc-600 italic">empty</span>
-                                    )}
-                                  </td>
-                                ))}
+                                {parsedHeaders.map((header) => {
+                                  const isBadNicCell = header === 'nicNo' && Boolean(nicIssue);
+                                  return (
+                                    <td
+                                      key={header}
+                                      title={isBadNicCell ? nicIssue?.reason : undefined}
+                                      className={`px-3 py-2 font-mono text-[11px] truncate max-w-[160px] ${
+                                        isBadNicCell
+                                          ? 'text-red-700 dark:text-red-300 font-bold underline decoration-wavy decoration-red-500'
+                                          : !row[header]?.trim() && requiredFields.includes(header)
+                                            ? 'text-red-500 dark:text-red-400 italic'
+                                            : 'text-slate-700 dark:text-zinc-200'
+                                      }`}
+                                    >
+                                      {row[header]?.trim() || (
+                                        <span className="text-slate-300 dark:text-zinc-600 italic">empty</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
                               </tr>
                             );
                           })}
@@ -926,22 +974,30 @@ export default function SACsvImportModal({
                   <h4 className="text-sm text-black dark:text-zinc-50 font-bold">
                     {importResult.failedCount === 0
                       ? 'Import Completed Successfully!'
-                      : `⚠️ Import Incomplete: ${importResult.failedCount} Records Were REJECTED and NOT Saved!`}
+                      : `Import Cancelled — 0 Records Saved (${importResult.failedCount} Error${importResult.failedCount !== 1 ? 's' : ''} Found)`}
                   </h4>
                   <div className="text-xs mt-1 flex items-center gap-3 font-semibold flex-wrap">
-                    <span className="text-emerald-700 dark:text-emerald-400">
-                      ✓ {importResult.importedCount} Valid Records Saved
-                      {importResult.insertedCount !== undefined &&
-                        importResult.updatedCount !== undefined && (
-                          <span className="font-normal text-[11px] ml-1">
-                            ({importResult.insertedCount} new, {importResult.updatedCount} updated)
+                    {importResult.failedCount === 0 ? (
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        ✓ {importResult.importedCount} Valid Records Saved
+                        {importResult.insertedCount !== undefined &&
+                          importResult.updatedCount !== undefined && (
+                            <span className="font-normal text-[11px] ml-1">
+                              ({importResult.insertedCount} new, {importResult.updatedCount} updated)
+                            </span>
+                          )}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-red-700 dark:text-red-300 font-bold bg-red-100/80 dark:bg-red-500/20 border border-red-300 dark:border-red-500/40 px-2 py-0.5 rounded">
+                          ✕ All-or-Nothing: 0 of {importResult.total} records loaded
+                        </span>
+                        {autoDownloadedFile && (
+                          <span className="text-amber-800 dark:text-amber-300 font-medium text-[11px]">
+                            Error report auto-downloaded: <span className="font-mono">{autoDownloadedFile}</span>
                           </span>
                         )}
-                    </span>
-                    {importResult.failedCount > 0 && (
-                      <span className="text-red-700 dark:text-red-300 font-bold bg-red-100/80 dark:bg-red-500/20 border border-red-300 dark:border-red-500/40 px-2 py-0.5 rounded">
-                        ✕ {importResult.failedCount} Invalid Records REJECTED (Missing BP / Trade)
-                      </span>
+                      </>
                     )}
                     <span className="text-slate-500 dark:text-zinc-400 font-normal">
                       Total: {importResult.total}
@@ -977,7 +1033,7 @@ export default function SACsvImportModal({
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
                     >
                       <Download size={13} />
-                      <span>Download Failed Rows Only (.csv)</span>
+                      <span>Download Error Report (.xlsx)</span>
                     </button>
                   </div>
 
@@ -997,9 +1053,13 @@ export default function SACsvImportModal({
                             <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-slate-600 dark:text-zinc-300">
                               <span
                                 className="bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-obsidian-700 px-1.5 py-0.5 rounded"
-                                title={`Data row #${err.row} (Excel row #${err.row + 1} including header)`}
+                                title={
+                                  err.row > 0
+                                    ? `Data row #${err.row} (Excel row #${err.row + 1} including header)`
+                                    : 'Batch-level database rollback error'
+                                }
                               >
-                                {err.row + 1}
+                                {err.row > 0 ? err.row + 1 : 'DB'}
                               </span>
                             </td>
                             <td className="px-3 py-2.5 font-medium text-slate-800 dark:text-zinc-100">
@@ -1095,7 +1155,7 @@ export default function SACsvImportModal({
                 ) : (
                   <>
                     <UploadCloud size={14} className="text-[#C9A84C]" />
-                    <span>Import {parsedRows.length > 0 ? `${parsedRows.length} Records` : 'CSV'}</span>
+                    <span>Import {parsedRows.length > 0 ? `${parsedRows.length} Records` : 'File'}</span>
                   </>
                 )}
               </button>

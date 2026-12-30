@@ -477,7 +477,7 @@ export default function SAEquipmentPage() {
               icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
               onClick={() => setIsCsvModalOpen(true)}
             >
-              Import CSV
+              Import Excel / CSV
             </Button>
             <Button
               variant="royal"
@@ -990,7 +990,7 @@ export default function SAEquipmentPage() {
       <SACsvImportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
-        title="Import Corporate Equipment via CSV"
+        title="Import Corporate Equipment via Excel / CSV"
         entityName="Equipment"
         endpoint="/corporate/equipment/bulk-import"
         sampleHeaders={EQ_SAMPLE_HEADERS}

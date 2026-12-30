@@ -153,7 +153,7 @@ export default function NicLookupModal({
                 ? 'e.g. N1234567 or 199120405123'
                 : 'e.g. 921530170V or 199215300170'
             }
-            hint="Enter an old 10-character NIC (with V/X) or a 12-digit NIC. Matches are checked across all sites automatically."
+            hint="Supports old (9 digits + V/X) and new (12-digit) NIC formats."
             allowTransferRequest={allowTransferRequest}
             onTransferRequested={onTransferRequested}
           />

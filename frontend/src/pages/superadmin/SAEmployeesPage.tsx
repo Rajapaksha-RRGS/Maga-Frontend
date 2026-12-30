@@ -127,7 +127,29 @@ interface CorporateEmployeeItem {
   currentProjectId?: string | null;
   currentProject?: { id: string; projectCode: string; projectName: string } | null;
   activeProject?: { id: string; projectCode: string; projectName: string } | null;
+  initialTransfer?: {
+    id: string;
+    toProjectId: string;
+    toProjectCode?: string;
+    startDate: string;
+    endDate?: string | null;
+    status: string;
+  } | null;
   documentUrl?: string | null;
+}
+
+// Match backend getColomboTodayUtc() so date inputs default to Sri Lanka's calendar day even between 00:00–05:30 IST.
+function getColomboTodayDateString(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value;
+  const m = parts.find((p) => p.type === 'month')?.value;
+  const d = parts.find((p) => p.type === 'day')?.value;
+  return `${y}-${m}-${d}`;
 }
 
 interface TradeGroupOption {
@@ -253,6 +275,7 @@ export default function SAEmployeesPage() {
   const [formIsOperator, setFormIsOperator] = useState(false);
   const [formPartnerId, setFormPartnerId] = useState('');
   const [formInitialProject, setFormInitialProject] = useState('');
+  const [formEffectiveDate, setFormEffectiveDate] = useState(getColomboTodayDateString);
   const [addNicLookupResult, setAddNicLookupResult] = useState<NicLookupResult | null>(null);
   const [isAddNicChecking, setIsAddNicChecking] = useState(false);
 
@@ -278,6 +301,7 @@ export default function SAEmployeesPage() {
   const [editIsOperator, setEditIsOperator] = useState(false);
   const [editPartnerId, setEditPartnerId] = useState('');
   const [editStatus, setEditStatus] = useState('active');
+  const [editEffectiveDate, setEditEffectiveDate] = useState('');
   const [editNicLookupResult, setEditNicLookupResult] = useState<NicLookupResult | null>(null);
   const [isEditNicChecking, setIsEditNicChecking] = useState(false);
 
@@ -314,6 +338,7 @@ export default function SAEmployeesPage() {
     setEditIsOperator(Boolean(emp.isOperator));
     setEditPartnerId(emp.businessPartnerId || (emp.businessPartnerCode ? (partners.find(p => p.code === emp.businessPartnerCode)?.id || '') : ''));
     setEditStatus(emp.status || 'active');
+    setEditEffectiveDate(emp.initialTransfer?.startDate || '');
     setEditError('');
     setIsEditModalOpen(true);
   };
@@ -330,23 +355,34 @@ export default function SAEmployeesPage() {
       setEditError('Invalid NIC / Passport format.');
       return;
     }
-    const isEditInternal = isTransferableEmployeeTypeClient(editDerivedType);
-    const editCanonicalNic = getCanonicalNicClient(cleanEditNic);
-    const duplicateOwner = employees.find((emp) => {
-      if (emp.id === editingEmployee.id) return false;
-      if (emp.status === 'resigned') return false;
-      if (getCanonicalNicClient(emp.nicNo) !== editCanonicalNic) return false;
-      if (isEditInternal) return true;
-      const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
-      const targetSiteId = editingEmployee.activeProject?.id || editingEmployee.currentProject?.id || null;
-      return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
-    });
-    if (duplicateOwner || isEditNicBlocked) {
+    // Rely on the live /employees/nic-lookup result when available so a stale cached
+    // employee list (e.g. a worker recently resigned on another page) never blocks
+    // re-registration with a false duplicate error or displays a re-hire warning as an error.
+    if (isEditNicBlocked) {
       setEditError(
         editNicLookupResult?.message ||
-          `NIC ${cleanEditNic} is already registered to ${duplicateOwner?.employeeCode} (${duplicateOwner?.fullName}).`
+          `NIC ${cleanEditNic} conflicts with an existing active employee record.`
       );
       return;
+    }
+    if (!editNicLookupResult) {
+      const isEditInternal = isTransferableEmployeeTypeClient(editDerivedType);
+      const editCanonicalNic = getCanonicalNicClient(cleanEditNic);
+      const duplicateOwner = employees.find((emp) => {
+        if (emp.id === editingEmployee.id) return false;
+        if (emp.status === 'resigned') return false;
+        if (getCanonicalNicClient(emp.nicNo) !== editCanonicalNic) return false;
+        if (isEditInternal) return true;
+        const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
+        const targetSiteId = editingEmployee.activeProject?.id || editingEmployee.currentProject?.id || null;
+        return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
+      });
+      if (duplicateOwner) {
+        setEditError(
+          `NIC ${cleanEditNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+        );
+        return;
+      }
     }
     if (!editTradeGroupId) {
       setEditError('Trade Group is strictly required.');
@@ -354,6 +390,14 @@ export default function SAEmployeesPage() {
     }
     if (isEditExternal && !editPartnerId) {
       setEditError('Business Partner is required for Supply trade group employees.');
+      return;
+    }
+    const initialTransferDateChanged = Boolean(
+      editingEmployee.initialTransfer &&
+        editEffectiveDate !== editingEmployee.initialTransfer.startDate
+    );
+    if (editingEmployee.initialTransfer && !editEffectiveDate) {
+      setEditError('Initial Effective Date cannot be empty.');
       return;
     }
 
@@ -369,6 +413,7 @@ export default function SAEmployeesPage() {
         isOperator: editIsOperator,
         corporateBusinessPartnerId: isEditExternal ? editPartnerId : null,
         status: editStatus,
+        ...(initialTransferDateChanged ? { initialEffectiveDate: editEffectiveDate } : {}),
       });
 
       if (res.data?.employee) {
@@ -397,25 +442,36 @@ export default function SAEmployeesPage() {
       setAddError('Invalid NIC / Passport format.');
       return;
     }
-    const isAddInternal = isTransferableEmployeeTypeClient(addDerivedType);
-    const addCanonicalNic = getCanonicalNicClient(cleanFormNic);
-    const selectedTargetProj = projects.find(
-      (p) => p.id === formInitialProject || p.projectCode === formInitialProject
-    );
-    const duplicateOwner = employees.find((emp) => {
-      if (emp.status === 'resigned') return false;
-      if (getCanonicalNicClient(emp.nicNo) !== addCanonicalNic) return false;
-      if (isAddInternal) return true;
-      const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
-      const targetSiteId = selectedTargetProj?.id || null;
-      return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
-    });
-    if (duplicateOwner || isAddNicBlocked) {
+    // Rely on the live /employees/nic-lookup result when available so a stale cached
+    // employee list (e.g. a worker recently resigned at a site) never blocks re-registration
+    // or renders the WARNING_REHIRE message inside the red error box. Backend enforces 409 on submit.
+    if (isAddNicBlocked) {
       setAddError(
         addNicLookupResult?.message ||
-          `NIC ${cleanFormNic} is already registered to ${duplicateOwner?.employeeCode} (${duplicateOwner?.fullName}).`
+          `NIC ${cleanFormNic} conflicts with an existing active employee record.`
       );
       return;
+    }
+    if (!addNicLookupResult) {
+      const isAddInternal = isTransferableEmployeeTypeClient(addDerivedType);
+      const addCanonicalNic = getCanonicalNicClient(cleanFormNic);
+      const selectedTargetProj = projects.find(
+        (p) => p.id === formInitialProject || p.projectCode === formInitialProject
+      );
+      const duplicateOwner = employees.find((emp) => {
+        if (emp.status === 'resigned') return false;
+        if (getCanonicalNicClient(emp.nicNo) !== addCanonicalNic) return false;
+        if (isAddInternal) return true;
+        const empSiteId = emp.activeProject?.id || emp.currentProject?.id || null;
+        const targetSiteId = selectedTargetProj?.id || null;
+        return Boolean(targetSiteId && empSiteId === targetSiteId && emp.status === 'active');
+      });
+      if (duplicateOwner) {
+        setAddError(
+          `NIC ${cleanFormNic} is already registered to ${duplicateOwner.employeeCode} (${duplicateOwner.fullName}).`
+        );
+        return;
+      }
     }
     if (!formTradeGroupId) {
       setAddError('Trade Group is strictly required. Please select a valid Trade Group.');
@@ -423,6 +479,10 @@ export default function SAEmployeesPage() {
     }
     if (isAddExternal && !formPartnerId) {
       setAddError('Please select a Business Partner for Supply trade group employee');
+      return;
+    }
+    if (formInitialProject && !formEffectiveDate) {
+      setAddError('Please select an Effective Date for the initial project assignment');
       return;
     }
     setIsSubmitting(true);
@@ -439,6 +499,7 @@ export default function SAEmployeesPage() {
         isOperator: formIsOperator,
         corporateBusinessPartnerId: isAddExternal ? formPartnerId : null,
         currentProjectId: selectedProj ? selectedProj.id : (formInitialProject || undefined),
+        effectiveDate: formInitialProject ? formEffectiveDate : undefined,
       });
       toast.success(`Employee ${formName.trim()} created.`, { title: 'Saved' });
       setIsAddModalOpen(false);
@@ -452,6 +513,9 @@ export default function SAEmployeesPage() {
       setFormIsOperator(false);
       setFormPartnerId('');
       setFormInitialProject('');
+      setFormEffectiveDate(getColomboTodayDateString());
+      setAddNicLookupResult(null);
+      setAddError('');
       await invalidateCrossSiteEmployeeCaches(queryClient);
     } catch (err: any) {
       const msg = err.message || 'Failed to create employee';
@@ -593,12 +657,14 @@ export default function SAEmployeesPage() {
               icon={<UploadCloud size={15} className="text-[#C9A84C]" />}
               onClick={() => setIsCsvModalOpen(true)}
             >
-              Import CSV
+              Import Excel / CSV
             </Button>
             <Button
               variant="royal"
               icon={<Plus size={15} />}
               onClick={() => {
+                setFormEffectiveDate(getColomboTodayDateString());
+                setAddNicLookupResult(null);
                 setIsAddModalOpen(true);
                 setAddError('');
               }}
@@ -801,9 +867,18 @@ export default function SAEmployeesPage() {
                           {normalizeEmployeeTypeClient(emp.employeeType) === 'FOREIGN' ? 'Foreign Worker' : 'Mäga Direct'}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-full" title={emp.businessPartner}>
+                        <span
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 px-2 py-0.5 rounded-full"
+                          title={
+                            emp.businessPartnerCode
+                              ? `${emp.businessPartnerCode}${emp.businessPartner ? ` — ${emp.businessPartner}` : ''}`
+                              : emp.businessPartner || undefined
+                          }
+                        >
                           <Users size={11} className="text-purple-500" />
-                          <span className="max-w-[130px] truncate">{emp.businessPartner}</span>
+                          <span className={`max-w-[130px] truncate ${emp.businessPartnerCode ? 'font-mono' : ''}`}>
+                            {emp.businessPartnerCode || emp.businessPartner || '—'}
+                          </span>
                         </span>
                       )}
                     </td>
@@ -939,8 +1014,8 @@ export default function SAEmployeesPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-1">
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">EPF No (Optional)</label>
                   <input
                     type="text"
@@ -950,7 +1025,7 @@ export default function SAEmployeesPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     Trade Group <span className="text-red-500">*</span>
                   </label>
@@ -1034,6 +1109,41 @@ export default function SAEmployeesPage() {
                   </option>
                 ))}
               </Select>
+
+              {formInitialProject && (() => {
+                const colomboToday = getColomboTodayDateString();
+                const isBacklog = Boolean(formEffectiveDate && formEffectiveDate < colomboToday);
+                const isFuture = Boolean(formEffectiveDate && formEffectiveDate > colomboToday);
+                return (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
+                      Effective Date (Assignment Start Date) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={formEffectiveDate}
+                      onChange={(e) => setFormEffectiveDate(e.target.value)}
+                      className="w-full px-3 min-h-[44px] text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-xl bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                      required
+                    />
+                    <p
+                      className={`mt-1 text-[11px] ${
+                        isBacklog
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : isFuture
+                          ? 'text-sky-700 dark:text-sky-400'
+                          : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {isBacklog
+                        ? 'Backlog date — attendance and assignments will be allowed from this date.'
+                        : isFuture
+                        ? 'Future date — creates a scheduled transfer that activates automatically on this date.'
+                        : 'Effective from today. Pick an earlier date for backlog entries.'}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center gap-2 pt-1">
                 <input
@@ -1129,8 +1239,8 @@ export default function SAEmployeesPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-1">
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">EPF No (Internal Only)</label>
                   <input
                     type="text"
@@ -1140,7 +1250,7 @@ export default function SAEmployeesPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-obsidian-700 rounded-lg bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 placeholder:text-slate-400 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-violet-400 focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
                     Trade Group <span className="text-red-500">*</span>
                   </label>
@@ -1212,6 +1322,29 @@ export default function SAEmployeesPage() {
                   <option value="resigned">Resigned</option>
                 </Select>
               </div>
+
+              {editingEmployee.initialTransfer && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-200 mb-1">
+                    Initial Effective Date
+                    {editingEmployee.initialTransfer.toProjectCode && (
+                      <span className="ml-1.5 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                        ({editingEmployee.initialTransfer.toProjectCode})
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="date"
+                    value={editEffectiveDate}
+                    onChange={(e) => setEditEffectiveDate(e.target.value)}
+                    className="w-full px-3 min-h-[44px] text-sm font-mono border border-slate-300 dark:border-obsidian-700 rounded-xl bg-white dark:bg-obsidian-900 text-slate-900 dark:text-zinc-50 focus:ring-2 focus:ring-violet-400 focus:outline-none"
+                    required
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                    Updates the initial assignment record in the Transfer Ledger. Earlier dates unlock backlog attendance and assignments.
+                  </p>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 pt-1">
                 <input
@@ -1328,7 +1461,7 @@ export default function SAEmployeesPage() {
       <SACsvImportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
-        title="Import Corporate Employees via CSV"
+        title="Import Corporate Employees via Excel / CSV"
         entityName="Employee"
         endpoint="/corporate/employees/bulk-import"
         sampleHeaders={EMP_SAMPLE_HEADERS}

@@ -84,12 +84,82 @@ export function getEquivalentNicLabelClient(raw: unknown): string | null {
   return null;
 }
 
-export function isValidNicOrPassportClient(raw: unknown, allowPassport: boolean = false): boolean {
-  const nic = normalizeNicClient(raw);
-  if (!nic) return false;
-  if (isValidSriLankanNicClient(nic)) return true;
-  if (allowPassport) {
-    return /^[A-Z0-9-]{5,20}$/.test(nic);
+/**
+ * Detects Excel-mangled scientific notation (e.g. "1.99416E+11", "199416E+11")
+ * produced when 12-digit Sri Lankan NICs are saved from a General/Number Excel column.
+ */
+export function isScientificNotationNicClient(raw: unknown): boolean {
+  const clean = normalizeNicClient(raw);
+  if (!clean) return false;
+  return /^\d+\.\d+E[+-]?\d+$/i.test(clean) || /^\d+E[+-]\d+$/i.test(clean);
+}
+
+/**
+ * Detects 12-digit numeric values likely rounded/truncated by Excel (ending in 5+ zeros).
+ */
+export function isExcelTruncatedNicClient(raw: unknown): boolean {
+  const clean = normalizeNicClient(raw);
+  return /^\d{12}$/.test(clean) && /0{5,}$/.test(clean);
+}
+
+export interface NicValidationResultClient {
+  valid: boolean;
+  code?: 'EMPTY' | 'SCIENTIFIC_NOTATION' | 'EXCEL_TRUNCATED' | 'INVALID_FORMAT';
+  reason?: string;
+  suggestion?: string;
+}
+
+export function validateNicOrPassportClient(
+  raw: unknown,
+  allowPassport: boolean = false
+): NicValidationResultClient {
+  const clean = normalizeNicClient(raw);
+  if (!clean) {
+    return {
+      valid: false,
+      code: 'EMPTY',
+      reason: allowPassport ? 'NIC / Passport No is required.' : 'NIC No is required.',
+      suggestion: allowPassport
+        ? 'Provide a valid Sri Lankan NIC or Foreign Passport number.'
+        : 'Provide a valid Sri Lankan NIC (9 digits + V/X or 12 digits).',
+    };
   }
-  return false;
+  if (isScientificNotationNicClient(clean)) {
+    return {
+      valid: false,
+      code: 'SCIENTIFIC_NOTATION',
+      reason: `NIC '${clean}' is in Excel scientific notation — original digits were lost.`,
+      suggestion:
+        'Re-export from the original source (.xlsx / ERP) with nicNo formatted as Text (@). Do not re-save CSV in Excel.',
+    };
+  }
+  if (isExcelTruncatedNicClient(clean)) {
+    return {
+      valid: false,
+      code: 'EXCEL_TRUNCATED',
+      reason: `NIC '${clean}' appears truncated/rounded by Excel (ends with 5+ zeros).`,
+      suggestion:
+        'Verify the full 12-digit NIC in the original source file and export with nicNo formatted as Text (@).',
+    };
+  }
+  if (isValidSriLankanNicClient(clean)) {
+    return { valid: true };
+  }
+  if (allowPassport && /^[A-Z0-9-]{5,20}$/.test(clean)) {
+    return { valid: true };
+  }
+  return {
+    valid: false,
+    code: 'INVALID_FORMAT',
+    reason: allowPassport
+      ? `Invalid NIC / Passport format '${clean}'.`
+      : `Invalid Sri Lankan NIC format '${clean}'. Expected 9 digits + V/X or 12 digits.`,
+    suggestion: allowPassport
+      ? 'Provide a valid Sri Lankan NIC or alphanumeric Passport number (5-20 chars).'
+      : 'Provide a valid Sri Lankan NIC (e.g. 921530170V or 199215300170). Passports are only allowed for FOREIGN trade groups.',
+  };
+}
+
+export function isValidNicOrPassportClient(raw: unknown, allowPassport: boolean = false): boolean {
+  return validateNicOrPassportClient(raw, allowPassport).valid;
 }

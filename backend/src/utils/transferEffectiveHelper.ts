@@ -24,6 +24,29 @@ export function normalizeToUtcDate(input: Date | string): Date {
   return new Date(Date.UTC(input.getUTCFullYear(), input.getUTCMonth(), input.getUTCDate()));
 }
 
+/**
+ * Strictly parses a YYYY-MM-DD date string into UTC midnight, rejecting malformed
+ * strings or rolled-over calendar dates (e.g. 2026-02-31).
+ */
+export function parseIsoDateParam(raw: unknown): Date | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  if (
+    parsed.getUTCFullYear() !== y ||
+    parsed.getUTCMonth() !== m - 1 ||
+    parsed.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
 function formatIsoDate(d: Date): string {
   return d.toISOString().split('T')[0];
 }
@@ -338,74 +361,78 @@ export async function syncDueScheduledTransfers(): Promise<number> {
       let promotedCount = 0;
       for (const t of dueTransfers) {
         try {
-          await prisma.$transaction(async (tx) => {
-            await tx.mF_G_EmployeeTransfer.updateMany({
-              where: {
-                corporateEmployeeId: t.corporateEmployeeId,
-                status: 'active',
-                id: { not: t.id },
-                endDate: null,
-              },
-              data: {
-                status: 'transferred',
-                endDate: t.startDate,
-              },
-            });
+          // Pre-resolve daily rate outside the interactive tx to avoid extra round-trips inside the lock.
+          const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(t.toProjectId, {
+            tradeGroupId: t.corporateEmployee.tradeGroupId,
+            tradeGroup: t.corporateEmployee.tradeGroup,
+          });
 
-            await tx.mF_G_EmployeeTransfer.update({
-              where: { id: t.id },
-              data: { status: 'active' },
-            });
-
-            if (t.fromProjectId) {
-              await tx.mF_P_Employee.updateMany({
+          await prisma.$transaction(
+            async (tx) => {
+              await tx.mF_G_EmployeeTransfer.updateMany({
                 where: {
                   corporateEmployeeId: t.corporateEmployeeId,
-                  projectId: t.fromProjectId,
-                  status: { not: 'resigned' },
+                  status: 'active',
+                  id: { not: t.id },
+                  endDate: null,
                 },
-                data: { status: 'inactive' },
+                data: {
+                  status: 'transferred',
+                  endDate: t.startDate,
+                },
               });
-            }
 
-            const targetSiteDailyRate = await resolveSiteEmployeeDailyRate(t.toProjectId, {
-              tradeGroupId: t.corporateEmployee.tradeGroupId,
-              tradeGroup: t.corporateEmployee.tradeGroup,
-            });
+              await tx.mF_G_EmployeeTransfer.update({
+                where: { id: t.id },
+                data: { status: 'active' },
+              });
 
-            await tx.mF_P_Employee.upsert({
-              where: {
-                projectId_corporateEmployeeId: {
+              if (t.fromProjectId) {
+                await tx.mF_P_Employee.updateMany({
+                  where: {
+                    corporateEmployeeId: t.corporateEmployeeId,
+                    projectId: t.fromProjectId,
+                    status: { not: 'resigned' },
+                  },
+                  data: { status: 'inactive' },
+                });
+              }
+
+              await tx.mF_P_Employee.upsert({
+                where: {
+                  projectId_corporateEmployeeId: {
+                    projectId: t.toProjectId,
+                    corporateEmployeeId: t.corporateEmployeeId,
+                  },
+                },
+                update: {
+                  status: 'active',
+                  dailyRate: targetSiteDailyRate,
+                  tradeGroupId: t.corporateEmployee.tradeGroupId,
+                  businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
+                  isOperator: t.corporateEmployee.isOperator,
+                  hasSpecialRate: false,
+                },
+                create: {
                   projectId: t.toProjectId,
                   corporateEmployeeId: t.corporateEmployeeId,
+                  callingName: t.corporateEmployee.fullName.split(' ')[0] || t.corporateEmployee.fullName,
+                  status: 'active',
+                  dailyRate: targetSiteDailyRate,
+                  hasSpecialRate: false,
+                  tradeGroupId: t.corporateEmployee.tradeGroupId,
+                  businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
+                  isOperator: t.corporateEmployee.isOperator,
                 },
-              },
-              update: {
-                status: 'active',
-                dailyRate: targetSiteDailyRate,
-                tradeGroupId: t.corporateEmployee.tradeGroupId,
-                businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
-                isOperator: t.corporateEmployee.isOperator,
-                hasSpecialRate: false,
-              },
-              create: {
-                projectId: t.toProjectId,
-                corporateEmployeeId: t.corporateEmployeeId,
-                callingName: t.corporateEmployee.fullName.split(' ')[0] || t.corporateEmployee.fullName,
-                status: 'active',
-                dailyRate: targetSiteDailyRate,
-                hasSpecialRate: false,
-                tradeGroupId: t.corporateEmployee.tradeGroupId,
-                businessPartnerId: t.corporateEmployee.corporateBusinessPartnerId,
-                isOperator: t.corporateEmployee.isOperator,
-              },
-            });
+              });
 
-            await tx.mF_G_Employee.update({
-              where: { id: t.corporateEmployeeId },
-              data: { currentProjectId: t.toProjectId },
-            });
-          });
+              await tx.mF_G_Employee.update({
+                where: { id: t.corporateEmployeeId },
+                data: { currentProjectId: t.toProjectId },
+              });
+            },
+            { maxWait: 10000, timeout: 20000 }
+          );
           promotedCount++;
         } catch (err) {
           console.error(`[TRANSFER SYNC] Failed to promote scheduled transfer ${t.id}:`, err);

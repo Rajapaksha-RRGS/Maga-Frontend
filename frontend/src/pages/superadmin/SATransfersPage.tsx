@@ -31,6 +31,7 @@ import {
   RotateCcw,
   Loader2,
   Mail,
+  Pencil,
 } from 'lucide-react';
 import SendTransfersToHrModal from '../../features/employees/components/SendTransfersToHrModal';
 import api from '../../config/api';
@@ -47,6 +48,7 @@ import {
   invalidateCrossSiteEmployeeCaches,
   invalidateEquipmentTransferCaches,
 } from '../../features/supervisor/hooks/useSiteLaborPoolQueries';
+import { isTransferableEmployeeTypeClient } from '../../utils/employeeTypes';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -208,6 +210,20 @@ function classifyTransferType(t: EmployeeTransfer): TransferKind {
 function toIsoDateKey(d?: string | null): string {
   if (!d) return '';
   return d.slice(0, 10);
+}
+
+// Match backend Colombo calendar day so default transfer dates align right after midnight IST.
+function getColomboTodayDateString(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value;
+  const m = parts.find((p) => p.type === 'month')?.value;
+  const d = parts.find((p) => p.type === 'day')?.value;
+  return `${y}-${m}-${d}`;
 }
 
 function toSortableTimestamp(primary?: string | null, fallback?: string | null): number {
@@ -382,6 +398,12 @@ export default function SATransfersPage() {
   const [isApproving, setIsApproving] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<EmployeeTransfer | null>(null);
   const [isRejecting, setIsRejecting] = useState(false);
+
+  // Inline Effective Date Editor (inside Detail Drawer)
+  const [isEditingStartDate, setIsEditingStartDate] = useState(false);
+  const [editStartDateValue, setEditStartDateValue] = useState('');
+  const [editStartDateError, setEditStartDateError] = useState('');
+  const [isSavingStartDate, setIsSavingStartDate] = useState(false);
 
   // New Employee Transfer Modal
   const [isEmpModalOpen, setIsEmpModalOpen] = useState(false);
@@ -671,8 +693,40 @@ export default function SATransfersPage() {
 
   const openEmpDetails = (transfer: EmployeeTransfer) => {
     setSelectedEmpTransfer(transfer);
-    setReleaseDateInput(toIsoDateKey(transfer.startDate) || new Date().toISOString().split('T')[0]);
+    setReleaseDateInput(toIsoDateKey(transfer.startDate) || getColomboTodayDateString());
     setReleaseRemarksInput('');
+    setIsEditingStartDate(false);
+    setEditStartDateValue(toIsoDateKey(transfer.startDate));
+    setEditStartDateError('');
+  };
+
+  const handleSaveEffectiveDate = async () => {
+    if (!selectedEmpTransfer || isSavingStartDate) return;
+    if (!editStartDateValue) {
+      setEditStartDateError('Please select a valid effective date.');
+      return;
+    }
+    setIsSavingStartDate(true);
+    setEditStartDateError('');
+    try {
+      const res = await api.patch(`/corporate/transfers/${selectedEmpTransfer.id}/effective-date`, {
+        effectiveDate: editStartDateValue,
+      });
+      const updatedTransfer: EmployeeTransfer | undefined = res.data?.transfer;
+      if (updatedTransfer) {
+        setSelectedEmpTransfer(updatedTransfer);
+        setEditStartDateValue(toIsoDateKey(updatedTransfer.startDate));
+      }
+      setIsEditingStartDate(false);
+      toast.success(res.data?.message || 'Effective date updated.', { title: 'Updated' });
+      await Promise.all([loadAllData(false), invalidateCrossSiteEmployeeCaches(queryClient)]);
+    } catch (err: unknown) {
+      const msg = extractErrorMessage(err, 'Failed to update effective date.');
+      setEditStartDateError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSavingStartDate(false);
+    }
   };
 
   const handleApproveTransfer = async () => {
@@ -720,7 +774,7 @@ export default function SATransfersPage() {
     setEmpPickerSearch('');
     setRemarks('');
     setSelectedEmpId(preselectedEmployeeId || '');
-    setTransferDate(new Date().toISOString().split('T')[0]);
+    setTransferDate(getColomboTodayDateString());
     setIsLoadingEmpOptions(true);
     try {
       const empRes = await api.get('/corporate/employees?status=active');
@@ -862,7 +916,7 @@ export default function SATransfersPage() {
           Boolean(t.fromProjectId) &&
           (t.status === 'scheduled' || t.status === 'active' || t.status === 'transferred') &&
           !t.hrEmailSentAt &&
-          String(t.corporateEmployee?.tradeGroup?.employeeType || 'INTERNAL').toUpperCase() === 'INTERNAL'
+          isTransferableEmployeeTypeClient(t.corporateEmployee?.tradeGroup?.employeeType)
       ).length,
     [transfers]
   );
@@ -1497,7 +1551,10 @@ export default function SATransfersPage() {
                       <td className="px-4 py-4">
                         <div className="flex flex-col items-start gap-1">
                           <TransferStatusPill status={t.status} />
-                          {Boolean(t.fromProjectId) && (t.status === 'active' || t.status === 'transferred') && (
+                          {/* Only INTERNAL transfers are eligible for HR email dispatch; hide badge for legacy external transfer rows. */}
+                          {Boolean(t.fromProjectId) &&
+                            (t.status === 'active' || t.status === 'transferred') &&
+                            isTransferableEmployeeTypeClient(t.corporateEmployee?.tradeGroup?.employeeType) && (
                             <span
                               className={[
                                 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border',
@@ -1693,11 +1750,68 @@ export default function SATransfersPage() {
                 </div>
               </div>
               <div>
-                <div className="text-slate-500 dark:text-zinc-400 mb-0.5">Effective / Start Date</div>
-                <div className="font-medium text-slate-900 dark:text-zinc-100 flex items-center gap-1">
-                  <Calendar size={12} className="text-slate-400" />
-                  {formatDisplayDate(selectedEmpTransfer.startDate)}
+                <div className="text-slate-500 dark:text-zinc-400 mb-0.5 flex items-center justify-between gap-2">
+                  <span>Effective / Start Date</span>
+                  {['active', 'scheduled', 'transferred'].includes(selectedEmpTransfer.status) && !isEditingStartDate && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditStartDateValue(toIsoDateKey(selectedEmpTransfer.startDate));
+                        setEditStartDateError('');
+                        setIsEditingStartDate(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      <Pencil size={11} />
+                      Edit
+                    </button>
+                  )}
                 </div>
+                {isEditingStartDate ? (
+                  <div className="space-y-1.5 mt-1">
+                    <input
+                      type="date"
+                      aria-label="Edit effective date"
+                      value={editStartDateValue}
+                      onChange={(e) => {
+                        setEditStartDateValue(e.target.value);
+                        setEditStartDateError('');
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-obsidian-700 bg-white dark:bg-obsidian-850 font-mono text-xs text-slate-900 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    />
+                    {editStartDateError && (
+                      <p className="text-[11px] text-red-600 dark:text-red-400 leading-snug">
+                        {editStartDateError}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isSavingStartDate}
+                        onClick={handleSaveEffectiveDate}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        {isSavingStartDate ? 'Saving…' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSavingStartDate}
+                        onClick={() => {
+                          setIsEditingStartDate(false);
+                          setEditStartDateError('');
+                        }}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-obsidian-800 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="font-medium text-slate-900 dark:text-zinc-100 flex items-center gap-1">
+                    <Calendar size={12} className="text-slate-400" />
+                    {formatDisplayDate(selectedEmpTransfer.startDate)}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="text-slate-500 dark:text-zinc-400 mb-0.5">End Date</div>
@@ -1768,7 +1882,9 @@ export default function SATransfersPage() {
 
             {/* Footer Actions */}
             <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-obsidian-700">
-              {selectedEmpTransfer.status === 'active' ? (
+              {/* External (SUPPLY/FOREIGN) employees can no longer be transferred, so hide the CTA on legacy records. */}
+              {selectedEmpTransfer.status === 'active' &&
+              isTransferableEmployeeTypeClient(selectedEmpTransfer.corporateEmployee?.tradeGroup?.employeeType) ? (
                 <Button
                   variant="primary"
                   size="sm"

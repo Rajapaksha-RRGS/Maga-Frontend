@@ -125,7 +125,13 @@ export default function EmployeeImportView({
     return Array.from(
       new Set(
         catalog
-          .map((c) => c.businessPartner || c.businessPartnerName || c.businessPartnerCode)
+          .map(
+            (c) =>
+              c.businessPartnerCode ||
+              (isExternalEmployeeTypeClient(c.employeeType)
+                ? c.businessPartner || c.businessPartnerName
+                : '')
+          )
           .filter(Boolean)
       )
     ).sort() as string[];
@@ -181,8 +187,11 @@ export default function EmployeeImportView({
         return false;
       }
       
-      const partnerDisplay = item.businessPartner || item.businessPartnerName || item.businessPartnerCode || '';
-      if (filterBP !== 'ALL' && partnerDisplay !== filterBP) return false;
+      const partnerCode = item.businessPartnerCode || '';
+      const partnerName = item.businessPartner || item.businessPartnerName || '';
+      const partnerFilterValue =
+        partnerCode || (isExternalEmployeeTypeClient(item.employeeType) ? partnerName : '');
+      if (filterBP !== 'ALL' && partnerFilterValue !== filterBP) return false;
 
       if (globalSearch.trim()) {
         const q = globalSearch.toLowerCase();
@@ -192,7 +201,8 @@ export default function EmployeeImportView({
           !(item.fullName || '').toLowerCase().includes(q) &&
           !(item.tradeGroup || '').toLowerCase().includes(q) &&
           !(item.nicNo || '').toLowerCase().includes(q) &&
-          !(partnerDisplay || '').toLowerCase().includes(q)
+          !partnerCode.toLowerCase().includes(q) &&
+          !partnerName.toLowerCase().includes(q)
         ) return false;
       }
       return true;

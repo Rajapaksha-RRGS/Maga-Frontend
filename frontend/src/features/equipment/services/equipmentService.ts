@@ -197,9 +197,11 @@ export async function deleteEquipment(id: string): Promise<void> {
 
 export async function batchImportErp(items: any[]): Promise<{
   success: boolean;
+  committed?: boolean;
+  error?: string;
   importedCount: number;
   failedCount: number;
-  errors: Array<{ code: string; reason: string }>;
+  errors: Array<{ row?: number; code: string; name?: string; field?: string; reason: string; suggestion?: string }>;
   equipment: Equipment[];
 }> {
   const res = await apiFetch(`${API_URL}/equipment/batch-erp-import`, {
@@ -207,11 +209,22 @@ export async function batchImportErp(items: any[]): Promise<{
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.error || 'Failed to batch import equipment from ERP');
+  const result = await res.json().catch(() => null);
+  if (res.status === 422 && result) {
+    const errors = Array.isArray(result.errors) ? result.errors : [];
+    return {
+      success: false,
+      committed: false,
+      error: result.error || 'Import rejected due to validation errors. No equipment was imported.',
+      importedCount: 0,
+      failedCount: result.failedCount ?? errors.length,
+      errors,
+      equipment: [],
+    };
   }
-  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result?.error || 'Failed to batch import equipment from ERP');
+  }
   cacheManager.invalidate('equipment');
   cacheManager.invalidate('business-partners');
   cacheManager.invalidate('corporate:equipment');
@@ -223,6 +236,7 @@ export async function batchImportErp(items: any[]): Promise<{
   const errors = Array.isArray(result.errors) ? result.errors : [];
   return {
     success: true,
+    committed: true,
     importedCount: result.importedCount ?? result.count ?? rawList.length,
     failedCount: result.failedCount ?? errors.length,
     errors,

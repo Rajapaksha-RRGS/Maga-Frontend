@@ -73,8 +73,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// Allow larger JSON payloads for master data CSV batches (e.g. 50+ wide rows with original + canonical keys)
-app.use(express.json({ limit: '5mb' }));
+// Allow full CSV master imports in a single atomic request so validation + DB writes are all-or-nothing.
+app.use(express.json({ limit: '25mb' }));
 
 import { resolveTenantMiddleware } from './middleware/tenantMiddleware';
 app.use(resolveTenantMiddleware);

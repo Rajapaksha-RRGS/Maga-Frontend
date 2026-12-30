@@ -774,12 +774,15 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       prisma.mF_G_UnitMaster.findMany({ select: { code: true, name: true } }),
     ]);
 
-    const parseOptionalRate = (raw: unknown): number | null => {
-      if (raw === undefined || raw === null) return null;
+    const parseOptionalRate = (raw: unknown): { value: number | null; invalid: boolean } => {
+      if (raw === undefined || raw === null) return { value: null, invalid: false };
       const cleaned = String(raw).replace(/,/g, '').trim();
-      if (cleaned === '') return null;
+      if (cleaned === '') return { value: null, invalid: false };
       const parsed = Number(cleaned);
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return { value: null, invalid: true };
+      }
+      return { value: parsed, invalid: false };
     };
 
     const corpMap = new Map<string, (typeof existingCorps)[0]>();
@@ -803,149 +806,221 @@ export const batchImportErpEquipment = async (req: Request, res: Response): Prom
       }
     }
 
-    // Ensure missing units are created only when no case-insensitive match exists
-    const missingUnits = new Map<string, string>();
-    for (const item of items) {
-      const u = (item.primaryUnit || item.unit || 'Hrs').trim();
-      const key = u.toLowerCase();
-      if (!unitByLower.has(key) && !missingUnits.has(key)) {
-        missingUnits.set(key, u);
-      }
-    }
-    if (missingUnits.size > 0) {
-      await Promise.all(
-        Array.from(missingUnits.entries()).map(async ([key, u]) => {
-          const created = await prisma.mF_G_UnitMaster.upsert({
-            where: { code: u },
-            update: {},
-            create: { code: u, name: u, category: 'meter' },
-          });
-          unitByLower.set(key, created.code);
-        })
-      );
-    }
-
     const resolveBatchUnit = (raw: string | undefined | null): string => {
       const trimmed = (raw || 'Hrs').trim();
       return unitByLower.get(trimmed.toLowerCase()) || trimmed;
     };
 
-    // Ensure any corporate equipment that doesn't exist yet is created first
-    for (const item of items) {
+    const errors: Array<{ row: number; code: string; name?: string; field: string; reason: string; suggestion?: string }> = [];
+    const seenCodes = new Set<string>();
+    const validOps: Array<{
+      rowNum: number;
+      code: string;
+      name: string;
+      vehicleNo: string;
+      condition?: string;
+      type: string | null;
+      unit: string;
+      explicitRate: number | null;
+      existingCorp?: (typeof existingCorps)[0];
+    }> = [];
+
+    // Strict ALL-OR-NOTHING: validate every item before touching MF_G_UnitMaster, MF_G_Equipment, or MF_P_Equipment
+    for (let i = 0; i < items.length; i++) {
+      const rowNum = i + 1;
+      const item = items[i] || {};
       const code = (item.standardEquipmentNumber || item.code || item.vehicleNo || '').trim().toUpperCase();
-      if (!code) continue;
+      const name = item.name || item.equipmentName || code;
 
-      let corp = corpMap.get(code);
-      if (!corp) {
-        const name = item.name || item.equipmentName || code;
-        const unit = resolveBatchUnit(item.primaryUnit || item.unit);
-        const numericRate = parseOptionalRate(item.costRate) ?? 0;
-
-        const createdCorp = await prisma.mF_G_Equipment.create({
-          data: {
-            standardEquipmentNumber: code,
-            equipmentName: name,
-            vehicleNo: item.vehicleNo || code,
-            unit,
-            costRate: numericRate,
-            condition: item.condition || 'DRY',
-            type: item.type || null,
-            currentProjectId: projectId,
-            status: 'active',
-          },
-          include: {
-            currentProject: { select: { id: true, projectCode: true, projectName: true } },
-            projectEquipment: {
-              where: { status: 'active' },
-              select: {
-                projectId: true,
-                status: true,
-                project: { select: { id: true, projectCode: true, projectName: true } },
-              },
-            },
-          },
+      if (!code) {
+        errors.push({
+          row: rowNum,
+          code: '',
+          name: item.name || item.equipmentName || undefined,
+          field: 'Equipment Number',
+          reason: 'Equipment code / number is required.',
+          suggestion: 'Provide a valid Standard Equipment Number or vehicle number.',
         });
-        corpMap.set(code, createdCorp);
+        continue;
       }
+
+      if (seenCodes.has(code)) {
+        errors.push({
+          row: rowNum,
+          code,
+          name,
+          field: 'Equipment Number',
+          reason: `Duplicate equipment code '${code}' in batch.`,
+          suggestion: 'Remove duplicate selections before importing.',
+        });
+        continue;
+      }
+      seenCodes.add(code);
+
+      const parsedRate = parseOptionalRate(item.costRate);
+      if (parsedRate.invalid) {
+        errors.push({
+          row: rowNum,
+          code,
+          name,
+          field: 'Cost Rate',
+          reason: `Invalid Cost Rate '${item.costRate}'. Must be a non-negative number.`,
+          suggestion: 'Provide a valid numeric Cost Rate or leave blank.',
+        });
+        continue;
+      }
+
+      const existingCorp = corpMap.get(code);
+      if (existingCorp) {
+        const activeOtherSite = existingCorp.projectEquipment.find(
+          (pe) => pe.status === 'active' && pe.projectId !== projectId
+        )?.project;
+        const currentOtherSite =
+          existingCorp.currentProjectId && existingCorp.currentProjectId !== projectId
+            ? existingCorp.currentProject
+            : null;
+        const conflictProject = activeOtherSite || currentOtherSite;
+        if (conflictProject) {
+          errors.push({
+            row: rowNum,
+            code,
+            name: existingCorp.equipmentName || name,
+            field: 'Current Site',
+            reason: `Equipment '${code}' is currently active at project '${conflictProject.projectCode}' (${conflictProject.projectName}). Use Equipment Transfer instead.`,
+            suggestion: `Transfer '${code}' from '${conflictProject.projectCode}' instead of importing.`,
+          });
+          continue;
+        }
+      }
+
+      validOps.push({
+        rowNum,
+        code,
+        name,
+        vehicleNo: item.vehicleNo || code,
+        condition: item.condition || undefined,
+        type: item.type || null,
+        unit: resolveBatchUnit(item.primaryUnit || item.unit || existingCorp?.unit),
+        explicitRate: parsedRate.value,
+        existingCorp,
+      });
     }
 
-    const errors: Array<{ code: string; reason: string }> = [];
-
-    // High-speed parallel site upserts with cross-site conflict guard & corporate rate preservation
-    const upsertPromises = items.map(async (item: any) => {
-      const code = (item.standardEquipmentNumber || item.code || item.vehicleNo || '').trim().toUpperCase();
-      if (!code) return null;
-
-      const corp = corpMap.get(code);
-      if (!corp) return null;
-
-      // Prevent silently double-enrolling equipment currently active at another project site
-      const activeOtherSite = corp.projectEquipment.find(
-        (pe) => pe.status === 'active' && pe.projectId !== projectId
-      )?.project;
-      const currentOtherSite =
-        corp.currentProjectId && corp.currentProjectId !== projectId ? corp.currentProject : null;
-      const conflictProject = activeOtherSite || currentOtherSite;
-      if (conflictProject) {
-        errors.push({
-          code,
-          reason: `Equipment '${code}' is currently active at project '${conflictProject.projectCode}' (${conflictProject.projectName}). Use Equipment Transfer instead.`,
-        });
-        return null;
-      }
-
-      const unit = resolveBatchUnit(item.primaryUnit || item.unit || corp.unit);
-      // Avoid Number("") === 0 overwriting an existing corporate cost rate
-      const explicitRate = parseOptionalRate(item.costRate);
-      const numericRate = explicitRate !== null ? explicitRate : Number(corp.costRate ?? 0);
-
-      const site = await prisma.mF_P_Equipment.upsert({
-        where: {
-          projectId_corporateEquipmentId: {
-            projectId,
-            corporateEquipmentId: corp.id,
-          },
-        },
-        update: {
-          condition: item.condition || corp.condition,
-          costRate: numericRate,
-          meterUnitCode: unit,
-          ownerPartnerId: corp.businessPartnerId ?? undefined,
-          status: 'active',
-        },
-        create: {
-          projectId,
-          corporateEquipmentId: corp.id,
-          condition: item.condition || corp.condition,
-          costRate: numericRate,
-          meterUnitCode: unit,
-          ownerPartnerId: corp.businessPartnerId || null,
-          status: 'active',
-        },
-        select: equipmentSelectOptimized,
+    if (errors.length > 0) {
+      res.status(422).json({
+        success: false,
+        committed: false,
+        error: `Import rejected: ${errors.length} error(s) found. No equipment records were imported.`,
+        count: 0,
+        importedCount: 0,
+        items: [],
+        equipment: [],
+        failedCount: errors.length,
+        errors,
       });
+      return;
+    }
 
-      if (!corp.currentProjectId) {
-        await prisma.mF_G_Equipment.update({
-          where: { id: corp.id },
-          data: { currentProjectId: projectId },
-        });
-      }
+    // Ensure missing units & corporate/site records are committed atomically
+    const imported = await prisma.$transaction(
+      async (tx) => {
+        const txUnitByLower = new Map(unitByLower);
+        for (const op of validOps) {
+          const key = op.unit.toLowerCase();
+          if (!txUnitByLower.has(key)) {
+            const createdUnit = await tx.mF_G_UnitMaster.upsert({
+              where: { code: op.unit },
+              update: {},
+              create: { code: op.unit, name: op.unit, category: 'meter' },
+            });
+            txUnitByLower.set(key, createdUnit.code);
+          }
+        }
 
-      return formatEquipment(site);
-    });
+        const out: any[] = [];
+        for (const op of validOps) {
+          const canonicalUnit = txUnitByLower.get(op.unit.toLowerCase()) || op.unit;
+          let corp = op.existingCorp;
 
-    const results = await Promise.all(upsertPromises);
-    const imported = results.filter(Boolean);
+          if (!corp) {
+            const createdCorp = await tx.mF_G_Equipment.create({
+              data: {
+                standardEquipmentNumber: op.code,
+                equipmentName: op.name,
+                vehicleNo: op.vehicleNo,
+                unit: canonicalUnit,
+                costRate: op.explicitRate ?? 0,
+                condition: op.condition || 'DRY',
+                type: op.type,
+                currentProjectId: projectId,
+                status: 'active',
+              },
+              include: {
+                currentProject: { select: { id: true, projectCode: true, projectName: true } },
+                projectEquipment: {
+                  where: { status: 'active' },
+                  select: {
+                    projectId: true,
+                    status: true,
+                    project: { select: { id: true, projectCode: true, projectName: true } },
+                  },
+                },
+              },
+            });
+            corp = createdCorp;
+          }
+
+          const numericRate = op.explicitRate !== null ? op.explicitRate : Number(corp.costRate ?? 0);
+          const site = await tx.mF_P_Equipment.upsert({
+            where: {
+              projectId_corporateEquipmentId: {
+                projectId,
+                corporateEquipmentId: corp.id,
+              },
+            },
+            update: {
+              condition: op.condition || corp.condition,
+              costRate: numericRate,
+              meterUnitCode: canonicalUnit,
+              ownerPartnerId: corp.businessPartnerId ?? undefined,
+              status: 'active',
+            },
+            create: {
+              projectId,
+              corporateEquipmentId: corp.id,
+              condition: op.condition || corp.condition,
+              costRate: numericRate,
+              meterUnitCode: canonicalUnit,
+              ownerPartnerId: corp.businessPartnerId || null,
+              status: 'active',
+            },
+            select: equipmentSelectOptimized,
+          });
+
+          if (!corp.currentProjectId) {
+            await tx.mF_G_Equipment.update({
+              where: { id: corp.id },
+              data: { currentProjectId: projectId },
+            });
+          }
+
+          out.push(formatEquipment(site));
+        }
+
+        return out;
+      },
+      { maxWait: 10000, timeout: 60000 }
+    );
 
     res.json({
       success: true,
+      committed: true,
       count: imported.length,
       importedCount: imported.length,
       items: imported,
       equipment: imported,
-      failedCount: errors.length,
-      errors,
+      failedCount: 0,
+      errors: [],
     });
   } catch (error: any) {
     if (error instanceof ProjectContextError) {
@@ -979,46 +1054,130 @@ export const batchSyncCorporateEquipment = async (req: Request, res: Response): 
       return;
     }
 
-    const results = [];
-    for (const item of items) {
+    const errors: Array<{ row: number; code?: string; name?: string; field: string; reason: string; suggestion?: string }> = [];
+    const seenCodes = new Set<string>();
+    const validOps: Array<{
+      code: string;
+      equipmentName: string;
+      vehicleNo: string | null;
+      condition: string;
+      unit: string;
+      dailyRate: number;
+      costRate: number;
+      type: string | null;
+    }> = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const rowNum = i + 1;
+      const item = items[i] || {};
       const code = (item.standardEquipmentNumber || item.code || item.vehicleNo || '').trim().toUpperCase();
-      if (!code) continue;
-
-      let record = await prisma.mF_G_Equipment.findFirst({
-        where: { standardEquipmentNumber: code },
-      });
-
-      if (record) {
-        record = await prisma.mF_G_Equipment.update({
-          where: { id: record.id },
-          data: {
-            equipmentName: item.equipmentName || item.name || code,
-            vehicleNo: item.vehicleNo || null,
-            condition: item.condition || 'DRY',
-            unit: item.unit || 'Hrs',
-            dailyRate: item.dailyRate ? Number(item.dailyRate) : 0,
-            costRate: item.costRate ? Number(item.costRate) : 0,
-            type: item.type || null,
-          },
+      if (!code) {
+        errors.push({
+          row: rowNum,
+          field: 'Equipment Number',
+          reason: 'Equipment code / number is required.',
+          suggestion: 'Provide a valid Standard Equipment Number.',
         });
-      } else {
-        record = await prisma.mF_G_Equipment.create({
-          data: {
-            standardEquipmentNumber: code,
-            equipmentName: item.equipmentName || item.name || code,
-            vehicleNo: item.vehicleNo || null,
-            condition: item.condition || 'DRY',
-            unit: item.unit || 'Hrs',
-            dailyRate: item.dailyRate ? Number(item.dailyRate) : 0,
-            costRate: item.costRate ? Number(item.costRate) : 0,
-            type: item.type || null,
-          },
-        });
+        continue;
       }
-      results.push(record);
+      if (seenCodes.has(code)) {
+        errors.push({
+          row: rowNum,
+          code,
+          name: item.equipmentName || item.name || undefined,
+          field: 'Equipment Number',
+          reason: `Duplicate equipment code '${code}' in batch.`,
+          suggestion: 'Ensure each equipment item appears only once.',
+        });
+        continue;
+      }
+      seenCodes.add(code);
+
+      const dailyRateNum = item.dailyRate !== undefined && item.dailyRate !== null && String(item.dailyRate).trim() !== ''
+        ? Number(String(item.dailyRate).replace(/,/g, '').trim())
+        : 0;
+      const costRateNum = item.costRate !== undefined && item.costRate !== null && String(item.costRate).trim() !== ''
+        ? Number(String(item.costRate).replace(/,/g, '').trim())
+        : 0;
+      if (!Number.isFinite(dailyRateNum) || dailyRateNum < 0 || !Number.isFinite(costRateNum) || costRateNum < 0) {
+        errors.push({
+          row: rowNum,
+          code,
+          name: item.equipmentName || item.name || undefined,
+          field: !Number.isFinite(dailyRateNum) || dailyRateNum < 0 ? 'Daily Rate' : 'Cost Rate',
+          reason: 'Daily Rate and Cost Rate must be non-negative numbers.',
+          suggestion: 'Provide valid numeric rate values or leave blank.',
+        });
+        continue;
+      }
+
+      validOps.push({
+        code,
+        equipmentName: item.equipmentName || item.name || code,
+        vehicleNo: item.vehicleNo || null,
+        condition: item.condition || 'DRY',
+        unit: item.unit || 'Hrs',
+        dailyRate: dailyRateNum,
+        costRate: costRateNum,
+        type: item.type || null,
+      });
     }
 
-    res.json({ success: true, count: results.length });
+    if (errors.length > 0) {
+      res.status(422).json({
+        success: false,
+        committed: false,
+        error: `Import rejected: ${errors.length} error(s) found. No corporate equipment records were saved.`,
+        count: 0,
+        failedCount: errors.length,
+        errors,
+      });
+      return;
+    }
+
+    const existingRecords = await prisma.mF_G_Equipment.findMany({
+      where: { standardEquipmentNumber: { in: validOps.map((o) => o.code) } },
+      select: { id: true, standardEquipmentNumber: true },
+    });
+    const existingByCode = new Map(existingRecords.map((r) => [r.standardEquipmentNumber.toUpperCase(), r.id]));
+
+    await prisma.$transaction(
+      async (tx) => {
+        for (const op of validOps) {
+          const existingId = existingByCode.get(op.code);
+          if (existingId) {
+            await tx.mF_G_Equipment.update({
+              where: { id: existingId },
+              data: {
+                equipmentName: op.equipmentName,
+                vehicleNo: op.vehicleNo,
+                condition: op.condition,
+                unit: op.unit,
+                dailyRate: op.dailyRate,
+                costRate: op.costRate,
+                type: op.type,
+              },
+            });
+          } else {
+            await tx.mF_G_Equipment.create({
+              data: {
+                standardEquipmentNumber: op.code,
+                equipmentName: op.equipmentName,
+                vehicleNo: op.vehicleNo,
+                condition: op.condition,
+                unit: op.unit,
+                dailyRate: op.dailyRate,
+                costRate: op.costRate,
+                type: op.type,
+              },
+            });
+          }
+        }
+      },
+      { maxWait: 10000, timeout: 60000 }
+    );
+
+    res.json({ success: true, committed: true, count: validOps.length, failedCount: 0, errors: [] });
   } catch (error) {
     console.error('Error batch syncing corporate equipment:', error);
     res.status(500).json({ error: 'Failed to batch sync corporate equipment' });

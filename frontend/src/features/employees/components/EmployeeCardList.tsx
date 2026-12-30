@@ -3,6 +3,7 @@ import { Lock, FileText, Mail, Trash2, UserMinus } from 'lucide-react';
 import CardList from '../../../components/CardList';
 import StatusBadge from '../../../components/StatusBadge';
 import type { Employee } from '../services/employeeService';
+import { isExternalEmployeeTypeClient } from '../../../utils/employeeTypes';
 
 interface EmployeeCardListProps {
   data: Employee[];
@@ -43,9 +44,28 @@ export default function EmployeeCardList({ data, onCardClick, onToggleStatus, on
               NIC: {emp.nicNo || '—'} {emp.dailyRate != null ? `· Rs. ${Number(emp.dailyRate).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : ''}
             </p>
             <div className="flex items-center gap-2 flex-wrap mt-0.5">
-              <span className="text-xs text-slate-400 dark:text-zinc-400 truncate">
-                {emp.businessPartner || 'Direct Mäga'}
-              </span>
+              {(() => {
+                const isExt = isExternalEmployeeTypeClient(emp.employeeType);
+                const label = !isExt
+                  ? emp.employeeType?.toUpperCase() === 'FOREIGN'
+                    ? 'Foreign Worker'
+                    : 'Direct Mäga'
+                  : emp.businessPartnerCode || emp.businessPartner || '—';
+                const tooltip =
+                  isExt && emp.businessPartnerCode
+                    ? `${emp.businessPartnerCode}${emp.businessPartner ? ` — ${emp.businessPartner}` : ''}`
+                    : undefined;
+                return (
+                  <span
+                    className={`text-xs text-slate-400 dark:text-zinc-400 truncate ${
+                      isExt && emp.businessPartnerCode ? 'font-mono' : ''
+                    }`}
+                    title={tooltip}
+                  >
+                    {label}
+                  </span>
+                );
+              })()}
               {/-TMP-/i.test(emp.employeeCode || '') && (
                 <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded font-medium">
                   Temp Code

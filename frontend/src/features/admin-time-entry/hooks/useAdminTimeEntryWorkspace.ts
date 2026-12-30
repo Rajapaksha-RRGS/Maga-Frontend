@@ -8,12 +8,21 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { apiFetch, API_URL } from '../../../config/api';
+import { apiFetch, API_URL, getCurrentTenantId } from '../../../config/api';
 import { useAuth } from '../../../context/AuthContext';
 import { toast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../utils/apiError';
 import { getTodayLocalDateString, parseLocalDate } from '../../../utils/dateUtils';
 import type { SiteMealPolicyConfig } from '../../supervisor/utils/timeUtils';
+import {
+  isValidDateParam,
+  isValidResourceTab,
+  loadWorkspaceSession,
+  registerPendingFlush,
+  saveWorkspaceSession,
+  waitForPendingFlushes,
+  type AdminTimeEntryTab,
+} from '../utils/workspaceSession';
 import {
   buildEquipmentRowSignature,
   buildLaborRowSignature,
@@ -129,19 +138,46 @@ function withDefaultEquipmentActivity(equipment: EquipmentLogEntry[]): Equipment
 
 export function useAdminTimeEntryWorkspace() {
   const { user } = useAuth();
+  const userId = user?.id;
+  const userTenantId = user?.tenantId;
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Initialize date & supervisor from deep link params if provided (e.g., from ApprovalsPage)
-  const [selectedDate, setSelectedDateState] = useState<string>(() => {
-    const paramDate = searchParams.get('date');
-    if (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) return paramDate;
-    return getTodayLocalDateString();
+  // Resolve initial context once: explicit URL deep-link params (e.g. from ApprovalsPage)
+  // always win over sessionStorage so deep links never open on an unrelated saved tab/date.
+  const [initialContext] = useState<{
+    date: string;
+    supervisorId: string;
+    tab: AdminTimeEntryTab;
+  }>(() => {
+    const hasExplicitUrlContext =
+      searchParams.has('date') ||
+      searchParams.has('supervisorId') ||
+      searchParams.has('tab');
+
+    if (hasExplicitUrlContext) {
+      const paramDate = searchParams.get('date');
+      const paramTab = searchParams.get('tab');
+      return {
+        date: isValidDateParam(paramDate) ? paramDate : getTodayLocalDateString(),
+        supervisorId: searchParams.get('supervisorId') || '',
+        tab: isValidResourceTab(paramTab) ? paramTab : 'labor',
+      };
+    }
+
+    const saved = loadWorkspaceSession(userId, userTenantId);
+    return {
+      date: saved.date || getTodayLocalDateString(),
+      supervisorId: saved.supervisorId || '',
+      tab: saved.tab || 'labor',
+    };
   });
 
-  const [selectedSupervisorId, setSelectedSupervisorIdState] = useState<string>(() => {
-    return searchParams.get('supervisorId') || '';
-  });
+  const [selectedDate, setSelectedDateState] = useState<string>(initialContext.date);
+  const [selectedSupervisorId, setSelectedSupervisorIdState] = useState<string>(
+    initialContext.supervisorId
+  );
+  const [activeTab, setActiveTab] = useState<AdminTimeEntryTab>(initialContext.tab);
 
   const [currentSite, setCurrentSite] = useState<SiteProject>(() =>
     supervisorStorage.getActiveSite()
@@ -197,14 +233,16 @@ export function useAdminTimeEntryWorkspace() {
     equipment: false,
   });
   const inFlightSyncRef = useRef<{
-    labor: Promise<boolean> | null;
-    operators: Promise<boolean> | null;
-    equipment: Promise<boolean> | null;
+    labor: { supId: string; date: string; promise: Promise<boolean> } | null;
+    operators: { supId: string; date: string; promise: Promise<boolean> } | null;
+    equipment: { supId: string; date: string; promise: Promise<boolean> } | null;
   }>({
     labor: null,
     operators: null,
     equipment: null,
   });
+  // Snapshot the tenant active at mount so unmount flushes never write old rows under a new tenant header
+  const mountTenantIdRef = useRef<string>(userTenantId || getCurrentTenantId() || '');
   const loadSeqRef = useRef<number>(0);
   const activeContextRef = useRef<{ supId: string; date: string }>({
     supId: selectedSupervisorId,
@@ -235,16 +273,31 @@ export function useAdminTimeEntryWorkspace() {
   const isOperatorLocked = isDayLocked || operatorStatus === 'submitted' || operatorStatus === 'approved';
   const isEquipmentLocked = isDayLocked || equipmentStatus === 'submitted' || equipmentStatus === 'approved';
 
-  // Keep URL query params cleanly synced (without cluttering history)
-  const syncUrlParams = useCallback(
-    (date: string, supId: string) => {
+  // Keep URL query params and tenant/user-scoped sessionStorage synced whenever context changes.
+  // Compare key-by-key so query param ordering never triggers redundant replace calls.
+  useEffect(() => {
+    saveWorkspaceSession(userId, userTenantId, {
+      date: selectedDate,
+      supervisorId: selectedSupervisorId,
+      tab: activeTab,
+    });
+
+    const curDate = searchParams.get('date') || '';
+    const curSup = searchParams.get('supervisorId') || '';
+    const curTab = searchParams.get('tab') || '';
+
+    if (
+      curDate !== selectedDate ||
+      curSup !== selectedSupervisorId ||
+      curTab !== activeTab
+    ) {
       const next = new URLSearchParams();
-      if (date) next.set('date', date);
-      if (supId) next.set('supervisorId', supId);
+      if (selectedDate) next.set('date', selectedDate);
+      if (selectedSupervisorId) next.set('supervisorId', selectedSupervisorId);
+      next.set('tab', activeTab);
       setSearchParams(next, { replace: true });
-    },
-    [setSearchParams]
-  );
+    }
+  }, [selectedDate, selectedSupervisorId, activeTab, userId, userTenantId, searchParams, setSearchParams]);
 
   // Flush any queued edits (and await in-flight auto-saves) before switching supervisor/date or submitting
   const flushPendingSaves = useCallback(
@@ -272,15 +325,15 @@ export function useAdminTimeEntryWorkspace() {
       const inFlightPromises: Promise<boolean>[] = [];
       if (doLabor && inFlightSyncRef.current.labor) {
         inFlightTabs.push('labor');
-        inFlightPromises.push(inFlightSyncRef.current.labor);
+        inFlightPromises.push(inFlightSyncRef.current.labor.promise);
       }
       if (doOps && inFlightSyncRef.current.operators) {
         inFlightTabs.push('operators');
-        inFlightPromises.push(inFlightSyncRef.current.operators);
+        inFlightPromises.push(inFlightSyncRef.current.operators.promise);
       }
       if (doEquip && inFlightSyncRef.current.equipment) {
         inFlightTabs.push('equipment');
-        inFlightPromises.push(inFlightSyncRef.current.equipment);
+        inFlightPromises.push(inFlightSyncRef.current.equipment.promise);
       }
       const inFlightErrors: Partial<Record<'labor' | 'operators' | 'equipment', unknown>> = {};
       if (inFlightPromises.length > 0) {
@@ -316,9 +369,9 @@ export function useAdminTimeEntryWorkspace() {
             return ok;
           })
           .finally(() => {
-            if (inFlightSyncRef.current.labor === p) inFlightSyncRef.current.labor = null;
+            if (inFlightSyncRef.current.labor?.promise === p) inFlightSyncRef.current.labor = null;
           });
-        inFlightSyncRef.current.labor = p;
+        inFlightSyncRef.current.labor = { supId: snap.supId, date: snap.date, promise: p };
         tasks.push(p);
       }
       if (doOps && pendingOperatorRef.current) {
@@ -339,9 +392,9 @@ export function useAdminTimeEntryWorkspace() {
             return ok;
           })
           .finally(() => {
-            if (inFlightSyncRef.current.operators === p) inFlightSyncRef.current.operators = null;
+            if (inFlightSyncRef.current.operators?.promise === p) inFlightSyncRef.current.operators = null;
           });
-        inFlightSyncRef.current.operators = p;
+        inFlightSyncRef.current.operators = { supId: snap.supId, date: snap.date, promise: p };
         tasks.push(p);
       }
       if (doEquip && pendingEquipmentRef.current) {
@@ -362,9 +415,9 @@ export function useAdminTimeEntryWorkspace() {
             return ok;
           })
           .finally(() => {
-            if (inFlightSyncRef.current.equipment === p) inFlightSyncRef.current.equipment = null;
+            if (inFlightSyncRef.current.equipment?.promise === p) inFlightSyncRef.current.equipment = null;
           });
-        inFlightSyncRef.current.equipment = p;
+        inFlightSyncRef.current.equipment = { supId: snap.supId, date: snap.date, promise: p };
         tasks.push(p);
       }
 
@@ -399,16 +452,103 @@ export function useAdminTimeEntryWorkspace() {
     []
   );
 
+  // Flush queued auto-saves on unmount so switching routes (e.g., to Employees) inside the
+  // 800ms debounce window never drops the last edit. Chain behind any in-flight sync for the
+  // same tab to preserve write order, register promises globally so quick returns await them,
+  // and skip flushing if the user logged out or switched tenants (avoids cross-tenant writes).
   useEffect(() => {
+    const mountTenantId = mountTenantIdRef.current;
+    const inFlightSync = inFlightSyncRef.current;
     return () => {
-      if (laborTimerRef.current) clearTimeout(laborTimerRef.current);
-      if (operatorTimerRef.current) clearTimeout(operatorTimerRef.current);
-      if (equipmentTimerRef.current) clearTimeout(equipmentTimerRef.current);
+      if (laborTimerRef.current) {
+        clearTimeout(laborTimerRef.current);
+        laborTimerRef.current = null;
+      }
+      if (operatorTimerRef.current) {
+        clearTimeout(operatorTimerRef.current);
+        operatorTimerRef.current = null;
+      }
+      if (equipmentTimerRef.current) {
+        clearTimeout(equipmentTimerRef.current);
+        equipmentTimerRef.current = null;
+      }
+
+      const activeTenantId = getCurrentTenantId();
+      const canFlushSafely = Boolean(
+        activeTenantId &&
+          activeTenantId !== 'GLOBAL' &&
+          (!mountTenantId || activeTenantId === mountTenantId)
+      );
+
+      const pendingLabor = pendingLaborRef.current;
+      const pendingOp = pendingOperatorRef.current;
+      const pendingEq = pendingEquipmentRef.current;
+      pendingLaborRef.current = null;
+      pendingOperatorRef.current = null;
+      pendingEquipmentRef.current = null;
+
+      if (!canFlushSafely) return;
+
+      const flushKeyTenant = mountTenantId || activeTenantId;
+
+      const scheduleTabFlush = <T,>(
+        label: string,
+        inFlight: { supId: string; date: string; promise: Promise<boolean> } | null,
+        pending: { supId: string; date: string; data: T } | null,
+        syncFn: (supId: string, date: string, data: T) => Promise<boolean>
+      ) => {
+        if (inFlight) {
+          registerPendingFlush(flushKeyTenant, inFlight.supId, inFlight.date, inFlight.promise);
+        }
+        if (!pending) return;
+
+        const runSync = async () => {
+          if (inFlight) {
+            await inFlight.promise.catch(() => {});
+          }
+          try {
+            const ok = await syncFn(pending.supId, pending.date, pending.data);
+            if (!ok) {
+              toast.error(`Failed to save pending ${label} changes while leaving Time Entry.`, {
+                title: 'Auto-Save Failed',
+              });
+            }
+          } catch (err) {
+            const msg = getErrorMessage(
+              err,
+              `Failed to save pending ${label} changes while leaving Time Entry.`
+            );
+            if (err instanceof DayLockedError) {
+              toast.warning(msg, { title: 'Sheet Locked' });
+            } else {
+              toast.error(msg, { title: 'Auto-Save Failed' });
+            }
+          }
+        };
+
+        registerPendingFlush(flushKeyTenant, pending.supId, pending.date, runSync());
+      };
+
+      scheduleTabFlush(
+        'labor',
+        inFlightSync.labor,
+        pendingLabor,
+        (supId, date, data) => supervisorStorage.syncLaborersToBackend(supId, date, data)
+      );
+      scheduleTabFlush(
+        'operator',
+        inFlightSync.operators,
+        pendingOp,
+        (supId, date, data) => supervisorStorage.syncOperatorsToBackend(supId, date, data)
+      );
+      scheduleTabFlush(
+        'equipment',
+        inFlightSync.equipment,
+        pendingEq,
+        (supId, date, data) => supervisorStorage.syncEquipmentToBackend(supId, date, data)
+      );
     };
   }, []);
-
-  const userId = user?.id;
-  const userTenantId = user?.tenantId;
 
   // 1. Load Active Site, Meal Policy & Reference Catalogs on mount
   useEffect(() => {
@@ -584,6 +724,10 @@ export function useAdminTimeEntryWorkspace() {
       setApprovalBlockError(null);
 
       try {
+        // Wait for any unmount/in-flight flush for this exact sheet before reading from server
+        await waitForPendingFlushes(mountTenantIdRef.current || getCurrentTenantId() || '', supId, date);
+        if (seq !== loadSeqRef.current) return;
+
         const [freshStatus, freshLabor, freshOps, freshEquip, pastLabor, pastOps] =
           await Promise.all([
             supervisorStorage.fetchDayStatus(supId, date),
@@ -714,9 +858,8 @@ export function useAdminTimeEntryWorkspace() {
       if (!nextDate || nextDate === selectedDate) return;
       await flushPendingSaves().catch(() => {});
       setSelectedDateState(nextDate);
-      syncUrlParams(nextDate, selectedSupervisorId);
     },
-    [selectedDate, selectedSupervisorId, flushPendingSaves, syncUrlParams]
+    [selectedDate, flushPendingSaves]
   );
 
   const setSelectedSupervisorId = useCallback(
@@ -724,9 +867,8 @@ export function useAdminTimeEntryWorkspace() {
       if (nextSupId === selectedSupervisorId) return;
       await flushPendingSaves().catch(() => {});
       setSelectedSupervisorIdState(nextSupId);
-      syncUrlParams(selectedDate, nextSupId);
     },
-    [selectedDate, selectedSupervisorId, flushPendingSaves, syncUrlParams]
+    [selectedSupervisorId, flushPendingSaves]
   );
 
   // Debounced auto-save handlers
@@ -754,7 +896,7 @@ export function useAdminTimeEntryWorkspace() {
             snap.date,
             snap.data
           );
-          inFlightSyncRef.current.labor = syncPromise;
+          inFlightSyncRef.current.labor = { supId: snap.supId, date: snap.date, promise: syncPromise };
           try {
             const ok = await syncPromise;
             if (ok) {
@@ -797,7 +939,7 @@ export function useAdminTimeEntryWorkspace() {
             }
             setSaveState('error');
           } finally {
-            if (inFlightSyncRef.current.labor === syncPromise) {
+            if (inFlightSyncRef.current.labor?.promise === syncPromise) {
               inFlightSyncRef.current.labor = null;
             }
           }
@@ -833,7 +975,7 @@ export function useAdminTimeEntryWorkspace() {
             snap.date,
             snap.data
           );
-          inFlightSyncRef.current.operators = syncPromise;
+          inFlightSyncRef.current.operators = { supId: snap.supId, date: snap.date, promise: syncPromise };
           try {
             const ok = await syncPromise;
             if (ok) {
@@ -876,7 +1018,7 @@ export function useAdminTimeEntryWorkspace() {
             }
             setSaveState('error');
           } finally {
-            if (inFlightSyncRef.current.operators === syncPromise) {
+            if (inFlightSyncRef.current.operators?.promise === syncPromise) {
               inFlightSyncRef.current.operators = null;
             }
           }
@@ -912,7 +1054,7 @@ export function useAdminTimeEntryWorkspace() {
             snap.date,
             snap.data
           );
-          inFlightSyncRef.current.equipment = syncPromise;
+          inFlightSyncRef.current.equipment = { supId: snap.supId, date: snap.date, promise: syncPromise };
           try {
             const ok = await syncPromise;
             if (ok) {
@@ -955,7 +1097,7 @@ export function useAdminTimeEntryWorkspace() {
             }
             setSaveState('error');
           } finally {
-            if (inFlightSyncRef.current.equipment === syncPromise) {
+            if (inFlightSyncRef.current.equipment?.promise === syncPromise) {
               inFlightSyncRef.current.equipment = null;
             }
           }
@@ -1521,6 +1663,8 @@ export function useAdminTimeEntryWorkspace() {
     setSelectedDate,
     selectedSupervisorId,
     setSelectedSupervisorId,
+    activeTab,
+    setActiveTab,
     selectedSupervisor,
     supervisors,
     loadingSupervisors,

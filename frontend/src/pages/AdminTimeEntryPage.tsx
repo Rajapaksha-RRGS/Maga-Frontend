@@ -26,12 +26,10 @@ import { SiteLaborPoolModal } from '../features/supervisor/components/SiteLaborP
 import { SiteOperatorPoolModal } from '../features/supervisor/components/SiteOperatorPoolModal';
 import { SiteEquipmentPoolModal } from '../features/supervisor/components/SiteEquipmentPoolModal';
 import { resolveSheetDisplayStatus } from '../features/assignments/services/assignmentService';
-type ResourceTab = 'labor' | 'operators' | 'equipment';
 
 export function AdminTimeEntryPage() {
   const ws = useAdminTimeEntryWorkspace();
-
-  const [activeTab, setActiveTab] = useState<ResourceTab>('labor');
+  const { activeTab, setActiveTab } = ws;
 
   // Pool modals
   const [laborPoolOpen, setLaborPoolOpen] = useState(false);

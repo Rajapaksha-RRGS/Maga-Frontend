@@ -546,17 +546,40 @@ export const batchSyncCorporateActivityCodes = async (req: Request, res: Respons
       return;
     }
 
-    const rejected: Array<{ code: string; reason: string }> = [];
+    const rejected: Array<{ row: number; code: string; field: string; reason: string; suggestion?: string }> = [];
     const validMap = new Map<string, { code: string; description: string; unit: string | null; codeType: string }>();
 
-    for (const item of items) {
-      if (!item || !item.code) continue;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item || !item.code) {
+        rejected.push({
+          row: i + 1,
+          code: '',
+          field: 'Activity Code',
+          reason: 'Activity code is required.',
+          suggestion: 'Provide a valid master activity code (00-00-00-00).',
+        });
+        continue;
+      }
       const cleanCode = normalizeActivityCode(String(item.code));
       const cls = classifyActivityCode(cleanCode);
       if (cls.type === 'DERIVED_CHILD') {
         rejected.push({
+          row: i + 1,
           code: cleanCode,
+          field: 'Activity Code',
           reason: 'Derived codes cannot be stored in ERP Master Catalog (MF_G_ACTIVITY_CODE). Assign them per project instead.',
+          suggestion: `Use the base master code '${cls.baseCode}' here and assign derived codes per project.`,
+        });
+        continue;
+      }
+      if (validMap.has(cleanCode)) {
+        rejected.push({
+          row: i + 1,
+          code: cleanCode,
+          field: 'Activity Code',
+          reason: `Duplicate activity code '${cleanCode}' in batch.`,
+          suggestion: 'Remove duplicate rows before syncing.',
         });
         continue;
       }
@@ -566,6 +589,22 @@ export const batchSyncCorporateActivityCodes = async (req: Request, res: Respons
         unit: item.unit?.trim() || null,
         codeType: cls.type === 'STANDARD_MASTER' ? 'MASTER' : 'STANDALONE',
       });
+    }
+
+    // Strict ALL-OR-NOTHING: reject entire batch if any row is invalid or derived
+    if (rejected.length > 0) {
+      res.status(422).json({
+        success: false,
+        committed: false,
+        error: `Import rejected: ${rejected.length} error(s) found. No master activity codes were saved.`,
+        count: 0,
+        insertedCount: 0,
+        updatedCount: 0,
+        failedCount: rejected.length,
+        rejected,
+        errors: rejected,
+      });
+      return;
     }
 
     const validList = Array.from(validMap.values());
@@ -583,29 +622,32 @@ export const batchSyncCorporateActivityCodes = async (req: Request, res: Respons
     const toCreate = validList.filter((v) => !existingByCode.has(v.code));
     const toUpdate = validList.filter((v) => existingByCode.has(v.code));
 
-    for (let i = 0; i < toCreate.length; i += 500) {
-      await prisma.mF_G_ActivityCode.createMany({
-        data: toCreate.slice(i, i + 500),
-        skipDuplicates: true,
-      });
-    }
-    for (let i = 0; i < toUpdate.length; i += 50) {
-      await Promise.all(
-        toUpdate.slice(i, i + 50).map((item) =>
-          prisma.mF_G_ActivityCode.update({
+    await prisma.$transaction(
+      async (tx) => {
+        for (let i = 0; i < toCreate.length; i += 500) {
+          await tx.mF_G_ActivityCode.createMany({
+            data: toCreate.slice(i, i + 500),
+          });
+        }
+        for (const item of toUpdate) {
+          await tx.mF_G_ActivityCode.update({
             where: { id: existingByCode.get(item.code)! },
             data: { description: item.description, unit: item.unit, codeType: item.codeType },
-          })
-        )
-      );
-    }
+          });
+        }
+      },
+      { maxWait: 10000, timeout: 60000 }
+    );
 
     res.json({
       success: true,
+      committed: true,
       count: validList.length,
       insertedCount: toCreate.length,
       updatedCount: toUpdate.length,
-      rejected,
+      failedCount: 0,
+      rejected: [],
+      errors: [],
     });
   } catch (error) {
     console.error('Error batch syncing corporate activity codes:', error);

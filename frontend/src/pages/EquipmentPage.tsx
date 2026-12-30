@@ -142,7 +142,7 @@ export default function EquipmentPage() {
 
   const handleBatchImport = async (items: CorporateEquipment[]) => {
     try {
-      await batchImport(
+      const res = await batchImport(
         items.map((item) => ({
           code: item.code,
           name: item.name,
@@ -154,6 +154,13 @@ export default function EquipmentPage() {
             : [item.unit || item.primaryUnit || 'Hrs'],
         }))
       );
+      if (res && (res.committed === false || res.failedCount > 0)) {
+        setImportError(
+          res.error ||
+            `Import rejected: ${res.failedCount} error(s) found. No equipment was imported. Error report downloaded.`
+        );
+        return;
+      }
       setImportError(null);
       setShowImport(false);
     } catch (err: unknown) {

@@ -90,17 +90,99 @@ export function getEquivalentNicLabel(raw: unknown): string | null {
 }
 
 /**
+ * Detects Excel-mangled scientific notation (e.g. "1.99416E+11", "199416E+11", "199416E11")
+ * produced when 12-digit Sri Lankan NICs are opened/saved in a General/Number Excel column.
+ * Trailing digits are permanently truncated once exported in this format.
+ */
+export function isScientificNotationNic(raw: unknown): boolean {
+  const clean = normalizeNic(raw);
+  if (!clean) return false;
+  return /^\d+\.\d+E[+-]?\d+$/i.test(clean) || /^\d+E[+-]\d+$/i.test(clean);
+}
+
+/**
+ * Detects 12-digit numeric values that appear rounded/truncated by Excel after scientific
+ * notation expansion (e.g. "1.99416E+11" -> "199416000000", ending in 5+ consecutive zeros).
+ */
+export function isExcelTruncatedNic(raw: unknown): boolean {
+  const clean = normalizeNic(raw);
+  return /^\d{12}$/.test(clean) && /0{5,}$/.test(clean);
+}
+
+export interface NicValidationResult {
+  valid: boolean;
+  code?: 'EMPTY' | 'SCIENTIFIC_NOTATION' | 'EXCEL_TRUNCATED' | 'INVALID_FORMAT';
+  reason?: string;
+  suggestion?: string;
+}
+
+/**
+ * Validates a Sri Lankan NIC (9 digits + V/X or 12 digits) or an alphanumeric
+ * Passport / Foreign ID (5-20 chars) when allowPassport is true (FOREIGN workers only).
+ * Always rejects Excel scientific notation and truncated 12-digit values with clear hints.
+ */
+export function validateNicOrPassport(
+  raw: unknown,
+  allowPassport: boolean = false
+): NicValidationResult {
+  const clean = normalizeNic(raw);
+  if (!clean) {
+    return {
+      valid: false,
+      code: 'EMPTY',
+      reason: allowPassport ? 'NIC / Passport No is required.' : 'NIC No is required.',
+      suggestion: allowPassport
+        ? 'Provide a valid Sri Lankan NIC or Foreign Passport number.'
+        : 'Provide a valid Sri Lankan NIC (9 digits + V/X or 12 digits).',
+    };
+  }
+
+  if (isScientificNotationNic(clean)) {
+    return {
+      valid: false,
+      code: 'SCIENTIFIC_NOTATION',
+      reason: `NIC '${clean}' is in Excel scientific notation — the original digits were truncated.`,
+      suggestion:
+        'Re-export from the original source (.xlsx / ERP) with the nicNo column formatted as Text (@). Do not open and re-save the CSV in Excel.',
+    };
+  }
+
+  if (isExcelTruncatedNic(clean)) {
+    return {
+      valid: false,
+      code: 'EXCEL_TRUNCATED',
+      reason: `NIC '${clean}' appears rounded/truncated by Excel (ends with 5+ zeros).`,
+      suggestion:
+        'Verify the full 12-digit NIC in the original source file and export with the nicNo column formatted as Text (@).',
+    };
+  }
+
+  if (isValidSriLankanNic(clean)) {
+    return { valid: true };
+  }
+
+  if (allowPassport && /^[A-Z0-9-]{5,20}$/.test(clean)) {
+    return { valid: true };
+  }
+
+  return {
+    valid: false,
+    code: 'INVALID_FORMAT',
+    reason: allowPassport
+      ? `Invalid NIC / Passport format '${clean}'.`
+      : `Invalid Sri Lankan NIC format '${clean}'. Expected 9 digits + V/X or 12 digits.`,
+    suggestion: allowPassport
+      ? 'Provide a valid Sri Lankan NIC or alphanumeric Passport number (5-20 chars).'
+      : 'Provide a valid Sri Lankan NIC (e.g. 921530170V or 199215300170). Passports are only allowed for FOREIGN trade groups.',
+  };
+}
+
+/**
  * Validates either a Sri Lankan NIC (9 digits + V/X or 12 digits)
  * or an alphanumeric Passport / Foreign ID (5-20 chars) for foreign workers.
  */
 export function isValidNicOrPassport(nic: string, allowPassport: boolean = false): boolean {
-  const clean = normalizeNic(nic);
-  if (!clean) return false;
-  if (isValidSriLankanNic(clean)) return true;
-  if (allowPassport) {
-    return /^[A-Z0-9-]{5,20}$/.test(clean);
-  }
-  return false;
+  return validateNicOrPassport(nic, allowPassport).valid;
 }
 
 export interface ExistingNicOwner {

@@ -7,6 +7,7 @@ import * as svc from '../services/equipmentService';
 import { cacheManager } from '../../../utils/cacheManager';
 import { toast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../utils/apiError';
+import { downloadImportErrorReportExcel } from '../../../utils/importErrorReport';
 
 export function useEquipment() {
   const [items, setItems] = useState<Equipment[]>(() => cacheManager.get<Equipment[]>('equipment:list') || []);
@@ -59,16 +60,21 @@ export function useEquipment() {
   const batchImport = async (items: any[]) => {
     try {
       const res = await svc.batchImportErp(items);
-      await load(true);
-      if (res.failedCount > 0) {
-        const firstReason = res.errors[0]?.reason || 'Some items could not be imported.';
-        toast.warning(
-          `Imported ${res.importedCount} item(s). ${res.failedCount} skipped: ${firstReason}`,
-          { title: 'Partial Import' }
+      if (res.committed === false || res.failedCount > 0) {
+        const downloaded = await downloadImportErrorReportExcel({
+          entityName: 'site_equipment_import',
+          errors: res.errors,
+        });
+        toast.error(
+          `${res.error || `Import rejected: ${res.failedCount} error(s) found. No equipment was imported.`}${
+            downloaded ? ` Error report downloaded: ${downloaded}` : ''
+          }`,
+          { title: 'Import Rejected (0 Imported)' }
         );
-      } else {
-        toast.success(`Imported ${res.importedCount} equipment item(s).`, { title: 'Imported' });
+        return res;
       }
+      await load(true);
+      toast.success(`Imported ${res.importedCount} equipment item(s).`, { title: 'Imported' });
       return res;
     } catch (e) {
       toast.error(getErrorMessage(e, 'Failed to import equipment'));

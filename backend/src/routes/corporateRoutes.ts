@@ -9,6 +9,7 @@ import {
   getPendingCorporateTransfers,
   approveCorporateTransfer,
   rejectCorporateTransfer,
+  updateCorporateTransferEffectiveDate,
   getPendingHrTransferDispatch,
   sendTransfersToHR,
   verifyTransferApprovalToken,
@@ -78,6 +79,7 @@ router.get('/transfers/hr-dispatch-pending', requireAdmin, getPendingHrTransferD
 router.post('/transfers/send-to-hr', requireAdmin, sendTransfersToHR);
 router.post('/transfers/:id/approve', requireAdmin, approveCorporateTransfer);
 router.post('/transfers/:id/reject', requireAdmin, rejectCorporateTransfer);
+router.patch('/transfers/:id/effective-date', requireSuperAdmin, updateCorporateTransferEffectiveDate);
 
 // 1-Click Secure Mobile Handshake Authorization (public token-based)
 router.get('/transfers/verify-token', verifyTransferApprovalToken);
