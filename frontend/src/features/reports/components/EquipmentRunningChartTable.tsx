@@ -187,6 +187,12 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
           if (unitLower === 'km') {
             return <span>{item.netRunningHours.toFixed(1)} km</span>;
           }
+          if (unitLower === 'ton' || unitLower === 'tons' || unitLower === 'tonne' || unitLower === 'tonnes') {
+            return <span>{item.netRunningHours.toFixed(1)} ton</span>;
+          }
+          if (unitLower === 'tri' || unitLower === 'trip' || unitLower === 'trips') {
+            return <span>{item.netRunningHours.toFixed(1)} Trip{item.netRunningHours === 1 ? '' : 's'}</span>;
+          }
           return <span>{item.netRunningHours.toFixed(1)} Hrs</span>;
         },
       },
@@ -205,6 +211,12 @@ export const EquipmentRunningChartTable: React.FC<Props> = ({ data }) => {
           }
           if (unitLower === 'km') {
             return `${item.workingHours.toFixed(1)} km`;
+          }
+          if (unitLower === 'ton' || unitLower === 'tons' || unitLower === 'tonne' || unitLower === 'tonnes') {
+            return `${item.workingHours.toFixed(1)} ton`;
+          }
+          if (unitLower === 'tri' || unitLower === 'trip' || unitLower === 'trips') {
+            return `${item.workingHours.toFixed(1)} Trip${item.workingHours === 1 ? '' : 's'}`;
           }
           return `${item.workingHours.toFixed(1)} Hrs`;
         },

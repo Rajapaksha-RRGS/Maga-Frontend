@@ -218,13 +218,9 @@ export function SiteEquipmentPoolModal({
               for (const u of otherUsages) {
                 const uCode = (u.unitCode || item.primaryUnit || '').toLowerCase();
                 const uUtil = u.totalUtilization ?? 0;
-                if (uCode === 'days' || uCode === 'day') {
+                if (uCode === 'days' || uCode === 'day' || uCode === 'mth') {
                   otherLoggedDays += uUtil;
-                } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs') {
-                  otherLoggedHours += (u.workingHours || uUtil);
-                } else if (uUtil <= 1.5 && (item.primaryUnit.toLowerCase() === 'days' || item.primaryUnit.toLowerCase() === 'mth')) {
-                  otherLoggedDays += uUtil;
-                } else {
+                } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs' || uCode === 'exhrs') {
                   otherLoggedHours += (u.workingHours || uUtil);
                 }
               }

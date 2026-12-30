@@ -442,6 +442,8 @@ export function buildEquipmentRowSignature(e: EquipmentLogEntry): string {
     round5(e.hoursValue),
     round5(e.extraHoursValue),
     round5(e.areaValue),
+    round5(e.tonValue),
+    round5(e.tripValue),
     round5(e.totalMileage),
     round5(e.startMeter),
     round5(e.endMeter),
@@ -460,6 +462,8 @@ export function hasEquipmentRowInput(e: EquipmentLogEntry): boolean {
       (Number(e.hoursValue) || 0) > 0 ||
       (Number(e.extraHoursValue) || 0) > 0 ||
       (Number(e.areaValue) || 0) > 0 ||
+      (Number(e.tonValue) || 0) > 0 ||
+      (Number(e.tripValue) || 0) > 0 ||
       (Number(e.totalMileage) || 0) > 0 ||
       (Number(e.fuelIssuedLiters) || 0) > 0 ||
       (e.remarks || '').trim() ||

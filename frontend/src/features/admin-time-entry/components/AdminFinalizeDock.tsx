@@ -146,6 +146,8 @@ export const AdminFinalizeDock: React.FC<AdminFinalizeDockProps> = ({
       (Number(e.hoursValue) || 0) > 0 ||
       (Number(e.extraHoursValue) || 0) > 0 ||
       (Number(e.areaValue) || 0) > 0 ||
+      (Number(e.tonValue) || 0) > 0 ||
+      (Number(e.tripValue) || 0) > 0 ||
       (Number(e.totalMileage) || 0) > 0 ||
       (Number(e.netHours) || 0) > 0 ||
       (Number(e.workingHours) || 0) > 0 ||

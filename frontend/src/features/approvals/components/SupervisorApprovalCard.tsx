@@ -72,6 +72,8 @@ const formatEqUnitLabel = (unit?: string | null): string => {
   if (u === 'ex.hrs' || u === 'exhrs') return 'EX.hrs';
   if (u === 'km') return 'km';
   if (u === 'm2') return 'm²';
+  if (u === 'ton' || u === 'tons' || u === 'tonne' || u === 'tonnes') return 'ton';
+  if (u === 'tri' || u === 'trip' || u === 'trips') return 'Trip';
   return unit || 'Hrs';
 };
 
@@ -1787,6 +1789,22 @@ export const SupervisorApprovalCard: React.FC<SupervisorApprovalCardProps> = ({
                                     <>
                                       <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} Day{effectiveQty === 1 ? '' : 's'}</div>
                                       <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-mono">Unit: DAY</span>
+                                    </>
+                                  );
+                                }
+                                if (unitUpper === 'TON' || unitUpper === 'TONS' || unitUpper === 'TONNE' || unitUpper === 'TONNES') {
+                                  return (
+                                    <>
+                                      <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} ton</div>
+                                      <span className="text-[10px] text-teal-600 dark:text-teal-400 font-mono">Unit: TON</span>
+                                    </>
+                                  );
+                                }
+                                if (unitUpper === 'TRI' || unitUpper === 'TRIP' || unitUpper === 'TRIPS') {
+                                  return (
+                                    <>
+                                      <div className="font-semibold text-slate-900 dark:text-zinc-50">{formatEqDecimal(effectiveQty)} Trip{effectiveQty === 1 ? '' : 's'}</div>
+                                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">Unit: TRIP</span>
                                     </>
                                   );
                                 }

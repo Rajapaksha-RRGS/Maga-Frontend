@@ -61,6 +61,8 @@ const FALLBACK_UNITS: UnitOption[] = [
   { code: 'km', name: 'Mileage / Kilometers' },
   { code: 'EX.hrs', name: 'Extra / OT Hours' },
   { code: 'm2', name: 'Work Area (Sq. Meters)' },
+  { code: 'ton', name: 'Metric Tonne Capacity' },
+  { code: 'tri', name: 'Trip' },
 ];
 
 const EQUIPMENT_TYPE_SUGGESTIONS = [

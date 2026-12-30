@@ -2,7 +2,7 @@
  * AdminEquipmentGrid.tsx
  *
  * High-speed desktop spreadsheet grid for Equipment daily logs:
- *  - Unit-adaptive quantity entry (`Days`, `Hrs`, `EX.hrs`, `mth`, `m2`, `km`) with 5-decimal precision
+ *  - Unit-adaptive quantity entry (`Days`, `Hrs`, `EX.hrs`, `mth`, `m2`, `km`, `ton`, `tri`) with 5-decimal precision
  *  - 1-click quick preset chips per unit + "Match Operator Shift" helper
  *  - Inline Start/End Meter & Mileage readings pre-filled from handover meter
  *  - Multi-supervisor usage sharing warning badge
@@ -66,6 +66,10 @@ function buildUnitQuantityPatch(unit: EquipmentRatingUnit, value: number): Parti
       return { extraHoursValue: safe };
     case 'm2':
       return { areaValue: safe };
+    case 'ton':
+      return { tonValue: safe };
+    case 'tri':
+      return { tripValue: safe };
     case 'km':
       return { totalMileage: safe };
   }
@@ -82,6 +86,10 @@ function getPrimaryValue(eq: EquipmentLogEntry, unit: EquipmentRatingUnit): numb
       return round5(eq.extraHoursValue ?? 0);
     case 'm2':
       return round5(eq.areaValue ?? 0);
+    case 'ton':
+      return round5(eq.tonValue ?? 0);
+    case 'tri':
+      return round5(eq.tripValue ?? 0);
     case 'km':
       return round5(
         eq.totalMileage ??
@@ -135,6 +143,20 @@ function getPresetsForUnit(unit: EquipmentRatingUnit): Array<{ val: number; labe
         { val: 100, label: '100' },
         { val: 250, label: '250' },
         { val: 500, label: '500' },
+      ];
+    case 'ton':
+      return [
+        { val: 1, label: '1t' },
+        { val: 5, label: '5t' },
+        { val: 10, label: '10t' },
+        { val: 20, label: '20t' },
+      ];
+    case 'tri':
+      return [
+        { val: 1, label: '1' },
+        { val: 2, label: '2' },
+        { val: 3, label: '3' },
+        { val: 4, label: '4' },
       ];
   }
 }
@@ -533,7 +555,7 @@ export const AdminEquipmentGrid: React.FC<AdminEquipmentGridProps> = ({
                       {/* Unit */}
                       <td className="px-2 py-2 text-center">
                         <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 font-mono font-bold text-[11px] text-slate-700 dark:text-zinc-200">
-                          {unit}
+                          {unit === 'tri' ? 'Trip' : unit === 'm2' ? 'm²' : unit}
                         </span>
                       </td>
 

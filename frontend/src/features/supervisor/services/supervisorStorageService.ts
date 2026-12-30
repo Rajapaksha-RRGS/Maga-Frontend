@@ -158,18 +158,24 @@ export interface OperatorEntry {
   usualTimePairs?: UsualTimePair[];
 }
 
-export type EquipmentRatingUnit = 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km';
+export type EquipmentRatingUnit = 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km' | 'ton' | 'tri';
 
+/**
+ * Maps master-data unit codes and common aliases to canonical UI rating units.
+ * Keep weight (`ton`) and count (`tri` / Trip) distinct so they never collapse
+ * into `Days` or `Hrs` during time entry.
+ */
 export function normalizeRatingUnit(raw: string | undefined | null): EquipmentRatingUnit {
   if (!raw) return 'Hrs';
   const lower = raw.trim().toLowerCase();
   if (lower === 'day' || lower === 'days') return 'Days';
   if (lower === 'hr' || lower === 'hrs' || lower === 'hours' || lower === 'hour') return 'Hrs';
-  if (lower === 'ex.hrs' || lower === 'ex.hr' || lower === 'extra hours' || lower === 'ot.hrs') return 'EX.hrs';
+  if (lower === 'ex.hrs' || lower === 'ex.hr' || lower === 'exhrs' || lower === 'extra hours' || lower === 'ot.hrs') return 'EX.hrs';
   if (lower === 'mth' || lower === 'month' || lower === 'months') return 'mth';
   if (lower === 'm2' || lower === 'm²' || lower === 'sqm') return 'm2';
   if (lower === 'km' || lower === 'kms' || lower === 'mileage') return 'km';
-  if (lower === 'ton' || lower === 'tons') return 'Days';
+  if (lower === 'ton' || lower === 'tons' || lower === 'tonne' || lower === 'tonnes') return 'ton';
+  if (lower === 'tri' || lower === 'trip' || lower === 'trips') return 'tri';
   return 'Hrs';
 }
 
@@ -204,6 +210,8 @@ export interface EquipmentLogEntry {
   hoursValue?: number; // for 'Hrs'
   extraHoursValue?: number; // for 'EX.hrs'
   areaValue?: number; // for 'm2'
+  tonValue?: number; // for 'ton'
+  tripValue?: number; // for 'tri' (Trip count)
   startMileage?: number; // for 'km'
   endMileage?: number;
   totalMileage?: number;
@@ -490,6 +498,12 @@ export const supervisorStorage = {
             const logArea = (dbPrimaryUnit === 'm2')
               ? (derivedTotal > 0 ? derivedTotal : round5(log?.areaValue ?? 0))
               : undefined;
+            const logTon = (dbPrimaryUnit === 'ton')
+              ? (derivedTotal > 0 ? derivedTotal : round5(log?.tonValue ?? 0))
+              : undefined;
+            const logTrip = (dbPrimaryUnit === 'tri')
+              ? (derivedTotal > 0 ? derivedTotal : round5(log?.tripValue ?? 0))
+              : undefined;
             const logMileage = (dbPrimaryUnit === 'km')
               ? (derivedTotal > 0 ? derivedTotal : round5(log?.totalMileage ?? 0))
               : round5(log?.totalMileage ?? 0);
@@ -510,6 +524,8 @@ export const supervisorStorage = {
               hoursValue: logHours && logHours > 0 ? logHours : undefined,
               extraHoursValue: logExtraHours && logExtraHours > 0 ? logExtraHours : undefined,
               areaValue: logArea && logArea > 0 ? logArea : undefined,
+              tonValue: logTon && logTon > 0 ? logTon : undefined,
+              tripValue: logTrip && logTrip > 0 ? logTrip : undefined,
               startMeter: Number(log?.startMeter ?? 0),
               endMeter: Number(log?.endMeter ?? 0),
               netHours: Number(log?.netHours ?? log?.workingHours ?? 0),
@@ -537,22 +553,26 @@ export const supervisorStorage = {
         }
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
-          return data.map((eq: any) => ({
-            id: eq.id,
-            code: eq.code || eq.name,
-            name: eq.name,
-            type: eq.type || 'Equipment',
-            availableUnits: ['Hrs', 'Days', 'EX.hrs', 'mth'],
-            activeUnit: 'Hrs',
-            startMeter: 0,
-            endMeter: 0,
-            netHours: 0,
-            workingHours: 0,
-            idleHours: 0,
-            breakdownHours: 0,
-            fuelIssuedLiters: 0,
-            status: 'pending',
-          }));
+          return data.map((eq: any) => {
+            const pUnit = normalizeRatingUnit(eq.primaryUnit || eq.unit);
+            return {
+              id: eq.id,
+              code: eq.code || eq.name,
+              name: eq.name,
+              type: eq.type || 'Equipment',
+              primaryUnit: pUnit,
+              availableUnits: [pUnit, ...(['Hrs', 'Days', 'EX.hrs', 'mth', 'ton', 'tri'] as EquipmentRatingUnit[]).filter((u) => u !== pUnit)],
+              activeUnit: pUnit,
+              startMeter: 0,
+              endMeter: 0,
+              netHours: 0,
+              workingHours: 0,
+              idleHours: 0,
+              breakdownHours: 0,
+              fuelIssuedLiters: 0,
+              status: 'pending',
+            };
+          });
         }
       }
     } catch (err) {
@@ -1223,6 +1243,8 @@ export const supervisorStorage = {
         let directTotal = 0;
         if (pUnit === 'km') directTotal = round5(eq.totalMileage || 0);
         else if (pUnit === 'm2') directTotal = round5(eq.areaValue || 0);
+        else if (pUnit === 'ton') directTotal = round5(eq.tonValue || 0);
+        else if (pUnit === 'tri') directTotal = round5(eq.tripValue || 0);
         else if (pUnit === 'EX.hrs') directTotal = round5(eq.extraHoursValue || 0);
         else if (isDaysOrMth) directTotal = round5(eq.daysValue || 0);
         else directTotal = round5(eq.hoursValue || eq.workingHours || eq.netHours || 0);
@@ -1240,6 +1262,8 @@ export const supervisorStorage = {
           hoursValue: isHours ? effectiveTotal : undefined,
           extraHoursValue: pUnit === 'EX.hrs' ? effectiveTotal : undefined,
           areaValue: pUnit === 'm2' ? effectiveTotal : undefined,
+          tonValue: pUnit === 'ton' ? effectiveTotal : undefined,
+          tripValue: pUnit === 'tri' ? effectiveTotal : undefined,
           startMeter: eq.startMeter !== undefined ? Number(eq.startMeter) : undefined,
           endMeter: eq.endMeter !== undefined ? Number(eq.endMeter) : undefined,
           netHours: isHours ? effectiveTotal : Number(eq.netHours || 0),

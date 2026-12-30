@@ -121,6 +121,10 @@ function withDefaultEquipmentActivity(equipment: EquipmentLogEntry[]): Equipment
         ? Number(eq.extraHoursValue) || 0
         : unit === 'm2'
         ? Number(eq.areaValue) || 0
+        : unit === 'ton'
+        ? Number(eq.tonValue) || 0
+        : unit === 'tri'
+        ? Number(eq.tripValue) || 0
         : Number(eq.totalMileage) || 0;
     return {
       ...eq,

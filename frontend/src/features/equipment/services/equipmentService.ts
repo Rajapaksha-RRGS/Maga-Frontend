@@ -32,7 +32,7 @@ export interface Equipment {
   type?: string;
   condition?: 'DRY' | 'WET';
   costRate?: number;
-  primaryUnit?: string;      // 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km'
+  primaryUnit?: string;      // 'Days' | 'Hrs' | 'EX.hrs' | 'mth' | 'm2' | 'km' | 'ton' | 'tri'
   availableUnits?: string[]; // subset; empty = all units available
   unitRates?: EquipmentUnitRate[];
   ownerPartnerId?: string | null;

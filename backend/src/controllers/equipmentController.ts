@@ -124,7 +124,7 @@ function formatEquipment(item: any) {
     primary_unit: primaryUnitStr,
     availableUnits: [
       primaryUnitStr,
-      ...['mth', 'Hrs', 'Days', 'EX.hrs', 'km', 'm2'].filter(
+      ...['mth', 'Hrs', 'Days', 'EX.hrs', 'km', 'm2', 'ton', 'tri'].filter(
         (u) => u.toLowerCase() !== primaryUnitStr.toLowerCase()
       ),
     ],
@@ -1385,20 +1385,14 @@ export const getSiteEquipmentPool = async (req: Request, res: Response): Promise
         if (!hasQuantity) continue;
 
         const uCode = (u.unitCode || primaryUnit || '').toLowerCase();
-        if (uCode === 'days' || uCode === 'day') {
+        if (uCode === 'days' || uCode === 'day' || uCode === 'mth') {
           totalLoggedDays += u.totalUtilization || 0;
-        } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs') {
+        } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs' || uCode === 'exhrs') {
           totalLoggedHours += (u.workingHours || u.totalUtilization || 0);
         } else if (uCode === 'km') {
           totalLoggedMileage += u.totalUtilization || 0;
-        } else {
-          // If totalUtilization was logged under Days/mth
-          if (u.totalUtilization <= 1.5 && (primaryUnit.toLowerCase() === 'days' || primaryUnit.toLowerCase() === 'mth')) {
-            totalLoggedDays += u.totalUtilization;
-          } else {
-            totalLoggedHours += (u.workingHours || u.totalUtilization || 0);
-          }
         }
+        // Weight (ton) and trip-count (tri) units are tracked per entry and must not pollute hours/days aggregates.
       }
 
       // Best starting meter reading:
@@ -1420,7 +1414,7 @@ export const getSiteEquipmentPool = async (req: Request, res: Response): Promise
         type: corp.type || 'Equipment',
         condition: item.condition || corp.condition || 'DRY',
         primaryUnit,
-        availableUnits: [primaryUnit, ...['Hrs', 'Days', 'EX.hrs', 'mth', 'km', 'm2'].filter((u) => u.toLowerCase() !== primaryUnit.toLowerCase())],
+        availableUnits: [primaryUnit, ...['Hrs', 'Days', 'EX.hrs', 'mth', 'km', 'm2', 'ton', 'tri'].filter((u) => u.toLowerCase() !== primaryUnit.toLowerCase())],
         status: item.status || 'active',
         isInUseToday,
         currentSupervisors,

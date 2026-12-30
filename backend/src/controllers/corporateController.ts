@@ -5226,7 +5226,7 @@ export const bulkImportCorporateEquipment = async (req: Request, res: Response):
       if (lower === 'day' || lower === 'days') return unitCodeByLower.get('days') || 'Days';
       if (lower === 'km' || lower === 'kms' || lower === 'kilometer' || lower === 'kilometers') return unitCodeByLower.get('km') || 'km';
       if (lower === 'mth' || lower === 'month' || lower === 'months') return unitCodeByLower.get('mth') || 'mth';
-      if (lower === 'ton' || lower === 'tons') return unitCodeByLower.get('ton') || 'ton';
+      if (lower === 'ton' || lower === 'tons' || lower === 'tonne' || lower === 'tonnes') return unitCodeByLower.get('ton') || 'ton';
       if (lower === 'tri' || lower === 'trip' || lower === 'trips') return unitCodeByLower.get('tri') || 'tri';
       if (lower === 'ex.hrs' || lower === 'exhrs' || lower === 'ex hr' || lower === 'ex hrs') return unitCodeByLower.get('ex.hrs') || 'EX.hrs';
       return null;

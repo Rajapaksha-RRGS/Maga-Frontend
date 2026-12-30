@@ -894,6 +894,8 @@ export default function SupervisorMobileApp() {
     if ((Number(e.hoursValue) || 0) > 0) return true;
     if ((Number(e.extraHoursValue) || 0) > 0) return true;
     if ((Number(e.areaValue) || 0) > 0) return true;
+    if ((Number(e.tonValue) || 0) > 0) return true;
+    if ((Number(e.tripValue) || 0) > 0) return true;
     if ((Number(e.totalMileage) || 0) > 0) return true;
     if ((Number(e.netHours) || 0) > 0) return true;
     if ((Number(e.workingHours) || 0) > 0) return true;

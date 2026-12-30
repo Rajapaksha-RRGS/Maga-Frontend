@@ -2409,7 +2409,18 @@ export const getEquipmentSummaryReport = async (req: Request, res: Response): Pr
         return Number(l?.totalUtilization) || 0;
       };
 
-      if (primaryUnit === 'mth' || primaryUnit === 'day' || primaryUnit === 'days') {
+      if (
+        primaryUnit === 'mth' ||
+        primaryUnit === 'day' ||
+        primaryUnit === 'days' ||
+        primaryUnit === 'ton' ||
+        primaryUnit === 'tons' ||
+        primaryUnit === 'tonne' ||
+        primaryUnit === 'tonnes' ||
+        primaryUnit === 'tri' ||
+        primaryUnit === 'trip' ||
+        primaryUnit === 'trips'
+      ) {
         totalUtilization = logs.reduce((sum: number, l: any) => sum + sumDirectLogUtil(l), 0);
       } else if (primaryUnit === 'km') {
         totalMileage = logs.reduce((sum: number, l: any) => {
@@ -2686,7 +2697,18 @@ export const getEquipmentErpUploadReport = async (req: Request, res: Response): 
         let q = 0;
         if (primaryUnit === 'km') {
           q = Number(l.totalMileage) || 0;
-        } else if (primaryUnit === 'mth' || primaryUnit === 'day' || primaryUnit === 'days') {
+        } else if (
+          primaryUnit === 'mth' ||
+          primaryUnit === 'day' ||
+          primaryUnit === 'days' ||
+          primaryUnit === 'ton' ||
+          primaryUnit === 'tons' ||
+          primaryUnit === 'tonne' ||
+          primaryUnit === 'tonnes' ||
+          primaryUnit === 'tri' ||
+          primaryUnit === 'trip' ||
+          primaryUnit === 'trips'
+        ) {
           q = Number(l.totalUtilization) || 0;
         } else {
           q = Number(l.workingHours) || Number(l.netRunningHours) || Number(l.totalUtilization) || 0;

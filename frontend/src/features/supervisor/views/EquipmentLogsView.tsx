@@ -59,6 +59,8 @@ const getUnitDisplayLabel = (unit: EquipmentRatingUnit): string => {
     case 'EX.hrs': return 'EX.hrs';
     case 'm2': return 'm²';
     case 'km': return 'km';
+    case 'ton': return 'ton';
+    case 'tri': return 'Trip';
     default: return unit;
   }
 };
@@ -70,6 +72,8 @@ const UNIT_META: Record<EquipmentRatingUnit, { label: string; sub: string; icon:
   'mth': { label: 'mth', sub: 'Monthly Hire (Direct mth)', icon: '📆' },
   'm2': { label: 'm²', sub: 'Work Area (Square Meters)', icon: '📐' },
   'km': { label: 'km', sub: 'Mileage / Kilometers', icon: '🚗' },
+  'ton': { label: 'ton', sub: 'Weight / Tonnage (Tons)', icon: '⚖️' },
+  'tri': { label: 'Trip', sub: 'Number of Trips', icon: '🔁' },
 };
 
 function getUnitValueInfo(eq: EquipmentLogEntry, rawUnit: EquipmentRatingUnit | string | undefined): { value: number; label: string; display: string } {
@@ -99,6 +103,14 @@ function getUnitValueInfo(eq: EquipmentLogEntry, rawUnit: EquipmentRatingUnit | 
       const v = round5(eq.totalMileage ?? (eq.endMileage && eq.startMileage ? Math.max(0, eq.endMileage - eq.startMileage) : 0));
       return { value: v, label: 'km', display: `${formatDecimal(v)} km` };
     }
+    case 'ton': {
+      const v = round5(eq.tonValue ?? 0);
+      return { value: v, label: 'ton', display: `${formatDecimal(v)} Ton${v === 1 ? '' : 's'}` };
+    }
+    case 'tri': {
+      const v = round5(eq.tripValue ?? 0);
+      return { value: v, label: 'Trips', display: `${formatDecimal(v)} Trip${v === 1 ? '' : 's'}` };
+    }
     default: {
       const v = round5(eq.daysValue ?? eq.hoursValue ?? eq.netHours ?? 0);
       return { value: v, label: unit, display: `${formatDecimal(v)} ${unit}` };
@@ -121,6 +133,10 @@ function syncUnitTotalField(
       return { extraHoursValue: safe };
     case 'm2':
       return { areaValue: safe };
+    case 'ton':
+      return { tonValue: safe };
+    case 'tri':
+      return { tripValue: safe };
     case 'km':
       return { totalMileage: safe };
     default:
@@ -412,6 +428,70 @@ export function EquipmentLogsView({
     onSaveEquipment(updated);
   };
 
+  // ── Weight / Tonnage (ton) Handler (up to 5 decimals) ──
+  const handleTonChange = (id: string, tons: number) => {
+    const safeTon = Math.max(0, round5(tons));
+    const updated = equipment.map((eq) => {
+      if (eq.id !== id) return eq;
+      let splits = eq.activitySplits || [];
+      const tonSplits = splits.filter((s) => normalizeRatingUnit(s.unit) === 'ton');
+      if (tonSplits.length === 1) {
+        splits = splits.map((s) =>
+          normalizeRatingUnit(s.unit) === 'ton' ? { ...s, utilization: safeTon, unit: 'ton' } : s
+        );
+      } else if (tonSplits.length === 0 && safeTon > 0) {
+        splits = [
+          ...splits,
+          {
+            id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            activityCode: '',
+            unit: 'ton',
+            utilization: safeTon,
+          },
+        ];
+      }
+      return {
+        ...eq,
+        tonValue: safeTon,
+        activitySplits: splits,
+        status: (safeTon > 0 ? 'draft' : 'pending') as 'draft' | 'pending' | 'done',
+      };
+    });
+    onSaveEquipment(updated);
+  };
+
+  // ── Trip Count (tri) Handler ──
+  const handleTripChange = (id: string, trips: number) => {
+    const safeTrips = Math.max(0, round5(trips));
+    const updated = equipment.map((eq) => {
+      if (eq.id !== id) return eq;
+      let splits = eq.activitySplits || [];
+      const tripSplits = splits.filter((s) => normalizeRatingUnit(s.unit) === 'tri');
+      if (tripSplits.length === 1) {
+        splits = splits.map((s) =>
+          normalizeRatingUnit(s.unit) === 'tri' ? { ...s, utilization: safeTrips, unit: 'tri' } : s
+        );
+      } else if (tripSplits.length === 0 && safeTrips > 0) {
+        splits = [
+          ...splits,
+          {
+            id: `split-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            activityCode: '',
+            unit: 'tri',
+            utilization: safeTrips,
+          },
+        ];
+      }
+      return {
+        ...eq,
+        tripValue: safeTrips,
+        activitySplits: splits,
+        status: (safeTrips > 0 ? 'draft' : 'pending') as 'draft' | 'pending' | 'done',
+      };
+    });
+    onSaveEquipment(updated);
+  };
+
   // ── Meter Readings Handler ──
   const handleMeterChange = (id: string, start: number, end: number) => {
     const net = end >= start ? round5(end - start) : 0;
@@ -587,6 +667,8 @@ export function EquipmentLogsView({
     const hasData = Boolean(
       (eq.hoursValue && eq.hoursValue > 0) ||
       (eq.daysValue && eq.daysValue > 0) ||
+      (eq.tonValue && eq.tonValue > 0) ||
+      (eq.tripValue && eq.tripValue > 0) ||
       (eq.fuelIssuedLiters && eq.fuelIssuedLiters > 0) ||
       (eq.activitySplits && eq.activitySplits.length > 0) ||
       (eq.netHours && eq.netHours > 0) ||
@@ -1122,6 +1204,108 @@ export function EquipmentLogsView({
           </div>
         )}
 
+        {/* WEIGHT / TONNAGE (ton) */}
+        {unit === 'ton' && (
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Logged Tonnage:</span>
+              <span className="font-bold text-teal-700 dark:text-teal-400 font-mono text-sm">
+                {formatDecimal(eq.tonValue ?? 0)} ton
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select (ton):</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 5, 10, 20].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    disabled={isDayLocked}
+                    onClick={() => handleTonChange(eq.id, t)}
+                    className={[
+                      'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95 disabled:opacity-60',
+                      (eq.tonValue ?? 0) === t
+                        ? 'bg-teal-600 border-teal-600 text-white shadow-xs ring-1 ring-teal-500/20'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
+                    ].join(' ')}
+                  >
+                    {t} ton
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                How many tons (ton):
+              </span>
+              <div className="w-28">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  disabled={isDayLocked}
+                  value={eq.tonValue ?? 0}
+                  onChange={(e) => handleTonChange(eq.id, parseFloat(e.target.value) || 0)}
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-teal-500 font-mono disabled:opacity-60"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TRIPS (tri) */}
+        {unit === 'tri' && (
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-750">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-zinc-400 font-medium">Logged Trips:</span>
+              <span className="font-bold text-indigo-700 dark:text-indigo-400 font-mono text-sm">
+                {formatDecimal(eq.tripValue ?? 0)} Trip{(eq.tripValue ?? 0) === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-slate-400 dark:text-zinc-400 block mb-1">Quick Select Trips:</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((trips) => (
+                  <button
+                    key={trips}
+                    type="button"
+                    disabled={isDayLocked}
+                    onClick={() => handleTripChange(eq.id, trips)}
+                    className={[
+                      'py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center active:scale-95 disabled:opacity-60',
+                      (eq.tripValue ?? 0) === trips
+                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs ring-1 ring-indigo-500/20'
+                        : 'bg-white dark:bg-obsidian-900 border-slate-200 dark:border-obsidian-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-obsidian-800/70'
+                    ].join(' ')}
+                  >
+                    {trips} Trip{trips === 1 ? '' : 's'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                Number of Trips:
+              </span>
+              <div className="w-28">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  disabled={isDayLocked}
+                  value={eq.tripValue ?? 0}
+                  onChange={(e) => handleTripChange(eq.id, parseFloat(e.target.value) || 0)}
+                  className="w-full px-2 py-1 text-xs font-bold text-center rounded-lg border border-slate-200 dark:border-obsidian-700 bg-white dark:bg-obsidian-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 font-mono disabled:opacity-60"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── ACTIVITY SPLITS FOR THIS SPECIFIC UNIT (Direct Unit + 5 Decimals) ── */}
         {(() => {
           const unitLabel = getUnitDisplayLabel(unit);
@@ -1386,13 +1570,9 @@ export function EquipmentLogsView({
             for (const u of otherUsages) {
               const uCode = (u.unitCode || primaryUnit || '').toLowerCase();
               const uUtil = u.totalUtilization ?? 0;
-              if (uCode === 'days' || uCode === 'day') {
+              if (uCode === 'days' || uCode === 'day' || uCode === 'mth') {
                 existingDays += uUtil;
-              } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs') {
-                existingHours += (u.workingHours || uUtil);
-              } else if (uUtil <= 1.5 && (primaryUnit.toLowerCase() === 'days' || primaryUnit.toLowerCase() === 'mth')) {
-                existingDays += uUtil;
-              } else {
+              } else if (uCode === 'hrs' || uCode === 'hr' || uCode === 'ex.hrs' || uCode === 'exhrs') {
                 existingHours += (u.workingHours || uUtil);
               }
               if (u.finalMeter && u.finalMeter > handoverMeter) {

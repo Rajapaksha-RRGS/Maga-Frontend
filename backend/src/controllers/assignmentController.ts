@@ -1665,6 +1665,12 @@ export const getEquipmentAssignmentsForDate = async (req: Request, res: Response
                 areaValue: unitLower === 'm2'
                   ? derivedTotal
                   : undefined,
+                tonValue: (unitLower === 'ton' || unitLower === 'tons' || unitLower === 'tonne' || unitLower === 'tonnes')
+                  ? derivedTotal
+                  : undefined,
+                tripValue: (unitLower === 'tri' || unitLower === 'trip' || unitLower === 'trips')
+                  ? derivedTotal
+                  : undefined,
                 remarks: a.dailyLog.remarks,
                 status: a.dailyLog.status,
                 activityCode: a.dailyLog.activities[0]?.activityCode?.code || '',

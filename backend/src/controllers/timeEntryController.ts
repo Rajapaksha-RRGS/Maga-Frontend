@@ -302,6 +302,10 @@ function buildEquipmentUnitLookup(units: Array<{ code: string }>): (raw?: string
     month: ['mth'],
     km: ['km'],
     m2: ['m2'],
+    ton: ['ton'],
+    tons: ['ton'],
+    tonne: ['ton'],
+    tonnes: ['ton'],
     tri: ['tri'],
     trip: ['tri'],
     trips: ['tri'],
@@ -4842,6 +4846,10 @@ export const saveBulkEquipmentLogs = async (req: Request, res: Response): Promis
         directInput = roundUtil5(item.extraHoursValue ?? item.totalUtilization ?? 0);
       } else if (unitLower === 'day' || unitLower === 'days' || unitLower === 'mth') {
         directInput = roundUtil5(item.daysValue ?? item.totalUtilization ?? 0);
+      } else if (unitLower === 'ton' || unitLower === 'tons' || unitLower === 'tonne' || unitLower === 'tonnes') {
+        directInput = roundUtil5(item.tonValue ?? item.totalUtilization ?? 0);
+      } else if (unitLower === 'tri' || unitLower === 'trip' || unitLower === 'trips') {
+        directInput = roundUtil5(item.tripValue ?? item.totalUtilization ?? 0);
       } else {
         directInput = roundUtil5(item.hoursValue ?? item.netHours ?? item.workingHours ?? item.totalUtilization ?? 0);
       }

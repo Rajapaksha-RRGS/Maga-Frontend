@@ -65,7 +65,7 @@ export function DailySummaryView({
   const completedOperators = (operators || []).filter((o) => o.inTime && o.outTime).length;
   const totalOperatorHours = sumHhmm((operators || []).map((o) => o.shiftHours));
 
-  // Equipment aggregation across all rating units (Hrs, EX.hrs, Days, mth, km, m2)
+  // Equipment aggregation across all rating units (Hrs, EX.hrs, Days, mth, km, m2, ton, tri)
   const round5 = (n: number): number => (Number.isFinite(n) ? Math.round(n * 100000) / 100000 : 0);
   const formatEquipmentQty = (n: number): string => {
     const r = round5(n);
@@ -88,6 +88,10 @@ export function DailySummaryView({
         return round5(Number(eq.extraHoursValue) || 0);
       case 'm2':
         return round5(Number(eq.areaValue) || 0);
+      case 'ton':
+        return round5(Number(eq.tonValue) || 0);
+      case 'tri':
+        return round5(Number(eq.tripValue) || 0);
       case 'km':
         return round5(
           Number(eq.totalMileage) ||
@@ -139,10 +143,14 @@ export function DailySummaryView({
     equipmentUnitTotals['Hrs'] || 0,
     equipmentUnitTotals['EX.hrs'] || 0,
   ]);
-  const equipmentUnitOrder: EquipmentRatingUnit[] = ['Hrs', 'EX.hrs', 'Days', 'mth', 'km', 'm2'];
+  const equipmentUnitOrder: EquipmentRatingUnit[] = ['Hrs', 'EX.hrs', 'Days', 'mth', 'km', 'm2', 'ton', 'tri'];
   const equipmentSummaryParts = equipmentUnitOrder
     .filter((u) => (equipmentUnitTotals[u] || 0) > 0)
-    .map((u) => `${formatEquipmentQty(equipmentUnitTotals[u] || 0)} ${u === 'm2' ? 'm²' : u}`);
+    .map((u) => {
+      const val = equipmentUnitTotals[u] || 0;
+      const unitLabel = u === 'm2' ? 'm²' : u === 'tri' ? (val === 1 ? 'Trip' : 'Trips') : u;
+      return `${formatEquipmentQty(val)} ${unitLabel}`;
+    });
   const equipmentSummaryLabel = equipmentSummaryParts.length > 0 ? equipmentSummaryParts.join(', ') : '0h';
 
   const totalLoggedHours = sumHhmm([totalLaborHours, totalOperatorHours, totalEquipmentHours]);

@@ -56,6 +56,12 @@ function formatEquipmentUsage(eq: ConsolidatedEquipmentItem): string {
   if (unitUpper === 'DAYS' || unitUpper === 'DAY') {
     return `${fmt(qty)} Day${qty === 1 ? '' : 's'}`;
   }
+  if (unitUpper === 'TON' || unitUpper === 'TONS' || unitUpper === 'TONNE' || unitUpper === 'TONNES') {
+    return `${fmt(qty)} ton`;
+  }
+  if (unitUpper === 'TRI' || unitUpper === 'TRIP' || unitUpper === 'TRIPS') {
+    return `${fmt(qty)} Trip${qty === 1 ? '' : 's'}`;
+  }
   return `${fmt(qty)} ${unitUpper}`;
 }
 
